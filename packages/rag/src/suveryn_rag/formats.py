@@ -1,7 +1,8 @@
-"""Reading uploads other than PDFs: Word (.docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
+"""Reading uploads other than PDFs and images: Word (.docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
 .odp), Markdown (.md), CSV and TSV, plain text (.txt), JSON, XML, HTML and an email's message (.eml).
 
-PDFs go through OCR and Docling's layout model (``extract``). These formats carry their text and
+PDFs go through OCR and Docling's layout model (``extract``), and so do photos and scans, once made into a PDF
+(``images``). These formats carry their text and
 structure in the file itself, so they are read directly, in the same sandboxed reader process
 (``isolation``): an Office file is a zip of XML, an email or a web page is text, all untrusted input like
 any PDF.
@@ -57,9 +58,17 @@ from .reading import Unreadable
 
 # File types by extension. The upload check (``looks_like``) and the reader confirm the content.
 KINDS = {".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx", ".odt": "odt", ".ods": "ods", ".odp": "odp", ".md": "md", ".markdown": "md", ".csv": "csv", ".tsv": "tsv",
-         ".txt": "txt", ".json": "json", ".xml": "xml", ".html": "html", ".htm": "html", ".eml": "eml"}
+         ".txt": "txt", ".json": "json", ".xml": "xml", ".html": "html", ".htm": "html", ".eml": "eml",
+         ".jpg": "jpeg", ".jpeg": "jpeg", ".png": "png", ".tif": "tiff", ".tiff": "tiff", ".webp": "webp"}
 SUFFIX = {"pdf": ".pdf", "docx": ".docx", "xlsx": ".xlsx", "pptx": ".pptx", "odt": ".odt", "ods": ".ods", "odp": ".odp", "md": ".md", "csv": ".csv", "tsv": ".tsv", "txt": ".txt",
-          "json": ".json", "xml": ".xml", "html": ".html", "eml": ".eml"}
+          "json": ".json", "xml": ".xml", "html": ".html", "eml": ".eml", "jpeg": ".jpg", "png": ".png", "tiff": ".tif",
+          "webp": ".webp"}
+# Photos and scans: read like a scanned PDF (``images``, then OCR and the layout model in ``extract``).
+IMAGE_KINDS = {"jpeg", "png", "tiff", "webp"}
+# HEIC and HEIF photos (an iPhone's default) are refused with a code of their own: reading them needs an HEVC
+# decoder, a new dependency whose patents may need a licence (suveryn-tracker#285).
+HEIC_SUFFIXES = {".heic", ".heif"}
+HEAD_BYTES = 12  # the first bytes ``looks_like`` checks (a WebP file says so in bytes 8 to 12)
 TEXT_KINDS = {"md", "csv", "tsv", "txt", "json", "xml", "html", "eml"}
 # An OpenDocument package's type, as its own ``mimetype`` entry says it.
 ODF_TYPES = {"odt": "application/vnd.oasis.opendocument.text", "ods": "application/vnd.oasis.opendocument.spreadsheet",
@@ -73,6 +82,7 @@ CONTENT_TYPE = {"pdf": "application/pdf",
                 "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                 **ODF_TYPES,
                 "eml": "message/rfc822",
+                "jpeg": "image/jpeg", "png": "image/png", "tiff": "image/tiff", "webp": "image/webp",
                 **{kind: "text/plain; charset=utf-8" for kind in ("md", "csv", "tsv", "txt", "json", "xml", "html")}}
 
 # Limits for one file, checked before and while reading, so one upload can't exhaust the reader.
@@ -108,6 +118,12 @@ def kind_of(filename: str) -> str | None:
     return KINDS.get(Path(filename).suffix.lower())
 
 
+def unsupported(filename: str) -> str:
+    """The code that refuses a file sūveryn doesn't read: HEIC and HEIF photos have their own, which says to send
+    the photo as JPEG."""
+    return "upload.heic_unsupported" if Path(filename).suffix.lower() in HEIC_SUFFIXES else "upload.unsupported"
+
+
 OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # a compound file: an old Office file, or an encrypted new one
 BOMS = (codecs.BOM_UTF8, codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
 
@@ -115,9 +131,18 @@ BOMS = (codecs.BOM_UTF8, codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
 def looks_like(kind: str, head: bytes) -> bool:
     """Whether the file's first bytes fit its kind: a PDF header, a zip for Office files (or the compound file a
     password-protected one is, which the reader refuses as such), and for text
-    files no NUL byte (a binary file renamed to .txt or .csv) unless it starts with a UTF-16 byte-order mark."""
+    files no NUL byte (a binary file renamed to .txt or .csv) unless it starts with a UTF-16 byte-order mark; an
+    image its format's signature. ``head`` is the first ``HEAD_BYTES`` bytes, or all of a shorter file."""
     if kind == "pdf":
         return head.startswith(b"%PDF-")
+    if kind == "jpeg":
+        return head.startswith(b"\xff\xd8\xff")
+    if kind == "png":
+        return head.startswith(b"\x89PNG\r\n\x1a\n")
+    if kind == "tiff":
+        return head.startswith((b"II*\x00", b"MM\x00*"))
+    if kind == "webp":
+        return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
     if kind in ("docx", "xlsx", "pptx"):  # a zip, or a password-protected one (the reader says so)
         return head.startswith((b"PK\x03\x04", OLE))
     if kind in ("odt", "ods", "odp"):
@@ -1309,14 +1334,16 @@ class EmailParts:
 
     texts: list[EmailMessage]
     attachments: list[tuple[str, EmailMessage]]
+    pictures: list[EmailMessage] = field(default_factory=list)  # attachments the HTML shows (``shown_in_html``)
 
 
 def email_parts(message: EmailMessage) -> EmailParts:
     """Every part of the email, once: the body (the plain text, or else the HTML: RFC 2046's alternatives, as a
-    mail program picks), other text parts shown inline, and the rest as attachments, a picture shown in the HTML
-    too. Only the body's other renderings are left out (the text of its alternatives; a file among them is
-    listed, a calendar invitation too), and the parts of an email forwarded inside it ("message/rfc822"), which is an attachment of its own. A part without a file name is
-    "attachment-N" with the extension of its type. Raises ``Unreadable`` when it can't be taken apart."""
+    mail program picks), other text parts shown inline, and the rest as attachments. Only the body's other
+    renderings are left out (the text of its alternatives; a file among them is listed, a calendar invitation
+    too), and the parts of an email forwarded inside it ("message/rfc822"), which is an attachment of its own.
+    A picture the HTML shows (``shown_in_html``: a signature's logo) is an attachment that is also in ``pictures``:
+    part of the message, listed but not read as a photo. A part without a file name is "attachment-N" with the extension of its type. Raises ``Unreadable`` when it can't be taken apart."""
     import mimetypes
 
     try:
@@ -1327,6 +1354,7 @@ def email_parts(message: EmailMessage) -> EmailParts:
         others: set[int] = set()  # the body's other renderings: text in its alternatives
         texts: list[EmailMessage] = []
         attachments: list[tuple[str, EmailMessage]] = []
+        pictures: list[EmailMessage] = []
         stack: list[tuple[EmailMessage, int, list[EmailMessage]]] = [(message, 0, [])]
         found: list[tuple[EmailMessage, list[EmailMessage]]] = []
         while stack:  # depth first, in the email's order, without recursion
@@ -1346,12 +1374,14 @@ def email_parts(message: EmailMessage) -> EmailParts:
                     others |= {id(p) for p, ps in found if ancestor in ps and child not in ps and p is not child
                                and p.get_content_type() in ("text/plain", "text/html") and not p.get_filename()
                                and p.get_content_disposition() != "attachment"}
-        for part, _ in found:
+        for part, parents in found:
             if part is body:
                 texts.append(part)
                 continue
             if id(part) in others:
                 continue
+            if shown_in_html(part, parents):
+                pictures.append(part)
             name = part.get_filename()
             if (part.get_content_type() in ("text/plain", "text/html") and not name
                     and part.get_content_disposition() != "attachment"):
@@ -1361,7 +1391,15 @@ def email_parts(message: EmailMessage) -> EmailParts:
             attachments.append((name or f"attachment-{len(attachments) + 1}{extension}", part))
     except (RecursionError, email.errors.MessageError, ValueError, TypeError, IndexError, LookupError):
         raise Unreadable("the email can't be taken apart", "document.damaged") from None
-    return EmailParts(texts, attachments)
+    return EmailParts(texts, attachments, pictures)
+
+
+def shown_in_html(part: EmailMessage, parents: list[EmailMessage]) -> bool:
+    """Whether ``part`` is a picture the HTML body shows (RFC 2387: an image with a Content-ID inside a
+    multipart/related, not marked as an attachment), as a signature's logo is: part of the message as read."""
+    return (part.get_content_maintype() == "image" and bool(part.get("Content-ID"))
+            and part.get_content_disposition() != "attachment"
+            and any(p.get_content_type() == "multipart/related" for p in parents))
 
 
 def email_text(part: EmailMessage) -> str:

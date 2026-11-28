@@ -223,21 +223,38 @@ class Extractor:
         self._cpu_converter = cpu_converter
 
     def extract(self, pdf: Path, owner: str | None = None, watch: Watch | None = None) -> Extraction:
-        """Extract one file: a PDF here, any other kind sūveryn reads (by its extension) in
-        ``formats``. The original file is only read; every intermediate file lives in a private work
-        directory that is deleted before this returns, also on errors. ``owner`` is for
-        ``IsolatedExtractor``'s interface; in-process there is no reader to replace. ``watch`` hears how
+        """Extract one file: a PDF here, a photo or scan made into a PDF first (``images``), any other kind
+        sūveryn reads (by its extension) in ``formats``. The original file is only read; every intermediate
+        file lives in a private work directory that is deleted before this returns, also on errors. ``owner``
+        is for ``IsolatedExtractor``'s interface; in-process there is no reader to replace. ``watch`` hears how
         far it has got (``reading``) and is asked between steps whether to stop."""
         from . import formats
 
         watch = watch or Watch()
         kind = formats.kind_of(pdf.name)
+        if kind in formats.IMAGE_KINDS:
+            from . import images
+
+            watch.report(Progress("read"))
+            t0 = time.perf_counter()
+            with private_workdir(self.settings.work_dir) as work:
+                converted = images.to_pdf(pdf, kind, work / "image.pdf", self.settings.max_pages)
+                seconds = time.perf_counter() - t0
+                extraction = self._extract_pdf(converted, watch, work)
+            extraction.timings["image"] = seconds
+            return extraction
         if kind not in (None, "pdf"):
             watch.report(Progress("read"))
             t0 = time.perf_counter()
             reading = formats.read(pdf, kind, self.settings.chunk_max_tokens * 3)
             return Extraction(document=None, pages=reading.pages, ocr_pages=0, mixed_pages=0, passages=reading.passages,
                               furniture=reading.furniture, timings={"read": time.perf_counter() - t0})
+        return self._extract_pdf(pdf, watch)
+
+    def _extract_pdf(self, pdf: Path, watch: Watch, work: Path | None = None) -> Extraction:
+        """Extract one PDF: OCR where a page needs it, then the layout model (the module docstring). Its work files
+        go in ``work`` when the caller already has a private work directory (one per process at a time), else in
+        one of its own."""
         import ocrmypdf
 
         from . import ocr_progress
@@ -250,7 +267,7 @@ class Extractor:
         profiles = page_profiles(pdf)
         to_ocr = plan_ocr(profiles)
         timings = {"classify": time.perf_counter() - t0}
-        with private_workdir(self.settings.work_dir) as work:
+        with contextlib.nullcontext(work) if work else private_workdir(self.settings.work_dir) as work:
             source = pdf
             if to_ocr:
                 watch.check()

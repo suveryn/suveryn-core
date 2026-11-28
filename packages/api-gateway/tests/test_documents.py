@@ -20,6 +20,7 @@ from conftest import FakeConversations, ask, kept
 
 DOC = str(uuid.uuid4())
 UNSUPPORTED = {"kind": "refused", "code": "upload.unsupported", "params": {}}  # a file left out of a .zip, and why
+HEIC = {"kind": "refused", "code": "upload.heic_unsupported", "params": {}}  # a HEIC photo: send it as JPEG (#285)
 
 
 def FakeJob(filename, owner="local-dev", case_id=None):  # noqa: N802 - it was a class, and reads as one
@@ -288,6 +289,14 @@ def test_a_documents_file_opens_as_uploaded_pdf_in_the_browser_word_downloaded()
         assert r.headers["content-security-policy"].startswith("sandbox")  # text, never a page
         docs.originals = {DOC: ("akte.docx", Original("application/vnd.openxmlformats-officedocument.wordprocessingml.document", b"PK"))}
         assert c.get(f"/v1/documents/{DOC}/original").headers["content-disposition"].startswith("attachment;")
+        # a photo or scan (#285): the picture in the browser, never a page; a TIFF, which most browsers don't draw, downloaded
+        docs.originals = {DOC: ("photo.jpg", Original("image/jpeg", b"\xff\xd8\xff"))}
+        r = c.get(f"/v1/documents/{DOC}/original")
+        assert r.headers["content-type"] == "image/jpeg" and r.headers["content-disposition"].startswith("inline;")
+        assert r.headers["content-security-policy"].startswith("sandbox") and r.headers["x-content-type-options"] == "nosniff"
+        docs.originals = {DOC: ("copier.tif", Original("image/tiff", b"II*\x00"))}
+        r = c.get(f"/v1/documents/{DOC}/original")
+        assert r.headers["content-type"] == "image/tiff" and r.headers["content-disposition"].startswith("attachment;")
         assert c.get("/v1/documents/not-an-id/original").status_code == 422
         assert c.get(f"/v1/documents/{uuid.uuid4()}/original").status_code == 404
 
@@ -427,21 +436,23 @@ def test_a_zip_adds_each_document_inside_and_says_what_was_left_out():
         z.writestr("Dossier/akte.pdf", b"%PDF-1.7 a deed")
         z.writestr("Dossier/Prospectus FR.docx", b"PK\x03\x04 a Word file")
         z.writestr("Dossier/photo.jpg", b"\xff\xd8\xff")
+        z.writestr("Dossier/photo.heic", b"\0\0\0\x18ftypheic")
         z.writestr("__MACOSX/Dossier/._akte.pdf", b"junk")
     with client(svc) as c:
         r = c.post("/v1/documents", files={"file": ("Dossier.zip", io.BytesIO(buf.getvalue()), "application/zip")})
         assert r.status_code == 202
         body = r.json()
         assert body["archive"] == "Dossier.zip"
-        assert sorted(j["filename"] for j in body["jobs"]) == ["Prospectus FR.docx", "akte.pdf"]
+        assert sorted(j["filename"] for j in body["jobs"]) == ["Prospectus FR.docx", "akte.pdf", "photo.jpg"]  # a photo is read (#285)
         assert all(j["status"] == "queued" for j in body["jobs"])
-        assert body["skipped"] == [{"name": "photo.jpg", "failure": UNSUPPORTED}]
+        assert body["skipped"] == [{"name": "photo.heic", "failure": HEIC}]
         assert c.get(f"/v1/documents/jobs/{body['jobs'][0]['id']}").json()["status"] == "queued"
         stored = sorted(p.suffix for p in (svc.settings.work_dir / "uploads").iterdir())
         assert stored == [".zip"]  # kept until its documents are read, each unpacked in its turn
-        r = c.post("/v1/documents", files={"file": ("photos.zip", io.BytesIO(zip_of({"a.jpg": b"\xff\xd8"})), "application/zip")})
+        r = c.post("/v1/documents", files={"file": ("photos.zip", io.BytesIO(zip_of({"a.heic": b"\0\0\0\x18ftypheic", "b.doc": b"\xd0\xcf"})),
+                                                    "application/zip")})
         assert r.status_code == 202 and r.json()["jobs"] == []  # nothing to read: each file says why
-        assert r.json()["skipped"] == [{"name": "a.jpg", "failure": UNSUPPORTED}]
+        assert r.json()["skipped"] == [{"name": "a.heic", "failure": HEIC}, {"name": "b.doc", "failure": UNSUPPORTED}]
         r = c.post("/v1/documents", files={"file": ("empty.zip", io.BytesIO(zip_of({})), "application/zip")})
         assert r.status_code == 415 and r.json()["code"] == "upload.archive_empty"
 
@@ -471,8 +482,8 @@ def test_a_text_file_is_added_and_an_email_adds_its_message_and_attachments():
         r = c.post("/v1/documents", files={"file": ("Deed.EML", io.BytesIO(bytes(m)), "message/rfc822")})
         assert r.status_code == 202
         body = r.json()
-        assert body["archive"] == "Deed.EML" and [j["filename"] for j in body["jobs"]] == ["Deed.EML", "akte.pdf"]
-        assert body["skipped"] == [{"name": "photo.jpg", "failure": UNSUPPORTED}]
+        assert body["archive"] == "Deed.EML" and [j["filename"] for j in body["jobs"]] == ["Deed.EML", "akte.pdf", "photo.jpg"]
+        assert body["skipped"] == []  # an attached photo is read (#285)
 
 
 def zip_of(entries: dict) -> bytes:

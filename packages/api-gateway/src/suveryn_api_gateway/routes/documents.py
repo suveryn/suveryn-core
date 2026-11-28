@@ -49,8 +49,10 @@ ORIGINALS = ("application/pdf", "application/vnd.openxmlformats-officedocument.w
              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
              "application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.oasis.opendocument.text",
              "application/vnd.oasis.opendocument.spreadsheet", "application/vnd.oasis.opendocument.presentation",
-             "message/rfc822", "text/plain",
+             "message/rfc822", "text/plain", "image/jpeg", "image/png", "image/tiff", "image/webp",
              "application/octet-stream")
+# The originals a browser shows itself: a PDF (at its page), plain text, and the images every browser draws.
+SHOWN = ("application/pdf", "text/plain", "image/jpeg", "image/png", "image/webp")
 
 
 class ReadingWarning(Message):
@@ -212,7 +214,7 @@ def _document_id(document_id: str) -> uuid.UUID:
 async def create_upload(request: Request, file: UploadFile = File(...), case: str | None = None):  # noqa: B008 - FastAPI's way to declare a form file
     """Add a document to the caller's personal space, or to the case ``case`` (a contributor's right): a PDF,
     Word (.docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods, .odp), Markdown (.md), CSV, TSV, text
-    (.txt), JSON, XML or HTML file, recognised by its extension and first bytes. Returns a job immediately; poll ``GET /v1/documents/jobs/{id}`` until it is
+    (.txt), JSON, XML or HTML file, or a photo or scan (JPEG, PNG, TIFF, WebP), recognised by its extension and first bytes. Returns a job immediately; poll ``GET /v1/documents/jobs/{id}`` until it is
     ``ready`` (or ``needs_review``), then use its ``document_id`` in chat requests.
 
     A .zip archive adds each of those files inside it as a document of its own: the answer is then
@@ -452,8 +454,9 @@ async def save_turn_as_document(conversation_id: str, seq: int, request: Request
 async def get_document_original(document_id: str, request: Request, case: str | None = None):
     """The file a document was read from, as uploaded (board G11, "Open document at p. 3"): for whoever may read
     its passages, and noted in the case's access log. A PDF opens in the browser (the page follows as
-    ``#page=3``), text files (Markdown, CSV, TSV, text, JSON, XML, HTML) show as plain text, never as a page;
-    Word, Excel, PowerPoint, OpenDocument and an email are downloaded. Text sūveryn stored
+    ``#page=3``), text files (Markdown, CSV, TSV, text, JSON, XML, HTML) show as plain text, never as a page, and
+    a JPEG, PNG or WebP photo or scan as the picture; Word, Excel, PowerPoint, OpenDocument, a TIFF (most browsers
+    don't draw one) and an email are downloaded. Text sūveryn stored
     itself (a saved answer, a playbook's summary) has none (404)."""
     docs = docs_or_503(request)
     _document_id(document_id)
@@ -463,11 +466,11 @@ async def get_document_original(document_id: str, request: Request, case: str | 
         raise Problem("request.not_found", "This document has no uploaded file.")
     filename, original = found
     await log_access(request, scope.case_id, "document_opened", {"document": document_id})
-    shown = original.content_type == "application/pdf" or original.content_type.startswith("text/plain")
+    shown = original.content_type.startswith(SHOWN)
     headers = {"Content-Disposition": disposition("inline" if shown else "attachment", filename),
                "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
-    if original.content_type.startswith("text/"):
-        headers["Content-Security-Policy"] = "sandbox; default-src 'none'"  # text, never a page
+    if original.content_type.startswith(("text/", "image/")):
+        headers["Content-Security-Policy"] = "sandbox; default-src 'none'"  # text or a picture, never a page
     return Response(original.data, media_type=original.content_type, headers=headers)
 
 

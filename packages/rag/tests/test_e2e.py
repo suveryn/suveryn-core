@@ -3,7 +3,8 @@
 (uv sync --all-packages), a database (SUVERYN_TEST_DATABASE_URL) and Docling/bge-m3 fetched
 (suveryn-fetch-models; SUVERYN_RAG_DEVICE=cpu without a GPU). The scanned variants also need poppler (pdf2image): a plain scan, a scan whose
 pages carry a short digital label ("thin" text layer) that must not stop OCR, and a digitally
-signed scan (OCRmyPDF refuses those unless told the signature may break in its own copy).
+signed scan (OCRmyPDF refuses those unless told the signature may break in its own copy), and the scan as one
+multi-page TIFF, as a copier sends it (read as a scanned PDF is: suveryn-tracker#285).
 
 Quality bar:
 - every page of a scan is OCR'd, also under a thin digital text layer; in the born-digital
@@ -55,10 +56,11 @@ def variants(tmp_path):
         out.append(("scanned", trap_deed.scanned(born, tmp_path / "trap_scan.pdf")))
         out.append(("scanned-thin-text", trap_deed.scanned_with_label(born, tmp_path / "trap_thin.pdf")))
         out.append(("scanned-signed", trap_deed.signed(out[1][1], tmp_path / "trap_signed.pdf")))
+        out.append(("scanned-tiff", trap_deed.as_tiff(born, tmp_path / "trap_scan.tif")))
     return out
 
 
-@pytest.mark.parametrize("kind", ["born-digital", "scanned", "scanned-thin-text", "scanned-signed"])
+@pytest.mark.parametrize("kind", ["born-digital", "scanned", "scanned-thin-text", "scanned-signed", "scanned-tiff"])
 def test_trap_deed(rag, tmp_path, kind):
     found = dict(variants(tmp_path))
     if kind not in found:
@@ -87,7 +89,8 @@ def test_trap_deed(rag, tmp_path, kind):
         assert all(ps is not None for _, ps, *_ in rows), "chunk without page number"
         assert r.status == "ok", f"document flagged: {r.warnings}"
         kept = rag.store._conn.execute("SELECT content_type, data FROM originals WHERE document_id = %s", (r.document_id,)).fetchone()
-        assert kept is not None and kept[0] == "application/pdf" and bytes(kept[1]) == original, "the uploaded file isn't kept as it was"
+        kept_type = "image/tiff" if kind == "scanned-tiff" else "application/pdf"
+        assert kept is not None and kept[0] == kept_type and bytes(kept[1]) == original, "the uploaded file isn't kept as it was"
         assert not any(rag.settings.work_dir.rglob("*")), "files left in the work directory"
 
         for item in trap_deed.QUESTIONS:

@@ -410,8 +410,10 @@ def test_every_part_of_an_email_is_read_or_listed_but_the_bodys_other_renderings
     m.attach(unnamed)
     parts = formats.email_parts(m)
     assert [p.get_content() for p in parts.texts] == ["The body.\n", "The list's footer.\n"]
-    # the picture in the HTML rendering isn't text: listed, though the plain text is the body read
+    # the picture in the HTML rendering isn't text: listed, though the plain text is the body read; it is a picture
+    # the message shows, not a photo to read (#285); the PDF sent inline is an attachment like any other
     assert [n for n, _ in parts.attachments] == ["attachment-1.png", "akte.pdf", "attachment-3.pdf"]
+    assert parts.pictures == [parts.attachments[0][1]]
     reading = read(write(tmp_path, "m.eml", bytes(m)), "eml", LIMIT)
     assert reading.passages[0].text.endswith("The body.\n\nThe list's footer.")
     html_body = EmailMessage()
