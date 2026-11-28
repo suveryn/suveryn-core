@@ -20,7 +20,7 @@ export type SetupCode = Extract<MessageCode, `setup.${string}`>;
 /** The backup service's codes: Administration › Backups and the web setup (a restore) both meet them. */
 export type BackupCode = Extract<MessageCode, `backup.${string}`>;
 /** The codes only the appliance's console says (its installer, and its screen after installation): a network
- *  setting it refuses, a bundle on the stick it can't trust. Worded in suveryn-appliance's `installer-text.json`. */
+ *  setting it refuses, a bundle on the stick it can't trust. Worded in suveryn-appliance's `installer-text/<lang>.json`. */
 export type ConsoleArea = "network" | "bundle";
 export type ConsoleCode = Extract<MessageCode, `${ConsoleArea}.${string}`>;
 export type ChatCode = Exclude<MessageCode, SetupCode | ConsoleCode>;

@@ -15,7 +15,7 @@ const sample = (code: string) => Object.fromEntries(Object.entries(REGISTRY.code
   .map(([name, p]) => [name, p.type === "number" ? 7 : "7F3K-92QD"]));
 
 // the areas other screens word: the web setup's (src/setup/i18n; screens.test.ts) and the appliance's console's
-// (suveryn-appliance's installer-text.json; suveryn-tracker#160)
+// (suveryn-appliance's installer-text/<lang>.json; suveryn-tracker#160)
 const ELSEWHERE = ["setup", "network", "bundle"];
 const here = (code: string) => !ELSEWHERE.includes(code.split(".")[0]);
 
