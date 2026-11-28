@@ -414,6 +414,13 @@ def test_every_part_of_an_email_is_read_or_listed_but_the_bodys_other_renderings
     # the message shows, not a photo to read (#285); the PDF sent inline is an attachment like any other
     assert [n for n, _ in parts.attachments] == ["attachment-1.png", "akte.pdf", "attachment-3.pdf"]
     assert parts.pictures == [parts.attachments[0][1]]
+    # a photo pasted into the text (as Outlook and Apple Mail send one) is too large for a logo: read, not skipped
+    pasted = EmailMessage()
+    pasted.set_content("<p>The deed:</p><img src='cid:photo'>", subtype="html")
+    pasted.add_related(b"\xff\xd8\xff" + b"\0" * formats.MAX_LAYOUT_PICTURE_BYTES, maintype="image", subtype="jpeg",
+                       cid="<photo>", filename="IMG_1234.jpeg")
+    found = formats.email_parts(pasted)
+    assert [n for n, _ in found.attachments] == ["IMG_1234.jpeg"] and found.pictures == []
     reading = read(write(tmp_path, "m.eml", bytes(m)), "eml", LIMIT)
     assert reading.passages[0].text.endswith("The body.\n\nThe list's footer.")
     html_body = EmailMessage()

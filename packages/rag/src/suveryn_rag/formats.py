@@ -1394,12 +1394,19 @@ def email_parts(message: EmailMessage) -> EmailParts:
     return EmailParts(texts, attachments, pictures)
 
 
+MAX_LAYOUT_PICTURE_BYTES = 100 * 1024  # a logo or an icon is a few kilobytes; a phone photo or a scanned page is more
+
+
 def shown_in_html(part: EmailMessage, parents: list[EmailMessage]) -> bool:
-    """Whether ``part`` is a picture the HTML body shows (RFC 2387: an image with a Content-ID inside a
-    multipart/related, not marked as an attachment), as a signature's logo is: part of the message as read."""
-    return (part.get_content_maintype() == "image" and bool(part.get("Content-ID"))
+    """Whether ``part`` is a small picture the HTML body shows (RFC 2387: an image with a Content-ID inside a
+    multipart/related, not marked as an attachment, under ``MAX_LAYOUT_PICTURE_BYTES``), as a signature's logo is:
+    part of the message as read. A larger one, such as a photo pasted into the text (Outlook, Apple Mail), is read.
+    By size alone: the picture isn't decoded here, in the gateway's process."""
+    if not (part.get_content_maintype() == "image" and part.get("Content-ID")
             and part.get_content_disposition() != "attachment"
-            and any(p.get_content_type() == "multipart/related" for p in parents))
+            and any(p.get_content_type() == "multipart/related" for p in parents)):
+        return False
+    return len(part.get_payload(decode=True) or b"") < MAX_LAYOUT_PICTURE_BYTES
 
 
 def email_text(part: EmailMessage) -> str:

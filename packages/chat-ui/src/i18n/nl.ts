@@ -51,7 +51,7 @@ const nl: Messages = {
     "request.unsupported": "Dit type bestand wordt niet aanvaard.",
     "request.too_many": m("{seconds, plural, one {Te veel verzoeken. Probeer het over # seconde opnieuw.} other {Te veel verzoeken. Probeer het over # seconden opnieuw.}}"),
     "upload.unsupported": "Dit bestandstype wordt niet gelezen: gebruik pdf, Word, Excel, PowerPoint, OpenDocument, Markdown, tekst of gegevens (TXT, CSV, TSV, JSON, XML, HTML), een foto of scan (JPEG, PNG, TIFF, WebP), een e-mail (.eml) of een .zip.",
-    "upload.heic_unsupported": "HEIC-foto's worden niet gelezen. Stuur de foto als JPEG: op een iPhone via Instellingen › Camera › Formaten › Meest compatibel.",
+    "upload.heic_unsupported": "HEIC-foto's worden niet gelezen. Stuur de foto als JPEG.",
     "upload.picture_not_attached": "Een afbeelding in de e-mail zelf (een logo of een pictogram), geen bijlage.",
     "upload.empty": "Dit bestand is leeg.",
     "upload.content_mismatch": "De inhoud van dit bestand past niet bij het type. Het is mogelijk beschadigd of hernoemd.",

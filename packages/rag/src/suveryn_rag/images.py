@@ -11,16 +11,20 @@ The PDF is a private work file, deleted with the reader's work directory; the up
   else is written as PNG first, so nothing is recompressed with loss.
 - **Limits**: an image over ``MAX_PIXELS`` is refused before it is decoded (an image that unpacks to gigabytes
   from a small file), and a TIFF with more pages than the reader takes is refused before any is read.
+- **Damaged**: whatever Pillow can't open, count or decode is refused as damaged, and so is a TIFF cut short: its
+  chain of pages (``tiff_pages``) must end inside the file, so no page goes missing unsaid. 16-bit grey scans are
+  brought to 8 bits, not clipped to white. An animated PNG or WebP is read as its first picture.
 
 img2pdf and Pillow are what OCRmyPDF itself uses to turn images into a PDF; both are already in the lock file.
 """
 
 import io
+import struct
 from pathlib import Path
 
 import img2pdf
 import pikepdf
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 
 from .reading import Unreadable
 
@@ -50,6 +54,8 @@ def _page(image: Image.Image, original: bytes | None) -> bytes:
         data = original  # a JPEG as it is: embedded unchanged
     else:
         turned = ImageOps.exif_transpose(image)
+        if turned.mode.startswith("I;16") or turned.mode == "I":  # 16-bit grey (some scanners): to 8 bits, not clipped
+            turned = turned.convert("I").point(lambda v: v * (1 / 257)).convert("L")
         if turned.mode not in ("RGB", "L", "1"):
             turned = turned.convert("RGBA" if "A" in turned.getbands() or "transparency" in turned.info else "RGB")
             if turned.mode == "RGBA":  # img2pdf takes no transparency: on white, as it would be printed
@@ -62,12 +68,41 @@ def _page(image: Image.Image, original: bytes | None) -> bytes:
     return img2pdf.convert(data, layout_fun=img2pdf.get_fixed_dpi_layout_fun((dpi, dpi)))
 
 
+def tiff_pages(data: bytes) -> int:
+    """The pages a TIFF says it has, by following its chain of image directories (TIFF 6.0, section 2), or -1 when the
+    chain runs past the end of the file or loops: a file cut short. BigTIFF (version 43) is followed the same way."""
+    order = {b"II": "<", b"MM": ">"}.get(data[:2])
+    if order is None or len(data) < 8:
+        return -1
+    version = struct.unpack(order + "H", data[2:4])[0]
+    big = version == 43
+    count_fmt, offset_fmt, entry = ("Q", "Q", 20) if big else ("H", "I", 12)
+    try:
+        offset = struct.unpack(order + offset_fmt, data[8:16] if big else data[4:8])[0]
+        seen, pages = set(), 0
+        while offset:
+            if offset in seen or offset >= len(data):
+                return -1
+            seen.add(offset)
+            size = struct.calcsize(count_fmt)
+            count = struct.unpack(order + count_fmt, data[offset:offset + size])[0]
+            at = offset + size + count * entry
+            offset = struct.unpack(order + offset_fmt, data[at:at + struct.calcsize(offset_fmt)])[0]
+            pages += 1
+    except struct.error:  # a directory, or its pointer to the next, cut off
+        return -1
+    return pages
+
+
 def to_pdf(path: Path, kind: str, dst: Path, max_pages: int) -> Path:
     """Write the image at ``path`` (of ``kind``: ``formats.IMAGE_KINDS``) as a PDF at ``dst``, one page per image or
-    TIFF page, and return ``dst``. Raises ``Unreadable`` with a code when it can't be read."""
+    TIFF page, and return ``dst``. Raises ``Unreadable`` with a code when it can't be read: anything Pillow can't
+    open, count or decode is damaged, and so is a TIFF whose pages don't all come through."""
     try:
         with Image.open(path) as image:
-            pages = getattr(image, "n_frames", 1)
+            pages = getattr(image, "n_frames", 1) if kind == "tiff" else 1  # an animated PNG or WebP: its first picture
+            if kind == "tiff" and tiff_pages(path.read_bytes()) != pages:
+                raise Unreadable("the TIFF is cut short: not all its pages can be read", "document.damaged")
             if pages > max_pages:
                 raise Unreadable(f"the image has {pages} pages; at most {max_pages} can be read",
                                  "document.pages_too_many", pages=pages, max=max_pages)
@@ -80,11 +115,11 @@ def to_pdf(path: Path, kind: str, dst: Path, max_pages: int) -> Path:
                     raise Unreadable(f"an image of {width}x{height} pixels is too large to be read", "document.too_large")
                 image.load()
                 parts.append(_page(image, original))
-    except Unreadable:
+    except (Unreadable, MemoryError):
         raise
     except Image.DecompressionBombError:
         raise Unreadable("the image is too large to be read", "document.too_large") from None
-    except (UnidentifiedImageError, OSError, ValueError, SyntaxError, EOFError, img2pdf.ImageOpenError):
+    except Exception:  # noqa: BLE001 - Pillow and img2pdf raise many kinds for a damaged file (TypeError, KeyError, ...)
         raise Unreadable("the image is damaged", "document.damaged") from None
     if len(parts) == 1:
         dst.write_bytes(parts[0])

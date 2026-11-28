@@ -51,7 +51,7 @@ const fr: Messages = {
     "request.unsupported": "Ce type de fichier n'est pas accepté.",
     "request.too_many": m("{seconds, plural, one {Trop de demandes. Réessayez dans # seconde.} other {Trop de demandes. Réessayez dans # secondes.}}"),
     "upload.unsupported": "Ce type de fichier n'est pas lu : utilisez PDF, Word, Excel, PowerPoint, OpenDocument, Markdown, du texte ou des données (TXT, CSV, TSV, JSON, XML, HTML), une photo ou un scan (JPEG, PNG, TIFF, WebP), un e-mail (.eml) ou un .zip.",
-    "upload.heic_unsupported": "Les photos HEIC ne sont pas lues. Envoyez la photo en JPEG : sur un iPhone, Réglages › Appareil photo › Formats › Le plus compatible.",
+    "upload.heic_unsupported": "Les photos HEIC ne sont pas lues. Envoyez la photo en JPEG.",
     "upload.picture_not_attached": "Une image dans l'e-mail lui-même (un logo ou une icône), pas une pièce jointe.",
     "upload.empty": "Ce fichier est vide.",
     "upload.content_mismatch": "Le contenu de ce fichier ne correspond pas à son type. Il est peut-être endommagé ou renommé.",

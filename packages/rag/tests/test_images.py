@@ -94,3 +94,28 @@ def test_limits_are_checked_before_an_image_is_decoded(tmp_path, monkeypatch):
     with pytest.raises(Unreadable) as e:
         images.to_pdf(tif, "tiff", tmp_path / "out.pdf", 3)
     assert e.value.code == "document.pages_too_many" and e.value.detail == {"pages": 4, "max": 3}
+
+
+def test_a_tiff_cut_short_is_refused_as_damaged_and_never_read_with_a_page_missing(tmp_path):
+    frames = [picture((400, 500), "L") for _ in range(3)]
+    data = save(tmp_path, "whole.tif", frames[0], save_all=True, append_images=frames[1:], compression="tiff_deflate").read_bytes()
+    assert images.tiff_pages(data) == 3
+    outcomes = set()
+    for cut in range(16, len(data), max(1, len(data) // 150)):
+        path = tmp_path / "cut.tif"
+        path.write_bytes(data[:cut])
+        try:
+            outcomes.add(len(pages(images.to_pdf(path, "tiff", tmp_path / "out.pdf", 2000))))
+        except Unreadable as e:
+            outcomes.add(e.code)
+    assert outcomes <= {"document.damaged", 3}  # refused, or read with every page: never two pages of three
+
+
+def test_a_16_bit_grey_scan_keeps_its_greys(tmp_path):
+    grey = Image.new("I;16", (200, 100), 20 * 257)
+    grey.paste(230 * 257, (0, 0, 100, 100))
+    pdf = images.to_pdf(save(tmp_path, "deep.png", grey), "png", tmp_path / "out.pdf", 2000)
+    with pikepdf.open(pdf) as doc:
+        (_, image), = doc.pages[0].images.items()
+        shades = pikepdf.PdfImage(image).as_pil_image().convert("L").getextrema()
+    assert shades == (20, 230)  # not clipped to white

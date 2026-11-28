@@ -62,7 +62,7 @@ const en = {
     "request.unsupported": "This type of file isn't accepted.",
     "request.too_many": m("{seconds, plural, one {Too many requests. Try again in # second.} other {Too many requests. Try again in # seconds.}}", "seconds"),
     "upload.unsupported": "This file type isn't read: use PDF, Word, Excel, PowerPoint, OpenDocument, Markdown, text or data (TXT, CSV, TSV, JSON, XML, HTML), a photo or scan (JPEG, PNG, TIFF, WebP), an email (.eml) or a .zip.",
-    "upload.heic_unsupported": "HEIC photos aren't read. Send the photo as JPEG: on an iPhone, Settings › Camera › Formats › Most Compatible.",
+    "upload.heic_unsupported": "HEIC photos aren't read. Send the photo as JPEG.",
     "upload.picture_not_attached": "A picture in the email itself (a logo or an icon), not an attachment.",
     "upload.empty": "This file is empty.",
     "upload.content_mismatch": "This file's content doesn't match its type. It may be damaged or renamed.",
