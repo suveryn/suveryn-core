@@ -470,7 +470,8 @@ class Runtime:
 
     def document_language(self, run: Run) -> str:
         """The language a run's document is written in (suveryn-tracker#131; the decision of 12 November 2026): the one
-        chosen (the case's, or at the start), else the language of the documents it read, else its starter's."""
+        chosen (the case's, or at the start), else the language of the documents it read, else its starter's: a stopgap
+        until suveryn-tracker#128 keeps a person's language on their account, when the decision's case manager's takes its place."""
         return run.document_language or self.documents.document_language(run.documents) or run.language
 
     def _say(self, run: Run, playbook: Playbook, step_id: str | None, meta: dict) -> None:
