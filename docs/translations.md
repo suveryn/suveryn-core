@@ -15,7 +15,7 @@ language per place, and a test that fails when a place is missing one.**
 | The web setup | `packages/chat-ui/src/setup/i18n/<lang>.ts`, registered in `setup/i18n/index.ts` | yes | TypeScript; `setup.test.ts` (the copy rules); `screens.test.ts` (every code of the registry's `setup` and `backup` areas has words; the backup service's sentences are in `src/i18n/backups/<lang>.ts`, shared with the chat); `i18n/untranslated.test.ts` (no sentence left in English) |
 | Playbooks: title, one line, fact labels; a pack's case types (`caseTypes`) | `packages/playbooks/src/suveryn_playbooks/<pack>/text/<lang>.json`, one file per pack | yes | `test_content.py`: every playbook has every language, every fact a label, no sentence left in English; the loader: every case type a word in each language |
 | The sign-in, account and email pages | suveryn-appliance `keycloak/theme/src/suveryn/<theme>/messages/messages_<lang>.properties`; the realm's `supportedLocales` in `packages/api-gateway/keycloak/suveryn-realm.json` | yes | the theme's `test_theme.py`; `test_content.py` (the realm) |
-| The console installer | suveryn-appliance `image/mkosi/mkosi.extra/usr/lib/suveryn/installer-text.json`, every key with each language beside it; the language menu in `installer-ui` | no: one file, languages side by side | the installer's tests |
+| The console installer | suveryn-appliance `image/mkosi/mkosi.extra/usr/lib/suveryn/installer-text/<lang>.json`, English the reference; the language menu in `installer-ui` | yes | the installer's tests |
 | The website | suveryn-website, each page in each language ([its CLAUDE.md](https://github.com/suveryn/suveryn-website/blob/main/CLAUDE.md)) | per page | the website's checks |
 | Answers | none: the model answers in the language of the question | | |
 | A playbook run's thread: the playbook's lines and a person's button answers | none: the server stores their meaning (`turn_kinds.json`), the chat UI words them from its tables and the pack's text (`src/lib/runTurns.ts`) | | `runTurns.test.ts` and the gateway's `test_playbooks.py`: every kind the server writes has words in every language |
@@ -166,7 +166,7 @@ Say German (`de`). In this order:
 6. **Formal address.** If the language has a formal and an informal "you", add its informal forms to
    `copyProblems` in `rules.ts`.
 7. **The appliance** (suveryn-appliance): `messages_de.properties` for each Keycloak theme (login,
-   account, email); a `"de"` beside every key of `installer-text.json` and the console's language menu.
+   account, email); `installer-text/de.json` beside the console installer's other languages, and its language menu.
    Its tests name the three languages themselves (`keycloak/theme/tests/test_theme.py`,
    `image/mkosi/test/test_installer_ui.py`): add `de` there too.
 8. **The website**, if it should speak it too.

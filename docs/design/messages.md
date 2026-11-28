@@ -190,7 +190,7 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
   refuses, the appliance's name among them) and `bundle` (a bundle on the stick it can't trust), named for what they are about, since the installer
   and the installed appliance meet the same situations. An installation that stops on something nobody planned for
   is `system.internal` with a reference the installer's log has. Its words stay in suveryn-appliance's
-  `installer-text.json`, the console's language file: the chat and the web setup don't word these two areas.
+  `installer-text/<lang>.json`, the console's language files: the chat and the web setup don't word these two areas.
 - Status shows recent references to the administrator, with the support request: with the appliance's part.
 
 Keycloak's own pages and e-mails keep Keycloak's message files; this is for what sūveryn's server says.
