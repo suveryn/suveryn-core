@@ -584,7 +584,19 @@ def test_a_runs_summary_is_written_in_its_document_language_and_says_which(runs)
         name, text = docs.stored_text
         title = PB.wording(written).title
         assert name == f"{title} 2026/0417 ({PB.version})" and text.startswith(f"{title} 2026/0417"), (chosen, read)
-        assert runs.get(uuid.UUID(run.id), cid).document_language == written
+        again = runs.get(uuid.UUID(run.id), cid)
+        assert (again.written_language, again.document_language) == (written, chosen)  # what was chosen stays as it was
+    # written again after more documents (a confirmed run reopened): nothing chosen, so it follows them (the review)
+    docs.languages = {str(DOC): "nl"}
+    cid = uuid.uuid4()
+    run = runs.create(cid, PB, [DOC], ALICE, None, "en", ALICE)
+    runtime._produce(run, PB, "2026/0417", summary, {})
+    assert runs.get(uuid.UUID(run.id), cid).written_language == "nl"
+    later = [str(uuid.uuid4()), str(uuid.uuid4())]
+    runs.set_documents(uuid.UUID(run.id), later)
+    docs.languages = {str(DOC): "nl", **{d: "fr" for d in later}}
+    runtime._produce(runs.get(uuid.UUID(run.id), cid), PB, "2026/0417", summary, {})
+    assert docs.stored_text[0].startswith(PB.wording("fr").title) and runs.get(uuid.UUID(run.id), cid).written_language == "fr"
 
 
 @needs_db

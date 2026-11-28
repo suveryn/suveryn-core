@@ -4852,6 +4852,17 @@
       },
       "title": "Turns",
       "type": "array"
+     },
+     "written_language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Written Language"
      }
     },
     "required": [
@@ -4873,6 +4884,7 @@
      "step",
      "language",
      "document_language",
+     "written_language",
      "paused_by",
      "paused_at",
      "ended_by",
@@ -5272,6 +5284,17 @@
       },
       "title": "Title",
       "type": "object"
+     },
+     "written_language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Written Language"
      }
     },
     "required": [
@@ -5293,6 +5316,7 @@
      "step",
      "language",
      "document_language",
+     "written_language",
      "paused_by",
      "paused_at",
      "ended_by",

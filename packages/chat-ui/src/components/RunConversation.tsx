@@ -581,10 +581,31 @@ function EventLine({ turn, nameOf }: { turn: RunTurn; nameOf: (u: string) => str
   return <p className="run-line" data-kind={kind}><span aria-hidden>{icon}</span> {text}</p>;
 }
 
-/** The language a run's document is written in (suveryn-tracker#131): the one the server wrote it in, else its thread's. */
-export function documentLanguage(run: Pick<RunSummary, "document_language" | "language">): Lang {
+/** The language a run's document is written in (suveryn-tracker#131): the one the server wrote its summary in, else
+ *  the one chosen, else its thread's. */
+export function documentLanguage(run: Pick<RunSummary, "written_language" | "document_language" | "language">): Lang {
   const known = (l: string | null | undefined): l is Lang => (LANGS as readonly string[]).includes(l ?? "");
-  return known(run.document_language) ? run.document_language : known(run.language) ? run.language : lang();
+  return [run.written_language, run.document_language, run.language].find(known) ?? lang();
+}
+
+/** What the summary's Word file says, in the language the summary was written in, whoever downloads it
+ *  (suveryn-tracker#131): its words from that language's table and the playbook's words in it. */
+export function summaryWord(run: Run, kase: Pick<Case, "reference" | "name">, playbook: PlaybookInfo | null | undefined,
+                            nameOf: (u: string) => string, fallbackTitle: string, today: Date = new Date()) {
+  const written = documentLanguage(run);
+  const d = tableFor(written), words = playbookWords(playbook, written), at = LOCALES[written];
+  const named = words.title || fallbackTitle;
+  return {
+    d, named,
+    content: {
+      title: `${named} ${kase.reference}`, caseName: kase.name, version: d.playbookVersion({ v: run.playbook_version }),
+      confirmedOn: d.confirmedBy({ who: run.confirmed_by ? nameOf(run.confirmed_by) : "", day: fmt.date(run.confirmed_at ?? run.started_at, at) }),
+      facts: shownFacts(run.facts).map((f) => ({ label: factLabel(words, f.id), value: f.confirmed ?? f.value,
+                                    sources: f.citations.map((c) => `${c.filename}${c.page ? ` p. ${c.page}` : ""}`) })),
+      sourcesHeading: d.sourcesHeading, emptyValue: d.factNotFound, disclaimer: d.wordDisclaimer,
+      date: fmt.dateInDigits(today, at),
+    },
+  };
 }
 
 /** Done: the summary as a document card (Gemaakt) with its Word download. The card speaks the reader's language; the
@@ -594,17 +615,11 @@ function SummaryTurn({ run, kase, playbook, nameOf, title }: { run: Run; kase: C
   const mark = useWatermark();
   const word = async () => {
     const { intakeToWord, saveBlob } = await import("../lib/office");
-    const written = documentLanguage(run);
-    const d = tableFor(written), words = playbookWords(playbook, written), at = LOCALES[written];
-    const named = words.title || title;
+    const { d, named, content: { date, ...content } } = summaryWord(run, kase, playbook, nameOf, title);
     const blob = await intakeToWord({
-      title: `${named} ${kase.reference}`, caseName: kase.name, version: d.playbookVersion({ v: run.playbook_version }),
-      confirmedOn: d.confirmedBy({ who: run.confirmed_by ? nameOf(run.confirmed_by) : "", day: fmt.date(run.confirmed_at ?? run.started_at, at) }),
-      facts: shownFacts(run.facts).map((f) => ({ label: factLabel(words, f.id), value: f.confirmed ?? f.value,
-                                    sources: f.citations.map((c) => `${c.filename}${c.page ? ` p. ${c.page}` : ""}`) })),
-      sourcesHeading: d.sourcesHeading, emptyValue: d.factNotFound, disclaimer: d.wordDisclaimer,
+      ...content,
       // sūveryn's mark (lib/marks.ts): uploaded again, this file asks before it becomes a source
-      mark: d.exportMarkCase({ kind: "playbook", caseRef: kase.reference, date: fmt.dateInDigits(new Date(), at), ref: exportRef("P", run.id) })
+      mark: d.exportMarkCase({ kind: "playbook", caseRef: kase.reference, date, ref: exportRef("P", run.id) })
         + (mark() ? ` · ${d.strictlyConfidential}` : ""),
       watermark: mark(),  // a strictly confidential case (§11)
     });

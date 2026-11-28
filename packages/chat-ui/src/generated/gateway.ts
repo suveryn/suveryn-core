@@ -1225,6 +1225,7 @@ export interface RunSummary {
   step: string | null;
   step_kind: RunSummaryStepKind;
   title: RunSummaryTitle;
+  written_language: string | null;
 }
 
 export type CheckOutStatus = typeof CheckOutStatus[keyof typeof CheckOutStatus];
@@ -1565,6 +1566,7 @@ export interface Run {
   steps: RunSteps;
   title: RunTitle;
   turns: RunTurn[];
+  written_language: string | null;
 }
 
 export type AnswerInFacts = {[key: string]: string} | null;

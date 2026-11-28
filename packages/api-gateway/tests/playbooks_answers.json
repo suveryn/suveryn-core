@@ -31,7 +31,8 @@
      "en": "Deed intake",
      "fr": "Analyse de l'acte",
      "nl": "Akte-intake"
-    }
+    },
+    "written_language": null
    }
   },
   "media_type": "application/json",
@@ -1158,7 +1159,8 @@
      "step_id": "missing",
      "text": ""
     }
-   ]
+   ],
+   "written_language": null
   },
   "media_type": "application/json",
   "status": 200
@@ -1706,7 +1708,8 @@
      "step_id": null,
      "text": ""
     }
-   ]
+   ],
+   "written_language": null
   },
   "media_type": "application/json",
   "status": 200
@@ -1754,7 +1757,7 @@
    "confirmed_at": "2026-11-23T09:00:00Z",
    "confirmed_by": "notaris.test",
    "conversation_id": "00000000-0000-4000-8000-000000000005",
-   "document_language": "nl",
+   "document_language": null,
    "documents": [
     "11111111-1111-1111-1111-111111111111"
    ],
@@ -2897,7 +2900,8 @@
      "step_id": null,
      "text": ""
     }
-   ]
+   ],
+   "written_language": "nl"
   },
   "media_type": "application/json",
   "status": 200
@@ -3391,7 +3395,8 @@
      "en": "Deed intake",
      "fr": "Analyse de l'acte",
      "nl": "Akte-intake"
-    }
+    },
+    "written_language": null
    }
   ],
   "media_type": "application/json",
@@ -3928,7 +3933,8 @@
      "step_id": "agreement",
      "text": ""
     }
-   ]
+   ],
+   "written_language": null
   },
   "media_type": "application/json",
   "status": 202

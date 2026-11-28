@@ -10,7 +10,8 @@ import type { Case, PlaybookInfo, Run, RunSummary } from "../api";
 import en from "../i18n/en";
 import { aCitation, aFact, aPlaybook, aStep, someWords } from "../test/run";
 import nl from "../i18n/nl";
-import { RunPanel, RunSourcePanel, RunThread, computedHow, documentLanguage, factCounts, reviewGroups, runChipText, runStatusWord, statusLabel, stepLabel, waitsFor, lastRunLine } from "./RunConversation";
+import fr from "../i18n/fr";
+import { RunPanel, RunSourcePanel, RunThread, computedHow, documentLanguage, factCounts, summaryWord, reviewGroups, runChipText, runStatusWord, statusLabel, stepLabel, waitsFor, lastRunLine } from "./RunConversation";
 
 const PLAYBOOK: PlaybookInfo = aPlaybook({
   id: "playbook/be-notary/deed-intake", slug: "deed-intake", pack: "pack/be-notary", version: "1.1", name: "Deed intake", covered: true,
@@ -23,7 +24,7 @@ const PLAYBOOK: PlaybookInfo = aPlaybook({
 const SUMMARY: RunSummary = {
   id: "r1", case_id: "c1", playbook_id: PLAYBOOK.id, playbook_version: "1.1", status: "waiting", documents: ["d1"], started_by: "ines",
   started_at: "2026-10-30T09:58:00Z", finished_at: null, confirmed_by: null, confirmed_at: null, model: null, failure: null,
-  result_document_id: null, out_of_date: false, step: "confirm", language: "en", document_language: null, paused_by: null, paused_at: null, ended_by: null,
+  result_document_id: null, out_of_date: false, step: "confirm", language: "en", document_language: null, written_language: null, paused_by: null, paused_at: null, ended_by: null,
   ended_reason: null, starter: "u-ines", conversation_id: "conv-1", title: {}, step_kind: null,
 };
 const RUN: Run = {
@@ -360,9 +361,23 @@ describe("the playbook menu's line about the last run (board P04, 9)", () => {
 
 
 describe("the summary's Word file", () => {
-  it("is in the language the document was written in, whoever downloads it (suveryn-tracker#131)", () => {
-    expect(documentLanguage({ document_language: "fr", language: "nl" })).toBe("fr");
-    expect(documentLanguage({ document_language: null, language: "nl" })).toBe("nl");  // not written yet: the thread's
-    expect(documentLanguage({ document_language: "de", language: "xx" })).toMatch(/^(en|nl|fr)$/);  // never a table it lacks
+  it("is in the language the summary was written in, whoever downloads it (suveryn-tracker#131)", () => {
+    expect(documentLanguage({ written_language: "fr", document_language: "nl", language: "en" })).toBe("fr");
+    expect(documentLanguage({ written_language: null, document_language: "nl", language: "en" })).toBe("nl");
+    expect(documentLanguage({ written_language: null, document_language: null, language: "nl" })).toBe("nl");
+    expect(documentLanguage({ written_language: "de", document_language: null, language: "xx" })).toMatch(/^(en|nl|fr)$/);
+  });
+
+  it("says every word in that language, in an English screen", () => {
+    const playbook = { ...PLAYBOOK, text: { ...PLAYBOOK.text, fr: someWords({ title: "Intake de l'acte", summary: "", labels: { price: "Prix" } }) } };
+    const done = { ...SUMMARY, status: "done", confirmed_by: "ines", confirmed_at: "2026-11-05T10:00:00Z", written_language: "fr",
+                   facts: [aFact({ id: "price", value: "EUR 1", confirmed: "EUR 1" })], turns: [], steps: {} } as unknown as Run;
+    const { named, content } = summaryWord(done, { reference: "2026/0417", name: "Vente" }, playbook, (u) => u, "Deed intake",
+                                           new Date(2026, 10, 6));
+    expect(named).toBe("Intake de l'acte");
+    expect([content.version, content.sourcesHeading, content.emptyValue, content.disclaimer])
+      .toEqual([fr.playbookVersion({ v: "1.1" }), fr.sourcesHeading, fr.factNotFound, fr.wordDisclaimer]);
+    expect(content.facts[0].label).toBe("Prix");
+    expect(content.confirmedOn).toContain("novembre");
   });
 });

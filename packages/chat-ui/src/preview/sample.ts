@@ -295,7 +295,7 @@ const RUN_START = ago(70 * MIN);
 const RUN_SUMMARY: RunSummary = {
   id: "run-124", case_id: "c124", playbook_id: DEED_INTAKE.id, playbook_version: "1.4", status: "waiting", step_kind: "checkpoint", documents: ["d-compromis-124", "d-titel-124", "d-bodem-124"],
   started_by: "mieke@kantoor.be", started_at: RUN_START, finished_at: null, confirmed_by: null, confirmed_at: null, model: "Qwen3.8-27B", failure: null,
-  result_document_id: null, out_of_date: false, step: "confirm", language: "nl", document_language: null, paused_by: null, paused_at: null, ended_by: null, ended_reason: null,
+  result_document_id: null, out_of_date: false, step: "confirm", language: "nl", document_language: null, written_language: null, paused_by: null, paused_at: null, ended_by: null, ended_reason: null,
   starter: "u-mieke", conversation_id: "conv-run", title: { nl: "Akte-intake", en: "Deed intake", fr: "Intake de l'acte" },
 };
 export const RUN: Run = {
