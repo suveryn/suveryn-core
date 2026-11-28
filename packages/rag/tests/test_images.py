@@ -135,7 +135,7 @@ def test_a_tiff_cut_in_its_last_bytes_is_refused_and_no_page_stands_in_for_anoth
     from PIL import ImageDraw
     frames = []
     for n in range(3):
-        frame = picture((300, 200), "L")
+        frame = picture((600, 900), "L")  # tall enough to be stored in several strips, as a scanned page is
         ImageDraw.Draw(frame).text((20, 20 + 40 * n), f"Page {n + 1}", fill=0)
         frames.append(frame)
     for compression in ("tiff_deflate", "tiff_lzw", "group4", None):
@@ -149,10 +149,9 @@ def test_a_tiff_cut_in_its_last_bytes_is_refused_and_no_page_stands_in_for_anoth
             except Unreadable as e:
                 assert e.code == "document.damaged"
                 continue
-            with Image.open(path) as whole, pikepdf.open(pdf) as doc:  # read: then every page is its own
+            with pikepdf.open(pdf) as doc:  # read: then every page is the page that was saved, not a stand-in
                 assert len(doc.pages) == 3
                 for n, page in enumerate(doc.pages):
-                    whole.seek(n)
                     (_, image), = page.images.items()
                     assert list(pikepdf.PdfImage(image).as_pil_image().convert("L").getdata()) == \
-                        list(whole.convert("L").getdata()), f"{compression}: cut at {cut}, page {n + 1} isn't itself"
+                        list(kept[n].convert("L").getdata()), f"{compression}: cut at {cut}, page {n + 1} isn't itself"
