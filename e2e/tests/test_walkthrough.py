@@ -234,8 +234,9 @@ def test_the_colleague_reads_the_case_and_its_summary(page, deed):
     sign_in(page, COLLEAGUE)
     open_case(page, CASE)
     page.get_by_role("button", name=f"2 documents in case {CASE}").click()
-    # the summary is in the case's documents, made by the playbook, never a source
-    expect(page.get_by_text(re.compile(rf"Deed intake {re.escape(CASE)} \(\d+\.\d+\)"))).to_be_visible()  # any version
+    # the summary is in the case's documents, made by the playbook, never a source; written in its document language
+    # (suveryn-tracker#131): nobody chose one and the deed it read is Dutch, so Dutch, though the run was started in English
+    expect(page.get_by_text(re.compile(rf"Akte-intake {re.escape(CASE)} \(\d+\.\d+\)"))).to_be_visible()  # any version
     expect(page.get_by_text("Not a source", exact=True)).to_be_visible()
     expect(page.get_by_text("akte-testdorp.pdf")).to_be_visible()
 

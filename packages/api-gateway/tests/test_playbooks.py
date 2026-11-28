@@ -568,6 +568,26 @@ def test_a_runs_document_is_written_in_the_chosen_language_else_its_documents_el
 
 
 @needs_db
+def test_a_runs_summary_is_written_in_its_document_language_and_says_which(runs):
+    """suveryn-tracker#131 (the review): the summary itself, its name and its text, in the document language, whatever
+    the thread's; once written, the run says which language that was, so its Word file says the same."""
+    from suveryn_api_gateway.playbook_runtime import Runtime
+    from suveryn_playbooks import DEED_INTAKE as PB
+    docs = FakeDocuments(owner=ALICE)
+    runtime = Runtime(runs, docs, lambda cid: {})
+    summary = next(st for st in PB.steps if st.kind == "produce")
+    for chosen, read, written in (("fr", {}, "fr"), (None, {str(DOC): "en"}, "en"), (None, {}, "nl")):
+        docs.languages = read
+        cid = uuid.uuid4()
+        run = runs.create(cid, PB, [DOC], ALICE, None, "nl", ALICE, chosen)
+        runtime._produce(run, PB, "2026/0417", summary, {})
+        name, text = docs.stored_text
+        title = PB.wording(written).title
+        assert name == f"{title} 2026/0417 ({PB.version})" and text.startswith(f"{title} 2026/0417"), (chosen, read)
+        assert runs.get(uuid.UUID(run.id), cid).document_language == written
+
+
+@needs_db
 def test_a_run_takes_its_cases_document_language_or_the_one_chosen_at_the_start(runs):
     """suveryn-tracker#131: the case's document language goes with a run it starts; one chosen at the start wins."""
     kc, cases, history, docs = FakeKeycloak(), FakeCases(), FakeConversations(), FakeDocuments(owner=ALICE)

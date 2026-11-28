@@ -10,7 +10,7 @@ import type { Case, PlaybookInfo, Run, RunSummary } from "../api";
 import en from "../i18n/en";
 import { aCitation, aFact, aPlaybook, aStep, someWords } from "../test/run";
 import nl from "../i18n/nl";
-import { RunPanel, RunSourcePanel, RunThread, computedHow, factCounts, reviewGroups, runChipText, runStatusWord, statusLabel, stepLabel, waitsFor, lastRunLine } from "./RunConversation";
+import { RunPanel, RunSourcePanel, RunThread, computedHow, documentLanguage, factCounts, reviewGroups, runChipText, runStatusWord, statusLabel, stepLabel, waitsFor, lastRunLine } from "./RunConversation";
 
 const PLAYBOOK: PlaybookInfo = aPlaybook({
   id: "playbook/be-notary/deed-intake", slug: "deed-intake", pack: "pack/be-notary", version: "1.1", name: "Deed intake", covered: true,
@@ -355,5 +355,14 @@ describe("the playbook menu's line about the last run (board P04, 9)", () => {
     expect(lastRunLine(asking, PLAYBOOK, en, "u-bob", "Mieke Delarivière", now)).toBe("Running: waiting for Mieke · opens that conversation");
     expect(lastRunLine(asking, PLAYBOOK, nl, "u-ines", null, now)).toBe("Loopt: wacht op u · opent dat gesprek");
     expect(lastRunLine({ ...SUMMARY, status: "paused" as const }, PLAYBOOK, en, "u-ines", null, now)).toBe("Running: paused · opens that conversation");
+  });
+});
+
+
+describe("the summary's Word file", () => {
+  it("is in the language the document was written in, whoever downloads it (suveryn-tracker#131)", () => {
+    expect(documentLanguage({ document_language: "fr", language: "nl" })).toBe("fr");
+    expect(documentLanguage({ document_language: null, language: "nl" })).toBe("nl");  // not written yet: the thread's
+    expect(documentLanguage({ document_language: "de", language: "xx" })).toMatch(/^(en|nl|fr)$/);  // never a table it lacks
   });
 });

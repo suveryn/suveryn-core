@@ -463,7 +463,7 @@ class Runtime:
             name = f"{playbook.wording(language).title} {reference} ({run.playbook_version})"
             document_id = self.documents.store_text(name, summary_text(playbook, reference, fresh, language), Scope.case(cid), "playbook",
                                                     {"playbook": playbook.id, "version": run.playbook_version, "run": run.id})
-            self.store.set_result(rid, document_id)
+            self.store.set_result(rid, document_id, language)
         except Exception as e:  # noqa: BLE001 - the confirmation stands; the document can be made again
             ref, where = unplanned(e)
             log.error("playbook result not stored: internal %s: %s at %s", ref, type(e).__name__, where)

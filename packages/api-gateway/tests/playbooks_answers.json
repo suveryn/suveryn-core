@@ -1754,7 +1754,7 @@
    "confirmed_at": "2026-11-23T09:00:00Z",
    "confirmed_by": "notaris.test",
    "conversation_id": "00000000-0000-4000-8000-000000000005",
-   "document_language": null,
+   "document_language": "nl",
    "documents": [
     "11111111-1111-1111-1111-111111111111"
    ],

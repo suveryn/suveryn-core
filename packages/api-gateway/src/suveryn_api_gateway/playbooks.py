@@ -167,7 +167,8 @@ class RunSummary(Answer):
     step: str | None = None              # the step the run is on (None: not started, or ended)
     language: str = "en"                 # the thread's language: the starter's interface language at the start
     # The language its document is written in (suveryn-tracker#131): the case's document language, or one chosen at
-    # the start. None: the language of the documents it read, else the thread's (``Runtime.document_language``).
+    # the start; once its document is written, the one it was written in. None until then: the language of the
+    # documents it read, else the thread's (``Runtime.document_language``).
     document_language: str | None = None
     paused_by: str | None = None
     paused_at: datetime | None = None
@@ -626,9 +627,11 @@ class RunStore(TurnStore):
     def set_confirmed(self, run_id: uuid.UUID, by: str) -> None:
         self._execute("UPDATE playbook_runs SET confirmed_by = %s, confirmed_at = now() WHERE id = %s", (by, run_id))
 
-    def set_result(self, run_id: uuid.UUID, document_id: str) -> None:
-        """The run's summary: a new one is current, so the run is no longer out of date (the earlier ones stay)."""
-        self._execute("UPDATE playbook_runs SET result_document_id = %s, out_of_date = false WHERE id = %s", (uuid.UUID(document_id), run_id))
+    def set_result(self, run_id: uuid.UUID, document_id: str, language: str | None = None) -> None:
+        """The run's summary: a new one is current, so the run is no longer out of date (the earlier ones stay). With
+        ``language``, the one it was written in becomes the run's document language, so its Word file says the same."""
+        self._execute("UPDATE playbook_runs SET result_document_id = %s, out_of_date = false,"
+                      " document_language = coalesce(%s, document_language) WHERE id = %s", (uuid.UUID(document_id), language, run_id))
 
     def mark_out_of_date(self, case_id: uuid.UUID, document_id: str) -> int:
         """A document a run read was deleted (cases.md): the run stays, marked; how many."""
