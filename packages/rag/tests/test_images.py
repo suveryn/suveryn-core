@@ -113,9 +113,46 @@ def test_a_tiff_cut_short_is_refused_as_damaged_and_never_read_with_a_page_missi
 
 def test_a_16_bit_grey_scan_keeps_its_greys(tmp_path):
     grey = Image.new("I;16", (200, 100), 20 * 257)
-    grey.paste(230 * 257, (0, 0, 100, 100))
+    grey.paste(Image.new("I;16", (100, 100), 230 * 257), (0, 0))
     pdf = images.to_pdf(save(tmp_path, "deep.png", grey), "png", tmp_path / "out.pdf", 2000)
     with pikepdf.open(pdf) as doc:
         (_, image), = doc.pages[0].images.items()
         shades = pikepdf.PdfImage(image).as_pil_image().convert("L").getextrema()
     assert shades == (20, 230)  # not clipped to white
+
+
+def test_a_12_bit_scan_stored_in_16_bits_is_not_read_as_black(tmp_path):
+    grey = Image.new("I;16", (200, 100), 320)
+    grey.paste(Image.new("I;16", (100, 100), 3700), (0, 0))  # 12-bit values: up to 4,095
+    pdf = images.to_pdf(save(tmp_path, "twelve.tif", grey), "tiff", tmp_path / "out.pdf", 2000)
+    with pikepdf.open(pdf) as doc:
+        (_, image), = doc.pages[0].images.items()
+        dark, light = pikepdf.PdfImage(image).as_pil_image().convert("L").getextrema()
+    assert (dark, light) == (19, 230)
+
+
+def test_a_tiff_cut_in_its_last_bytes_is_refused_and_no_page_stands_in_for_another(tmp_path):
+    from PIL import ImageDraw
+    frames = []
+    for n in range(3):
+        frame = picture((300, 200), "L")
+        ImageDraw.Draw(frame).text((20, 20 + 40 * n), f"Page {n + 1}", fill=0)
+        frames.append(frame)
+    for compression in ("tiff_deflate", "tiff_lzw", "group4", None):
+        kept = [f.convert("1") for f in frames] if compression == "group4" else frames
+        data = save(tmp_path, "whole.tif", kept[0], save_all=True, append_images=kept[1:], compression=compression).read_bytes()
+        for cut in range(max(16, len(data) - 400), len(data)):  # every cut in the last bytes
+            path = tmp_path / "cut.tif"
+            path.write_bytes(data[:cut])
+            try:
+                pdf = images.to_pdf(path, "tiff", tmp_path / "out.pdf", 2000)
+            except Unreadable as e:
+                assert e.code == "document.damaged"
+                continue
+            with Image.open(path) as whole, pikepdf.open(pdf) as doc:  # read: then every page is its own
+                assert len(doc.pages) == 3
+                for n, page in enumerate(doc.pages):
+                    whole.seek(n)
+                    (_, image), = page.images.items()
+                    assert list(pikepdf.PdfImage(image).as_pil_image().convert("L").getdata()) == \
+                        list(whole.convert("L").getdata()), f"{compression}: cut at {cut}, page {n + 1} isn't itself"
