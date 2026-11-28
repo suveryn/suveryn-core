@@ -6,6 +6,7 @@
     "confirmed_at": null,
     "confirmed_by": null,
     "conversation_id": "00000000-0000-4000-8000-000000000005",
+    "document_language": null,
     "documents": [],
     "ended_by": null,
     "ended_reason": null,
@@ -58,6 +59,7 @@
    "confirmed_at": null,
    "confirmed_by": null,
    "conversation_id": "00000000-0000-4000-8000-000000000005",
+   "document_language": null,
    "documents": [
     "11111111-1111-1111-1111-111111111111"
    ],
@@ -1168,6 +1170,7 @@
    "confirmed_at": null,
    "confirmed_by": null,
    "conversation_id": "00000000-0000-4000-8000-000000000008",
+   "document_language": null,
    "documents": [],
    "ended_by": "notaris.test",
    "ended_reason": "wrong file",
@@ -1751,6 +1754,7 @@
    "confirmed_at": "2026-11-23T09:00:00Z",
    "confirmed_by": "notaris.test",
    "conversation_id": "00000000-0000-4000-8000-000000000005",
+   "document_language": null,
    "documents": [
     "11111111-1111-1111-1111-111111111111"
    ],
@@ -3362,6 +3366,7 @@
     "confirmed_at": null,
     "confirmed_by": null,
     "conversation_id": "00000000-0000-4000-8000-000000000005",
+    "document_language": null,
     "documents": [],
     "ended_by": null,
     "ended_reason": null,
@@ -3399,6 +3404,7 @@
    "confirmed_at": null,
    "confirmed_by": null,
    "conversation_id": "00000000-0000-4000-8000-000000000005",
+   "document_language": null,
    "documents": [],
    "ended_by": null,
    "ended_reason": null,

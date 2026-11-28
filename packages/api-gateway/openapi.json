@@ -194,6 +194,17 @@
       "title": "Created By",
       "type": "string"
      },
+     "document_language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Language"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -301,6 +312,7 @@
      "created_at",
      "updated_at",
      "confidential",
+     "document_language",
      "my_role",
      "pinned",
      "manager_username",
@@ -1264,6 +1276,17 @@
       "title": "Created By",
       "type": "string"
      },
+     "document_language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Language"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -1356,6 +1379,7 @@
      "created_at",
      "updated_at",
      "confidential",
+     "document_language",
      "my_role",
      "pinned"
     ],
@@ -1518,6 +1542,17 @@
       "title": "Created By",
       "type": "string"
      },
+     "document_language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Language"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -1635,6 +1670,7 @@
      "created_at",
      "updated_at",
      "confidential",
+     "document_language",
      "my_role",
      "pinned",
      "members",
@@ -1713,6 +1749,23 @@
        }
       ],
       "title": "Confidential"
+     },
+     "document_language": {
+      "anyOf": [
+       {
+        "enum": [
+         "en",
+         "nl",
+         "fr",
+         "auto"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Language"
      },
      "name": {
       "anyOf": [
@@ -4555,6 +4608,17 @@
       "title": "Conversation Id",
       "type": "string"
      },
+     "document_language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Language"
+     },
      "documents": {
       "items": {
        "type": "string"
@@ -4808,6 +4872,7 @@
      "out_of_date",
      "step",
      "language",
+     "document_language",
      "paused_by",
      "paused_at",
      "ended_by",
@@ -5008,6 +5073,17 @@
       "default": "",
       "title": "Conversation Id",
       "type": "string"
+     },
+     "document_language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Language"
      },
      "documents": {
       "items": {
@@ -5216,6 +5292,7 @@
      "out_of_date",
      "step",
      "language",
+     "document_language",
      "paused_by",
      "paused_at",
      "ended_by",
@@ -5743,6 +5820,22 @@
       "maxItems": 50,
       "title": "Document Ids",
       "type": "array"
+     },
+     "document_language": {
+      "anyOf": [
+       {
+        "enum": [
+         "en",
+         "nl",
+         "fr"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Language"
      },
      "language": {
       "anyOf": [

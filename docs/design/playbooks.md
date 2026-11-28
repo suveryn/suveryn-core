@@ -61,7 +61,7 @@ Stop and cancel are the starter's (by id, never by the shown name) or the case m
 ## The data model
 
 ```text
-playbook_runs   id, case_id, playbook_id, playbook_version, status, documents uuid[], language,
+playbook_runs   id, case_id, playbook_id, playbook_version, status, documents uuid[], language, document_language,
                 started_by, starter, started_at, finished_at, confirmed_by, confirmed_at,
                 step, steps, paused_by, paused_at, ended_by, ended_reason, model, error,
                 result_document_id, out_of_date, conversation_id, manifest, requested, checks
@@ -77,7 +77,9 @@ case_facts      id, case_id, run_id, step_id, fact_id, kind, value, status, sour
 
 **Only uploaded documents are sources** (cases.md, decision 7): a run reads documents with origin `uploaded`, never an earlier run's summary, so sūveryn never cites its own output as evidence. A run holds the cited passages' text, so a document deleted after the run still shows its passage as it was read, marked as coming from a deleted document, as a saved conversation does. Deleting a document a run read marks the run `out_of_date`; the run is not deleted, because the confirmed facts and who confirmed them are the record.
 
-**Provenance.** The run and every document a playbook produces carry `playbook_id` and `playbook_version`. A notary, an insurer or a court will one day ask which version of what read a given file; that is a liability question before it is a commercial one, and it can't be answered after the fact. The summary is named with the playbook's title in the run's language, the case's reference and the run's version ("Akte-intake 2026/0417 (1.7)"), never the version installed at confirmation: the version that read the documents is the one that counts. The summary is a document in the case with origin `playbook`, stored like an upload (listed, searchable, deleted with the case) but never a source.
+**Provenance.** The run and every document a playbook produces carry `playbook_id` and `playbook_version`. A notary, an insurer or a court will one day ask which version of what read a given file; that is a liability question before it is a commercial one, and it can't be answered after the fact. The summary is written in its document language and named with the playbook's title in it, the case's reference and the run's version ("Akte-intake 2026/0417 (1.7)"), never the version installed at confirmation: the version that read the documents is the one that counts. The summary is a document in the case with origin `playbook`, stored like an upload (listed, searchable, deleted with the case) but never a source.
+
+**The document language** (suveryn-tracker#131; the decision of 12 November 2026). A run's thread is worded in each reader's language, but its document is written in one: the document language. It is the one chosen at the start (`document_language`), else the case's (`cases.document_language`, set by its manager; none means automatic), else the language most of the documents it read are in (`DocumentService.document_language`: a marker in the file name, else the common words of the first passages), else its starter's (`language`: the founder's choice of 28 November 2026, since the server doesn't know a manager's interface language). It is decided when the document is written, so documents given during the run count. Where a person sees and changes it on screen waits for its design board.
 
 **Coverage, never a block.** One function, `covered(playbook_id)`, says whether a playbook is certified and listed in the appliance's licence manifest (handbook §7). The API reports it (`covered` on `GET …/playbooks`) and the screen warns when it is false; the run starts regardless, because the licence warns and never blocks. Today it answers yes for the official playbooks and the installed packs' (the licence manifest isn't built); it is the one place the licence check will land.
 
@@ -127,7 +129,7 @@ In code, `suveryn_playbooks.packs` loads a packs directory beside the official p
 
 ```text
 GET    /v1/cases/{id}/playbooks              which playbooks fit this case's type, with covered and steps
-POST   /v1/cases/{id}/playbooks/{playbook}/runs    start: {document_ids?, language?}; no language: the caller's Accept-Language  (contributor)
+POST   /v1/cases/{id}/playbooks/{playbook}/runs    start: {document_ids?, language?, document_language?}; no language: the caller's Accept-Language  (contributor)
 GET    /v1/playbooks/runs/active              the live run per case the caller may read: the chip (reader)
 GET    /v1/cases/{id}/playbooks/runs          the case's runs, newest first        (reader)
 GET    /v1/cases/{id}/playbooks/runs/{run}    one run: step, steps, facts, turns  (reader)

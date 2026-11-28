@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 from suveryn_api_gateway.app import create_app
 from suveryn_api_gateway.routes.common import delete_case_everywhere
 from suveryn_api_gateway.auth import Authenticator, OIDCProvider
@@ -290,6 +291,8 @@ class FakeCases:
         if c is None:
             return None
         fields = body.model_dump(exclude_none=True)
+        if fields.get("document_language") == "auto":
+            fields["document_language"] = None
         if fields.get("confidential"):
             fields["access"] = "restricted"
         elif fields.get("access") == "default" and fields.get("confidential") is not False and c.confidential:
@@ -1057,6 +1060,18 @@ def store():
     yield s
     clean()
     s.close()
+
+
+def test_a_cases_document_language_is_set_and_given_back_to_its_documents(store):
+    """suveryn-tracker#131: what a case's documents are written in. Unset: from the documents (None); "auto" unsets it."""
+    c = store.create(CaseIn(**NEW), f"alice-{uuid.uuid4()}")
+    assert c.document_language is None
+    cid = uuid.UUID(c.id)
+    assert store.update(cid, CaseUpdate(document_language="fr")).document_language == "fr"
+    assert store.update(cid, CaseUpdate(name="Renamed")).document_language == "fr"  # left out: stays
+    assert store.update(cid, CaseUpdate(document_language="auto")).document_language is None
+    with pytest.raises(ValidationError):
+        CaseUpdate(document_language="de")  # only the product's languages
 
 
 def test_store_creates_lists_updates_and_deletes(store):

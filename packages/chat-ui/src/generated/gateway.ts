@@ -404,6 +404,7 @@ export interface AdminCase {
   confidential: boolean;
   created_at: string;
   created_by: string;
+  document_language: string | null;
   id: string;
   keep: boolean;
   keep_until: string | null;
@@ -880,6 +881,7 @@ export interface Case {
   confidential: boolean;
   created_at: string;
   created_by: string;
+  document_language: string | null;
   id: string;
   keep: boolean;
   keep_until: string | null;
@@ -987,6 +989,7 @@ export interface CaseOverview {
   confidential: boolean;
   created_at: string;
   created_by: string;
+  document_language: string | null;
   id: string;
   keep: boolean;
   keep_until: string | null;
@@ -1012,12 +1015,23 @@ export const CaseUpdateAccess = {
   restricted: 'restricted',
 } as const;
 
+export type CaseUpdateDocumentLanguage = typeof CaseUpdateDocumentLanguage[keyof typeof CaseUpdateDocumentLanguage] | null;
+
+
+export const CaseUpdateDocumentLanguage = {
+  en: 'en',
+  nl: 'nl',
+  fr: 'fr',
+  auto: 'auto',
+} as const;
+
 /**
  * Body of ``PATCH /v1/cases/{id}``: what a manager may change. Fields left out stay as they are.
  */
 export interface CaseUpdate {
   access?: CaseUpdateAccess;
   confidential?: boolean | null;
+  document_language?: CaseUpdateDocumentLanguage;
   name?: string | null;
   reference?: string | null;
   type?: string | null;
@@ -1189,6 +1203,7 @@ export interface RunSummary {
   confirmed_at: string | null;
   confirmed_by: string | null;
   conversation_id: string;
+  document_language: string | null;
   documents: string[];
   ended_by: string | null;
   ended_reason: string | null;
@@ -1521,6 +1536,7 @@ export interface Run {
   confirmed_at: string | null;
   confirmed_by: string | null;
   conversation_id: string;
+  document_language: string | null;
   documents: string[];
   ended_by: string | null;
   ended_reason: string | null;
@@ -1649,6 +1665,15 @@ export interface SayIn {
   unknown?: boolean;
 }
 
+export type StartInDocumentLanguage = typeof StartInDocumentLanguage[keyof typeof StartInDocumentLanguage] | null;
+
+
+export const StartInDocumentLanguage = {
+  en: 'en',
+  nl: 'nl',
+  fr: 'fr',
+} as const;
+
 /**
  * Body of ``POST /v1/cases/{id}/playbooks/{playbook}/runs``: which documents to read (none: all
  * the case's uploaded documents, at the time the read step runs) and the thread's language.
@@ -1656,6 +1681,7 @@ export interface SayIn {
 export interface StartIn {
   /** @maxItems 50 */
   document_ids?: string[];
+  document_language?: StartInDocumentLanguage;
   language?: string | null;
 }
 

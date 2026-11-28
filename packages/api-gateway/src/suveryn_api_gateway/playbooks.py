@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS playbook_runs (
     step text,
     steps jsonb NOT NULL DEFAULT '{}'::jsonb,
     language text NOT NULL DEFAULT 'en',
+    document_language text,   -- the language its document is written in, when chosen (the case's, or at the start)
     paused_by text,
     paused_at timestamptz,
     ended_by text,
@@ -165,6 +166,9 @@ class RunSummary(Answer):
     out_of_date: bool = False
     step: str | None = None              # the step the run is on (None: not started, or ended)
     language: str = "en"                 # the thread's language: the starter's interface language at the start
+    # The language its document is written in (suveryn-tracker#131): the case's document language, or one chosen at
+    # the start. None: the language of the documents it read, else the thread's (``Runtime.document_language``).
+    document_language: str | None = None
     paused_by: str | None = None
     paused_at: datetime | None = None
     ended_by: str | None = None          # who stopped or cancelled it
@@ -290,12 +294,18 @@ class Run(RunSummary):
     turns: list[RunTurn] = Field(default_factory=list)
 
 
+# A document's language as a person chooses it (suveryn-tracker#131): one of the product's languages.
+DocumentLanguage = Literal[LANGUAGES]  # type: ignore[valid-type]
+
+
 class StartIn(BaseModel):
     """Body of ``POST /v1/cases/{id}/playbooks/{playbook}/runs``: which documents to read (none: all
     the case's uploaded documents, at the time the read step runs) and the thread's language."""
 
     document_ids: list[str] = Field(default_factory=list, max_length=50)
     language: str | None = Field(default=None, pattern=r"^[a-z]{2}$")  # None: the caller's Accept-Language, else English
+    # The language its document is written in, chosen at the start; None: the case's (suveryn-tracker#131)
+    document_language: DocumentLanguage | None = None
 
 
 class AnswerIn(BaseModel):
@@ -475,13 +485,13 @@ class RunStore(TurnStore):
 
     COLUMNS = ("id, case_id, playbook_id, playbook_version, status, documents, started_by, started_at, finished_at,"
                " confirmed_by, confirmed_at, model, error, result_document_id, out_of_date,"
-               " step, language, paused_by, paused_at, ended_by, ended_reason, starter, conversation_id")
-    _N = 23  # columns above; ``instruction_like_sources`` and ``steps`` follow in ``get``
+               " step, language, paused_by, paused_at, ended_by, ended_reason, starter, conversation_id, document_language")
+    _N = 24  # columns above; ``instruction_like_sources`` and ``steps`` follow in ``get``
 
     # -- runs
 
     def create(self, case_id: uuid.UUID, playbook: Playbook, documents: list[str], started_by: str, model: str | None,
-               language: str = "en", starter: str | None = None) -> Run:
+               language: str = "en", starter: str | None = None, document_language: str | None = None) -> Run:
         """A new run at its first step (the runtime sets the step and status straight after), with its
         conversation in the case, titled with the playbook in every language. ``started_by`` is the
         name shown; ``starter`` the id rights are checked against, and the conversation's owner."""
@@ -491,9 +501,10 @@ class RunStore(TurnStore):
             self.create_for_run(conversation_id, run_id, starter or started_by, playbook.wording(language).title, case_id,
                                 {lang: playbook.wording(lang).title for lang in LANGUAGES})
             self._execute("INSERT INTO playbook_runs (id, case_id, playbook_id, playbook_version, status, documents, started_by, model,"
-                          " steps, language, starter, conversation_id, manifest) VALUES (%s, %s, %s, %s, 'waiting', %s, %s, %s, %s, %s, %s, %s, %s)",
+                          " steps, language, starter, conversation_id, manifest, document_language)"
+                          " VALUES (%s, %s, %s, %s, 'waiting', %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                           (run_id, case_id, playbook.id, playbook.version, [uuid.UUID(d) for d in documents], started_by, model,
-                           json.dumps(steps), language, starter, conversation_id, json.dumps(to_record(playbook))))
+                           json.dumps(steps), language, starter, conversation_id, json.dumps(to_record(playbook)), document_language))
         return self.get(run_id, case_id)  # type: ignore[return-value]
 
     def say(self, run: RunSummary, role: str, by: str, text: str, step_id: str | None = None, meta: dict | None = None,
@@ -556,7 +567,7 @@ class RunStore(TurnStore):
                           confirmed_by=r[9], confirmed_at=r[10], model=r[11], failure=stored(r[12]),
                           result_document_id=str(r[13]) if r[13] else None, out_of_date=r[14],
                           step=r[15], language=r[16], paused_by=r[17], paused_at=r[18], ended_by=r[19], ended_reason=r[20], starter=r[21],
-                          conversation_id=str(r[22]))
+                          conversation_id=str(r[22]), document_language=r[23])
 
     def set_step(self, run_id: uuid.UUID, step: str | None, status: Status, steps: dict[str, StepState],
                  model: str | None = None, suspicious: list[int] | None = None) -> bool:

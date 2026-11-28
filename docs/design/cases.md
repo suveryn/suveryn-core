@@ -62,6 +62,7 @@ type are decided (#29), they come as typed fields, likely shown from the case's 
 ```text
 cases             id, reference, name, type, access (default|restricted),
                   state (open|closed), opened_at, closed_at, keep_until, keep (bool), confidential (bool),
+                  document_language (en|nl|fr; none: from its documents, docs/design/playbooks.md),
                   manager (Keycloak sub), created_by, created_at, updated_at
 case_members      case_id, user (sub), role (reader|contributor|manager), added_by, added_at, username, name
 documents         + case_id (null = personal space), origin (uploaded|generated|playbook|answer), owner

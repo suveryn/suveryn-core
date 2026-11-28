@@ -81,7 +81,7 @@ const CASE_TYPES: CaseTypeInfo[] = [
 const kase = (id: string, reference: string, name: string, type: string, my_role: Case["my_role"], extra: Partial<Case> = {}): Case => ({
   id, reference, name, type, access: "default", state: "open", opened_at: ago(40 * DAY), closed_at: null,
   keep_until: null, keep: false, manager: "u-test", created_by: "u-test", created_at: ago(40 * DAY), updated_at: ago(HOUR), my_role,
-  pinned: false, confidential: false, ...extra,
+  pinned: false, confidential: false, document_language: null, ...extra,
 });
 const CASE_123 = kase("c123", "123", "Thirdexpert Management & Consulting", "sale", "manager", { pinned: true });
 export const CASE_124 = kase("c124", "124", "Van Damme · De Smet", "sale", "manager", { pinned: true, updated_at: ago(DAY) });
@@ -295,7 +295,7 @@ const RUN_START = ago(70 * MIN);
 const RUN_SUMMARY: RunSummary = {
   id: "run-124", case_id: "c124", playbook_id: DEED_INTAKE.id, playbook_version: "1.4", status: "waiting", step_kind: "checkpoint", documents: ["d-compromis-124", "d-titel-124", "d-bodem-124"],
   started_by: "mieke@kantoor.be", started_at: RUN_START, finished_at: null, confirmed_by: null, confirmed_at: null, model: "Qwen3.8-27B", failure: null,
-  result_document_id: null, out_of_date: false, step: "confirm", language: "nl", paused_by: null, paused_at: null, ended_by: null, ended_reason: null,
+  result_document_id: null, out_of_date: false, step: "confirm", language: "nl", document_language: null, paused_by: null, paused_at: null, ended_by: null, ended_reason: null,
   starter: "u-mieke", conversation_id: "conv-run", title: { nl: "Akte-intake", en: "Deed intake", fr: "Intake de l'acte" },
 };
 export const RUN: Run = {

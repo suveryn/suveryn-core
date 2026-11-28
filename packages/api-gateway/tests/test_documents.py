@@ -118,6 +118,11 @@ class FakeDocuments:
         self.withdrawn = {**getattr(self, "withdrawn", {}), document_id: {"by": by, "reason": reason}}
         return True
 
+    def document_language(self, document_ids):
+        """The language these documents are in (``languages``: id -> language, set by a test); None if none says."""
+        said = [getattr(self, "languages", {}).get(d) for d in document_ids]
+        return max(set(said) - {None}, key=said.count) if set(said) - {None} else None
+
     def store_text(self, filename, text, scope, origin, provenance=None, content=None, by=None):
         """A playbook's result (suveryn-tracker#51) or a saved answer (docs/design/chat-ui.md §5): stored as a
         document in the scope, never a source."""

@@ -57,6 +57,7 @@ from typing import Literal, get_args
 
 import psycopg
 from pydantic import BaseModel, Field, ValidationError, model_serializer
+from suveryn_playbooks import LANGUAGES
 
 from .db import PgStore
 from .description import Answer
@@ -80,6 +81,9 @@ KEEP_PERIODS: dict[str, timedelta | None] = {"6m": timedelta(days=183), "1y": ti
 # The same periods as a type, for what is asked and answered (a test holds the two together).
 KeepPeriod = Literal["6m", "1y", "5y", "manual"]
 
+# A case's document language as its manager sets it: one of the product's languages, or "auto" (from its documents).
+DocumentLanguageChoice = Literal[(*LANGUAGES, "auto")]  # type: ignore[valid-type]
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
     id          uuid PRIMARY KEY,
@@ -93,6 +97,7 @@ CREATE TABLE IF NOT EXISTS cases (
     keep_until  timestamptz,
     keep        boolean NOT NULL DEFAULT false,
     confidential boolean NOT NULL DEFAULT false,
+    document_language text,  -- what its documents are written in (suveryn-tracker#131); NULL: from its documents
     manager     text NOT NULL,
     created_by  text NOT NULL,
     created_at  timestamptz NOT NULL DEFAULT now(),
@@ -232,6 +237,8 @@ class CaseUpdate(BaseModel):
     # Strictly confidential (docs/design/chat-ui.md §11): members only, no shared conversations,
     # watermarked exports, shielded titles in the lists. Turning it on restricts the access too.
     confidential: bool | None = None
+    # The language the case's documents are written in (suveryn-tracker#131); "auto": from the documents it holds.
+    document_language: DocumentLanguageChoice | None = None
 
 
 class CaseTypeOut(Answer):
@@ -262,6 +269,9 @@ class Case(Answer):
     created_at: datetime
     updated_at: datetime
     confidential: bool = False  # strictly confidential (docs/design/chat-ui.md §11)
+    # The language its documents (a playbook's summary, later a deed) are written in; None: the language of the
+    # documents a run reads, else its starter's (suveryn-tracker#131; the decision of 12 November 2026)
+    document_language: str | None = None
     my_role: Role | None = None
     pinned: bool = False  # by the caller, for the sidebar's "pinned" section (docs/design/chat-ui.md)
 
@@ -488,7 +498,7 @@ class CaseStore(PgStore):
         self._overrides_meta: tuple[datetime, str] | None = None
 
     COLUMNS = ("id", "reference", "name", "type", "access", "state", "opened_at", "closed_at",
-               "keep_until", "keep", "manager", "created_by", "created_at", "updated_at", "confidential")
+               "keep_until", "keep", "manager", "created_by", "created_at", "updated_at", "confidential", "document_language")
     _COLS = ", ".join(COLUMNS)
     _SELECT = "SELECT " + ", ".join(f"c.{c}" for c in COLUMNS)
 
@@ -571,6 +581,8 @@ class CaseStore(PgStore):
         members only: turning it on restricts the access, and the access can't be opened while it is
         on (``StrictlyConfidential``)."""
         fields = body.model_dump(exclude_none=True)
+        if fields.get("document_language") == "auto":
+            fields["document_language"] = None  # from its documents again
         # Opening the access is refused by the UPDATE itself while the label is on, not by a read before
         # it: two managers changing the case at once can't leave it confidential and open to the office
         # (external review, pass 6). Under READ COMMITTED a concurrent change to the row is waited for,

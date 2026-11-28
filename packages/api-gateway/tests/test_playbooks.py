@@ -552,6 +552,44 @@ def test_a_reading_that_ends_after_its_run_was_stopped_writes_nothing(runs):
     assert runs.write_facts(other_case, other, "read", fact, reading=True) is True and len(runs.facts_for_run(other)) == 1
 
 
+def test_a_runs_document_is_written_in_the_chosen_language_else_its_documents_else_its_starters():
+    """suveryn-tracker#131 (the decision of 12 November 2026, with the founder's choice of 28 November: the starter's
+    when nothing else says): the case's or the start's choice, else what the documents it read are in."""
+    from types import SimpleNamespace
+
+    from suveryn_api_gateway.playbook_runtime import Runtime
+    docs = FakeDocuments(owner=ALICE)
+    docs.languages = {"a": "fr", "b": "fr", "c": "nl"}
+    language = Runtime(None, docs, None).document_language
+    run = lambda chosen, read: SimpleNamespace(document_language=chosen, documents=read, language="nl")
+    assert language(run("en", ["a"])) == "en"           # chosen: the case's, or at the start
+    assert language(run(None, ["a", "b", "c"])) == "fr"  # else most of what it read
+    assert language(run(None, ["x"])) == "nl"            # else its starter's
+
+
+@needs_db
+def test_a_run_takes_its_cases_document_language_or_the_one_chosen_at_the_start(runs):
+    """suveryn-tracker#131: the case's document language goes with a run it starts; one chosen at the start wins."""
+    kc, cases, history, docs = FakeKeycloak(), FakeCases(), FakeConversations(), FakeDocuments(owner=ALICE)
+    auth = Authenticator(SETTINGS, OIDCProvider(SETTINGS, transport=httpx.MockTransport(kc.handler)))
+    llm = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=llm_transport([], text=TABLE))
+    app = create_app(llm, documents=docs, load_documents=False, auth=auth, conversations=history, cases=cases, runs=runs,
+                     case_settings=CaseSettings(default_access="members", keep="6m"), directory=FakeDirectory())
+    with TestClient(app) as c:
+        cid, alice, _ = a_case_with_a_contributor(c, kc)
+        start = lambda body: c.post(f"/v1/cases/{cid}/playbooks/deed-intake/runs", json={"language": "nl", **body}, headers=alice).json()
+        stop = lambda run: c.post(RUN.format(cid=cid, rid=run["id"]) + "/cancel", json={"reason": "test"}, headers=alice)
+        first = start({})
+        assert first["document_language"] is None  # nothing chosen: from its documents when it writes
+        stop(first)
+        assert c.patch(f"/v1/cases/{cid}", json={"document_language": "fr"}, headers=alice).json()["document_language"] == "fr"
+        second = start({})
+        assert (second["language"], second["document_language"]) == ("nl", "fr")  # the thread in the starter's, the document in the case's
+        stop(second)
+        assert start({"document_language": "en"})["document_language"] == "en"
+        assert c.patch(f"/v1/cases/{cid}", json={"document_language": "auto"}, headers=alice).json()["document_language"] is None
+
+
 @needs_db
 def test_store_deletes_runs_with_the_case(runs):
     cid = uuid.uuid4()
