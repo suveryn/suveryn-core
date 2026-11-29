@@ -13,7 +13,7 @@ in the isolated reader, like OCR, never in the gateway:
 - **No macros, no links, no network**: the profile switches macros off and never updates links (``PROFILE``). A
   document can still name a picture on the web, which LibreOffice would fetch; so LibreOffice runs in a network
   namespace of its own, with no network at all (``unshare``, ``without_network``). Where the system allows none, an
-  old Word or PowerPoint file is refused, unless ``SUVERYN_READER_OFFLINE`` says the reader's sandbox itself has no
+  old Word or PowerPoint file is refused, unless ``SUVERYN_READER_OFFLINE=1`` says the reader's sandbox itself has no
   network (the appliance's, once it is shown to have none): never with a network nobody vouched for.
 - **A time limit** (``TIMEOUT_S``): LibreOffice and everything it started are killed, and the file is refused.
 - **Protected files** are refused as such before LibreOffice sees them: Word's "encrypted" flag, PowerPoint's
@@ -126,7 +126,7 @@ def convert(path: Path, kind: str, work: Path) -> Path:
         raise Unreadable(f"LibreOffice isn't installed for the reader: old {name} files can't be read",
                          "document.converter_unavailable")
     offline = without_network()
-    if not offline and not os.environ.get("SUVERYN_READER_OFFLINE"):  # never with a network nobody vouched for
+    if not offline and os.environ.get("SUVERYN_READER_OFFLINE") != "1":  # never with a network nobody vouched for
         raise Unreadable("LibreOffice can't be run without a network here, and the reader's sandbox isn't said to have "
                          "none (SUVERYN_READER_OFFLINE)", "document.converter_unavailable")
     source = work / f"document.{kind}"

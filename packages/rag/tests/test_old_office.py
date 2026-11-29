@@ -117,6 +117,10 @@ def test_protected_damaged_and_missing_libreoffice_each_say_so(tmp_path, monkeyp
         old_office.convert(FIXTURES / "deed.doc", "doc", tmp_path / "x")
     assert e.value.code == "document.converter_unavailable"  # never with a network nobody vouched for
     assert not any((tmp_path / "x").iterdir())  # refused before LibreOffice runs
+    monkeypatch.setenv("SUVERYN_READER_OFFLINE", "0")  # only "1" vouches: a "0" meant no
+    with pytest.raises(Unreadable) as e:
+        old_office.convert(FIXTURES / "deed.doc", "doc", tmp_path / "x")
+    assert e.value.code == "document.converter_unavailable"
     monkeypatch.setenv("SUVERYN_SOFFICE", "no-such-libreoffice")
     with pytest.raises(Unreadable) as e:
         old_office.convert(FIXTURES / "deed.doc", "doc", tmp_path)
