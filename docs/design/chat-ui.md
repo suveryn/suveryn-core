@@ -29,9 +29,13 @@ These apply to every screen below.
   means", tokens v3.4): what the system vouches for or is doing. The assistant mark,
   citation markers and the cited passage, "Covered", "Working", "Enough", "Ready", "Confirmed",
   "Reachable", "Signature checked", "Loaded", "Backed up", a passed key test, done steps, and
-  progress bars and spinners of system work; plus `focus` and `case-surface`. A check icon always
-  means such a status, so it is never used as a bullet (use numbers) or on an attribute
+  progress bars and spinners of system work; plus `focus` and `case-surface`. A check icon on its
+  own always means such a status, so it is never used as a bullet (use numbers) or on an attribute
   ("Administrator: Yes", "Account: On" are plain text).
+- **A person's choice has its own marks, in ink** (suveryn-tracker#290): a choice of several is a
+  box with a tick inside (`Checkbox`, the document picker); a choice of one shows an ink dot on the
+  chosen option (`Select`, the combobox, a menu with a selection: `Chosen`) or is a radio button.
+  Never a check on its own.
 - **Everything else is ink on neutral surfaces**:
   - avatars: ink initials on `surface-alt`, with a finer `line` border of `max(1.5px, 5%)` of the
     side;

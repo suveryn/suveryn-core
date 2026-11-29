@@ -144,6 +144,8 @@
 .ui-option[data-focus-visible], .ui-menu-item[data-focus-visible] { box-shadow: var(--focus-ring-inset); }
 .ui-option:focus-visible, .ui-menu-item:focus-visible { outline: none; } /* not also the chat's page-wide outline */
 .ui-option[data-selected] { font-weight: 600; }
+/* the chosen option of a choice of one: an ink dot in an icon's 16px box, never a check (Chosen, menus.tsx) */
+.ui-chosen { flex: none; justify-self: center; width: 8px; height: 8px; margin: 0 var(--space-1); border-radius: 50%; background: var(--text); }
 .ui-menu-item-label { font-size: var(--text-body-sm); font-weight: 500; }
 .ui-menu-item-desc { grid-column: 1; font-size: var(--text-caption); color: var(--text-dim); }
 .ui-menu-item-check { grid-column: 2; grid-row: 1 / span 2; }
@@ -367,7 +369,8 @@
 .ui-status-detail { font-size: var(--text-ui-sm); color: var(--text-dim); text-align: right; }
 @media (max-width: 480px) { .ui-status-detail { grid-column: 2 / -1; text-align: left; } }
 .ui-spin { animation: ui-spin 1s linear infinite; }
-/* a check is always a system status (chat-ui.md section 1): teal ink, also inside a button ("Copied", "Saved") */
+/* a check on its own is always a system status (chat-ui.md section 1): teal ink, also inside a button ("Copied", "Saved").
+   A person's choice is a ticked box (several) or a dot (one), never a check on its own. */
 .ui-icon-ok { color: var(--teal-ink); }
 @keyframes ui-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ui-spin { animation: none; } }
