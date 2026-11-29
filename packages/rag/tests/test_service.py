@@ -601,7 +601,8 @@ def test_marking_by_meaning_is_on_and_zero_turns_it_off(monkeypatch):
 def test_the_reader_says_its_reasons_and_notes_as_the_registrys_codes_and_keeps_no_list_of_its_own():
     """suveryn-tracker#158: the reader kept its reasons (reading.CODES) and its notes (integrity.KINDS) as words of its
     own, made into codes one step later. Now each is the registry's code where it is made: a reason is a refusal of
-    the document area (nothing was read), a note a warning; anything else is document.unreadable."""
+    the document area (nothing was read) or a missing part (unavailable), a note a warning; anything else is
+    document.unreadable."""
     import ast
     from pathlib import Path
     from suveryn_harness.messages import CODES as REGISTRY, message
@@ -621,7 +622,9 @@ def test_the_reader_says_its_reasons_and_notes_as_the_registrys_codes_and_keeps_
                if isinstance(n, ast.Constant) and isinstance(n.value, str) and re.fullmatch(r"(document|upload)\.[a-z_]+", n.value)
                and n.value != "document.pdf"}  # a file name, not a code
     assert written <= set(REGISTRY), written - set(REGISTRY)
-    assert len(reasons) >= 6 and {REGISTRY[c].kind for c in reasons} == {"refused"} and all(c.startswith("document.") for c in reasons)
+    # a reason is a refusal, or a part of the installation that is missing (no LibreOffice: #289)
+    assert len(reasons) >= 6 and {REGISTRY[c].kind for c in reasons} == {"refused", "unavailable"} and all(c.startswith("document.") for c in reasons)
+    assert {c for c in reasons if REGISTRY[c].kind == "unavailable"} == {"document.converter_unavailable"}
     assert len(notes) >= 3 and {REGISTRY[c].kind for c in notes} == {"warning"} and all(c.startswith("document.") for c in notes)
     assert Unreadable("x", "damaged").code == "document.unreadable"  # a word of its own is no code
     assert Unreadable("x", "document.page_coverage_low").code == "document.unreadable"  # a warning is no reason
@@ -649,6 +652,18 @@ def mail(attachments: list[tuple[str, bytes | EmailMessage]], body: str = "Dear 
         else:
             m.add_attachment(data, maintype="application", subtype="octet-stream", filename=name)
     return io.BytesIO(bytes(m))
+
+
+def test_old_office_files_attached_to_an_email_are_read_and_a_renamed_one_is_not(tmp_path):
+    """suveryn-tracker#289: a .doc, .xls and .ppt attached become jobs; one that isn't a compound file is refused."""
+    fixtures = Path(__file__).parent / "fixtures"
+    docs = DocumentService(RagSettings(work_dir=tmp_path))
+    a = docs.accept_archive(mail([("deed.doc", (fixtures / "deed.doc").read_bytes()), ("prices.xls", (fixtures / "prices.xls").read_bytes()),
+                                  ("deck.ppt", (fixtures / "deck.ppt").read_bytes()), ("letter.doc", b"{\\rtf1 not a compound file}")]),
+                            "Files.eml", "user-a")
+    assert [j.filename for j in a.jobs] == ["Files.eml", "deed.doc", "prices.xls", "deck.ppt"]
+    assert [(s["name"], s["failure"]["code"]) for s in a.skipped] == [
+        ("attachment-1.png", "upload.picture_not_attached"), ("letter.doc", "upload.content_mismatch")]
 
 
 def test_an_email_becomes_its_message_and_a_job_per_attachment_read(tmp_path):

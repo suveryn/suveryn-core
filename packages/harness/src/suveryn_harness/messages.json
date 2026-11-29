@@ -246,6 +246,11 @@
    "retry": true,
    "since": "0.2.0"
   },
+  "document.converter_unavailable": {
+   "kind": "unavailable",
+   "title": "Not read: LibreOffice, which reads old Word and PowerPoint files, isn't installed here.",
+   "since": "0.2.0"
+  },
   "document.password_protected": {
    "kind": "refused",
    "title": "Not read: the file is protected with a password.",

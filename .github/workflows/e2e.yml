@@ -204,6 +204,11 @@ jobs:
           SUVERYN_RAG_DEVICE: cpu
         run: uv run suveryn-fetch-models
 
+      - name: LibreOffice may run without a network
+        # old_office.py runs LibreOffice in a network namespace of its own (unshare), so a document can't make it
+        # fetch anything; Ubuntu 24.04 lets an unprivileged process make one only when AppArmor's restriction is off.
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
       - name: The trap deed, five ways, and old Office files through LibreOffice
         env:
           SUVERYN_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/suveryn_test
@@ -215,7 +220,7 @@ jobs:
 
       - name: Every one was read, none skipped
         # The tests skip themselves without Docling, reportlab, Poppler, LibreOffice or a database; here that would
-        # pass without having read anything. Five trap deeds and seven old-Office tests.
+        # pass without having read anything. Five trap deeds and nine old-Office tests.
         if: always()
         run: |
           python3 - <<'PY'
@@ -223,5 +228,5 @@ jobs:
           suite = ET.parse("reader.xml").getroot().find("testsuite")
           tests, skipped = int(suite.get("tests")), int(suite.get("skipped"))
           print(f"{tests} tests, {skipped} skipped")
-          sys.exit(0 if tests >= 12 and skipped == 0 else 1)
+          sys.exit(0 if tests >= 14 and skipped == 0 else 1)
           PY

@@ -16,6 +16,7 @@ dependencies = [
     "olefile>=0.47",  # telling a password-protected Office file (a compound file) from a damaged one (formats.py)
     "defusedxml>=0.7",  # XML uploads, read without entities or outside files (formats.py)
     "img2pdf>=0.6",  # photos and scans made into a PDF, losslessly (images.py); already OCRmyPDF's
+    "xlrd>=2.0.1",  # old Excel (.xls), its values as last saved; LibreOffice would recalculate them (formats.py)
     "pillow>=11.0",  # reading photos and scans: orientation, resolution, TIFF pages (images.py); already Docling's
     "sentence-transformers>=3.0",
     "psycopg[binary]>=3.2",

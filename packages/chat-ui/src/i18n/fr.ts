@@ -65,6 +65,7 @@ const fr: Messages = {
     "upload.inbox_unavailable": "Les documents ne peuvent pas être ajoutés pour le moment. Demandez à votre administrateur de consulter État.",
     "upload.disk_full": "Le disque de l'appliance est presque plein. Aucun document ne peut être ajouté tant qu'il n'y a pas de place : demandez à votre administrateur de consulter État.",
     "upload.already_read": "Cet envoi a déjà été lu et est maintenant un document. Supprimez plutôt le document.",
+    "document.converter_unavailable": "Les anciens fichiers Word et PowerPoint ne peuvent pas encore être lus ici : LibreOffice n'est pas installé. Adressez-vous à votre administrateur.",
     "document.password_protected": "Il est protégé par un mot de passe.",
     "document.damaged": "Le fichier est endommagé, ou n'est pas ce que son nom indique.",
     "document.pages_too_many": m("Il compte {pages, number} pages ; {max, number} au maximum peuvent être lues."),

@@ -6,8 +6,8 @@ particular has a history of memory-safety flaws. Until the 2026-10 code review t
 gateway's own process, so a malicious PDF could crash the gateway for everyone or, with a working
 exploit, read the database URL, the Keycloak client secret and other users' documents in memory.
 Word, Excel, Markdown and CSV files (``formats``: zip archives of XML, and text) are read here too, and photos and
-scans (Pillow and img2pdf make them a PDF first: ``images``), and old Office files (LibreOffice makes them .docx,
-.xlsx or .pptx first: ``old_office``).
+scans (Pillow and img2pdf make them a PDF first: ``images``), and old Word and PowerPoint files (LibreOffice makes
+them .docx or .pptx first, without a network where it can: ``old_office``).
 
 How (``IsolatedExtractor``):
 

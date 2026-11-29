@@ -76,6 +76,7 @@ const en = {
     "upload.inbox_unavailable": "Documents can't be added right now. Ask your administrator to look at Status.",
     "upload.disk_full": "The appliance's disk is nearly full. No documents can be added until there is room: ask your administrator to look at Status.",
     "upload.already_read": "This upload has already been read and is a document now. Delete the document instead.",
+    "document.converter_unavailable": "Old Word and PowerPoint files can't be read here yet: LibreOffice isn't installed. Ask your administrator.",
     "document.password_protected": "It is protected with a password.",
     "document.damaged": "The file is damaged, or isn't what its name says.",
     "document.pages_too_many": m("It has {pages, number} pages; at most {max, number} can be read.", "pages", "max"),

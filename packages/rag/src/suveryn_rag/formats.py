@@ -2,8 +2,9 @@
 .odp), Markdown (.md), CSV and TSV, plain text (.txt), JSON, XML, HTML and an email's message (.eml).
 
 PDFs go through OCR and Docling's layout model (``extract``), and so do photos and scans, once made into a PDF
-(``images``). Old Office files (.doc, .xls, .ppt) are made into their modern format by LibreOffice first
-(``old_office``), then read here as Word, Excel and PowerPoint files are. These formats carry their text and
+(``images``). Old Word and PowerPoint files (.doc, .ppt) are made into their modern format by LibreOffice first
+(``old_office``), then read here as Word and PowerPoint files are; an old Excel file (.xls) is read here, its values
+as stored. These formats carry their text and
 structure in the file itself, so they are read directly, in the same sandboxed reader process
 (``isolation``): an Office file is a zip of XML, an email or a web page is text, all untrusted input like
 any PDF.
@@ -67,8 +68,9 @@ SUFFIX = {"pdf": ".pdf", "docx": ".docx", "xlsx": ".xlsx", "pptx": ".pptx", "odt
           "webp": ".webp", "doc": ".doc", "xls": ".xls", "ppt": ".ppt"}
 # Photos and scans: read like a scanned PDF (``images``, then OCR and the layout model in ``extract``).
 IMAGE_KINDS = {"jpeg", "png", "tiff", "webp"}
-# Old Office files (Office 97 to 2003): LibreOffice turns them into .docx, .xlsx or .pptx first (``old_office``).
-OLD_OFFICE_KINDS = {"doc", "xls", "ppt"}
+# Old Word and PowerPoint files (Office 97 to 2003): LibreOffice turns them into .docx or .pptx first (``old_office``).
+# Old Excel (.xls) is read here, as stored (``read_xls``).
+OLD_OFFICE_KINDS = {"doc", "ppt"}
 # HEIC and HEIF photos (an iPhone's default) are refused with a code of their own: reading them needs an HEVC
 # decoder, a new dependency whose patents may need a licence (suveryn-tracker#285).
 HEIC_SUFFIXES = {".heic", ".heif"}
@@ -152,7 +154,7 @@ def looks_like(kind: str, head: bytes) -> bool:
         return head.startswith((b"PK\x03\x04", OLE))
     if kind in ("odt", "ods", "odp"):
         return head.startswith(b"PK\x03\x04")
-    if kind in OLD_OFFICE_KINDS:  # a compound file (the reader tells a protected one apart)
+    if kind in OLD_OFFICE_KINDS or kind == "xls":  # a compound file (the reader tells a protected one apart)
         return head.startswith(OLE)
     return head.startswith(BOMS[1:]) or b"\x00" not in head
 
@@ -160,7 +162,7 @@ def looks_like(kind: str, head: bytes) -> bool:
 def read(path: Path, kind: str, limit: int) -> Reading:
     """Read one non-PDF file of ``kind``; passages of at most ``limit`` characters where they can be split.
     Raises ``Unreadable`` with a code when the file can't be read."""
-    reader = {"docx": read_docx, "xlsx": read_xlsx, "pptx": read_pptx, "odt": read_odt, "ods": read_ods, "odp": read_odp,
+    reader = {"docx": read_docx, "xlsx": read_xlsx, "xls": read_xls, "pptx": read_pptx, "odt": read_odt, "ods": read_ods, "odp": read_odp,
               "md": read_markdown, "csv": read_csv, "tsv": read_tsv,
               "txt": read_text, "json": read_json, "xml": read_xml, "html": read_html, "eml": read_email}.get(kind)
     if reader is None:
@@ -486,6 +488,55 @@ def read_xlsx(path: Path, limit: int) -> Reading:
             passages += rows_in_passages(rows, limit, sheet=sheet.title, cells=True)
     finally:
         workbook.close()
+    return Reading(passages)
+
+
+def read_xls(path: Path, limit: int) -> Reading:
+    """An old Excel workbook (.xls, BIFF8), read as an .xlsx is: every sheet's non-empty rows as cell ranges, hidden
+    sheets too, each value as Excel last saved it. Read with xlrd, not converted by LibreOffice, which recalculates
+    every formula (a TODAY() would show the day it was read; suveryn-tracker#289, the founder's choice)."""
+    import xlrd
+
+    try:
+        book = xlrd.open_workbook(str(path), on_demand=True)
+    except Exception as e:  # noqa: BLE001 - xlrd raises many kinds for a broken file
+        if "encrypted" in str(e).lower():
+            raise Unreadable("the file is protected with a password", "document.password_protected") from None
+        raise Unreadable("the file is not a valid Excel file", "document.damaged") from None
+    passages: list[Passage] = []
+    cells = 0
+
+    def value(cell):
+        if cell.ctype == xlrd.XL_CELL_DATE:
+            try:
+                return xlrd.xldate_as_datetime(cell.value, book.datemode)
+            except (ValueError, OverflowError, xlrd.xldate.XLDateError):
+                return cell.value
+        if cell.ctype == xlrd.XL_CELL_BOOLEAN:
+            return bool(cell.value)
+        if cell.ctype == xlrd.XL_CELL_ERROR:
+            return xlrd.error_text_from_code.get(cell.value, "#ERROR")
+        return cell.value if cell.ctype != xlrd.XL_CELL_EMPTY else None
+
+    try:
+        for index in range(book.nsheets):
+            sheet = book.sheet_by_index(index)
+            rows = []
+            for number in range(sheet.nrows):
+                row = trimmed([cell_text(value(c)) for c in sheet.row(number)])
+                if row:
+                    cells += sum(1 for c in row if c)
+                    if cells > MAX_CELLS:
+                        raise Unreadable(f"the workbook has more than {MAX_CELLS:,} filled cells".replace(",", " "), "document.too_large")
+                    rows.append((number + 1, row))
+            passages += rows_in_passages(rows, limit, sheet=sheet.name, cells=True)
+            book.unload_sheet(index)
+    except Unreadable:
+        raise
+    except Exception:  # noqa: BLE001 - a sheet xlrd can't take apart
+        raise Unreadable("the file is not a valid Excel file", "document.damaged") from None
+    finally:
+        book.release_resources()
     return Reading(passages)
 
 

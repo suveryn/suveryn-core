@@ -21,10 +21,11 @@ reader's private work directory ([`images.py`](src/suveryn_rag/images.py)): a pa
 (EXIF orientation), at the image's resolution (300 dpi when it has none worth trusting), a JPEG embedded unchanged;
 over 100 million pixels refused before decoding. HEIC photos are refused (`upload.heic_unsupported`: send it as JPEG),
 and a small picture an email shows in its own text (under 100 KB: a logo) is listed as part of the message
-(`upload.picture_not_attached`). A TIFF cut short is refused as damaged. **Old Office files (.doc, .xls, .ppt)** are
-made into .docx, .xlsx or .pptx by LibreOffice in the reader's private work directory ([`old_office.py`](src/suveryn_rag/old_office.py):
-headless, a fresh profile with macros off and links never updated, a 3-minute limit; a protected one refused before it
-runs), then read below as Word, Excel and PowerPoint are. **Word (.docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
+(`upload.picture_not_attached`). A TIFF cut short is refused as damaged. **Old Word and PowerPoint files (.doc, .ppt)** are
+made into .docx or .pptx by LibreOffice in the reader's private work directory ([`old_office.py`](src/suveryn_rag/old_office.py):
+headless, a fresh profile with macros off and links never updated, no network where the system allows, a time limit;
+a protected one refused before it runs), then read below as Word and PowerPoint are. **Old Excel (.xls)** is read with
+xlrd, its values as last saved (LibreOffice would recalculate them). **Word (.docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
 .odp), Markdown (.md), CSV, TSV, text (.txt), JSON, XML, HTML and email (.eml)** files are read directly ([`formats.py`](src/suveryn_rag/formats.py)), in the same
 sandboxed reader: their text and structure are in the file, so there is no OCR, layout model or page check.
 Each passage keeps its place: the section (the headings above it) in Word, OpenDocument text, Markdown and HTML,
@@ -140,8 +141,10 @@ SUVERYN_TEST_DATABASE_URL=$SUVERYN_DATABASE_URL uv run pytest packages/rag
 - `test_isolation.py` checks the separate reader with a fake one (`fake_reader.py`): no secrets in its environment, JSON only, a crash, a hang and garbage fail only that document, progress arrives before the answer, a cancel stops the reader at once, a reason comes with its code, and an exception nobody planned for with its type and place only (a report not in that shape is "?", and its reader replaced).
 - `test_formats.py` checks the Word, Excel, PowerPoint, OpenDocument, Markdown, CSV, TSV, text, JSON, XML, HTML and email readers (`fixtures/deed.odt`, `prices.ods`, `deck.odp`: LibreOffice's conversions of fictional files; `protected.docx`, encrypted by msoffcrypto-tool, and `old.doc`): sections, cell ranges, tables, content controls and tracked changes, nothing left out, the limits, and the mark in the chat's own Word and Excel exports (`fixtures/marked-answer.docx`, `fixtures/marked-table.xlsx`).
 - `test_old_office.py` reads `fixtures/deed.doc`, `prices.xls` and `deck.ppt` (LibreOffice's of the fictional originals
-  beside them) through LibreOffice and checks each reads exactly as its original; `protected.doc` and `protected.xls`
-  are refused as protected. Skipped without LibreOffice, except in CI's reader job (`SUVERYN_REQUIRE_LIBREOFFICE`).
+  beside them) and checks each reads exactly as its original; `formula.xls`'s stored result is read, not a
+  recalculation; `protected.doc` and `protected.xls` are refused as protected; a picture linked on the web is never
+  fetched; a time limit kills all LibreOffice started. Its LibreOffice tests skip without it, except in CI's reader
+  job (`SUVERYN_REQUIRE_LIBREOFFICE`).
 - `test_store.py` checks storage and the ranking answers use (`best_chunks`) against a real pgvector database.
 - `test_answers_e2e.py` is the harness for model updates (suveryn-tracker#21): answers through the whole pipeline, per model, against the citation requirement, the expected facts, the two OCR issues, an injected instruction and server-side sums. See its docstring and `docs/architecture.md` §7. Pages the layout model couldn't read (after a CPU retry when the GPU ran out of memory, `extract.convert_with_fallback`) get a `layout_failed` warning and put the document in `needs_review`. Ingestion adds an `instruction_like_text` warning on pages with text addressed to an AI; it doesn't change the document's status.
 - `test_e2e.py` is the regression bar. It generates a fictional deed with the traps seen so far (`trap_deed.py`): a running header and page numbers, a content line in the footer area, a closing heading, a cadastral reference, and a tenant in arrears buried in boilerplate. It also includes a soil report that exists only as a pasted-in image. It runs that deed through the full pipeline as a born-digital PDF, as a scan, and as a scan with a thin digital label on each page. It requires:

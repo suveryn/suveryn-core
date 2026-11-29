@@ -34,7 +34,7 @@ def test_image_files_are_kinds_read_like_a_scan_and_heic_has_its_own_refusal():
     assert {formats.kind_of(n) for n in ("a.jpg", "c.png", "d.tif", "f.webp")} <= formats.IMAGE_KINDS
     assert formats.kind_of("photo.heic") is None and formats.kind_of("photo.gif") is None
     assert formats.unsupported("photo.HEIC") == formats.unsupported("photo.heif") == "upload.heic_unsupported"
-    assert formats.unsupported("old.doc") == "upload.unsupported"
+    assert formats.unsupported("macro.docm") == "upload.unsupported"
     assert formats.looks_like("jpeg", b"\xff\xd8\xff\xe1") and not formats.looks_like("jpeg", b"\x89PNG\r\n\x1a\n")
     assert formats.looks_like("png", b"\x89PNG\r\n\x1a\n\0\0") and not formats.looks_like("png", b"\xff\xd8\xff")
     assert formats.looks_like("tiff", b"II*\x00") and formats.looks_like("tiff", b"MM\x00*") and not formats.looks_like("tiff", b"%PDF-")
