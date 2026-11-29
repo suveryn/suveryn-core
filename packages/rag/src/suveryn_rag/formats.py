@@ -2,7 +2,8 @@
 .odp), Markdown (.md), CSV and TSV, plain text (.txt), JSON, XML, HTML and an email's message (.eml).
 
 PDFs go through OCR and Docling's layout model (``extract``), and so do photos and scans, once made into a PDF
-(``images``). These formats carry their text and
+(``images``). Old Office files (.doc, .xls, .ppt) are made into their modern format by LibreOffice first
+(``old_office``), then read here as Word, Excel and PowerPoint files are. These formats carry their text and
 structure in the file itself, so they are read directly, in the same sandboxed reader process
 (``isolation``): an Office file is a zip of XML, an email or a web page is text, all untrusted input like
 any PDF.
@@ -59,12 +60,15 @@ from .reading import Unreadable
 # File types by extension. The upload check (``looks_like``) and the reader confirm the content.
 KINDS = {".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx", ".odt": "odt", ".ods": "ods", ".odp": "odp", ".md": "md", ".markdown": "md", ".csv": "csv", ".tsv": "tsv",
          ".txt": "txt", ".json": "json", ".xml": "xml", ".html": "html", ".htm": "html", ".eml": "eml",
-         ".jpg": "jpeg", ".jpeg": "jpeg", ".png": "png", ".tif": "tiff", ".tiff": "tiff", ".webp": "webp"}
+         ".jpg": "jpeg", ".jpeg": "jpeg", ".png": "png", ".tif": "tiff", ".tiff": "tiff", ".webp": "webp",
+         ".doc": "doc", ".xls": "xls", ".ppt": "ppt"}
 SUFFIX = {"pdf": ".pdf", "docx": ".docx", "xlsx": ".xlsx", "pptx": ".pptx", "odt": ".odt", "ods": ".ods", "odp": ".odp", "md": ".md", "csv": ".csv", "tsv": ".tsv", "txt": ".txt",
           "json": ".json", "xml": ".xml", "html": ".html", "eml": ".eml", "jpeg": ".jpg", "png": ".png", "tiff": ".tif",
-          "webp": ".webp"}
+          "webp": ".webp", "doc": ".doc", "xls": ".xls", "ppt": ".ppt"}
 # Photos and scans: read like a scanned PDF (``images``, then OCR and the layout model in ``extract``).
 IMAGE_KINDS = {"jpeg", "png", "tiff", "webp"}
+# Old Office files (Office 97 to 2003): LibreOffice turns them into .docx, .xlsx or .pptx first (``old_office``).
+OLD_OFFICE_KINDS = {"doc", "xls", "ppt"}
 # HEIC and HEIF photos (an iPhone's default) are refused with a code of their own: reading them needs an HEVC
 # decoder, a new dependency whose patents may need a licence (suveryn-tracker#285).
 HEIC_SUFFIXES = {".heic", ".heif"}
@@ -83,6 +87,7 @@ CONTENT_TYPE = {"pdf": "application/pdf",
                 **ODF_TYPES,
                 "eml": "message/rfc822",
                 "jpeg": "image/jpeg", "png": "image/png", "tiff": "image/tiff", "webp": "image/webp",
+                "doc": "application/msword", "xls": "application/vnd.ms-excel", "ppt": "application/vnd.ms-powerpoint",
                 **{kind: "text/plain; charset=utf-8" for kind in ("md", "csv", "tsv", "txt", "json", "xml", "html")}}
 
 # Limits for one file, checked before and while reading, so one upload can't exhaust the reader.
@@ -147,6 +152,8 @@ def looks_like(kind: str, head: bytes) -> bool:
         return head.startswith((b"PK\x03\x04", OLE))
     if kind in ("odt", "ods", "odp"):
         return head.startswith(b"PK\x03\x04")
+    if kind in OLD_OFFICE_KINDS:  # a compound file (the reader tells a protected one apart)
+        return head.startswith(OLE)
     return head.startswith(BOMS[1:]) or b"\x00" not in head
 
 

@@ -173,7 +173,8 @@ def test_every_kind_read_is_accepted_and_kept_with_its_extension(tmp_path):
 
 
 @pytest.mark.parametrize("name, head, says", [
-    ("old.doc", b"\xd0\xcf\x11\xe0", r"only PDF, Word \(\.docx\), Excel \(\.xlsx\), PowerPoint \(\.pptx\), OpenDocument"),
+    ("macro.docm", b"PK\x03\x04", r"only PDF, Word \(\.docx, \.doc\), Excel \(\.xlsx, \.xls\), PowerPoint \(\.pptx, \.ppt\), OpenDocument"),
+    ("old.doc", b"PK\x03\x04", "not a valid Word file"),  # an old Office file is a compound file (#289)
     ("binary.txt", b"MZ\x90\x00", "not a valid text file"),
     ("macro.xlsm", b"PK\x03\x04", "only PDF"),
     ("renamed.docx", b"%PDF-1.7", "not a valid Word file"),   # the content must fit the extension
@@ -316,17 +317,17 @@ def test_each_document_in_a_zip_becomes_a_job_named_after_its_file(tmp_path):
         "Prospectus/Project Sky FR.docx": b"PK\x03\x04 word", "Prospectus/Book17.xlsx": b"PK\x03\x04 excel",
         "deed.pdf": b"%PDF-1.7", "notes.md": b"# Notes\n", "Prospectus/": b"",
         "__MACOSX/Prospectus/._Book17.xlsx": b"junk", ".DS_Store": b"junk", "Thumbs.db": b"junk",
-        "old.doc": b"\xd0\xcf\x11\xe0", "inner.zip": b"PK\x05\x06", "empty.csv": b"", "renamed.pdf": b"PK\x03\x04",
+        "old.doc": b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "macro.xlsm": b"PK\x03\x04", "inner.zip": b"PK\x05\x06", "empty.csv": b"", "renamed.pdf": b"PK\x03\x04",
     }), "Prospectus.zip", "user-a")
     assert a.filename == "Prospectus.zip"
-    assert sorted(j.filename for j in a.jobs) == ["Book17.xlsx", "Project Sky FR.docx", "deed.pdf", "notes.md"]
+    assert sorted(j.filename for j in a.jobs) == ["Book17.xlsx", "Project Sky FR.docx", "deed.pdf", "notes.md", "old.doc"]
     assert all(j.status == "queued" and j.owner == "user-a" and j.archive == "Prospectus.zip" for j in a.jobs)
     # why each was left out: a code of the registry (suveryn-tracker#158)
     assert [(s["name"], s["failure"]["code"]) for s in a.skipped] == [
-        ("empty.csv", "upload.empty"), ("inner.zip", "upload.archive_inside_unsupported"), ("old.doc", "upload.unsupported"),
+        ("empty.csv", "upload.empty"), ("inner.zip", "upload.archive_inside_unsupported"), ("macro.xlsm", "upload.unsupported"),
         ("renamed.pdf", "upload.content_mismatch")]
     assert uploads(tmp_path) == [".zip"]  # nothing unpacked yet: each entry waits in the archive
-    assert len(docs.pending_jobs("user-a")) == 4
+    assert len(docs.pending_jobs("user-a")) == 5
     assert a.public()["jobs"][0]["archive"] == "Prospectus.zip"
     assert {"owner", "upload"}.isdisjoint(a.public()["jobs"][0])
 
