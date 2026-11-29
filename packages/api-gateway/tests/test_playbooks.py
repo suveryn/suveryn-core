@@ -552,6 +552,76 @@ def test_a_reading_that_ends_after_its_run_was_stopped_writes_nothing(runs):
     assert runs.write_facts(other_case, other, "read", fact, reading=True) is True and len(runs.facts_for_run(other)) == 1
 
 
+def test_a_runs_document_is_written_in_the_chosen_language_else_its_documents_else_its_starters():
+    """suveryn-tracker#131 (the decision of 12 November 2026, with the founder's choice of 28 November: the starter's
+    when nothing else says): the case's or the start's choice, else what the documents it read are in."""
+    from types import SimpleNamespace
+
+    from suveryn_api_gateway.playbook_runtime import Runtime
+    docs = FakeDocuments(owner=ALICE)
+    docs.languages = {"a": "fr", "b": "fr", "c": "nl"}
+    language = Runtime(None, docs, None).document_language
+    run = lambda chosen, read: SimpleNamespace(document_language=chosen, documents=read, language="nl")
+    assert language(run("en", ["a"])) == "en"           # chosen: the case's, or at the start
+    assert language(run(None, ["a", "b", "c"])) == "fr"  # else most of what it read
+    assert language(run(None, ["x"])) == "nl"            # else its starter's
+
+
+@needs_db
+def test_a_runs_summary_is_written_in_its_document_language_and_says_which(runs):
+    """suveryn-tracker#131 (the review): the summary itself, its name and its text, in the document language, whatever
+    the thread's; once written, the run says which language that was, so its Word file says the same."""
+    from suveryn_api_gateway.playbook_runtime import Runtime
+    from suveryn_playbooks import DEED_INTAKE as PB
+    docs = FakeDocuments(owner=ALICE)
+    runtime = Runtime(runs, docs, lambda cid: {})
+    summary = next(st for st in PB.steps if st.kind == "produce")
+    for chosen, read, written in (("fr", {}, "fr"), (None, {str(DOC): "en"}, "en"), (None, {}, "nl")):
+        docs.languages = read
+        cid = uuid.uuid4()
+        run = runs.create(cid, PB, [DOC], ALICE, None, "nl", ALICE, chosen)
+        runtime._produce(run, PB, "2026/0417", summary, {})
+        name, text = docs.stored_text
+        title = PB.wording(written).title
+        assert name == f"{title} 2026/0417 ({PB.version})" and text.startswith(f"{title} 2026/0417"), (chosen, read)
+        again = runs.get(uuid.UUID(run.id), cid)
+        assert (again.written_language, again.document_language) == (written, chosen)  # what was chosen stays as it was
+    # written again after more documents (a confirmed run reopened): nothing chosen, so it follows them (the review)
+    docs.languages = {str(DOC): "nl"}
+    cid = uuid.uuid4()
+    run = runs.create(cid, PB, [DOC], ALICE, None, "en", ALICE)
+    runtime._produce(run, PB, "2026/0417", summary, {})
+    assert runs.get(uuid.UUID(run.id), cid).written_language == "nl"
+    later = [str(uuid.uuid4()), str(uuid.uuid4())]
+    runs.set_documents(uuid.UUID(run.id), later)
+    docs.languages = {str(DOC): "nl", **{d: "fr" for d in later}}
+    runtime._produce(runs.get(uuid.UUID(run.id), cid), PB, "2026/0417", summary, {})
+    assert docs.stored_text[0].startswith(PB.wording("fr").title) and runs.get(uuid.UUID(run.id), cid).written_language == "fr"
+
+
+@needs_db
+def test_a_run_takes_its_cases_document_language_or_the_one_chosen_at_the_start(runs):
+    """suveryn-tracker#131: the case's document language goes with a run it starts; one chosen at the start wins."""
+    kc, cases, history, docs = FakeKeycloak(), FakeCases(), FakeConversations(), FakeDocuments(owner=ALICE)
+    auth = Authenticator(SETTINGS, OIDCProvider(SETTINGS, transport=httpx.MockTransport(kc.handler)))
+    llm = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=llm_transport([], text=TABLE))
+    app = create_app(llm, documents=docs, load_documents=False, auth=auth, conversations=history, cases=cases, runs=runs,
+                     case_settings=CaseSettings(default_access="members", keep="6m"), directory=FakeDirectory())
+    with TestClient(app) as c:
+        cid, alice, _ = a_case_with_a_contributor(c, kc)
+        start = lambda body: c.post(f"/v1/cases/{cid}/playbooks/deed-intake/runs", json={"language": "nl", **body}, headers=alice).json()
+        stop = lambda run: c.post(RUN.format(cid=cid, rid=run["id"]) + "/cancel", json={"reason": "test"}, headers=alice)
+        first = start({})
+        assert first["document_language"] is None  # nothing chosen: from its documents when it writes
+        stop(first)
+        assert c.patch(f"/v1/cases/{cid}", json={"document_language": "fr"}, headers=alice).json()["document_language"] == "fr"
+        second = start({})
+        assert (second["language"], second["document_language"]) == ("nl", "fr")  # the thread in the starter's, the document in the case's
+        stop(second)
+        assert start({"document_language": "en"})["document_language"] == "en"
+        assert c.patch(f"/v1/cases/{cid}", json={"document_language": "auto"}, headers=alice).json()["document_language"] is None
+
+
 @needs_db
 def test_store_deletes_runs_with_the_case(runs):
     cid = uuid.uuid4()

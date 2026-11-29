@@ -456,16 +456,23 @@ class Runtime:
         fresh = self.store.get(rid, cid)
         if fresh is None:
             return
-        # in the run's language, the run's version (never the installed one): "Akte-intake 2026/0417 (1.1)"
-        # (VM regression e0f2e26, finding 8: it was the English name with ".txt")
-        name = f"{playbook.wording(run.language).title} {reference} ({run.playbook_version})"
         try:
-            document_id = self.documents.store_text(name, summary_text(playbook, reference, fresh, run.language), Scope.case(cid), "playbook",
+            language = self.document_language(fresh)
+            # in its document language, the run's version (never the installed one): "Akte-intake 2026/0417 (1.1)"
+            # (VM regression e0f2e26, finding 8: it was the English name with ".txt")
+            name = f"{playbook.wording(language).title} {reference} ({run.playbook_version})"
+            document_id = self.documents.store_text(name, summary_text(playbook, reference, fresh, language), Scope.case(cid), "playbook",
                                                     {"playbook": playbook.id, "version": run.playbook_version, "run": run.id})
-            self.store.set_result(rid, document_id)
+            self.store.set_result(rid, document_id, language)
         except Exception as e:  # noqa: BLE001 - the confirmation stands; the document can be made again
             ref, where = unplanned(e)
             log.error("playbook result not stored: internal %s: %s at %s", ref, type(e).__name__, where)
+
+    def document_language(self, run: Run) -> str:
+        """The language a run's document is written in (suveryn-tracker#131; the decision of 12 November 2026): the one
+        chosen (the case's, or at the start), else the language of the documents it read, else its starter's: a stopgap
+        until suveryn-tracker#128 keeps a person's language on their account, when the decision's case manager's takes its place."""
+        return run.document_language or self.documents.document_language(run.documents) or run.language
 
     def _say(self, run: Run, playbook: Playbook, step_id: str | None, meta: dict) -> None:
         """A playbook turn: its meaning, no text."""

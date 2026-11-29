@@ -26,10 +26,10 @@ import {
   type Computed,
 } from "../api";
 import { useWatermark } from "../lib/watermark";
-import { lang, useT } from "../i18n";
+import { LANGS, LOCALES, lang, tableFor, useT, type Lang } from "../i18n";
 import * as fmt from "../i18n/format";
 import {
-  entriesOf, entryPath, factGroups, factLabel, groupFound, nextEntry, optionLabel, shownFacts, splitPath, type FactGroup, type PlaybookWords,
+  entriesOf, entryPath, factGroups, factLabel, groupFound, nextEntry, optionLabel, playbookWords, shownFacts, splitPath, type FactGroup, type PlaybookWords,
 } from "../lib/playbooks";
 import { ACCEPTED_FILES } from "../lib/formats";
 import { dayLabel } from "../lib/conversations";
@@ -276,7 +276,7 @@ export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, p
               {onRestart && canAnswer && <TextButton link onPress={onRestart}>{m.retryRun}</TextButton>}</p>
           </div>
         )}
-        {run.status === "done" && <SummaryTurn run={run} kase={kase} words={words} nameOf={nameOf} title={title} />}
+        {run.status === "done" && <SummaryTurn run={run} kase={kase} playbook={playbook} nameOf={nameOf} title={title} />}
         <div ref={end} />
       </div>
       <RunComposer run={run} kase={kase} title={title} me={me} canAnswer={canAnswer}
@@ -581,24 +581,49 @@ function EventLine({ turn, nameOf }: { turn: RunTurn; nameOf: (u: string) => str
   return <p className="run-line" data-kind={kind}><span aria-hidden>{icon}</span> {text}</p>;
 }
 
-/** Done: the summary as a document card (Gemaakt) with its Word download. */
-function SummaryTurn({ run, kase, words, nameOf, title }: { run: Run; kase: Case; words: PlaybookWords; nameOf: (u: string) => string; title: string }) {
+/** The language a run's document is written in (suveryn-tracker#131): the one the server wrote its summary in, else
+ *  the one chosen, else its thread's. */
+export function documentLanguage(run: Pick<RunSummary, "written_language" | "document_language" | "language">): Lang {
+  const known = (l: string | null | undefined): l is Lang => (LANGS as readonly string[]).includes(l ?? "");
+  return [run.written_language, run.document_language, run.language].find(known) ?? lang();
+}
+
+/** What the summary's Word file says, in the language the summary was written in, whoever downloads it
+ *  (suveryn-tracker#131): its words from that language's table and the playbook's words in it. */
+export function summaryWord(run: Run, kase: Pick<Case, "reference" | "name">, playbook: PlaybookInfo | null | undefined,
+                            nameOf: (u: string) => string, fallbackTitle: string, today: Date = new Date()) {
+  const written = documentLanguage(run);
+  const d = tableFor(written), words = playbookWords(playbook, written), at = LOCALES[written];
+  const named = words.title || fallbackTitle;
+  return {
+    d, named,
+    content: {
+      title: `${named} ${kase.reference}`, caseName: kase.name, version: d.playbookVersion({ v: run.playbook_version }),
+      confirmedOn: d.confirmedBy({ who: run.confirmed_by ? nameOf(run.confirmed_by) : "", day: fmt.date(run.confirmed_at ?? run.started_at, at) }),
+      facts: shownFacts(run.facts).map((f) => ({ label: factLabel(words, f.id), value: f.confirmed ?? f.value,
+                                    sources: f.citations.map((c) => `${c.filename}${c.page ? ` p. ${c.page}` : ""}`) })),
+      sourcesHeading: d.sourcesHeading, emptyValue: d.factNotFound, disclaimer: d.wordDisclaimer,
+      date: fmt.dateInDigits(today, at),
+    },
+  };
+}
+
+/** Done: the summary as a document card (Gemaakt) with its Word download. The card speaks the reader's language; the
+ *  Word file is the document, in the language it was written in, whoever downloads it (suveryn-tracker#131). */
+function SummaryTurn({ run, kase, playbook, nameOf, title }: { run: Run; kase: Case; playbook: PlaybookInfo | null | undefined; nameOf: (u: string) => string; title: string }) {
   const m = useT();
   const mark = useWatermark();
   const word = async () => {
     const { intakeToWord, saveBlob } = await import("../lib/office");
+    const { d, named, content: { date, ...content } } = summaryWord(run, kase, playbook, nameOf, title);
     const blob = await intakeToWord({
-      title: `${title} ${kase.reference}`, caseName: kase.name, version: m.playbookVersion({ v: run.playbook_version }),
-      confirmedOn: m.confirmedBy({ who: run.confirmed_by ? nameOf(run.confirmed_by) : "", day: fmt.date(run.confirmed_at ?? run.started_at) }),
-      facts: shownFacts(run.facts).map((f) => ({ label: factLabel(words, f.id), value: f.confirmed ?? f.value,
-                                    sources: f.citations.map((c) => `${c.filename}${c.page ? ` p. ${c.page}` : ""}`) })),
-      sourcesHeading: m.sourcesHeading, emptyValue: m.factNotFound, disclaimer: m.wordDisclaimer,
+      ...content,
       // sūveryn's mark (lib/marks.ts): uploaded again, this file asks before it becomes a source
-      mark: m.exportMarkCase({ kind: "playbook", caseRef: kase.reference, date: fmt.dateInDigits(new Date()), ref: exportRef("P", run.id) })
-        + (mark() ? ` · ${m.strictlyConfidential}` : ""),
+      mark: d.exportMarkCase({ kind: "playbook", caseRef: kase.reference, date, ref: exportRef("P", run.id) })
+        + (mark() ? ` · ${d.strictlyConfidential}` : ""),
       watermark: mark(),  // a strictly confidential case (§11)
     });
-    saveBlob(`${title} ${kase.reference}.docx`.replace(/[/\\]/g, "-"), blob);
+    saveBlob(`${named} ${kase.reference}.docx`.replace(/[/\\]/g, "-"), blob);
   };
   return (
     <div className="turn-assistant run-turn">

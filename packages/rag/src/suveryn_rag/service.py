@@ -58,7 +58,7 @@ import time
 import unicodedata
 import uuid
 import zipfile
-from collections import deque
+from collections import Counter, deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO, Literal
@@ -71,7 +71,7 @@ from .config import RagSettings
 from .formats import HEAD_BYTES, MAX_EMAIL_PARTS, ODF_NAMES, SUFFIX, email_parts, kind_of, looks_like, parse_email, unsupported
 from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
 from .store import Scope
-from .naming import named_document
+from .naming import language_of, named_document
 
 log = logging.getLogger("suveryn.rag")
 
@@ -863,6 +863,20 @@ class DocumentService:
     def documents_many(self, owner: str, case_ids: list[uuid.UUID]) -> list[dict]:
         """The owner's personal documents and those of the cases given, with ``case_id`` (no text)."""
         return self._with_search(lambda rag: rag.store.list_documents_many(owner, case_ids))
+
+    def document_language(self, document_ids: list[str]) -> str | None:
+        """The language most of these documents are written in (``naming.language_of``: a marker in the file name,
+        else the common words of their first passages); None when none says or two languages tie
+        (suveryn-tracker#131: what a playbook's document is written in, when nobody chose)."""
+        ids = [uuid.UUID(d) for d in document_ids]
+        if not ids:
+            return None
+        samples = self._with_search(lambda rag: rag.store.document_samples(ids))
+        found = Counter(lang for name, sample in samples.values() if (lang := language_of(sample, name)))
+        ranked = found.most_common(2)
+        if not ranked or (len(ranked) == 2 and ranked[0][1] == ranked[1][1]):
+            return None
+        return ranked[0][0]
 
     def store_text(self, filename: str, text: str, scope: Scope, origin: str, provenance: dict | None = None,
                    content: dict | None = None, by: str | None = None) -> str:

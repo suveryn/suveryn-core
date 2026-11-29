@@ -143,3 +143,17 @@ def test_nothing_is_searched_before_the_service_is_ready(tmp_path):
     with pytest.raises(RuntimeError, match="starting"):
         docs.retrieve("Wat is de prijs?", [FR], 5, MINE)
     assert rag.read == []
+
+
+def test_a_set_of_documents_says_the_language_most_of_them_are_in(tmp_path, monkeypatch):
+    """suveryn-tracker#131: what a playbook's document is written in when nobody chose. A marker in the file name or
+    the common words of the first passages; two languages as often, or a text too short to tell: none."""
+    nl, fr2 = str(uuid.uuid4()), str(uuid.uuid4())
+    monkeypatch.setitem(SAMPLES, nl, ("Compromis (NL).pdf", "De partijen komen overeen."))
+    monkeypatch.setitem(SAMPLES, fr2, ("Compromis (FR).pdf", "Les parties conviennent."))
+    docs, _ = service_with(FakeStore(held={FR, NL, nl, fr2}), tmp_path)
+    assert docs.document_language([FR]) == "fr" and docs.document_language([nl]) == "nl"
+    assert docs.document_language([FR, fr2, nl]) == "fr"   # most of them
+    assert docs.document_language([FR, nl]) is None        # as often
+    assert docs.document_language([NL]) is None           # too short to tell, and no marker
+    assert docs.document_language([]) is None and docs.document_language([str(uuid.uuid4())]) is None

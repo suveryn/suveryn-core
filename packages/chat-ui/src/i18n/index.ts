@@ -19,6 +19,8 @@ const TABLES: Record<Lang, Messages> = { en, nl, fr };
 
 /** The current language's strings, for code outside React components. */
 export const t = (): Messages => TABLES[lang()];
+/** A language's strings, for a document written in its own language whoever reads it (suveryn-tracker#131). */
+export const tableFor = (l: Lang): Messages => TABLES[l];
 /** Locale tag for dates and numbers in the current language. */
 export const locale = (): string => LOCALES[lang()];
 
