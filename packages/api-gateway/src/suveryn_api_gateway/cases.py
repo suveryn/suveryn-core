@@ -81,7 +81,7 @@ KEEP_PERIODS: dict[str, timedelta | None] = {"6m": timedelta(days=183), "1y": ti
 # The same periods as a type, for what is asked and answered (a test holds the two together).
 KeepPeriod = Literal["6m", "1y", "5y", "manual"]
 
-# A case's document language as its manager sets it: one of the product's languages, or "auto" (from its documents).
+# A case's document language as its manager sets it: one of the product's languages, or "auto" (from the documents a run reads).
 DocumentLanguageChoice = Literal[(*LANGUAGES, "auto")]  # type: ignore[valid-type]
 
 SCHEMA = """
@@ -97,7 +97,7 @@ CREATE TABLE IF NOT EXISTS cases (
     keep_until  timestamptz,
     keep        boolean NOT NULL DEFAULT false,
     confidential boolean NOT NULL DEFAULT false,
-    document_language text,  -- what its documents are written in (suveryn-tracker#131); NULL: from its documents
+    document_language text,  -- what its documents are written in (suveryn-tracker#131); NULL: from the documents a run reads
     manager     text NOT NULL,
     created_by  text NOT NULL,
     created_at  timestamptz NOT NULL DEFAULT now(),
@@ -582,7 +582,7 @@ class CaseStore(PgStore):
         on (``StrictlyConfidential``)."""
         fields = body.model_dump(exclude_none=True)
         if fields.get("document_language") == "auto":
-            fields["document_language"] = None  # from its documents again
+            fields["document_language"] = None  # from the documents a run reads again
         # Opening the access is refused by the UPDATE itself while the label is on, not by a read before
         # it: two managers changing the case at once can't leave it confidential and open to the office
         # (external review, pass 6). Under READ COMMITTED a concurrent change to the row is waited for,
