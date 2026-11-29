@@ -68,7 +68,7 @@ from suveryn_harness import Citation
 from suveryn_harness.messages import Problem, message, unplanned
 
 from .config import RagSettings
-from .formats import MAX_EMAIL_PARTS, ODF_NAMES, SUFFIX, email_parts, kind_of, looks_like, parse_email
+from .formats import HEAD_BYTES, MAX_EMAIL_PARTS, ODF_NAMES, SUFFIX, email_parts, kind_of, looks_like, parse_email, unsupported
 from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
 from .store import Scope
 from .naming import named_document
@@ -95,13 +95,15 @@ JOB_RETENTION_S = 3600  # finished jobs (and their file names) are forgotten aft
 
 # What an upload may be (formats.py); said when anything else is uploaded.
 ACCEPTED = ("PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods, .odp), Markdown (.md), "
-            "CSV, TSV, text (.txt), JSON, XML and HTML files, emails (.eml), or a .zip of them")
+            "CSV, TSV, text (.txt), JSON, XML and HTML files, emails (.eml), photos and scans (JPEG, PNG, TIFF, WebP), "
+            "or a .zip of them")
 # An archive: at most this many entries listed, and this much unpacked in all (each entry is also held
 # to MAX_UPLOAD_BYTES). Its documents count against the queue limits like separate uploads.
 MAX_ARCHIVE_ENTRIES = 1000
 MAX_ARCHIVE_UNPACKED = 300 * 1024 * 1024
 LABELS = {"pdf": "PDF", "docx": "Word", "xlsx": "Excel", "pptx": "PowerPoint", **ODF_NAMES, "md": "Markdown", "csv": "CSV", "tsv": "TSV", "txt": "text",
-          "json": "JSON", "xml": "XML", "html": "HTML", "eml": "email"}
+          "json": "JSON", "xml": "XML", "html": "HTML", "eml": "email", "jpeg": "JPEG", "png": "PNG", "tiff": "TIFF",
+          "webp": "WebP"}
 
 
 class UploadRejected(Problem):
@@ -550,7 +552,9 @@ class DocumentService:
             raise ValueError("a .zip or .eml is taken apart into documents: accept_archive")
         kind = kind_of(filename or "document.pdf")
         if kind is None:
-            raise UploadRejected(f"only {ACCEPTED} can be added", "upload.unsupported")
+            code = unsupported(filename or "")
+            raise UploadRejected("HEIC photos aren't read: send the photo as JPEG" if code == "upload.heic_unsupported"
+                                 else f"only {ACCEPTED} can be added", code)
         self._prepare_uploads()
         job = Job(id=uuid.uuid4().hex, filename=clean_name(filename or "document.pdf"), owner=owner,
                   case_id=case_id, status="receiving")
@@ -563,7 +567,7 @@ class DocumentService:
         size = 0
         try:
             with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
-                head = src.read(8)
+                head = src.read(HEAD_BYTES)
                 if not head:
                     raise UploadRejected("the file is empty", "upload.empty")
                 if not looks_like(kind, head):
@@ -689,7 +693,8 @@ class DocumentService:
             self._receive(src, path, lambda head: looks_like("eml", head),
                           UploadRejected(f"the file is not a valid {LABELS['eml']} file", "upload.content_mismatch"))
             try:
-                attachments = email_parts(parse_email(path.read_bytes())).attachments
+                parts = email_parts(parse_email(path.read_bytes()))
+                attachments, pictures = parts.attachments, {id(p) for p in parts.pictures}
             except Unreadable as e:  # too many parts, nested past any mail program, or not an email at all
                 if e.code == "document.too_large":
                     raise UploadRejected(str(e), "upload.archive_files_too_many", max=MAX_EMAIL_PARTS) from None
@@ -704,12 +709,14 @@ class DocumentService:
                 data = b""
                 if part.get_content_type() == "message/rfc822" or holds_documents(attachment):
                     failure = message("upload.archive_inside_unsupported")
+                elif id(part) in pictures:  # a logo the message shows: part of the message, not a photo to read
+                    failure = message("upload.picture_not_attached")
                 elif kind is None:
-                    failure = message("upload.unsupported")
+                    failure = message(unsupported(attachment))
                 else:
                     data = part.get_payload(decode=True) or b""
                     failure = (message("upload.empty") if not data else _too_large() if len(data) > MAX_UPLOAD_BYTES
-                               else message("upload.content_mismatch") if not looks_like(kind, data[:8]) else None)
+                               else message("upload.content_mismatch") if not looks_like(kind, data[:HEAD_BYTES]) else None)
                 if failure:
                     skipped.append({"name": attachment, "failure": failure})
                     continue
@@ -744,7 +751,7 @@ class DocumentService:
             if e.is_dir() or not name.name or junk(name):
                 continue
             kind = kind_of(name.name)
-            failure = (message("upload.archive_inside_unsupported") if holds_documents(name.name) else message("upload.unsupported") if kind is None
+            failure = (message("upload.archive_inside_unsupported") if holds_documents(name.name) else message(unsupported(name.name)) if kind is None
                        else message("document.password_protected") if e.flag_bits & 0x1
                        else _too_large() if e.file_size > MAX_UPLOAD_BYTES else message("upload.empty") if e.file_size == 0 else None)
             if failure:
@@ -762,7 +769,7 @@ class DocumentService:
         size = 0
         try:
             with z.open(entry) as src:
-                head = src.read(8)
+                head = src.read(HEAD_BYTES)
                 if not head:
                     return message("upload.empty"), 0
                 if not looks_like(kind, head):

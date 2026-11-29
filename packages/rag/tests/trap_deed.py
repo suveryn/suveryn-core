@@ -145,6 +145,16 @@ def scanned(src: Path, dst: Path, dpi: int = 200) -> Path:
     return dst
 
 
+def as_tiff(src: Path, dst: Path, dpi: int = 200) -> Path:
+    """The scan as a copier sends it: one multi-page TIFF, a page per page of ``src`` (needs pdf2image + poppler), to
+    exercise reading photos and scans (suveryn-tracker#285)."""
+    from pdf2image import convert_from_path
+
+    pages = convert_from_path(str(src), dpi=dpi, grayscale=True)
+    pages[0].save(dst, save_all=True, append_images=pages[1:], compression="tiff_deflate", dpi=(dpi, dpi))
+    return dst
+
+
 def signed(src: Path, dst: Path) -> Path:
     """Copy of a PDF marked as digitally signed (AcroForm SigFlags), the way OCRmyPDF detects it.
 

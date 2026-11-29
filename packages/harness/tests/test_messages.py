@@ -144,7 +144,7 @@ ENDINGS = (
     "unreadable", "damaged", "empty", "expired", "changed", "full", "busy", "exists", "protected", "removed", "unsafe",
     "outside", "unclear", "mixed", "low", "recovered", "refused", "failed", "unfinished",
     r"too_(?:large|many|long|short|slow|new)", r"not_a_[a-z]+", r"no_[a-z]+", r"already_[a-z]+", r"[a-z_]+_only",
-    r"not_(?:allowed|local|writable|switched_off|checked|asked)",
+    r"not_(?:allowed|local|writable|switched_off|checked|asked|attached)",
     "paused", "ended", "closed", "synced", "started", "signed_out", "interrupted", "moved_on")
 # The codes that state a fact in words of their own.
 OWN_WORDS = {"case.single_manager", "case.strictly_confidential", "conversation.in_case", "account.last_administrator",
@@ -170,7 +170,7 @@ def test_a_code_is_named_by_the_convention():
 
 # How names.md writes the endings that are a pattern here.
 WRITTEN = {r"not_a_[a-z]+": "not_a_<thing>", r"no_[a-z]+": "no_<thing>", r"already_[a-z]+": "already_<state>",
-           r"[a-z_]+_only": "<role>_only", r"not_(?:allowed|local|writable|switched_off|checked|asked)": "not_<state>"}
+           r"[a-z_]+_only": "<role>_only", r"not_(?:allowed|local|writable|switched_off|checked|asked|attached)": "not_<state>"}
 
 
 def test_the_endings_here_are_the_ones_names_md_lists():

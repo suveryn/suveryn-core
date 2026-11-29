@@ -5,7 +5,8 @@ qpdf (pikepdf), Ghostscript and Tesseract (through OCRmyPDF) and Docling. Ghosts
 particular has a history of memory-safety flaws. Until the 2026-10 code review they ran inside the
 gateway's own process, so a malicious PDF could crash the gateway for everyone or, with a working
 exploit, read the database URL, the Keycloak client secret and other users' documents in memory.
-Word, Excel, Markdown and CSV files (``formats``: zip archives of XML, and text) are read here too.
+Word, Excel, Markdown and CSV files (``formats``: zip archives of XML, and text) are read here too, and photos and
+scans (Pillow and img2pdf make them a PDF first: ``images``).
 
 How (``IsolatedExtractor``):
 

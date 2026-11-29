@@ -162,12 +162,14 @@ def test_every_kind_read_is_accepted_and_kept_with_its_extension(tmp_path):
                        ("notes.md", b"# Title\n"), ("list.csv", b"name;amount\n"), ("list.tsv", b"name\tamount\n"),
                        ("letter.txt", b"Dear"), ("windows.txt", "Dear".encode("utf-16")), ("data.json", b"{}"),
                        ("deed.xml", b"<deed/>"), ("page.htm", b"<p>x</p>"), ("deck.pptx", b"PK\x03\x04rest"),
-                       ("deed.odt", b"PK\x03\x04rest"), ("prices.ods", b"PK\x03\x04rest"), ("deck.odp", b"PK\x03\x04rest")]:
+                       ("deed.odt", b"PK\x03\x04rest"), ("prices.ods", b"PK\x03\x04rest"), ("deck.odp", b"PK\x03\x04rest"),
+                       ("photo.JPG", b"\xff\xd8\xff\xe0"), ("scan.png", b"\x89PNG\r\n\x1a\n"), ("copier.tiff", b"II*\x00"),
+                       ("fax.tif", b"MM\x00*"), ("phone.webp", b"RIFF\x00\x00\x00\x00WEBPVP8 ")]:
         job = docs.accept_upload(io.BytesIO(head), name, "user-a")
         assert job.filename == name
     stored = sorted(p.suffix for p in (tmp_path / "uploads").iterdir())
-    assert stored == [".csv", ".docx", ".html", ".json", ".md", ".odp", ".ods", ".odt", ".pdf", ".pptx", ".tsv", ".txt", ".txt",
-                      ".xlsx", ".xml"]  # the reader goes by the extension
+    assert stored == [".csv", ".docx", ".html", ".jpg", ".json", ".md", ".odp", ".ods", ".odt", ".pdf", ".png", ".pptx", ".tif", ".tif",
+                      ".tsv", ".txt", ".txt", ".webp", ".xlsx", ".xml"]  # the reader goes by the extension
 
 
 @pytest.mark.parametrize("name, head, says", [
@@ -178,6 +180,10 @@ def test_every_kind_read_is_accepted_and_kept_with_its_extension(tmp_path):
     ("binary.csv", b"ab\x00cd", "not a valid CSV file"),
     ("deed.pdf", b"PK\x03\x04", "not a valid PDF file"),
     ("empty.md", b"", "empty"),
+    ("photo.jpg", b"\x89PNG\r\n\x1a\n", "not a valid JPEG file"),  # an image's signature must fit its extension (#285)
+    ("phone.webp", b"RIFF\x00\x00\x00\x00WAVEfmt ", "not a valid WebP file"),
+    ("photo.heic", b"\x00\x00\x00\x18ftypheic", "HEIC photos aren't read: send the photo as JPEG"),
+    ("photo.HEIF", b"\x00\x00\x00\x18ftypmif1", "HEIC photos aren't read"),
 ])
 def test_other_files_are_refused_and_leave_nothing_behind(tmp_path, name, head, says):
     docs = DocumentService(RagSettings(work_dir=tmp_path))
@@ -357,10 +363,10 @@ def test_an_archive_with_nothing_to_read_says_why_for_each_file(tmp_path, monkey
     # The VM check of adccf00: one 400 MB entry was refused as "holds no PDF, Word…", which said nothing.
     monkeypatch.setattr(service, "MAX_UPLOAD_BYTES", 1024 * 1024)
     docs = DocumentService(RagSettings(work_dir=tmp_path))
-    a = docs.accept_archive(zipped({"scan.pdf": b"%PDF-1.7" + b"\0" * (2 * 1024 * 1024), "photo.jpg": b"\xff\xd8"}),
+    a = docs.accept_archive(zipped({"scan.pdf": b"%PDF-1.7" + b"\0" * (2 * 1024 * 1024), "photo.heic": b"\0\0\0\x18ftypheic"}),
                             "a.zip", "user-a")
     assert a.jobs == []
-    assert [(s["name"], s["failure"]["code"]) for s in a.skipped] == [("photo.jpg", "upload.unsupported"), ("scan.pdf", "upload.too_large")]
+    assert [(s["name"], s["failure"]["code"]) for s in a.skipped] == [("photo.heic", "upload.heic_unsupported"), ("scan.pdf", "upload.too_large")]
     assert a.skipped[1]["failure"]["params"]["max_mb"] > 0  # with the limit
     assert not list((tmp_path / "uploads").iterdir()) and not docs.pending_jobs("user-a")
 
@@ -655,11 +661,12 @@ def test_an_email_becomes_its_message_and_a_job_per_attachment_read(tmp_path):
     assert a.filename == "Deed draft.eml"
     assert [j.filename for j in a.jobs] == ["Deed draft.eml", "deed.pdf", "prices.csv"]  # the message first
     assert all(j.archive == "Deed draft.eml" and j.status == "queued" for j in a.jobs)
-    # the picture in the HTML is listed too; a forwarded email isn't opened, as an archive inside one isn't
+    # the picture the HTML shows is listed as part of the message, not read as a photo (#285); a forwarded email
+    # isn't opened, as an archive inside one isn't; a HEIC photo says to send it as JPEG
     assert [(s["name"], s["failure"]["code"]) for s in a.skipped] == [
-        ("attachment-1.png", "upload.unsupported"), ("attachment-8.eml", "upload.archive_inside_unsupported"),
+        ("attachment-1.png", "upload.picture_not_attached"), ("attachment-8.eml", "upload.archive_inside_unsupported"),
         ("empty.txt", "upload.empty"),
-        ("photo.heic", "upload.unsupported"), ("renamed.pdf", "upload.content_mismatch"),
+        ("photo.heic", "upload.heic_unsupported"), ("renamed.pdf", "upload.content_mismatch"),
         ("room.zip", "upload.archive_inside_unsupported")]
     assert uploads(tmp_path) == [".csv", ".eml", ".pdf"]  # taken apart once: each attachment read, privately
     assert len(docs.pending_jobs("user-a")) == 3

@@ -16,7 +16,12 @@ however many documents it holds.
 **The queue takes uploaders in turns** (`FairQueue`): one document from each uploader in turn, each
 uploader's own in the order they came. A colleague's one deed is read next, even behind a data room.
 
-PDFs go through the steps below. **Word (.docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
+PDFs go through the steps below, and so do **photos and scans (JPEG, PNG, TIFF, WebP)**, once made into a PDF in the
+reader's private work directory ([`images.py`](src/suveryn_rag/images.py)): a page per image or TIFF page, upright
+(EXIF orientation), at the image's resolution (300 dpi when it has none worth trusting), a JPEG embedded unchanged;
+over 100 million pixels refused before decoding. HEIC photos are refused (`upload.heic_unsupported`: send it as JPEG),
+and a small picture an email shows in its own text (under 100 KB: a logo) is listed as part of the message
+(`upload.picture_not_attached`). A TIFF cut short is refused as damaged. **Word (.docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
 .odp), Markdown (.md), CSV, TSV, text (.txt), JSON, XML, HTML and email (.eml)** files are read directly ([`formats.py`](src/suveryn_rag/formats.py)), in the same
 sandboxed reader: their text and structure are in the file, so there is no OCR, layout model or page check.
 Each passage keeps its place: the section (the headings above it) in Word, OpenDocument text, Markdown and HTML,

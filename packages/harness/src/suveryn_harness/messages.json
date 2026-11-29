@@ -139,6 +139,18 @@
    "status": 415,
    "since": "0.2.0"
   },
+  "upload.heic_unsupported": {
+   "kind": "refused",
+   "title": "HEIC photos aren't read: send the photo as JPEG.",
+   "status": 415,
+   "since": "0.2.0"
+  },
+  "upload.picture_not_attached": {
+   "kind": "refused",
+   "title": "Not added: a picture in the email itself (a logo or an icon), not an attachment.",
+   "status": 415,
+   "since": "0.2.0"
+  },
   "upload.empty": {
    "kind": "refused",
    "title": "The file is empty.",
