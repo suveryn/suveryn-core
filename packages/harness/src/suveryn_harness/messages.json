@@ -248,7 +248,7 @@
   },
   "document.converter_unavailable": {
    "kind": "unavailable",
-   "title": "Not read: LibreOffice, which reads old Word and PowerPoint files, isn't installed here.",
+   "title": "Not read: LibreOffice, which reads old Word and PowerPoint files, isn't installed here or can't be run without a network.",
    "since": "0.2.0"
   },
   "document.password_protected": {

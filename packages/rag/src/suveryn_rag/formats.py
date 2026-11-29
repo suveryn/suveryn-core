@@ -498,7 +498,9 @@ def read_xls(path: Path, limit: int) -> Reading:
     import xlrd
 
     try:
-        book = xlrd.open_workbook(str(path), on_demand=True)
+        # ragged_rows: each row as long as its own last cell, not padded to the widest (a sheet with A1 and IV65536
+        # would otherwise be 16 million cells read from a few kilobytes)
+        book = xlrd.open_workbook(str(path), on_demand=True, ragged_rows=True)
     except Exception as e:  # noqa: BLE001 - xlrd raises many kinds for a broken file
         if "encrypted" in str(e).lower():
             raise Unreadable("the file is protected with a password", "document.password_protected") from None

@@ -65,7 +65,7 @@ const nl: Messages = {
     "upload.inbox_unavailable": "Documenten kunnen nu niet worden toegevoegd. Vraag uw beheerder om Status na te kijken.",
     "upload.disk_full": "De schijf van de appliance is bijna vol. Er kunnen geen documenten worden toegevoegd tot er ruimte is: vraag uw beheerder om Status na te kijken.",
     "upload.already_read": "Deze upload is al gelezen en is nu een document. Verwijder het document.",
-    "document.converter_unavailable": "Oude Word- en PowerPoint-bestanden kunnen hier nog niet gelezen worden: LibreOffice is niet geïnstalleerd. Vraag het aan uw beheerder.",
+    "document.converter_unavailable": "Oude Word- en PowerPoint-bestanden kunnen hier nog niet gelezen worden. Vraag het aan uw beheerder.",
     "document.password_protected": "Het is beveiligd met een wachtwoord.",
     "document.damaged": "Het bestand is beschadigd, of niet wat de naam zegt.",
     "document.pages_too_many": m("Het heeft {pages, number} pagina''s; er kunnen er hoogstens {max, number} gelezen worden."),

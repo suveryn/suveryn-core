@@ -12,13 +12,14 @@ in the isolated reader, like OCR, never in the gateway:
   reader's group, LibreOffice with it, as it does OCRmyPDF's Ghostscript and Tesseract.
 - **No macros, no links, no network**: the profile switches macros off and never updates links (``PROFILE``). A
   document can still name a picture on the web, which LibreOffice would fetch; so LibreOffice runs in a network
-  namespace of its own, with no network at all (``unshare``, ``without_network``), where the system allows one. Where it
-  doesn't, it has the reader's own network: on the appliance the reader's sandbox has none.
+  namespace of its own, with no network at all (``unshare``, ``without_network``). Where the system allows none, an
+  old Word or PowerPoint file is refused, unless ``SUVERYN_READER_OFFLINE`` says the reader's sandbox itself has no
+  network (the appliance's, once it is shown to have none): never with a network nobody vouched for.
 - **A time limit** (``TIMEOUT_S``): LibreOffice and everything it started are killed, and the file is refused.
 - **Protected files** are refused as such before LibreOffice sees them: Word's "encrypted" flag, PowerPoint's
   encrypted-summary stream (MS-DOC, MS-PPT; read with olefile).
-- **Without LibreOffice** an old Word or PowerPoint file is refused with ``document.converter_unavailable``: a part of
-  this installation is missing, not a fault of the file.
+- **Without LibreOffice**, or without a way to run it offline, an old Word or PowerPoint file is refused with
+  ``document.converter_unavailable``: a part of this installation is missing, not a fault of the file.
 
 ``SUVERYN_SOFFICE`` names the program; by default ``soffice`` on the PATH.
 """
@@ -74,7 +75,7 @@ def protected(path: Path, kind: str) -> bool:
 @functools.cache
 def without_network() -> list[str]:
     """The prefix that runs a program with no network (``NO_NETWORK``), or [] where the system allows no namespace (a
-    sandbox that forbids nesting one): then LibreOffice has the reader's own network, which a sandbox may cut."""
+    sandbox that forbids nesting one)."""
     tool = shutil.which(NO_NETWORK[0])
     if tool:
         try:
@@ -82,7 +83,7 @@ def without_network() -> list[str]:
                 return [tool, *NO_NETWORK[1:]]
         except (OSError, subprocess.SubprocessError):
             pass
-    log.warning("LibreOffice runs with the reader's own network: no network namespace could be made here")
+    log.warning("no network namespace can be made here: old Word and PowerPoint files are refused unless SUVERYN_READER_OFFLINE is set")
     return []
 
 
@@ -124,6 +125,10 @@ def convert(path: Path, kind: str, work: Path) -> Path:
     if soffice is None:
         raise Unreadable(f"LibreOffice isn't installed for the reader: old {name} files can't be read",
                          "document.converter_unavailable")
+    offline = without_network()
+    if not offline and not os.environ.get("SUVERYN_READER_OFFLINE"):  # never with a network nobody vouched for
+        raise Unreadable("LibreOffice can't be run without a network here, and the reader's sandbox isn't said to have "
+                         "none (SUVERYN_READER_OFFLINE)", "document.converter_unavailable")
     source = work / f"document.{kind}"
     shutil.copyfile(path, source)
     profile = work / "libreoffice"
@@ -131,7 +136,7 @@ def convert(path: Path, kind: str, work: Path) -> Path:
     (profile / "user" / "registrymodifications.xcu").write_text(PROFILE, encoding="utf-8")
     out = work / "converted"
     modern = MODERN[kind]
-    command = [*without_network(), soffice, "--headless", "--norestore", "--nolockcheck", "--nologo", "--nodefault",
+    command = [*offline, soffice, "--headless", "--norestore", "--nolockcheck", "--nologo", "--nodefault",
                f"-env:UserInstallation={profile.as_uri()}", "--convert-to", FILTERS[modern], "--outdir", str(out), str(source)]
     env = {**os.environ, "HOME": str(work)}
     process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, env=env)

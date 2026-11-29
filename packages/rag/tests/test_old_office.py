@@ -64,6 +64,16 @@ def test_an_old_excel_file_reads_as_its_original_its_values_as_stored(tmp_path):
     assert as_read(formats.read(path, "xls", LIMIT)) == [("| Base | Twice |\n| 21 | 41 |", [], "Sums!A1:B2", None)]
 
 
+def test_a_sparse_old_excel_sheet_is_read_by_its_filled_cells_not_its_corners():
+    """sparse.xls: one sheet with only A1 and IV60000 filled. Padding every row to the widest would read 15 million
+    cells from 5 kilobytes; each row is as long as its own last cell."""
+    import time as clock
+    start = clock.perf_counter()
+    reading = formats.read(FIXTURES / "sparse.xls", "xls", LIMIT)
+    assert clock.perf_counter() - start < 3
+    assert reading.passages[0].text.startswith("| Corner |") and reading.passages[-1].text.rstrip().endswith("| Far |")
+
+
 def test_a_protected_or_damaged_old_file_says_so(tmp_path):
     assert old_office.protected(FIXTURES / "protected.doc", "doc") and not old_office.protected(FIXTURES / "deed.doc", "doc")
     assert not old_office.protected(FIXTURES / "deck.ppt", "ppt")
@@ -100,6 +110,13 @@ def test_protected_damaged_and_missing_libreoffice_each_say_so(tmp_path, monkeyp
     with pytest.raises(Unreadable) as e:
         old_office.convert(damaged, "doc", tmp_path / "w")
     assert e.value.code == "document.damaged"
+    monkeypatch.setattr(old_office, "without_network", lambda: [])  # no network namespace can be made here
+    monkeypatch.delenv("SUVERYN_READER_OFFLINE", raising=False)
+    (tmp_path / "x").mkdir()
+    with pytest.raises(Unreadable) as e:
+        old_office.convert(FIXTURES / "deed.doc", "doc", tmp_path / "x")
+    assert e.value.code == "document.converter_unavailable"  # never with a network nobody vouched for
+    assert not any((tmp_path / "x").iterdir())  # refused before LibreOffice runs
     monkeypatch.setenv("SUVERYN_SOFFICE", "no-such-libreoffice")
     with pytest.raises(Unreadable) as e:
         old_office.convert(FIXTURES / "deed.doc", "doc", tmp_path)
@@ -179,6 +196,7 @@ def test_a_conversion_over_its_time_limit_is_stopped_with_everything_it_started(
     stand_in.write_text(f"#!/bin/sh\nsleep 600 &\necho $! > {marker}\nwait\n")
     stand_in.chmod(0o700)
     monkeypatch.setenv("SUVERYN_SOFFICE", str(stand_in))
+    monkeypatch.setenv("SUVERYN_READER_OFFLINE", "1")  # the stand-in needs no namespace to show the time limit
     monkeypatch.setattr(old_office, "TIMEOUT_S", 1)
     work = tmp_path / "work"
     work.mkdir()
