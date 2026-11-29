@@ -237,7 +237,7 @@ class CaseUpdate(BaseModel):
     # Strictly confidential (docs/design/chat-ui.md §11): members only, no shared conversations,
     # watermarked exports, shielded titles in the lists. Turning it on restricts the access too.
     confidential: bool | None = None
-    # The language the case's documents are written in (suveryn-tracker#131); "auto": from the documents it holds.
+    # The language the case's documents are written in (suveryn-tracker#131); "auto": from the documents a run reads.
     document_language: DocumentLanguageChoice | None = None
 
 

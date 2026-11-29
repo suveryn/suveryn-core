@@ -332,7 +332,7 @@ class ConfirmedFact(BaseModel):
 
 class ConfirmIn(BaseModel):
     """Body of ``PUT …/runs/{run}/facts``: every fact's confirmed value (a correction, the value as
-    read, or empty). The summary is written in the run's language, the thread's."""
+    read, or empty). The summary is written in the run's document language."""
 
     facts: list[ConfirmedFact] = Field(min_length=1, max_length=1000)
     # ``Run.facts_seq`` of the run as the person saw it. When a colleague changed a fact since, the confirmation is

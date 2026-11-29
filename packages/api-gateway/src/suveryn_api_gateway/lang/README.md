@@ -1,7 +1,7 @@
 # The words the gateway writes itself
 
 One file per language of `suveryn_playbooks.LANGUAGES`, loaded with the harness's `language.load` by
-[`playbooks.py`](../playbooks.py) for the summary a playbook run stores in the case, in the run's language. A
+[`playbooks.py`](../playbooks.py) for the summary a playbook run stores in the case, in its document language. A
 playbook's own words (title, labels, questions, what a check says) are its pack's (`text/<lang>.json`); these are the
 words every summary shares. No word of a language is in the gateway's code
 ([docs/translations.md](../../../../../docs/translations.md)); `harness/tests/test_language.py` fails on a missing file,

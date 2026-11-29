@@ -1629,7 +1629,7 @@ export interface ConfirmedFact {
 
 /**
  * Body of ``PUT …/runs/{run}/facts``: every fact's confirmed value (a correction, the value as
- * read, or empty). The summary is written in the run's language, the thread's.
+ * read, or empty). The summary is written in the run's document language.
  */
 export interface ConfirmIn {
   /**
