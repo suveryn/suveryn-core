@@ -263,7 +263,7 @@ def test_deed_intake_asks_reads_asks_waits_for_a_person_and_stores_the_summary(o
     assert by["cadastral"]["confirmed"].startswith("Gent") and "sellers" not in by  # a list with entries has no line of its own
     assert r.json()["steps"]["summary"]["status"] == "done" and r.json()["finished_at"]
     # the summary is a document in the case with origin playbook, named after the playbook, the case and the run's version,
-    # in the run's language; its text is what 1.0 wrote for the same confirmed facts
+    # in its document language; its text is what 1.0 wrote for the same confirmed facts
     name, text = docs.stored_text
     assert name == "Akte-intake 2026/0417 (1.7)" and text.startswith("Akte-intake 2026/0417\n\nplaybook/be-notary/deed-intake 1.7")
     assert "Prijs: EUR 412.000,00 (akte.pdf p. 2)" in text and "Kadastrale gegevens: Gent 5e afd., sectie B, nr. 123" in text
