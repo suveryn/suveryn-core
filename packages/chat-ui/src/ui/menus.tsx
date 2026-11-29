@@ -5,7 +5,7 @@
  *   listbox; arrow keys, Home/End and typing a letter move, Enter chooses, Escape closes, and the
  *   focus returns to the button.
  * - MenuButton: a menu of choices that act at once (the chat's model menu). With `selected`, its items
- *   are single-choice (menuitemradio) and the chosen one is ticked.
+ *   are single-choice (menuitemradio) and the chosen one shows the dot (Chosen).
  * - SplitButton: a button that acts at once (download in the default format) with a chevron beside it
  *   that opens a single-choice menu of the other ways (the formats; docs/design/chat-ui.md §6). The two
  *   are separate buttons in a group, each with its own name, so a screen reader hears "Word (.docx),
@@ -168,7 +168,7 @@ export function MenuButton({ children, menuLabel, items, selected, onAction, pla
                   {/* label and description slots: read as the item's name, then its description */}
                   <Text slot="label" className="ui-menu-item-label">{i.label}</Text>
                   {i.description && <Text slot="description" className="ui-menu-item-desc">{i.description}</Text>}
-                  {isSelected && <Chosen className="ui-menu-item-check" />}
+                  {isSelected && <Chosen className="ui-menu-item-chosen" />}
                 </>
               )}
             </MenuItem>
@@ -191,7 +191,7 @@ type SplitButtonProps = {
   moreLabel: string;
   menuLabel: string;
   items: Option[];
-  /** The item the main button does, ticked in the menu. */
+  /** The item the main button does, marked with the dot in the menu. */
   selected: string;
   onAction: (id: string) => void;
   placement?: Placement;
@@ -220,7 +220,7 @@ export function SplitButton({ children, label, onPress, isDisabled, moreLabel, m
                   <>
                     <Text slot="label" className="ui-menu-item-label">{i.label}</Text>
                     {i.description && <Text slot="description" className="ui-menu-item-desc">{i.description}</Text>}
-                    {isSelected && <Chosen className="ui-menu-item-check" />}
+                    {isSelected && <Chosen className="ui-menu-item-chosen" />}
                   </>
                 )}
               </MenuItem>
@@ -250,7 +250,7 @@ export type MenuEntry = "-" | { heading: string; items: MenuEntry[]; /** A line 
   note?: string;
   /** accent: for an action that stands out (an administrator's playbooks). */
   tone?: "accent";
-  /** Entries of a submenu this item opens; `selected` is the ticked one. */
+  /** Entries of a submenu this item opens; `selected` is the chosen one, marked with the dot. */
   submenu?: MenuEntry[];
   selected?: string;
   isDisabled?: boolean;
@@ -300,7 +300,7 @@ function entries(items: MenuEntry[], onAction: (id: string) => void, narrow = fa
           ? <span className="ui-menu-item-meta" data-tone={e.metaTone}>{e.metaIcon}{e.meta}</span>
           : <Text slot="description" className="ui-menu-item-meta" data-tone={e.metaTone}>{e.metaIcon}{e.meta}</Text>)}
         {e.submenu && <ChevronRight size={14} aria-hidden className="ui-menu-item-more" />}
-        {selected && <Chosen className="ui-menu-item-check" />}
+        {selected && <Chosen className="ui-menu-item-chosen" />}
       </>
     );
     if (e.submenu) {

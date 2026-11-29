@@ -355,7 +355,7 @@ Every conversation's turns are rows in the `turns` table; a playbook's are writt
 
 **Model and thinking mode.** The model chip opens one small dialog:
 
-- **Models**: each with one line on what it is for, and a check on the current one.
+- **Models**: each with one line on what it is for, as radio buttons: the current one has the dot.
 - **Thinking**: a segmented `RadioGroup` with *Fast* (answers at once) or *Thorough* (thinks first,
   slower).
   - The choice applies to the conversation. The default lives under *Settings*, kept in this browser.
@@ -494,7 +494,7 @@ source per row; amounts become numbers, and anything ambiguous stays text.
 - The code: `answerToMarkdown` and `tableToCsv` in `lib/textfiles.ts`, next to `lib/office.ts` and
   built on the same `AnswerExport` and `tableRows`; the default in `lib/downloadFormat.ts`; the
   kit's `SplitButton`.
-- The download button is two buttons in a group: the word ("Download this answer as a Word document, with its sources") and the chevron, "Other formats", a single-choice menu with the default ticked. Choosing a format downloads it and makes it the default, per kind (answers, tables), kept in this browser (`suveryn.format.answer`, `suveryn.format.table`). While a file is made the buttons stay enabled and a second press is ignored, so the focus isn't lost.
+- The download button is two buttons in a group: the word ("Download this answer as a Word document, with its sources") and the chevron, "Other formats", a single-choice menu with the default marked by the dot. Choosing a format downloads it and makes it the default, per kind (answers, tables), kept in this browser (`suveryn.format.answer`, `suveryn.format.table`). While a file is made the buttons stay enabled and a second press is ignored, so the focus isn't lost.
 - Markdown: the question as the heading, the date and model, the answer with its markers, *To check*, each cited source with its passage as a quote, and the disclaimer. What the model wrote is escaped, so it can't add headings, links or HTML.
 - CSV: UTF-8 with a byte order mark, semicolons and CRLF, as Belgian Excel opens it, with a last column of sources. A cell that starts with `=`, `+`, `-` or `@` and isn't a number gets a leading `'`, so it can't run as a formula.
 - Download names lose a trailing dot.
