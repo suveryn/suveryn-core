@@ -8,7 +8,7 @@
  *   list too: React Aria opens it only on a keystroke, with the suggestions in hand at that moment.
  * - SearchField: a search box with a clear button (Escape clears too), to filter a list.
  */
-import { Check, ChevronDown, CircleAlert, Search, X } from "lucide-react";
+import { ChevronDown, CircleAlert, Search, X } from "lucide-react";
 import { useContext, useEffect, useRef } from "react";
 import {
   Button as AriaButton,
@@ -24,7 +24,7 @@ import {
   Text,
 } from "react-aria-components";
 import { cx } from "./Button";
-import type { Option } from "./menus";
+import { Chosen, type Option } from "./menus";
 
 export function ComboBoxField({ name, label, description, options, value, onChange, placeholder }: {
   name: string; label: string; description?: string; options: Option[]; value: string; onChange: (value: string) => void;
@@ -49,7 +49,7 @@ export function ComboBoxField({ name, label, description, options, value, onChan
         <ListBox className="ui-listbox">
           {options.map((o) => (
             <ListBoxItem key={o.id} id={o.id} textValue={o.label} className="ui-option">
-              {({ isSelected }) => <><span>{o.label}</span>{isSelected && <Check size={14} aria-hidden />}</>}
+              {({ isSelected }) => <><span>{o.label}</span>{isSelected && <Chosen />}</>}
             </ListBoxItem>
           ))}
         </ListBox>

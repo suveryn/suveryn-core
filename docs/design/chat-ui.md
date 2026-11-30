@@ -29,9 +29,13 @@ These apply to every screen below.
   means", tokens v3.4): what the system vouches for or is doing. The assistant mark,
   citation markers and the cited passage, "Covered", "Working", "Enough", "Ready", "Confirmed",
   "Reachable", "Signature checked", "Loaded", "Backed up", a passed key test, done steps, and
-  progress bars and spinners of system work; plus `focus` and `case-surface`. A check icon always
-  means such a status, so it is never used as a bullet (use numbers) or on an attribute
+  progress bars and spinners of system work; plus `focus` and `case-surface`. A check icon on its
+  own always means such a status, so it is never used as a bullet (use numbers) or on an attribute
   ("Administrator: Yes", "Account: On" are plain text).
+- **A person's choice has its own marks, in ink** (suveryn-tracker#290): a choice of several is a
+  box with a tick inside (`Checkbox`, the document picker); a choice of one shows an ink dot on the
+  chosen option (`Select`, the combobox, a menu with a selection: `Chosen`) or is a radio button.
+  Never a check on its own.
 - **Everything else is ink on neutral surfaces**:
   - avatars: ink initials on `surface-alt`, with a finer `line` border of `max(1.5px, 5%)` of the
     side;
@@ -351,7 +355,7 @@ Every conversation's turns are rows in the `turns` table; a playbook's are writt
 
 **Model and thinking mode.** The model chip opens one small dialog:
 
-- **Models**: each with one line on what it is for, and a check on the current one.
+- **Models**: each with one line on what it is for, as radio buttons: the current one has the dot.
 - **Thinking**: a segmented `RadioGroup` with *Fast* (answers at once) or *Thorough* (thinks first,
   slower).
   - The choice applies to the conversation. The default lives under *Settings*, kept in this browser.
@@ -490,7 +494,7 @@ source per row; amounts become numbers, and anything ambiguous stays text.
 - The code: `answerToMarkdown` and `tableToCsv` in `lib/textfiles.ts`, next to `lib/office.ts` and
   built on the same `AnswerExport` and `tableRows`; the default in `lib/downloadFormat.ts`; the
   kit's `SplitButton`.
-- The download button is two buttons in a group: the word ("Download this answer as a Word document, with its sources") and the chevron, "Other formats", a single-choice menu with the default ticked. Choosing a format downloads it and makes it the default, per kind (answers, tables), kept in this browser (`suveryn.format.answer`, `suveryn.format.table`). While a file is made the buttons stay enabled and a second press is ignored, so the focus isn't lost.
+- The download button is two buttons in a group: the word ("Download this answer as a Word document, with its sources") and the chevron, "Other formats", a single-choice menu with the default marked by the dot. Choosing a format downloads it and makes it the default, per kind (answers, tables), kept in this browser (`suveryn.format.answer`, `suveryn.format.table`). While a file is made the buttons stay enabled and a second press is ignored, so the focus isn't lost.
 - Markdown: the question as the heading, the date and model, the answer with its markers, *To check*, each cited source with its passage as a quote, and the disclaimer. What the model wrote is escaped, so it can't add headings, links or HTML.
 - CSV: UTF-8 with a byte order mark, semicolons and CRLF, as Belgian Excel opens it, with a last column of sources. A cell that starts with `=`, `+`, `-` or `@` and isn't a number gets a leading `'`, so it can't run as a formula.
 - Download names lose a trailing dot.
