@@ -2,7 +2,8 @@
 stored (``formats.read_xls``).
 
 The fixtures are LibreOffice's own .doc, .xls and .ppt of the fictional deed.odt, prices.ods and deck.odp beside
-them; protected.doc and protected.xls the same saved with a password; formula.xls a fictional sum. Each must read
+them; protected.doc and protected.xls the same saved with a password; formula.xls a fictional sum; linked.doc a
+picture linked on the web. Each must read
 exactly as its original. LibreOffice can't save a protected .ppt, so none is tested. The LibreOffice tests need
 ``soffice``: skipped without it, except where SUVERYN_REQUIRE_LIBREOFFICE is set (CI's reader job), where a missing
 LibreOffice, or a missing network namespace, fails them instead of hiding it."""
@@ -13,7 +14,6 @@ import shutil
 import struct
 import threading
 import time
-import zipfile
 from dataclasses import replace
 from pathlib import Path
 
@@ -129,12 +129,14 @@ def test_protected_damaged_and_missing_libreoffice_each_say_so(tmp_path, monkeyp
 
 @needs_libreoffice
 def test_a_picture_a_document_links_to_on_the_web_is_never_fetched(tmp_path):
-    """A .doc can name a picture by its web address; LibreOffice would fetch it while converting. It runs without a
-    network, so the server below must hear nothing."""
+    """fixtures/linked.doc names a picture by its web address (http://127.0.0.1:8765/linked.png, a Word INCLUDEPICTURE
+    field), made by LibreOffice from a fictional .docx; LibreOffice with a network fetches it while converting (seen
+    when the fixture was made). It runs without a network, so the server below must hear nothing."""
     if REQUIRED:
         assert old_office.without_network(), "CI's reader job must be able to run LibreOffice without a network"
     elif not old_office.without_network():
         pytest.skip("no network namespace can be made here")
+    assert b"http://127.0.0.1:8765/linked.png" in (FIXTURES / "linked.doc").read_bytes()  # what the test is about
     heard = []
 
     class Listener(http.server.BaseHTTPRequestHandler):
@@ -147,50 +149,15 @@ def test_a_picture_a_document_links_to_on_the_web_is_never_fetched(tmp_path):
         def log_message(self, *args):
             pass
 
-    server = http.server.HTTPServer(("127.0.0.1", 0), Listener)
+    server = http.server.HTTPServer(("127.0.0.1", 8765), Listener)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        url = f"http://127.0.0.1:{server.server_port}/linked.png"
-        # a .docx whose only picture is linked by address (TargetMode External), saved as .doc by LibreOffice itself
-        docx = tmp_path / "linked.docx"
-        with zipfile.ZipFile(FIXTURES / "marked-answer.docx") as src, zipfile.ZipFile(docx, "w") as dst:
-            for item in src.infolist():
-                data = src.read(item.filename)
-                if item.filename == "word/_rels/document.xml.rels":
-                    data = data.replace(b"</Relationships>", (
-                        f'<Relationship Id="rIdWeb" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
-                        f'Target="{url}" TargetMode="External"/></Relationships>').encode())
-                if item.filename == "word/document.xml":
-                    picture = ('<w:p><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
-                               '<wp:extent cx="914400" cy="914400"/><wp:docPr id="9" name="Linked"/>'
-                               '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData '
-                               'uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic '
-                               'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="9" name="Linked"/>'
-                               '<pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
-                               'r:link="rIdWeb"/></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm>'
-                               '<a:prstGeom prst="rect"/></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>')
-                    data = data.replace(b"<w:body>", b"<w:body>" + picture.encode(), 1)
-                dst.writestr(item, data)
-        (tmp_path / "make").mkdir()
-        doc = convert_with_filter(docx, tmp_path / "make", "doc:MS Word 97", allow_network=True)
-        assert heard, "the test's own .doc doesn't link to the server: it would prove nothing"
-        heard.clear()
-        (tmp_path / "read").mkdir()
-        old_office.convert(doc, "doc", tmp_path / "read")
+        old_office.convert(FIXTURES / "linked.doc", "doc", tmp_path)
         time.sleep(0.5)
         assert heard == []
     finally:
         server.shutdown()
-
-
-def convert_with_filter(path: Path, work: Path, target: str, allow_network: bool) -> Path:
-    """LibreOffice saving ``path`` in another format, with the network (to make the test's own linked .doc)."""
-    import subprocess
-    profile = work / "profile"
-    subprocess.run([shutil.which(os.environ.get("SUVERYN_SOFFICE", "soffice")), "--headless", "--norestore",
-                    f"-env:UserInstallation={profile.as_uri()}", "--convert-to", target, "--outdir", str(work), str(path)],
-                   check=True, capture_output=True, timeout=180, env={**os.environ, "HOME": str(work)})
-    return work / (path.stem + "." + target.split(":")[0])
+        server.server_close()
 
 
 def test_a_conversion_over_its_time_limit_is_stopped_with_everything_it_started(tmp_path, monkeypatch):
