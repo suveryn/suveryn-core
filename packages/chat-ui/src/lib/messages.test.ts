@@ -49,6 +49,21 @@ describe("the server's codes, worded (suveryn-tracker#139)", () => {
     expect(messageText({ kind: "refused", code: "request.too_many", params: { seconds: 1 } }, en)).toBe("Too many requests. Try again in 1 second.");
   });
 
+  it("words an answer's warning by its own sentence from the registry's values, or one said for a whole list (#157)", () => {
+    const { en, nl } = TABLES_FOR_TESTS;
+    // a citation's finding takes the registry's values by name, so any screen can say it
+    for (const t of [en, nl]) {
+      expect(messageText({ kind: "warning", code: "answer.citation_mismatch", params: sample("answer.citation_mismatch") }, t))
+        .toBe(t.messages["answer.citation_mismatch"]({ source: 7, item: "7F3K-92QD" }));
+    }
+    // a passage aimed at an AI with no number to give: the code's words without one
+    expect(messageText({ kind: "warning", code: "answer.source_instruction_like", params: {} }, en))
+      .toBe(en.messagesBare["answer.source_instruction_like"]);
+    // the figures are said once for the whole list, as a document's pages are: the page gives them as one value
+    expect(en.messages["answer.figure_unverified"]({ figures: "9 and 10", count: 2 })).toMatch(/^Check 9 and 10:/);
+    expect(en.messages["calc.figure_unverified"]({ figures: "7", count: 1 })).toMatch(/^Check 7:/);
+  });
+
   it("words a code it doesn't know by its area, else by its kind, never from the server's English", () => {
     const { nl, fr } = TABLES_FOR_TESTS;
     expect(messageText({ kind: "refused", code: "run.something_new" }, nl)).toBe(nl.messageAreas.run);

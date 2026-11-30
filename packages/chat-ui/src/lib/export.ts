@@ -87,7 +87,7 @@ export const figuresOf = (figures: readonly string[], text: Messages) => ({ figu
 export function citationIssueText(i: CitationIssue, text: Messages): string {
   if (i.written_as) return text.citationIssueWrittenAs({ n: i.n, item: i.item, writtenAs: i.written_as });
   if (i.found_in?.length) return text.citationIssueElsewhere({ n: i.n, item: i.item, sources: listAnd(i.found_in, text), count: i.found_in.length });
-  return text.messages["answer.citation_mismatch"]({ n: i.n, item: i.item });
+  return text.messages["answer.citation_mismatch"]({ source: i.n, item: i.item });
 }
 
 /** Everything an exported answer says besides its text: what to check (its ``warnings``, worded by their codes), and

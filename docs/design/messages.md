@@ -189,9 +189,11 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
   `answer.source_instruction_like` (a passage given to the model addresses an AI), and `calc.*` (a calculation that
   couldn't be made, or `calc.figure_unverified`, by its place in the answer's calculations). They travel as one list,
   `warnings`, in the stream's `done` event, a stored turn, a saved answer and a playbook run (its reading's passages
-  that address an AI), made in one place (`suveryn_harness.support.answer_warnings`). The page reads from that one
-  list both the lines under the answer and the marks in it (`lib/answer.ts`), and says each code once for all its
-  values, in the code's own sentence; the Word, Markdown and Excel files say the same. An answer stored before is
+  that address an AI, stored as codes too), made in one place (`suveryn_harness.support.answer_warnings`). The page
+  reads from that one list both the lines under the answer and the marks in it (`lib/answer.ts`). A citation's
+  finding is worded from the registry's values by name; the figures to check are said once for the whole list, in the
+  code's own sentence (as a document's pages are), and a citation's `written_as` and `found_in` choose the page's
+  sentence for that case. The Word, Markdown and Excel files say the same. An answer stored before is
   read as one stored today, by the gateway (`conversations.current_answer`), until migrations carry it forward (#32).
 - Still under their own names: a few lists a part keeps for itself (#158).
 - The appliance's console (its installer, and its screen after installation) says the registry's codes too

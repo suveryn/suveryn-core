@@ -126,7 +126,7 @@ const nl: Messages = {
     "calc.figure_unverified": m("{count, plural, one {Controleer {figures}: dat bedrag staat niet in de bronnen.} other {Controleer {figures}: die bedragen staan niet in de bronnen.}}"),
     "answer.document_not_found": "Een document waarover deze vraag gaat, is niet te vinden. Kijk de gekozen documenten na.",
     "answer.figure_unverified": m("{count, plural, one {Controleer {figures}: dit bedrag staat niet in de documenten en werd niet door sūveryn berekend. Het model heeft het mogelijk zelf uitgerekend, en dat kan fout zijn.} other {Controleer {figures}: deze bedragen staan niet in de documenten en werden niet door sūveryn berekend. Het model heeft ze mogelijk zelf uitgerekend, en dat kan fout zijn.}}"),
-    "answer.citation_mismatch": m("Controleer bron {n}: „{item}” staat er niet in."),
+    "answer.citation_mismatch": m("Controleer bron {source}: „{item}” staat er niet in."),
     "answer.source_instruction_like": m("{count, plural, one {Bron {sources} bevat tekst gericht aan een AI. Die is niet gevolgd; controleer dit antwoord extra.} other {Bronnen {sources} bevatten tekst gericht aan een AI. Die is niet gevolgd; controleer dit antwoord extra.}}"),
     "model.not_found": "Dit model staat niet meer op deze appliance. Kies een ander.",
     ...backupMessages,

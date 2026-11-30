@@ -155,17 +155,16 @@ class Message(Answer):
 class Calculation(Answer):
     """A calculation in a grounded answer, computed exactly by the server (``suveryn_harness.calc``).
 
-    The model only chooses the figures; the result is never the model's own arithmetic.
-    ``figures_not_in_sources`` (the harness's, never sent) lists figures that don't appear (as whole numbers) in the
-    passages the answer cites, which a reader should check. ``result`` is None (and ``error`` says why) if it couldn't
-    be computed. The reader is told both through the answer's ``warnings``.
+    The model only chooses the figures; the result is never the model's own arithmetic. ``result`` is None (and
+    ``error`` says why, for developers) if it couldn't be computed. What the reader should check about it, a figure in
+    no passage the answer cites or why it couldn't be computed, is in the answer's ``warnings`` (``calc.*``).
     """
 
     expression: str
     result: str | None
     error: str | None = None   # English, for developers; the answer's ``warnings`` say why, as a ``calc.*`` code
-    # What the checks found, kept here for the harness and never sent: the answer's ``warnings`` carry it
-    # (``support.answer_warnings``; suveryn-tracker#157). Why it couldn't be computed: a ``calc.*`` code.
+    # The harness's own findings, never sent: figures that don't appear (as whole numbers) in the passages the answer
+    # cites, and why it couldn't be computed (a ``calc.*`` code); ``support.answer_warnings`` says them.
     figures_not_in_sources: SkipJsonSchema[list[str]] = Field(default_factory=list, exclude=True)
     code: SkipJsonSchema[str | None] = Field(default=None, exclude=True)
     # Figures that read either way ("28.848"), read as the documents that write them write decimals: the reader is

@@ -1909,10 +1909,9 @@ export const CalculationReadWith = {
 /**
  * A calculation in a grounded answer, computed exactly by the server (``suveryn_harness.calc``).
  *
- * The model only chooses the figures; the result is never the model's own arithmetic.
- * ``figures_not_in_sources`` (the harness's, never sent) lists figures that don't appear (as whole numbers) in the
- * passages the answer cites, which a reader should check. ``result`` is None (and ``error`` says why) if it couldn't
- * be computed. The reader is told both through the answer's ``warnings``.
+ * The model only chooses the figures; the result is never the model's own arithmetic. ``result`` is None (and
+ * ``error`` says why, for developers) if it couldn't be computed. What the reader should check about it, a figure in
+ * no passage the answer cites or why it couldn't be computed, is in the answer's ``warnings`` (``calc.*``).
  */
 export interface Calculation {
   error: string | null;

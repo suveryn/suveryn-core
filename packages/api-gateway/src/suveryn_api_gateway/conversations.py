@@ -74,9 +74,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from suveryn_harness.grounding import MARKER
+from suveryn_harness.messages import CODES
 from suveryn_harness.schemas import Calculation, Citation, CitationIssue, SupportSpan
 from suveryn_harness.support import answer_warnings
 
@@ -282,19 +283,33 @@ def current_answer(stored: dict) -> dict:
     ``code`` and ``figures_not_in_sources``, or the saved answer's camelCase names) made into the warnings the
     harness gives a new answer, by the same function (``support.answer_warnings``), and left out. The one place an
     old answer is read: a stored turn, a saved answer's content, and the answer saved from a turn all pass here, so
-    the page and the exports only meet ``warnings``. One stored today passes unchanged. Kept for data stored before
-    this version, until the database is carried forward by migrations (#32)."""
+    the page and the exports only meet ``warnings``. One stored today passes unchanged. What can't be read is no
+    reason for the conversation not to open: a calculation's code no longer in the registry (renamed on 15 November
+    2026) is said as ``calc.unreadable``, as the page said it, and a finding that can't be read is left out. Kept for
+    answers stored before 0.2.0, the first version with #157, until migrations carry the database forward (#32)."""
     names = [(snake, camel) for snake, camel in OLD_CHECKS.items() if snake in stored or camel in stored]
     calcs = stored.get("calculations") or []
     if "warnings" in stored or not (names or any("code" in c or "figures_not_in_sources" in c for c in calcs if isinstance(c, dict))):
         return stored
     old = {snake: stored.get(snake, stored.get(camel)) or [] for snake, camel in OLD_CHECKS.items()}
-    calculations = [Calculation.model_validate(c) for c in calcs]
-    found = answer_warnings(calculations, old["unverified_figures"],
-                            [CitationIssue.model_validate(i) for i in old["citation_issues"]], old["instruction_like_sources"])
+    calculations = [c for c in map(_read_old, calcs, [Calculation] * len(calcs)) if c is not None]
+    for c in calculations:
+        if c.code is not None and (c.code not in CODES or not c.code.startswith("calc.")):
+            c.code = "calc.unreadable"
+    found = answer_warnings(calculations, [str(f) for f in old["unverified_figures"] if isinstance(f, str | int | float)],
+                            [i for i in (_read_old(i, CitationIssue) for i in old["citation_issues"]) if i is not None],
+                            [n for n in old["instruction_like_sources"] if isinstance(n, int) and not isinstance(n, bool)])
     kept = {k: v for k, v in stored.items() if k not in OLD_CHECKS and k not in OLD_CHECKS.values()}
     return {**kept, "calculations": [c.model_dump(mode="json") for c in calculations],
             "warnings": [w.model_dump(mode="json") for w in found]}
+
+
+def _read_old(raw, shape):
+    """One finding of an answer stored before #157, or None when it can't be read as one (``current_answer``)."""
+    try:
+        return shape.model_validate(raw)
+    except ValidationError:
+        return None
 
 
 def search_text(question: str, answer: str) -> str:

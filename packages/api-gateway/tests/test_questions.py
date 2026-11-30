@@ -644,3 +644,54 @@ def test_an_answer_stored_before_it_carried_warnings_is_read_with_the_same_warni
     assert current_answer(content) == content  # one read today passes unchanged
     stopped = {"kind": "answer", "outcome": "stopped", "citations": [], "reasoning": ""}
     assert current_answer(stopped) is stopped
+
+    # what can't be read doesn't keep a conversation from opening (review of #157): a calculation's code renamed on
+    # 15 November is said as calc.unreadable, as the page said it; a finding that isn't one is left out
+    early = {**copy.deepcopy(OLD_TURN), "calculations": [{**OLD_TURN["calculations"][0], "code": "calc.syntax"}],
+             "citation_issues": [{"marker": "first"}, *OLD_TURN["citation_issues"]], "instruction_like_sources": [3, "x"]}
+    assert current_answer(early)["warnings"] == [{"kind": "warning", "code": "calc.unreadable", "params": {"calculation": 0}},
+                                                 *OLD_WARNINGS[2:]]
+
+
+@needs_db
+def test_an_old_answer_reads_with_its_warnings_in_its_conversation_when_saved_and_from_its_saved_copy(store):
+    """The three routes that read an answer stored before #157 (review of #157): its conversation, saving it to its
+    case, and the saved copy's content, each with the warnings the page and the exports show."""
+    import copy
+
+    from suveryn_rag.store import Scope
+    from test_cases import NEW, FakeCases
+    from test_documents import DOC as DEED, FakeDocuments
+
+    docs, kc = FakeDocuments(owner=ALICE), FakeKeycloak()
+    auth = Authenticator(SETTINGS, OIDCProvider(SETTINGS, transport=httpx.MockTransport(kc.handler)))
+    llm = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=llm_transport([], text="Het kost EUR 412.500,00 [1]."))
+    with TestClient(create_app(llm, documents=docs, load_documents=False, auth=auth, conversations=store, cases=FakeCases())) as c:
+        alice = as_user(kc, ALICE)
+        case = c.post("/v1/cases", json=NEW, headers=alice).json()["id"]
+        docs.docs[DEED] = (Scope.case(uuid.UUID(case)), "uploaded")
+        cid = str(uuid.uuid4())
+        with c.stream("POST", f"/v1/conversations/{cid}/questions", json={"text": "Wat kost het?", "case_id": case,
+                                                                          "document_ids": [DEED]}, headers=alice) as r:
+            events(r)
+        answer = store.turns_of(uuid.UUID(cid))[1]
+        old = {**copy.deepcopy(OLD_TURN), "parent": answer.meta["parent"], "citations": answer.meta["citations"]}
+        store._execute("UPDATE turns SET meta = %s WHERE conversation_id = %s AND seq = %s",
+                       (json.dumps(old), uuid.UUID(cid), answer.seq))  # as an answer was stored before #157
+
+        read = c.get(f"/v1/conversations/{cid}", headers=alice).json()["turns"][1]
+        assert read["warnings"] == OLD_WARNINGS and "unverified_figures" not in read
+        r = c.post(f"/v1/conversations/{cid}/turns/{answer.seq}/document", headers=alice)
+        assert r.status_code == 201, r.text
+        saved = r.json()["id"]
+        assert docs.contents[saved][2]["warnings"] == OLD_WARNINGS
+
+        # a copy saved before #157 is read with the same warnings
+        filename, origin, content = docs.contents[saved]
+        before = {k: v for k, v in content.items() if k != "warnings"}
+        before.update(unverifiedFigures=["451.000,00"], citationIssues=copy.deepcopy(OLD_TURN["citation_issues"]),
+                      instructionLikeSources=[3], calculations=copy.deepcopy(OLD_TURN["calculations"]))
+        docs.contents[saved] = (filename, origin, before)
+        got = c.get(f"/v1/documents/{saved}/content", params={"case": case}, headers=alice)
+        assert got.status_code == 200, got.text
+        assert got.json()["content"]["warnings"] == OLD_WARNINGS and "unverifiedFigures" not in got.json()["content"]
