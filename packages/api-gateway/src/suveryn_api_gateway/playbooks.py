@@ -52,6 +52,7 @@ from pydantic import BaseModel, Field, ValidationError, model_serializer
 from suveryn_harness.facts import MAX_VALUE, FactAlternative, FactCitation, RunFact, computed_or_none, marked
 from suveryn_harness.language import load
 from suveryn_harness.messages import message, stored
+from suveryn_harness.support import answer_warnings
 from suveryn_playbooks import LANGUAGES, Playbook, StepKind, covered, from_record, to_record
 
 from .conversations import SCHEMA as CONVERSATIONS_SCHEMA
@@ -292,7 +293,9 @@ class Run(RunSummary):
     checks: dict[str, CheckOut] = Field(default_factory=dict)
     # The playbook the run started under, as the UI needs it (labels, steps, lists), from the run's own record.
     playbook: PlaybookOut
-    instruction_like_sources: list[int] = Field(default_factory=list)
+    # What to check about its reading: a passage it was given addresses an AI (``answer.source_instruction_like``;
+    # suveryn-tracker#157). Stored as the passages' numbers (``instruction_like_sources``), said as warnings.
+    warnings: list[Message] = Field(default_factory=list)
     steps: dict[str, StepState] = Field(default_factory=dict)
     turns: list[RunTurn] = Field(default_factory=list)
 
@@ -544,7 +547,7 @@ class RunStore(TurnStore):
         summary = self._summary(r)
         suspicious, steps, manifest, requested, checks = r[self._N], r[self._N + 1], r[self._N + 2], r[self._N + 3], r[self._N + 4]
         return Run(**summary.model_dump(), facts=self.facts_for_run(run_id), facts_seq=self.facts_seq(run_id),
-                   instruction_like_sources=suspicious,
+                   warnings=answer_warnings([], [], [], suspicious or []),
                    steps={k: StepState(**v) for k, v in steps.items()}, turns=[RunTurn.of(t) for t in self.turns_of(uuid.UUID(summary.conversation_id))],
                    playbook=playbook_out(from_record(manifest), self.inactive()), requested=requested or {},
                    checks={k: CheckOut(**v) for k, v in (checks or {}).items()})

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { citedNumbers, instructionLikeWarning, stripMarkers, tableCells, toBlocks, type Block, type Segment, type Table } from "./answer";
+import { calculationChecks, citationIssues, citedNumbers, figuresToCheck, instructionLikeWarning, stripMarkers, tableCells, toBlocks, type Block, type Segment, type Table } from "./answer";
 import { cellValue, checkLines, segmentText, tableRows } from "./export";
 
 import {
@@ -64,10 +64,11 @@ describe("answer rendering", () => {
   it("warns about text aimed at an AI by the numbers this answer shows, never by one it doesn't cite", () => {
     // Pod round of aebf5bc, finding 3: "Source 13 contains text aimed at an AI" under an answer citing 2 and 6.
     const m = TABLES_FOR_TESTS.en;
-    expect(instructionLikeWarning([13], "Huur [2] en oppervlakte [6].", 13, m)).toBe(m.instructionLikeUncited);
-    expect(instructionLikeWarning([13, 2], "Huur [2] en oppervlakte [6].", 13, m)).toMatch(/^Source 2 contains/);
-    expect(instructionLikeWarning([6, 2], "Huur [2] en oppervlakte [6].", 13, m)).toMatch(/^Sources 2 and 6 contain/);
-    expect(instructionLikeWarning([6, 2], "Huur [2] en oppervlakte [6].", 13, TABLES_FOR_TESTS.nl)).toMatch(/^Bronnen 2 en 6 bevatten/);  // the table's language, not the screen's
+    const aimed = (...sources: number[]) => sources.map((source) => ({ kind: "warning" as const, code: "answer.source_instruction_like", params: { source } }));
+    expect(instructionLikeWarning(aimed(13), "Huur [2] en oppervlakte [6].", 13, m)).toBe(m.messagesBare["answer.source_instruction_like"]);
+    expect(instructionLikeWarning(aimed(13, 2), "Huur [2] en oppervlakte [6].", 13, m)).toMatch(/^Source 2 contains/);
+    expect(instructionLikeWarning(aimed(6, 2), "Huur [2] en oppervlakte [6].", 13, m)).toMatch(/^Sources 2 and 6 contain/);
+    expect(instructionLikeWarning(aimed(6, 2), "Huur [2] en oppervlakte [6].", 13, TABLES_FOR_TESTS.nl)).toMatch(/^Bronnen 2 en 6 bevatten/);  // the table's language, not the screen's
     expect(instructionLikeWarning([], "Huur [2].", 13, m)).toBeNull();
     expect(instructionLikeWarning(undefined, "Huur [2].", 13, m)).toBeNull();
   });
@@ -208,7 +209,7 @@ describe("saved conversations (suveryn-tracker#5)", () => {
   });
 });
 
-describe("figures to check (unverified_figures)", () => {
+describe("figures to check (answer.figure_unverified)", () => {
   it("marks each flagged figure, also in bold, and only as a whole number", () => {
     const [b] = toBlocks("Samen 350.000,00 EUR, of **350.000,00 EUR**; niet 1.350.000,00 [1].", 1, ["350.000,00"]);
     expect(segs(b)).toEqual([
@@ -294,7 +295,7 @@ describe("tables in answers (Word and Excel)", () => {
     expect(t.rows[1].map((c) => segmentText(c))).toEqual(["2", "Marie A | B [3]", "Koper", ""]);  // padded to the header
     const occ = blocks.flatMap((b) => (b.kind === "table" ? [...b.header, ...b.rows.flat()].flat() : b.segments))
       .filter((x) => x.kind === "cite").map((x) => (x.kind === "cite" ? [x.n, x.occ] : []));
-    expect(occ).toEqual([[1, 0], [2, 1], [3, 2], [1, 3]]);  // as the server counts for citation_issues
+    expect(occ).toEqual([[1, 0], [2, 1], [3, 2], [1, 3]]);  // as the server counts for its citation warnings
     expect(tableCells("| a | b |")).toEqual(["a", "b"]);
   });
 
@@ -333,13 +334,30 @@ describe("tables in answers (Word and Excel)", () => {
 
   it("lists what to check: calculations, figures and citations, each once", () => {
     const m = TABLES_FOR_TESTS.en;
-    expect(checkLines([{ expression: "1 / 0", result: null, figures_not_in_sources: [], error: "division by zero", code: "calc.division_by_zero" }], [], [], m))
+    const w = (code: string, params: Record<string, string | number>) => ({ kind: "warning" as const, code, params });
+    expect(checkLines([{ expression: "1 / 0", result: null, error: "division by zero" }], [w("calc.division_by_zero", { calculation: 0 })], m))
       .toEqual(["Couldn't calculate 1 / 0. It divides by zero."]);
-    const issue = { marker: 0, n: 2, item: "X", found_in: [3], written_as: null };
-    expect(checkLines([{ expression: "1 + 1", result: "2", figures_not_in_sources: [], error: null }], ["9"], [issue, { ...issue, marker: 4 }], m))
-      .toEqual([`${m.calculatedBy} 1 + 1 = 2.`, m.unverified({ figures: "9", count: 1 }), 'Check source 2: "X" isn\'t in it, but is in source 3.']);
-    expect(checkLines([{ expression: "1 + 1", result: "2", figures_not_in_sources: ["7", "8"], error: null }], [], [], TABLES_FOR_TESTS.fr)[0])
+    const mismatch = (marker: number, found_in: number) => w("answer.citation_mismatch", { marker, source: 2, item: "X", found_in });
+    expect(checkLines([{ expression: "1 + 1", result: "2", error: null }],
+                      [w("answer.figure_unverified", { figure: "9" }), mismatch(0, 3), mismatch(4, 3)], m))
+      .toEqual([`${m.calculatedBy} 1 + 1 = 2.`, m.messages["answer.figure_unverified"]({ figures: "9", count: 1 }),
+                'Check source 2: "X" isn\'t in it, but is in source 3.']);
+    expect(checkLines([{ expression: "1 + 1", result: "2", error: null }],
+                      [w("calc.figure_unverified", { calculation: 0, figure: "7" }), w("calc.figure_unverified", { calculation: 0, figure: "8" })],
+                      TABLES_FOR_TESTS.fr)[0])
       .toMatch(/= 2\. Vérifiez 7 et 8 : ces montants/);  // a list in the language the lines are written in
+  });
+
+  it("reads the marks in an answer from its warnings: one citation finding per marker, its other sources gathered", () => {
+    // suveryn-tracker#157: the server sends one warning per other source that holds the item
+    const w = (params: Record<string, string | number>) => ({ kind: "warning" as const, code: "answer.citation_mismatch", params });
+    const warnings = [w({ marker: 1, source: 2, item: "2027", found_in: 3 }), w({ marker: 1, source: 2, item: "2027", found_in: 4 }),
+                      w({ marker: 2, source: 1, item: "Peters", written_as: "Peeters" }),
+                      { kind: "warning" as const, code: "answer.figure_unverified", params: { figure: "9" } }];
+    expect(citationIssues(warnings)).toEqual([{ marker: 1, n: 2, item: "2027", found_in: [3, 4], written_as: null },
+                                              { marker: 2, n: 1, item: "Peters", found_in: [], written_as: "Peeters" }]);
+    expect(figuresToCheck(warnings)).toEqual(["9"]);
+    expect(calculationChecks([{ kind: "warning", code: "calc.no_figures", params: { calculation: 1 } }], 0)).toEqual({ failed: null, figures: [] });
   });
 });
 

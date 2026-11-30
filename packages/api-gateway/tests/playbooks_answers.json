@@ -535,7 +535,6 @@
    "failure": null,
    "finished_at": null,
    "id": "00000000-0000-4000-8000-000000000003",
-   "instruction_like_sources": [],
    "language": "nl",
    "model": "Qwen3.8-27B-UD-Q4_K_M.gguf",
    "out_of_date": false,
@@ -1160,6 +1159,7 @@
      "text": ""
     }
    ],
+   "warnings": [],
    "written_language": null
   },
   "media_type": "application/json",
@@ -1181,7 +1181,6 @@
    "failure": null,
    "finished_at": "2026-11-23T09:00:00Z",
    "id": "00000000-0000-4000-8000-000000000007",
-   "instruction_like_sources": [],
    "language": "en",
    "model": null,
    "out_of_date": false,
@@ -1709,6 +1708,7 @@
      "text": ""
     }
    ],
+   "warnings": [],
    "written_language": null
   },
   "media_type": "application/json",
@@ -2227,7 +2227,6 @@
    "failure": null,
    "finished_at": "2026-11-23T09:00:00Z",
    "id": "00000000-0000-4000-8000-000000000003",
-   "instruction_like_sources": [],
    "language": "nl",
    "model": "Qwen3.8-27B-UD-Q4_K_M.gguf",
    "out_of_date": false,
@@ -2901,6 +2900,7 @@
      "text": ""
     }
    ],
+   "warnings": [],
    "written_language": "nl"
   },
   "media_type": "application/json",
@@ -3418,7 +3418,6 @@
    "failure": null,
    "finished_at": null,
    "id": "00000000-0000-4000-8000-000000000003",
-   "instruction_like_sources": [],
    "language": "nl",
    "model": null,
    "out_of_date": false,
@@ -3934,6 +3933,7 @@
      "text": ""
     }
    ],
+   "warnings": [],
    "written_language": null
   },
   "media_type": "application/json",

@@ -12,7 +12,7 @@ import type { Citation } from "../api";
 import type { Messages } from "../i18n";
 import { dateInDigits } from "../i18n/format";
 import type { AssistantTurn } from "../types";
-import { citedNumbers, instructionLikeWarning, toBlocks } from "./answer";
+import { citedNumbers, figuresToCheck, instructionLikeWarning, toBlocks } from "./answer";
 import { checkLines, type AnswerExport } from "./export";
 import { exportRef } from "./marks";
 
@@ -24,10 +24,8 @@ export type SavedAnswer = {
   model?: string;
   citations: Citation[];
   calculations: AssistantTurn["calculations"];
-  unverifiedFigures: string[];
-  citationIssues: AssistantTurn["citationIssues"];
   supportSpans?: AssistantTurn["supportSpans"];
-  instructionLikeSources: number[];
+  warnings: AssistantTurn["warnings"];   // the server reads one saved before #157 as this too
   filenames: Record<string, string>;  // the sources' file names, as they were
   turnId: string;                      // the answer's id: the mark's reference stays the same
   caseRef: string | null;
@@ -47,11 +45,10 @@ export function officeText(m: Messages) {
 export function answerExport(turn: AssistantTurn, question: string, nameOf: (c: Citation) => string, m: Messages,
                              caseRef: string | null, answeredOn: Date = new Date(), watermark?: Watermark): AnswerExport {
   const available = turn.citations.length;
-  const flagged = turn.unverifiedFigures ?? [];
   return {
-    question, answeredOn, model: turn.model, blocks: toBlocks(turn.text, available, flagged),
-    checks: [...checkLines(turn.calculations ?? [], flagged, turn.citationIssues ?? [], m),
-             ...[instructionLikeWarning(turn.instructionLikeSources, turn.text, available, m)].filter((w): w is string => !!w)],
+    question, answeredOn, model: turn.model, blocks: toBlocks(turn.text, available, figuresToCheck(turn.warnings)),
+    checks: [...checkLines(turn.calculations ?? [], turn.warnings, m),
+             ...[instructionLikeWarning(turn.warnings, turn.text, available, m)].filter((w): w is string => !!w)],
     sources: citedNumbers(turn.text, available).map((n) => ({ n, citation: turn.citations[n - 1], filename: nameOf(turn.citations[n - 1]) })),
     // sūveryn's mark (lib/marks.ts): so that this file, uploaded again, is recognised and asks first.
     mark: (caseRef ? m.exportMarkCase({ kind: "answer", caseRef, date: dateInDigits(answeredOn), ref: exportRef("A", turn.id) })
@@ -65,9 +62,8 @@ export function answerExport(turn: AssistantTurn, question: string, nameOf: (c: 
 export function savedTurn(s: SavedAnswer): AssistantTurn {
   return {
     id: s.turnId, role: "assistant", text: s.answer, citations: s.citations ?? [], calculations: s.calculations ?? [],
-    unverifiedFigures: s.unverifiedFigures ?? [], citationIssues: s.citationIssues ?? [],
     ...(s.supportSpans ? { supportSpans: s.supportSpans } : {}),
-    instructionLikeSources: s.instructionLikeSources ?? [], status: "done", grounded: true, model: s.model,
+    warnings: s.warnings ?? [], status: "done", grounded: true, model: s.model,
   };
 }
 

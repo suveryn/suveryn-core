@@ -78,6 +78,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from suveryn_harness.grounding import MARKER
 from suveryn_harness.schemas import Calculation, Citation, CitationIssue, SupportSpan
+from suveryn_harness.support import answer_warnings
 
 from .cases import KEEP_PERIODS
 from .db import PgStore
@@ -231,10 +232,8 @@ class AnsweredTurn(Answer):
     model: str | None = None
     citations: list[Citation] = Field(default_factory=list)
     calculations: list[Calculation] = Field(default_factory=list)
-    unverified_figures: list[str] = Field(default_factory=list)
-    citation_issues: list[CitationIssue] = Field(default_factory=list)
     support_spans: list[SupportSpan] = Field(default_factory=list)
-    instruction_like_sources: list[int] = Field(default_factory=list)
+    warnings: list[Message] = Field(default_factory=list)  # what to check (suveryn-tracker#157)
     finish_reason: str | None = None
     reasoning: str = ""
     thought_seconds: float | None = None
@@ -243,6 +242,11 @@ class AnsweredTurn(Answer):
     complete: bool | None = None
     asked_again: bool = False
     failure: Message | None = None  # why it failed: a code of the registry
+
+    @model_validator(mode="before")
+    @classmethod
+    def _stored_before(cls, data):
+        return current_answer(data) if isinstance(data, dict) else data
 
 
 class SavedAnswer(Answer):
@@ -259,13 +263,38 @@ class SavedAnswer(Answer):
     model: str | None
     citations: list[dict]
     calculations: list[dict]
-    unverified_figures: list[str] = Field(alias="unverifiedFigures")
-    citation_issues: list[dict] = Field(alias="citationIssues")
     support_spans: list[dict] = Field(alias="supportSpans")
-    instruction_like_sources: list[int] = Field(alias="instructionLikeSources")
+    warnings: list[Message]                        # what to check, as the answer carried it (suveryn-tracker#157)
     filenames: dict[str, str]                      # a cited document's id: its file name when the answer was saved
     turn_id: str = Field(alias="turnId")           # "<conversation>/<seq>": the file's mark refers to it
     case_ref: str | None = Field(alias="caseRef")  # the case's reference, as the file's mark shows it
+
+
+# What an answer said to check, before it carried ``warnings`` (suveryn-tracker#157), as a stored turn (``meta``) and
+# a saved answer (its document's ``content``, in the chat UI's names) keep it.
+OLD_CHECKS = {"unverified_figures": "unverifiedFigures", "citation_issues": "citationIssues",
+              "instruction_like_sources": "instructionLikeSources"}
+
+
+def current_answer(stored: dict) -> dict:
+    """An answer as it is read today, from one stored before it carried ``warnings`` (suveryn-tracker#157): its four
+    checks' own fields (``unverified_figures``, ``citation_issues``, ``instruction_like_sources`` and a calculation's
+    ``code`` and ``figures_not_in_sources``, or the saved answer's camelCase names) made into the warnings the
+    harness gives a new answer, by the same function (``support.answer_warnings``), and left out. The one place an
+    old answer is read: a stored turn, a saved answer's content, and the answer saved from a turn all pass here, so
+    the page and the exports only meet ``warnings``. One stored today passes unchanged. Kept for data stored before
+    this version, until the database is carried forward by migrations (#32)."""
+    names = [(snake, camel) for snake, camel in OLD_CHECKS.items() if snake in stored or camel in stored]
+    calcs = stored.get("calculations") or []
+    if "warnings" in stored or not (names or any("code" in c or "figures_not_in_sources" in c for c in calcs if isinstance(c, dict))):
+        return stored
+    old = {snake: stored.get(snake, stored.get(camel)) or [] for snake, camel in OLD_CHECKS.items()}
+    calculations = [Calculation.model_validate(c) for c in calcs]
+    found = answer_warnings(calculations, old["unverified_figures"],
+                            [CitationIssue.model_validate(i) for i in old["citation_issues"]], old["instruction_like_sources"])
+    kept = {k: v for k, v in stored.items() if k not in OLD_CHECKS and k not in OLD_CHECKS.values()}
+    return {**kept, "calculations": [c.model_dump(mode="json") for c in calculations],
+            "warnings": [w.model_dump(mode="json") for w in found]}
 
 
 def search_text(question: str, answer: str) -> str:
@@ -451,7 +480,8 @@ class Turn(Answer):
 
     def as_saved(self) -> dict:
         """The turn as it is read back: what the server wrote beside it (``meta``), then the row's."""
-        return {**self.meta, "seq": self.seq, "role": self.role, "text": self.text, "by": self.by, "at": self.at.isoformat(),
+        meta = current_answer(self.meta) if self.meta.get("kind") == "answer" else self.meta
+        return {**meta, "seq": self.seq, "role": self.role, "text": self.text, "by": self.by, "at": self.at.isoformat(),
                 **({"step_id": self.step_id} if self.step_id else {})}
 
 

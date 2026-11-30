@@ -13,7 +13,7 @@ from suveryn_harness.messages import Problem, stored
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ValidationError, model_serializer
 
-from ..conversations import ConversationSummary, SavedAnswer, file_name, search_text
+from ..conversations import ConversationSummary, SavedAnswer, current_answer, file_name, search_text
 from ..description import Answer
 from ..problems import Message, refusals
 from .status import disk_low
@@ -431,14 +431,13 @@ async def save_turn_as_document(conversation_id: str, seq: int, request: Request
     if found:
         response.status_code = 200
         return {"id": found[0], "filename": found[1], "created": False}
-    meta = answer.meta
+    meta = current_answer(answer.meta)  # an answer stored before it carried warnings says them as one stored today
     citations = meta.get("citations", [])  # as stored: a deleted document's passage stays out, marked removed
     cited = {c["source"]["document_id"] for c in citations if c.get("source") and not c.get("removed")}
     names = {str(d["id"]): d["filename"] for d in await run_in_threadpool(docs.documents, scope) if str(d["id"]) in cited}
     content = SavedAnswer(question=question.text, answer=answer.text, answered_on=datetime.now(UTC), model=meta.get("model"),
                           citations=citations, calculations=meta.get("calculations", []),
-                          unverified_figures=meta.get("unverified_figures", []), citation_issues=meta.get("citation_issues", []),
-                          support_spans=meta.get("support_spans", []), instruction_like_sources=meta.get("instruction_like_sources", []),
+                          support_spans=meta.get("support_spans", []), warnings=meta.get("warnings", []),
                           filenames=names, turn_id=message, case_ref=case.reference)
     filename = file_name(question.text)
     document_id = await run_in_threadpool(docs.store_text, filename, search_text(question.text, answer.text), scope, "answer",
@@ -491,4 +490,6 @@ async def get_document_content(document_id: str, request: Request, case: str | N
     if found is None:
         raise Problem("request.not_found", "Unknown document.")
     filename, origin, content = found
-    return {"id": document_id, "filename": filename, "origin": origin, "content": content}
+    # A saved answer stored before it carried warnings (suveryn-tracker#157) is read as one saved today.
+    return {"id": document_id, "filename": filename, "origin": origin,
+            "content": current_answer(content) if origin == "answer" else content}

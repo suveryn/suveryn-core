@@ -36,6 +36,7 @@ import { dayLabel } from "../lib/conversations";
 import { checkJob } from "../lib/uploads";
 import { messageText, type Message } from "../lib/messages";
 import { exportRef } from "../lib/marks";
+import { aimedAtAi } from "../lib/answer";
 import { EVENTS, eventText, personTurnText, playbookTurnText } from "../lib/runTurns";
 import {
   ActionMenu, Button, Card, Dialog, IconBadge, IconButton, InlineNotice, SourceRef, TextArea, TextButton, useFilePicker, type MenuEntry,
@@ -233,7 +234,7 @@ export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, p
         <p className="run-line">{m.runStartLine({ name: nameOf(run.started_by), playbook: title, version: run.playbook_version, time: dayAndTime(run.started_at) })}</p>
         {playbook && !playbook.covered && <InlineNotice icon={<TriangleAlert size={14} />}>{m.playbookNotCovered}</InlineNotice>}
         {run.out_of_date && <InlineNotice icon={<TriangleAlert size={14} />}>{m.runOutOfDateHint}</InlineNotice>}
-        {run.instruction_like_sources.length > 0 && <InlineNotice icon={<TriangleAlert size={14} />}>{m.runSuspiciousSources}</InlineNotice>}
+        {aimedAtAi(run.warnings).length > 0 && <InlineNotice icon={<TriangleAlert size={14} />}>{m.runSuspiciousSources}</InlineNotice>}
         {run.turns.map((t, i) => (isEvent(t)
           ? <EventLine key={t.seq} turn={t} nameOf={nameOf} />
           : t.role === "user"
@@ -972,7 +973,8 @@ function factTurn(fact: RunFact): AssistantTurn {
     id: `fact-${fact.id}`, role: "assistant", status: "done", grounded: true,
     text: `${cited} ${fact.citations.map((_, i) => `[${i + 1}]`).join("")}`,
     citations: fact.citations.map((c) => ({ text: c.text, source: { document_id: c.document_id, page: c.page, location: c.location }, context: c.context })),
-    citationIssues: fact.computed ? [] : fact.issues.map((item) => ({ marker: 0, n: 1, item, found_in: [], written_as: null })),
+    // the fact's check (*Kijk na*) as the answer's: what its first source doesn't contain (suveryn-tracker#157's shape)
+    warnings: fact.computed ? [] : fact.issues.map((item) => ({ kind: "warning" as const, code: "answer.citation_mismatch", params: { marker: 0, source: 1, item } })),
     supportSpans: fact.citations.map((c, i) => ({ marker: i, n: i + 1, ranges: c.ranges ?? [], facts: c.facts ?? [], how: "words" as const })),
   };
 }

@@ -134,7 +134,11 @@ const en = {
     "calc.division_by_zero": "It divides by zero.",
     "calc.no_figures": "It has no figures.",
     "calc.unreadable": "The calculation couldn't be read.",
+    "calc.figure_unverified": m("{count, plural, one {Check {figures}: it doesn''t appear in the sources.} other {Check {figures}: they don''t appear in the sources.}}", "figures", "count"),
     "answer.document_not_found": "A document this question was put to can't be found. Check the documents chosen for it.",
+    "answer.figure_unverified": m("{count, plural, one {Check {figures}: this figure isn''t in the documents and wasn''t calculated by sūveryn. The model may have worked it out itself, which can be wrong.} other {Check {figures}: these figures aren''t in the documents and weren''t calculated by sūveryn. The model may have worked them out itself, which can be wrong.}}", "figures", "count"),
+    "answer.citation_mismatch": m("Check source {n}: \"{item}\" isn''t in it.", "n", "item"),
+    "answer.source_instruction_like": m("{count, plural, one {Source {sources} contains text aimed at an AI. It wasn''t followed; check this answer carefully.} other {Sources {sources} contain text aimed at an AI. It wasn''t followed; check this answer carefully.}}", "sources", "count"),
     "model.not_found": "This model isn't on this appliance any more. Choose another one.",
     ...backupMessages,
     "clock.unavailable": "This system may not set its clock.",
@@ -147,6 +151,7 @@ const en = {
     "document.page_coverage_low": "Ready to use. Some text on some pages may not have been read correctly, so check answers that rely on it against the original.",
     "document.layout_failed": "Ready to use. Some text on some pages may not have been read correctly, so check answers that rely on it against the original.",
     "document.instruction_like_text": "Text aimed at an AI. Treated as content, never as an instruction.",
+    "answer.source_instruction_like": "A passage given to the model contains text aimed at an AI. It wasn't followed; check this answer carefully.",
     "document.pages_too_many": "It is too large to be read.",
     "document.reading_too_slow": "Reading took too long.",
     "upload.too_large": "The file is larger than the server accepts.",
@@ -461,10 +466,8 @@ const en = {
   // why, by the server's code (suveryn_harness.calc.REASONS)
   calcFailed: m("Couldn''t calculate {expression}. {why}", "expression", "why"),
   calculatedBy: "Calculated by sūveryn, not read from the documents:",
-  calcMissing: m("{count, plural, one {Check {figures}: it doesn''t appear in the sources.} other {Check {figures}: they don''t appear in the sources.}}", "figures", "count"),
   calcAllSourced: "Every figure comes from the sources.",
   calcReadAs: m("{comma, select, true {Read as the documents write them, with decimals after a comma: {figures}.} other {Read as the documents write them, with decimals after a point: {figures}.}}", "figures", "comma"),
-  unverified: m("{count, plural, one {Check {figures}: this figure isn''t in the documents and wasn''t calculated by sūveryn. The model may have worked it out itself, which can be wrong.} other {Check {figures}: these figures aren''t in the documents and weren''t calculated by sūveryn. The model may have worked them out itself, which can be wrong.}}", "figures", "count"),
   unverifiedTitle: "Not in the documents and not calculated. Check this amount.",
 
 
@@ -574,14 +577,11 @@ const en = {
   deleteDocumentKeepConversations: "Delete the document, keep the conversations",
   deleteDocumentAndConversations: m("{n, plural, other {Delete the document and # conversations} one {Delete the document and the conversation}}", "n"),
   // citations checked against their source (suveryn-tracker#11)
-  citationIssue: m("Check source {n}: \"{item}\" isn''t in it.", "n", "item"),
   citationIssueWrittenAs: m("Check source {n}: it writes \"{writtenAs}\", not \"{item}\".", "n", "item", "writtenAs"),
   citationIssueElsewhere: m("{count, plural, one {Check source {n}: \"{item}\" isn''t in it, but is in source {sources}.} other {Check source {n}: \"{item}\" isn''t in it, but is in sources {sources}.}}", "n", "item", "sources", "count"),
   citationIssueTitle: "This source doesn't contain everything the sentence says. Check it.",
   // Text aimed at an AI among the passages the model was given but this answer doesn't cite (pod round of aebf5bc,
   // finding 3): no number, which would point at a source the answer doesn't list.
-  instructionLikeUncited: "A passage given to the model contains text aimed at an AI. It wasn't followed; check this answer carefully.",
-  instructionLike: m("{count, plural, one {Source {sources} contains text aimed at an AI. It wasn''t followed; check this answer carefully.} other {Sources {sources} contain text aimed at an AI. It wasn''t followed; check this answer carefully.}}", "sources", "count"),
   // downloaded sources
   // playbooks (suveryn-tracker#51): deed intake
   playbookNotCovered: "Not covered by your agreement: no certification, updates or support.",

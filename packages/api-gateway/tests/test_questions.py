@@ -9,6 +9,7 @@ run against a real PostgreSQL and are skipped unless SUVERYN_TEST_DATABASE_URL i
 import json
 import os
 import uuid
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -109,7 +110,8 @@ def test_what_an_answer_keeps_is_everything_the_answer_says_beside_its_words():
     other would be lost when it is stored."""
     from suveryn_api_gateway.conversations import AnsweredTurn
 
-    kept = set(ChatResponse.model_fields) - {"id", "answer", "usage"}
+    sent = {name for name, f in ChatResponse.model_fields.items() if not f.exclude}  # the harness's own findings aren't sent
+    kept = sent - {"id", "answer", "usage"}
     assert set(AnsweredTurn.model_fields) == kept | {"kind", "parent", "outcome", "failure"}
 
 
@@ -474,8 +476,8 @@ def test_a_saved_answer_keeps_every_check_the_stored_answer_has():
     assert checks <= set(SavedAnswer.model_fields), checks - set(SavedAnswer.model_fields)
     # in the shape the chat UI saves and reads (its SavedAnswer, lib/saved.ts)
     assert {f.alias or name for name, f in SavedAnswer.model_fields.items()} == {
-        "question", "answer", "answeredOn", "model", "citations", "calculations", "unverifiedFigures", "citationIssues",
-        "supportSpans", "instructionLikeSources", "filenames", "turnId", "caseRef"}
+        "question", "answer", "answeredOn", "model", "citations", "calculations", "warnings",
+        "supportSpans", "filenames", "turnId", "caseRef"}
 
 
 @needs_db
@@ -544,8 +546,9 @@ def test_an_answer_saved_to_its_case_keeps_its_passages_checks_and_a_deleted_sou
         stored, content = saved(str(uuid.uuid4()))
         assert content["citations"] == stored["citations"] and content["citations"][0]["text"] == "De koopprijs bedraagt EUR 412.500,00."
         assert content["filenames"] == {DEED: "akte.pdf"}
-        assert content["unverifiedFigures"] == stored["unverified_figures"] and stored["unverified_figures"]  # 7.250,00: in no passage
-        assert (content["calculations"], content["citationIssues"]) == (stored["calculations"], stored["citation_issues"])
+        assert content["warnings"] == stored["warnings"] and {"kind": "warning", "code": "answer.figure_unverified",
+                                                             "params": {"figure": "7.250,00"}} in stored["warnings"]  # in no passage
+        assert content["calculations"] == stored["calculations"]
         cid = str(uuid.uuid4())
         with c.stream("POST", f"/v1/conversations/{cid}/questions", json={"text": "Wat kost het?", "case_id": case,
                                                                           "document_ids": [DEED]}, headers=alice) as r:
@@ -599,3 +602,45 @@ def test_the_answer_is_stored_before_its_last_event_goes_out(store):
         assert when_done == [["user", "assistant"]]
     finally:
         store._execute("DELETE FROM conversations WHERE id = %s", (uuid.UUID(cid),))
+
+
+# An answer as it was stored before it carried warnings (suveryn-tracker#157): a turn's ``meta``, in the server's names.
+OLD_TURN = {"kind": "answer", "parent": 1, "outcome": "done", "model": "m", "citations": [],
+            "calculations": [{"expression": "1 / 0", "result": None, "figures_not_in_sources": [], "error": "division by zero",
+                              "code": "calc.division_by_zero"},
+                             {"expression": "100 + 7", "result": "107", "figures_not_in_sources": ["7"], "error": None, "code": None}],
+            "unverified_figures": ["451.000,00"],
+            "citation_issues": [{"marker": 0, "n": 1, "item": "2027", "found_in": [2], "written_as": None}],
+            "support_spans": [], "instruction_like_sources": [3]}
+OLD_WARNINGS = [
+    {"kind": "warning", "code": "calc.division_by_zero", "params": {"calculation": 0}},
+    {"kind": "warning", "code": "calc.figure_unverified", "params": {"calculation": 1, "figure": "7"}},
+    {"kind": "warning", "code": "answer.figure_unverified", "params": {"figure": "451.000,00"}},
+    {"kind": "warning", "code": "answer.citation_mismatch", "params": {"marker": 0, "source": 1, "item": "2027", "found_in": 2}},
+    {"kind": "warning", "code": "answer.source_instruction_like", "params": {"source": 3}}]
+
+
+def test_an_answer_stored_before_it_carried_warnings_is_read_with_the_same_warnings():
+    """The founder's choice of 30 November 2026 on #157: the server translates an old answer when it reads it, in one
+    place (``conversations.current_answer``), so the page and the exports only meet ``warnings``: a stored turn, a
+    saved answer's content (in the chat UI's names), and an answer saved from an old turn."""
+    import copy
+
+    from suveryn_api_gateway.conversations import AnsweredTurn, Turn, current_answer
+
+    turn = Turn(seq=2, role="assistant", by="assistant", at=datetime.now(UTC), text="Samen 107 [1].", meta=copy.deepcopy(OLD_TURN))
+    read = turn.as_saved()
+    assert read["warnings"] == OLD_WARNINGS
+    assert not {"unverified_figures", "citation_issues", "instruction_like_sources"} & set(read)
+    assert not {"code", "figures_not_in_sources"} & {k for c in read["calculations"] for k in c}
+    assert [w.model_dump() for w in AnsweredTurn.model_validate(copy.deepcopy(OLD_TURN)).warnings] == OLD_WARNINGS
+
+    saved = {"question": "q", "answer": "a", "answeredOn": "2026-11-01T10:00:00Z", "model": None, "citations": [],
+             "calculations": copy.deepcopy(OLD_TURN["calculations"]), "unverifiedFigures": ["451.000,00"],
+             "citationIssues": copy.deepcopy(OLD_TURN["citation_issues"]), "supportSpans": [],
+             "instructionLikeSources": [3], "filenames": {}, "turnId": "c/2", "caseRef": None}
+    content = current_answer(saved)
+    assert content["warnings"] == OLD_WARNINGS and "unverifiedFigures" not in content and content["supportSpans"] == []
+    assert current_answer(content) == content  # one read today passes unchanged
+    stopped = {"kind": "answer", "outcome": "stopped", "citations": [], "reasoning": ""}
+    assert current_answer(stopped) is stopped

@@ -62,6 +62,7 @@ whoever reviews the change.
 | `out_of_range` | A value is outside what is allowed, too small or too large |
 | `too_large`, `too_many`, `too_long`, `too_short`, `too_slow`, `too_new` | A limit was crossed, on one side |
 | `unreadable`, `damaged`, `empty`, `expired`, `changed`, `full`, `busy`, `exists`, `protected`, `removed`, `unsafe`, `outside`, `unclear`, `mixed`, `low`, `recovered` | As the words say |
+| `unverified` | A value an answer gives that no passage holds and sūveryn didn't calculate: a person checks it |
 | `refused` | Another system said no |
 | `failed` | Something sūveryn was doing stopped |
 | `unfinished` | It stopped partway, and doing it again finishes it |
@@ -71,9 +72,9 @@ whoever reviews the change.
 | `not_<state>` | It isn't in the state this needs (`not_switched_off`, `not_writable`) |
 | a state: `paused`, `ended`, `closed`, `synced`, `started`, `signed_out`, `interrupted`, `moved_on` | It is in a state that doesn't allow this |
 
-- **Eleven codes state a fact in words of their own**: `case.single_manager`, `case.strictly_confidential`, `conversation.in_case`, `account.last_administrator`, `account.own_account`, `account.manages_cases`, `calc.division_by_zero`, `document.instruction_like_text`, `setup.password_common`, `setup.password_personal`, `setup.manifest_other_appliance`.
+- **Twelve codes state a fact in words of their own**: `case.single_manager`, `case.strictly_confidential`, `conversation.in_case`, `account.last_administrator`, `account.own_account`, `account.manages_cases`, `calc.division_by_zero`, `document.instruction_like_text`, `answer.source_instruction_like`, `setup.password_common`, `setup.password_personal`, `setup.manifest_other_appliance`.
 - **The seven general codes** of the `request` area keep the names of the web's own statuses.
-- **What enforces it.** A test (`packages/harness/tests/test_messages.py`, which holds the list of endings): a code ends in a listed ending or is one of the eleven; a new ending is added on purpose in the same change, to the table above and to the test, which fails when the two differ; every area has codes, kept together in the areas' order; banned words fail (`too_big`, `none_found`, anything ending in `_first`); a released code that is no longer in the registry fails. The test stops banned words and lost codes. Whether a name is **true**, says **what**, and is in the **right area** is checked by the reviewer, who reads the code that says it: no test can.
+- **What enforces it.** A test (`packages/harness/tests/test_messages.py`, which holds the list of endings): a code ends in a listed ending or is one of the twelve; a new ending is added on purpose in the same change, to the table above and to the test, which fails when the two differ; every area has codes, kept together in the areas' order; banned words fail (`too_big`, `none_found`, anything ending in `_first`); a released code that is no longer in the registry fails. The test stops banned words and lost codes. Whether a name is **true**, says **what**, and is in the **right area** is checked by the reviewer, who reads the code that says it: no test can.
 
 ## The convention for operations
 

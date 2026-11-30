@@ -15,6 +15,7 @@ import json
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 Role = Literal["system", "user", "assistant"]
 
@@ -142,20 +143,31 @@ class ModelInfo(BaseModel):
     thinks: bool = False    # the model family can think before answering: *Thorough* is possible (docs/design/chat-ui.md §5)
 
 
+class Message(Answer):
+    """A message as it travels inside an answer or is stored: a code of the registry (``messages.json``), its kind and
+    its values (``messages.message`` makes one; docs/design/messages.md)."""
+
+    kind: Literal["refused", "unavailable", "internal", "warning"]
+    code: str
+    params: dict[str, str | int | float | None]
+
+
 class Calculation(Answer):
     """A calculation in a grounded answer, computed exactly by the server (``suveryn_harness.calc``).
 
     The model only chooses the figures; the result is never the model's own arithmetic.
-    ``figures_not_in_sources`` lists figures that don't appear (as whole numbers) in the passages
-    the answer cites, which a reader should check. ``result`` is None (and ``error`` says why) if it couldn't be computed.
+    ``figures_not_in_sources`` (the harness's, never sent) lists figures that don't appear (as whole numbers) in the
+    passages the answer cites, which a reader should check. ``result`` is None (and ``error`` says why) if it couldn't
+    be computed. The reader is told both through the answer's ``warnings``.
     """
 
     expression: str
     result: str | None
-    figures_not_in_sources: list[str] = Field(default_factory=list)
-    error: str | None = None   # English, for developers; the screen words ``code``
-    # Why it couldn't be computed: a code of the registry of messages (``messages.json``, ``calc.*``).
-    code: str | None = None
+    error: str | None = None   # English, for developers; the answer's ``warnings`` say why, as a ``calc.*`` code
+    # What the checks found, kept here for the harness and never sent: the answer's ``warnings`` carry it
+    # (``support.answer_warnings``; suveryn-tracker#157). Why it couldn't be computed: a ``calc.*`` code.
+    figures_not_in_sources: SkipJsonSchema[list[str]] = Field(default_factory=list, exclude=True)
+    code: SkipJsonSchema[str | None] = Field(default=None, exclude=True)
     # Figures that read either way ("28.848"), read as the documents that write them write decimals: the reader is
     # told, so the reading is seen and not trusted blindly (decision of 10 November 2026).
     read_as: list[str] = Field(default_factory=list)
@@ -211,19 +223,22 @@ class ChatResponse(Answer):
     answer: str
     citations: list[Citation] = Field(default_factory=list)
     calculations: list[Calculation] = Field(default_factory=list)  # in the order they appear in ``answer``
-    # Grounded answers: figures in the answer text that are in none of the passages and no
-    # calculation's result, as the answer writes them. The model worked them out or made them up;
-    # clients must flag them for checking.
-    unverified_figures: list[str] = Field(default_factory=list)
-    # Grounded answers: facts (figures, dates, names) in a cited claim that the passage it cites
-    # doesn't contain. Clients must flag the marker, so a reader checks that source.
-    citation_issues: list[CitationIssue] = Field(default_factory=list)
+    # Grounded answers: what the checks found that a reader should check, as warnings of the registry
+    # (suveryn-tracker#157; ``support.answer_warnings``): a figure in no passage and no calculation's result
+    # (``answer.figure_unverified``), a fact a cited passage doesn't contain (``answer.citation_mismatch``, by marker),
+    # a passage that addresses an AI (``answer.source_instruction_like``), and a calculation that couldn't be made or
+    # has a figure in no cited passage (``calc.*``, by calculation). Clients must show them, and mark the figure or the
+    # marker in the answer.
+    warnings: list[Message] = Field(default_factory=list)
+    # The checks' findings as the harness works with them (asking again, a playbook's reading), never sent: the
+    # ``warnings`` above are made from them. Figures in no passage and no calculation's result, as the answer writes
+    # them; facts in a cited claim its passage doesn't contain; passages (1-based) whose text addresses an AI.
+    unverified_figures: SkipJsonSchema[list[str]] = Field(default_factory=list, exclude=True)
+    citation_issues: SkipJsonSchema[list[CitationIssue]] = Field(default_factory=list, exclude=True)
     # Grounded answers: per citation marker, what in its passage the claim rests on, for the source card
     # to mark. Computed with the same sentences as ``citation_issues``.
     support_spans: list[SupportSpan] = Field(default_factory=list)
-    # Grounded answers: passages (1-based, as the markers) whose text addresses an AI ("ignore the
-    # instructions…"). The model was told excerpts are data; clients must still tell the reader.
-    instruction_like_sources: list[int] = Field(default_factory=list)
+    instruction_like_sources: SkipJsonSchema[list[int]] = Field(default_factory=list, exclude=True)
     finish_reason: str | None = None  # "stop"; "length" means the answer was cut off at max_tokens
     usage: Usage = Field(default_factory=Usage)
     # *Thorough*: what the model thought before answering, apart from ``answer`` (never in it), and

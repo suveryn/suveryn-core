@@ -227,7 +227,8 @@ def test_calculation_figures_are_cited_by_the_system_when_the_model_did_not(answ
     with TestClient(create_app(llm, documents=FakeDocuments(), load_documents=False, auth=Authenticator.disabled())) as c:
         body = ask(c, ASK).json()  # the done event
     assert body["answer"] == "Samen " + shown
-    assert body["calculations"][0]["figures_not_in_sources"] == missing
+    assert [w["params"] for w in body["warnings"] if w["code"] == "calc.figure_unverified"] == [
+        {"calculation": 0, "figure": f} for f in missing]  # the figure to check, as a warning (suveryn-tracker#157)
 
 
 def test_figures_the_model_worked_out_itself_are_flagged():
@@ -235,7 +236,8 @@ def test_figures_the_model_worked_out_itself_are_flagged():
     llm = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=llm_transport([], text=answer))
     with TestClient(create_app(llm, documents=FakeDocuments(), load_documents=False, auth=Authenticator.disabled())) as c:
         body = ask(c, ASK).json()
-    assert body["unverified_figures"] == ["451.000,00"]  # 412.500 is the passage's 412.500,00
+    assert body["warnings"] == [{"kind": "warning", "code": "answer.figure_unverified", "params": {"figure": "451.000,00"}}]
+    # 412.500 is the passage's 412.500,00
 
 
 def test_grounded_stream_ends_with_done_including_citations():

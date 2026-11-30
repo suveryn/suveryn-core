@@ -1,5 +1,5 @@
 /** UI-side types for the conversation: turns and attachments. Wire types are in api.ts. */
-import type { Calculation, Citation, CitationIssue, JobProgress, JobStatus, Noticed, StreamStatus, SupportSpan } from "./api";
+import type { Calculation, Citation, JobProgress, JobStatus, Noticed, StreamStatus, SupportSpan, AnswerWarning } from "./api";
 import type { Message } from "./lib/messages";
 
 /** A file attached to the user's turn. Lives on the user's message, never on the reply. */
@@ -44,10 +44,10 @@ export type AssistantTurn = {
   text: string;
   citations: Citation[];
   calculations?: Calculation[];
-  unverifiedFigures?: string[]; // figures to check: in no source and not calculated by the server
-  citationIssues?: CitationIssue[]; // facts a cited source doesn't contain (suveryn-tracker#11)
   supportSpans?: SupportSpan[]; // what the source card marks, from the server (suveryn-tracker#25); absent: the answer was stopped, nothing is marked
-  instructionLikeSources?: number[]; // passages given to the model whose text addresses an AI (suveryn-tracker#21)
+  /** What the checks found, as the server says it (suveryn-tracker#157): the lines under the answer and the marks in it
+   *  (a figure to check, a flagged marker) are all read from it (``lib/answer.ts``). */
+  warnings?: AnswerWarning[];
   /** The chosen documents were too large to read whole: their best-matching passages were read (§10). */
   partial?: boolean;
   /** Saved to its case as a document (docs/design/chat-ui.md §5): which one. */

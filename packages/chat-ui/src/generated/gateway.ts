@@ -194,7 +194,8 @@ export const MessageKind = {
 export type MessageParams = {[key: string]: string | number | null};
 
 /**
- * A message as it travels inside an answer: a code of the registry, its kind and its values.
+ * A message as it travels inside an answer or is stored: a code of the registry (``messages.json``), its kind and
+ * its values (``messages.message`` makes one; docs/design/messages.md).
  */
 export interface Message {
   code: string;
@@ -1546,7 +1547,6 @@ export interface Run {
   failure: Message | null;
   finished_at: string | null;
   id: string;
-  instruction_like_sources: number[];
   language: string;
   model: string | null;
   out_of_date: boolean;
@@ -1566,6 +1566,7 @@ export interface Run {
   steps: RunSteps;
   title: RunTitle;
   turns: RunTurn[];
+  warnings: Message[];
   written_language: string | null;
 }
 
@@ -1909,34 +1910,16 @@ export const CalculationReadWith = {
  * A calculation in a grounded answer, computed exactly by the server (``suveryn_harness.calc``).
  *
  * The model only chooses the figures; the result is never the model's own arithmetic.
- * ``figures_not_in_sources`` lists figures that don't appear (as whole numbers) in the passages
- * the answer cites, which a reader should check. ``result`` is None (and ``error`` says why) if it couldn't be computed.
+ * ``figures_not_in_sources`` (the harness's, never sent) lists figures that don't appear (as whole numbers) in the
+ * passages the answer cites, which a reader should check. ``result`` is None (and ``error`` says why) if it couldn't
+ * be computed. The reader is told both through the answer's ``warnings``.
  */
 export interface Calculation {
-  code: string | null;
   error: string | null;
   expression: string;
-  figures_not_in_sources: string[];
   read_as: string[];
   read_with: CalculationReadWith;
   result: string | null;
-}
-
-/**
- * A fact in a cited claim that the cited passage doesn't contain (suveryn-tracker#11).
- *
- * ``marker`` is the 0-based occurrence of the marker in ``answer``, counting only markers that refer
- * to an existing citation, in text order; ``n`` is its number. ``found_in`` lists other passages that
- * do contain ``item``; ``written_as`` is how a passage spells a name the answer spells differently.
- */
-export interface CitationIssue {
-  found_in: number[];
-  item: string;
-  /** @minimum 0 */
-  marker: number;
-  /** @minimum 1 */
-  n: number;
-  written_as: string | null;
 }
 
 export type SupportSpanHow = typeof SupportSpanHow[keyof typeof SupportSpanHow];
@@ -1995,20 +1978,18 @@ export interface ChatResponse {
   answer: string;
   asked_again: boolean;
   calculations: Calculation[];
-  citation_issues: CitationIssue[];
   citations: Citation[];
   complete: boolean | null;
   finish_reason: string | null;
   id: string;
-  instruction_like_sources: number[];
   model: string;
   narrowed_to: string | null;
   reasoning: string;
   support_spans: SupportSpan[];
   thinking_cut: boolean;
   thought_seconds: number | null;
-  unverified_figures: string[];
   usage: Usage;
+  warnings: Message[];
 }
 
 export type StreamErrorKind = typeof StreamErrorKind[keyof typeof StreamErrorKind];

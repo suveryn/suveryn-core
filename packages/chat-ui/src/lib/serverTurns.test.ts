@@ -13,11 +13,12 @@ import type { StoredDocument } from "../api";
 
 const CID = "00000000-0000-4000-8000-0000000000a1";
 const DEED = "11111111-1111-4111-8111-111111111111";
+const FIGURE = { kind: "warning", code: "answer.figure_unverified", params: { figure: "€ 9" } };  // suveryn-tracker#157
 const question = (seq: number, text: string, parent: number | null, more: object = {}) =>
   ({ seq, role: "user", text, kind: "question", parent, document_ids: [], about: [], attached: [], model: null, thinking: false, ...more });
 const answer = (seq: number, text: string, parent: number, more: object = {}) =>
   ({ seq, role: "assistant", text, kind: "answer", parent, outcome: "done", model: "Qwen3.8-27B", citations: [], calculations: [],
-     unverified_figures: [], citation_issues: [], support_spans: [], instruction_like_sources: [], reasoning: "", thought_seconds: null,
+     warnings: [], support_spans: [], reasoning: "", thought_seconds: null,
      thinking_cut: false, narrowed_to: null, complete: null, asked_again: false, finish_reason: "stop", failure: null, ...more });
 const stored = (...turns: object[]) => turns as unknown as Turn[];
 
@@ -44,10 +45,10 @@ describe("a turn the server stored, as the screen shows it", () => {
 
   it("an answer written out, with its checks, Thorough, and the document it was narrowed to by name", () => {
     const [, a] = fromSaved(stored(question(1, "q", null, { document_ids: [DEED], thinking: true }),
-                                   answer(2, "€ 1 [1]", 1, { unverified_figures: ["€ 9"], narrowed_to: DEED, finish_reason: "length" })),
+                                   answer(2, "€ 1 [1]", 1, { warnings: [FIGURE], narrowed_to: DEED, finish_reason: "length" })),
                             CID, () => "akte.pdf");
     expect(a).toMatchObject({ id: `${CID}/2`, seq: 2, role: "assistant", text: "€ 1 [1]", status: "done", grounded: true, thinking: true,
-                              unverifiedFigures: ["€ 9"], narrowedTo: "akte.pdf", truncated: true, model: "Qwen3.8-27B" });
+                              warnings: [FIGURE], narrowedTo: "akte.pdf", truncated: true, model: "Qwen3.8-27B" });
   });
 
   it("an answer stopped keeps its words, unchecked; a failed one says why, in the reader's language", () => {

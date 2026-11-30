@@ -13,7 +13,7 @@ import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Button, IconButton, InlineNotice, LinkButton, MenuButton, SourceRef, SplitButton, TextButton, Toolbar } from "../ui";
 import { originalUrl, type Calculation, type Citation, type CitationIssue } from "../api";
 import { lang, useT } from "../i18n";
-import { citedNumbers, instructionLikeWarning, stripMarkers, toBlocks, type Segment, type Table } from "../lib/answer";
+import { calculationChecks, citationIssues, citedNumbers, figuresToCheck, instructionLikeWarning, stripMarkers, toBlocks, type Segment, type Table } from "../lib/answer";
 import { citationIssueText, figuresOf, type AnswerExport } from "../lib/export";
 import { listAnd } from "../lib/lists";
 import { rememberFormat, useFormat, type FormatKind } from "../lib/downloadFormat";
@@ -334,11 +334,12 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
   const allSources = formatSources(citedItems);
   // The documents cited, each once, in the order the answer first cites them.
   const basis = [...new Map(citedItems.map((i) => [i.citation.source?.document_id ?? i.filename, i.filename])).values()];
-  const flagged = turn.unverifiedFigures ?? [];
+  // What the checks found, one list (suveryn-tracker#157): the lines under the answer and the marks in it.
+  const flagged = figuresToCheck(turn.warnings);
   // A stopped answer keeps its markers and the passages they point to, but was never checked.
   const settled = turn.status === "done" || turn.status === "stopped";
-  const issues = turn.status === "done" ? turn.citationIssues ?? [] : [];
-  const aimedAtAi = instructionLikeWarning(turn.instructionLikeSources, turn.text, turn.citations.length, m);
+  const issues = turn.status === "done" ? citationIssues(turn.warnings) : [];
+  const aimedAtAi = instructionLikeWarning(turn.warnings, turn.text, turn.citations.length, m);
   const flaggedMarkers = new Set(issues.map((i) => i.marker));
   const blocks = toBlocks(turn.text, settled ? available : 0, turn.status === "done" ? flagged : []);
   // Word and Excel downloads carry the same warnings and sources as the chat (lib/saved.ts).
@@ -405,7 +406,7 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
           ? <WaitingDots />                                              /* answer is arriving */
           : <p className="waiting" role="status"><WaitingDots /><span>{statusText(turn.step) ?? m.sending}</span></p>)}
 
-        {turn.status === "done" && turn.calculations?.map((c, i) => <CalculationNote key={i} calc={c} />)}
+        {turn.status === "done" && turn.calculations?.map((c, i) => <CalculationNote key={i} calc={c} checks={calculationChecks(turn.warnings, i)} />)}
         {turn.status === "done" && flagged.length > 0 && <UnverifiedNote figures={flagged} />}
         {issues.length > 0 && <CitationIssuesNote issues={issues} />}
         {turn.status === "done" && aimedAtAi && (
@@ -493,7 +494,7 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
 function UnverifiedNote({ figures }: { figures: string[] }) {
   const m = useT();
   return (
-    <InlineNotice icon={<TriangleAlert size={14} />} tone="error">{m.unverified(figuresOf(figures, m))}</InlineNotice>
+    <InlineNotice icon={<TriangleAlert size={14} />} tone="error">{m.messages["answer.figure_unverified"](figuresOf(figures, m))}</InlineNotice>
   );
 }
 
@@ -622,18 +623,18 @@ function CitationIssuesNote({ issues }: { issues: CitationIssue[] }) {
  * Says how a calculated figure was made: by the server, exactly, from figures the model copied
  * from the sources (never the model's own arithmetic). Flags figures that aren't in the sources.
  */
-function CalculationNote({ calc }: { calc: Calculation }) {
+function CalculationNote({ calc, checks }: { calc: Calculation; checks: { failed: string | null; figures: string[] } }) {
   const m = useT();
   if (calc.result === null) {
     return (
-      <InlineNotice icon={<CircleAlert size={14} />} tone="error">{m.calcFailed({ expression: calc.expression, why: messageText({ kind: "warning", code: calc.code ?? "calc.unreadable" }, m) })}</InlineNotice>
+      <InlineNotice icon={<CircleAlert size={14} />} tone="error">{m.calcFailed({ expression: calc.expression, why: messageText({ kind: "warning", code: checks.failed ?? "calc.unreadable" }, m) })}</InlineNotice>
     );
   }
-  const missing = calc.figures_not_in_sources;
+  const missing = checks.figures;
   return (
     <InlineNotice icon={missing.length ? <CircleAlert size={14} /> : <Calculator size={14} />} tone={missing.length ? "error" : "note"}>
       {m.calculatedBy} {calc.expression} = <strong>{calc.result}</strong>.{" "}
-      {missing.length > 0 ? m.calcMissing(figuresOf(missing, m)) : m.calcAllSourced}
+      {missing.length > 0 ? m.messages["calc.figure_unverified"](figuresOf(missing, m)) : m.calcAllSourced}
       {calc.read_as?.length ? ` ${m.calcReadAs({ figures: listAnd(calc.read_as), comma: calc.read_with === "," })}` : null}
     </InlineNotice>
   );

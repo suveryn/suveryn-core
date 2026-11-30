@@ -7,6 +7,7 @@
 import enWords from "../../../harness/src/suveryn_harness/lang/en.json";
 import frWords from "../../../harness/src/suveryn_harness/lang/fr.json";
 import nlWords from "../../../harness/src/suveryn_harness/lang/nl.json";
+import type { CitationIssue, AnswerWarning } from "../api";
 import type { Messages } from "../i18n";
 import { listAnd } from "./lists";
 
@@ -14,7 +15,7 @@ export type Segment =
   | { kind: "text"; text: string }
   | { kind: "bold"; text: string }
   | { kind: "cite"; n: number; occ: number } // occ: the marker's place among the answer's valid markers (0-based)
-  | { kind: "flag"; text: string; bold: boolean }; // a figure to check (ChatResponse.unverified_figures)
+  | { kind: "flag"; text: string; bold: boolean }; // a figure to check (an ``answer.figure_unverified`` warning)
 
 type Align = "left" | "center" | "right" | null;
 /** A Markdown table: header cells, rows of cells, column alignment. Cells are segments like any text. */
@@ -46,20 +47,61 @@ export function citedNumbers(text: string, available: number): number[] {
   return seen;
 }
 
+// What an answer's checks found is one list of warnings of the registry (suveryn-tracker#157). The page reads both
+// the lines under the answer and the marks in it from that list, through these.
+
+type Values = Record<string, string | number | null | undefined>;
+const warningsOf = (warnings: readonly AnswerWarning[] | undefined, code: string): Values[] =>
+  (warnings ?? []).filter((w) => w.code === code).map((w) => (w.params ?? {}) as Values);
+
+/** The figures to check: in no passage and no calculation's result (``answer.figure_unverified``), as the answer writes them. */
+export function figuresToCheck(warnings: readonly AnswerWarning[] | undefined): string[] {
+  return [...new Set(warningsOf(warnings, "answer.figure_unverified").map((p) => String(p.figure)))];
+}
+
+/** What cited passages don't contain (``answer.citation_mismatch``), one per marker and item: the server sends one
+ *  warning per other passage that does contain it (``found_in``), gathered here. */
+export function citationIssues(warnings: readonly AnswerWarning[] | undefined): CitationIssue[] {
+  const byClaim = new Map<string, CitationIssue>();
+  for (const p of warningsOf(warnings, "answer.citation_mismatch")) {
+    const key = `${p.marker}|${p.source}|${p.item}`;
+    const issue = byClaim.get(key) ?? { marker: Number(p.marker), n: Number(p.source), item: String(p.item), found_in: [],
+                                        written_as: typeof p.written_as === "string" ? p.written_as : null };
+    if (typeof p.found_in === "number" && !issue.found_in.includes(p.found_in)) issue.found_in.push(p.found_in);
+    byClaim.set(key, issue);
+  }
+  return [...byClaim.values()];
+}
+
+/** The passages whose text addresses an AI (``answer.source_instruction_like``), by number; 0 for one that has none. */
+export function aimedAtAi(warnings: readonly AnswerWarning[] | undefined): number[] {
+  return warningsOf(warnings, "answer.source_instruction_like").map((p) => (typeof p.source === "number" ? p.source : 0));
+}
+
+/** A calculation's own warnings, by its place in the answer's calculations: why it couldn't be made (a ``calc.*``
+ *  code), and its figures that are in no cited passage (``calc.figure_unverified``). */
+export function calculationChecks(warnings: readonly AnswerWarning[] | undefined, calculation: number): { failed: string | null; figures: string[] } {
+  const own = (warnings ?? []).filter((w) => w.code?.startsWith("calc.") && (w.params ?? {}).calculation === calculation);
+  return { failed: own.find((w) => w.code !== "calc.figure_unverified")?.code ?? null,
+           figures: own.filter((w) => w.code === "calc.figure_unverified").map((w) => String((w.params ?? {}).figure)) };
+}
+
 /** The warning about text aimed at an AI, as the answer can show it: the flagged passages this answer cites, by
- *  their numbers, or, when it cites none of them, the warning without a number (pod round of aebf5bc, finding 3:
+ *  their numbers, or, when it cites none of them, the code's words without a number (pod round of aebf5bc, finding 3:
  *  "Source 13 contains…" under an answer whose sources were 2 and 6). Null when nothing was flagged. */
-export function instructionLikeWarning(flagged: number[] | undefined, text: string, available: number,
-                                       m: Pick<Messages, "instructionLike" | "instructionLikeUncited">): string | null {
-  if (!flagged?.length) return null;
+export function instructionLikeWarning(warnings: readonly AnswerWarning[] | undefined, text: string, available: number,
+                                       m: Pick<Messages, "messages" | "messagesBare">): string | null {
+  const flagged = aimedAtAi(warnings);
+  if (!flagged.length) return null;
   const cited = citedNumbers(text, available).filter((n) => flagged.includes(n)).sort((a, b) => a - b);
-  return cited.length ? m.instructionLike({ sources: listAnd(cited, m), count: cited.length }) : m.instructionLikeUncited;
+  return cited.length ? m.messages["answer.source_instruction_like"]({ sources: listAnd(cited, m), count: cited.length })
+    : m.messagesBare["answer.source_instruction_like"];
 }
 
 /**
  * Splits on **bold** first, then on [n] markers in every piece, bold ones included (they used to stay
  * as text). ``counter`` numbers the valid markers across the whole answer, as the server does for
- * ``citation_issues`` (suveryn-tracker#11), so a flag lands on the right marker.
+ * the ``answer.citation_mismatch`` warnings (suveryn-tracker#11, #157), so a flag lands on the right marker.
  */
 function inline(text: string, available: number, counter: { occ: number }): Segment[] {
   const out: Segment[] = [];

@@ -59,9 +59,8 @@ export function answerPatch(done: ChatResponse, o: { thought: string; thinkSecon
   const reasoning = done.reasoning || o.thought;
   return {
     text: done.answer, citations: done.citations, calculations: done.calculations ?? [],
-    unverifiedFigures: done.unverified_figures ?? [], citationIssues: done.citation_issues ?? [],
     ...(done.support_spans ? { supportSpans: done.support_spans } : {}),
-    instructionLikeSources: done.instruction_like_sources ?? [],
+    warnings: done.warnings ?? [],
     ...(reasoning ? { reasoning, thoughtSeconds: done.thought_seconds ?? o.thinkSeconds } : {}),
     ...(done.thinking_cut ? { thinkingCut: true } : {}),
     ...(done.narrowed_to ? { narrowedTo: done.narrowed_to } : {}),

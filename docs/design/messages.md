@@ -183,8 +183,17 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
 - **An unplanned failure is logged alike everywhere**: `suveryn_harness.messages.unplanned` gives the reference and
   where the exception was raised, for an HTTP answer, a stream, a run and a reading. The log line has the
   exception's type, never its message.
-- Still under their own names: the answer's checks, which are warnings (#157), and a few lists a part keeps for
-  itself (#158).
+- **What an answer's checks found is a warning of the registry** (#157). The answer was given and something should
+  be checked: `answer.figure_unverified` (a figure in no passage and no calculation's result), `answer.citation_mismatch`
+  (a cited passage doesn't contain an item of the claim, by its marker; `written_as` and one warning per `found_in`),
+  `answer.source_instruction_like` (a passage given to the model addresses an AI), and `calc.*` (a calculation that
+  couldn't be made, or `calc.figure_unverified`, by its place in the answer's calculations). They travel as one list,
+  `warnings`, in the stream's `done` event, a stored turn, a saved answer and a playbook run (its reading's passages
+  that address an AI), made in one place (`suveryn_harness.support.answer_warnings`). The page reads from that one
+  list both the lines under the answer and the marks in it (`lib/answer.ts`), and says each code once for all its
+  values, in the code's own sentence; the Word, Markdown and Excel files say the same. An answer stored before is
+  read as one stored today, by the gateway (`conversations.current_answer`), until migrations carry it forward (#32).
+- Still under their own names: a few lists a part keeps for itself (#158).
 - The appliance's console (its installer, and its screen after installation) says the registry's codes too
   (suveryn-tracker#160; the founder's decision of 15 November 2026): the areas `network` (a network setting it
   refuses, the appliance's name among them) and `bundle` (a bundle on the stick it can't trust), named for what they are about, since the installer

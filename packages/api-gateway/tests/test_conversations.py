@@ -653,8 +653,8 @@ def test_a_deleted_documents_passages_and_name_are_taken_out_of_what_the_server_
     turns = copy.deepcopy(WRITTEN)
     assert redact(turns, lambda d: d == DELETED) is True
     saved = SavedAnswer(question="Wat is de koopprijs?", answer=WRITTEN[1]["text"], answered_on=datetime.now(UTC), model=None,
-                        citations=copy.deepcopy(WRITTEN[1]["citations"]), calculations=[], unverified_figures=[], citation_issues=[],
-                        support_spans=[], instruction_like_sources=[], filenames={DELETED: "Compromis_Peeters.pdf", STAYS: "Bodemattest.pdf"},
+                        citations=copy.deepcopy(WRITTEN[1]["citations"]), calculations=[], warnings=[],
+                        support_spans=[], filenames={DELETED: "Compromis_Peeters.pdf", STAYS: "Bodemattest.pdf"},
                         turn_id="c/2", case_ref=None)
     answer = without(saved.model_dump(mode="json"), DELETED)
     for cleaned in (json.dumps(turns, ensure_ascii=False), json.dumps(answer, ensure_ascii=False)):

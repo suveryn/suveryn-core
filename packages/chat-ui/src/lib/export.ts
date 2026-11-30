@@ -7,11 +7,11 @@
  * source with its passage. A deleted document's source says so.
  */
 import type { Watermark } from "./watermark";
-import type { Calculation, Citation, CitationIssue } from "../api";
+import type { Calculation, Citation, CitationIssue, AnswerWarning } from "../api";
 import type { Messages } from "../i18n";
 import { listAnd } from "./lists";
 import { messageText } from "./messages";
-import type { Block, Segment, Table } from "./answer";
+import { calculationChecks, citationIssues, figuresToCheck, type Block, type Segment, type Table } from "./answer";
 
 export type SourceItem = { n: number; citation: Citation; filename: string };
 
@@ -87,18 +87,21 @@ export const figuresOf = (figures: readonly string[], text: Messages) => ({ figu
 export function citationIssueText(i: CitationIssue, text: Messages): string {
   if (i.written_as) return text.citationIssueWrittenAs({ n: i.n, item: i.item, writtenAs: i.written_as });
   if (i.found_in?.length) return text.citationIssueElsewhere({ n: i.n, item: i.item, sources: listAnd(i.found_in, text), count: i.found_in.length });
-  return text.citationIssue({ n: i.n, item: i.item });
+  return text.messages["answer.citation_mismatch"]({ n: i.n, item: i.item });
 }
 
-/** Everything an exported answer says besides its text: what to check, and how figures were made. */
-export function checkLines(calculations: Calculation[], unverified: string[], issues: CitationIssue[], text: Messages): string[] {
+/** Everything an exported answer says besides its text: what to check (its ``warnings``, worded by their codes), and
+ *  how figures were made. */
+export function checkLines(calculations: Calculation[], warnings: readonly AnswerWarning[] | undefined, text: Messages): string[] {
   const lines: string[] = [];
-  for (const c of calculations) {
-    lines.push(c.result === null ? text.calcFailed({ expression: c.expression, why: messageText({ kind: "warning", code: c.code ?? "calc.unreadable" }, text) })
-      : `${text.calculatedBy} ${c.expression} = ${c.result}.${c.figures_not_in_sources.length ? ` ${text.calcMissing(figuresOf(c.figures_not_in_sources, text))}` : ""}`);
-  }
-  if (unverified.length) lines.push(text.unverified(figuresOf(unverified, text)));
-  for (const i of issues) {
+  calculations.forEach((c, i) => {
+    const { failed, figures } = calculationChecks(warnings, i);
+    lines.push(c.result === null ? text.calcFailed({ expression: c.expression, why: messageText({ kind: "warning", code: failed ?? "calc.unreadable" }, text) })
+      : `${text.calculatedBy} ${c.expression} = ${c.result}.${figures.length ? ` ${text.messages["calc.figure_unverified"](figuresOf(figures, text))}` : ""}`);
+  });
+  const unverified = figuresToCheck(warnings);
+  if (unverified.length) lines.push(text.messages["answer.figure_unverified"](figuresOf(unverified, text)));
+  for (const i of citationIssues(warnings)) {
     const line = citationIssueText(i, text);
     if (!lines.includes(line)) lines.push(line);
   }

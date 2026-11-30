@@ -111,15 +111,13 @@
     "answeredOn": "2026-11-23T09:00:00Z",
     "calculations": [],
     "caseRef": "2026/0417",
-    "citationIssues": [],
     "citations": [],
     "filenames": {},
-    "instructionLikeSources": [],
     "model": "Qwen3.8-27B-UD-Q4_K_M.gguf",
     "question": "What is the price?",
     "supportSpans": [],
     "turnId": "00000000-0000-4000-8000-0000000000a2/2",
-    "unverifiedFigures": []
+    "warnings": []
    },
    "filename": "What is the price.docx",
    "id": "00000000-0000-4000-8000-000000000001",

@@ -1143,20 +1143,8 @@
     "type": "object"
    },
    "Calculation": {
-    "description": "A calculation in a grounded answer, computed exactly by the server (``suveryn_harness.calc``).\n\nThe model only chooses the figures; the result is never the model's own arithmetic.\n``figures_not_in_sources`` lists figures that don't appear (as whole numbers) in the passages\nthe answer cites, which a reader should check. ``result`` is None (and ``error`` says why) if it couldn't be computed.",
+    "description": "A calculation in a grounded answer, computed exactly by the server (``suveryn_harness.calc``).\n\nThe model only chooses the figures; the result is never the model's own arithmetic.\n``figures_not_in_sources`` (the harness's, never sent) lists figures that don't appear (as whole numbers) in the\npassages the answer cites, which a reader should check. ``result`` is None (and ``error`` says why) if it couldn't\nbe computed. The reader is told both through the answer's ``warnings``.",
     "properties": {
-     "code": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Code"
-     },
      "error": {
       "anyOf": [
        {
@@ -1172,13 +1160,6 @@
      "expression": {
       "title": "Expression",
       "type": "string"
-     },
-     "figures_not_in_sources": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Figures Not In Sources",
-      "type": "array"
      },
      "read_as": {
       "items": {
@@ -1218,9 +1199,7 @@
     "required": [
      "expression",
      "result",
-     "figures_not_in_sources",
      "error",
-     "code",
      "read_as",
      "read_with"
     ],
@@ -1832,13 +1811,6 @@
       "title": "Calculations",
       "type": "array"
      },
-     "citation_issues": {
-      "items": {
-       "$ref": "#/components/schemas/CitationIssue"
-      },
-      "title": "Citation Issues",
-      "type": "array"
-     },
      "citations": {
       "items": {
        "$ref": "#/components/schemas/Citation"
@@ -1873,13 +1845,6 @@
      "id": {
       "title": "Id",
       "type": "string"
-     },
-     "instruction_like_sources": {
-      "items": {
-       "type": "integer"
-      },
-      "title": "Instruction Like Sources",
-      "type": "array"
      },
      "model": {
       "title": "Model",
@@ -1926,15 +1891,15 @@
       "default": null,
       "title": "Thought Seconds"
      },
-     "unverified_figures": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Unverified Figures",
-      "type": "array"
-     },
      "usage": {
       "$ref": "#/components/schemas/Usage"
+     },
+     "warnings": {
+      "items": {
+       "$ref": "#/components/schemas/Message"
+      },
+      "title": "Warnings",
+      "type": "array"
      }
     },
     "required": [
@@ -1943,10 +1908,8 @@
      "answer",
      "citations",
      "calculations",
-     "unverified_figures",
-     "citation_issues",
+     "warnings",
      "support_spans",
-     "instruction_like_sources",
      "finish_reason",
      "usage",
      "reasoning",
@@ -2153,53 +2116,6 @@
      "context"
     ],
     "title": "Citation",
-    "type": "object"
-   },
-   "CitationIssue": {
-    "description": "A fact in a cited claim that the cited passage doesn't contain (suveryn-tracker#11).\n\n``marker`` is the 0-based occurrence of the marker in ``answer``, counting only markers that refer\nto an existing citation, in text order; ``n`` is its number. ``found_in`` lists other passages that\ndo contain ``item``; ``written_as`` is how a passage spells a name the answer spells differently.",
-    "properties": {
-     "found_in": {
-      "items": {
-       "type": "integer"
-      },
-      "title": "Found In",
-      "type": "array"
-     },
-     "item": {
-      "title": "Item",
-      "type": "string"
-     },
-     "marker": {
-      "minimum": 0,
-      "title": "Marker",
-      "type": "integer"
-     },
-     "n": {
-      "minimum": 1,
-      "title": "N",
-      "type": "integer"
-     },
-     "written_as": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Written As"
-     }
-    },
-    "required": [
-     "marker",
-     "n",
-     "item",
-     "found_in",
-     "written_as"
-    ],
-    "title": "CitationIssue",
     "type": "object"
    },
    "ConfirmIn": {
@@ -3456,7 +3372,7 @@
     "type": "object"
    },
    "Message": {
-    "description": "A message as it travels inside an answer: a code of the registry, its kind and its values.",
+    "description": "A message as it travels inside an answer or is stored: a code of the registry (``messages.json``), its kind and\nits values (``messages.message`` makes one; docs/design/messages.md).",
     "properties": {
      "code": {
       "title": "Code",
@@ -4686,13 +4602,6 @@
       "title": "Id",
       "type": "string"
      },
-     "instruction_like_sources": {
-      "items": {
-       "type": "integer"
-      },
-      "title": "Instruction Like Sources",
-      "type": "array"
-     },
      "language": {
       "default": "en",
       "title": "Language",
@@ -4853,6 +4762,13 @@
       "title": "Turns",
       "type": "array"
      },
+     "warnings": {
+      "items": {
+       "$ref": "#/components/schemas/Message"
+      },
+      "title": "Warnings",
+      "type": "array"
+     },
      "written_language": {
       "anyOf": [
        {
@@ -4898,7 +4814,7 @@
      "requested",
      "checks",
      "playbook",
-     "instruction_like_sources",
+     "warnings",
      "steps",
      "turns"
     ],

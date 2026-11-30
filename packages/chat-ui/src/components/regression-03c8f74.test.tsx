@@ -26,7 +26,7 @@ const RUN = {
   id: "r1", case_id: "c1", playbook_id: PLAYBOOK.id, playbook_version: "1.1", status: "waiting", documents: ["d1"], started_by: "alice",
   started_at: at, finished_at: null, confirmed_by: null, confirmed_at: null, model: null, error: null, result_document_id: null,
   out_of_date: false, language: "en", paused_by: null, paused_at: null, ended_by: null, ended_reason: null, starter: "u-alice",
-  conversation_id: "conv", instruction_like_sources: [], steps: {}, step: "confirm",
+  conversation_id: "conv", warnings: [], steps: {}, step: "confirm",
   facts: [DEADLINE, aFact({ id: "soil", value: "", citations: [], issues: [], found: false, confirmed: null, source: "none" })],
   turns: [
     { seq: 1, role: "playbook", step_id: "confirm", by: PLAYBOOK.id, at, text: "", meta: { kind: "checkpoint", found: 1, total: 2, issues: 0 } },
