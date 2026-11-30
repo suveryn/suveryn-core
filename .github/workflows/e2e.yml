@@ -2,7 +2,8 @@ name: End to end
 
 # The walk-through and the lifecycle scenarios (e2e/README.md): the gateway, the chat UI, Keycloak and PostgreSQL
 # together, a stand-in model server, a browser. What a VM regression round did by hand, on every pull request.
-# Beside it, the reader on its own: the trap deed in five forms through the real Docling, OCR and embedder.
+# Beside it, the reader on its own: the trap deed in five forms through the real Docling, OCR and embedder,
+# and old Office files through LibreOffice.
 
 on:
   push:
@@ -149,7 +150,8 @@ jobs:
 
       # The packages' files are kept between runs (6 November 2026): the reader job's runner fetched
       # them at a few dozen kB/s, run after run, while the walk-through's fetched the same 113 MB in nine seconds.
-      # Keyed by the runner image, so a new image fetches them once more; both jobs share it.
+      # Keyed by the runner image, so a new image fetches them once more. This job's key has its own ending since
+      # it also keeps LibreOffice's packages (suveryn-tracker#289): a key that is found is never saved again.
       - name: Runner image, for the package cache's key
         id: image
         run: echo "id=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
@@ -158,7 +160,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/apt-archives
-          key: apt-${{ steps.image.outputs.id }}-v1
+          key: apt-${{ steps.image.outputs.id }}-reader-libreoffice-v1
           restore-keys: apt-${{ steps.image.outputs.id }}-
 
       - name: System packages for the document reader
@@ -172,7 +174,8 @@ jobs:
           APT="-o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::ForceIPv4=true -o DPkg::Lock::Timeout=120 -o Dir::Cache::Archives=$HOME/apt-archives"
           for attempt in 1 2 3; do
             if timeout 120 sudo apt-get $APT update -q \
-               && timeout 360 sudo DEBIAN_FRONTEND=noninteractive apt-get $APT install -y -q ocrmypdf tesseract-ocr-nld tesseract-ocr-fra tesseract-ocr-eng ghostscript poppler-utils; then
+               && timeout 360 sudo DEBIAN_FRONTEND=noninteractive apt-get $APT install -y -q ocrmypdf tesseract-ocr-nld tesseract-ocr-fra tesseract-ocr-eng ghostscript poppler-utils \
+                    libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui; then
               sudo chown -R "$USER" ~/apt-archives  # for the cache to save them
               exit 0
             fi
@@ -201,17 +204,23 @@ jobs:
           SUVERYN_RAG_DEVICE: cpu
         run: uv run suveryn-fetch-models
 
-      - name: The trap deed, five ways
+      - name: LibreOffice may run without a network
+        # old_office.py runs LibreOffice in a network namespace of its own (unshare), so a document can't make it
+        # fetch anything; Ubuntu 24.04 lets an unprivileged process make one only when AppArmor's restriction is off.
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: The trap deed, five ways, and old Office files through LibreOffice
         env:
           SUVERYN_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/suveryn_test
           SUVERYN_RAG_DEVICE: cpu
           SUVERYN_OCR_JOBS: "2"
           SUVERYN_EXTRACT_UNSANDBOXED: "1"   # no sandbox wrapper on a CI runner (the appliance has one)
-        run: uv run pytest packages/rag/tests/test_e2e.py -v -rs -p no:cacheprovider --junitxml=reader.xml
+          SUVERYN_REQUIRE_LIBREOFFICE: "1"   # test_old_office.py fails here without LibreOffice, never skips
+        run: uv run pytest packages/rag/tests/test_e2e.py packages/rag/tests/test_old_office.py -v -rs -p no:cacheprovider --junitxml=reader.xml
 
-      - name: All four were read, none skipped
-        # The test skips itself without Docling, reportlab, Poppler or a database; here that would pass without
-        # having read anything.
+      - name: Every one was read, none skipped
+        # The tests skip themselves without Docling, reportlab, Poppler, LibreOffice or a database; here that would
+        # pass without having read anything. Five trap deeds and ten old-Office tests.
         if: always()
         run: |
           python3 - <<'PY'
@@ -219,5 +228,5 @@ jobs:
           suite = ET.parse("reader.xml").getroot().find("testsuite")
           tests, skipped = int(suite.get("tests")), int(suite.get("skipped"))
           print(f"{tests} tests, {skipped} skipped")
-          sys.exit(0 if tests >= 4 and skipped == 0 else 1)
+          sys.exit(0 if tests >= 15 and skipped == 0 else 1)
           PY

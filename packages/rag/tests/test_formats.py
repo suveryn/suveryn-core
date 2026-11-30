@@ -38,7 +38,8 @@ def test_kinds_by_extension():
     assert [kind_of(n) for n in ("a.TXT", "b.tsv", "c.json", "d.xml", "e.html", "f.htm", "g.eml")] == \
         ["txt", "tsv", "json", "xml", "html", "html", "eml"]
     assert [kind_of(n) for n in ("a.pptx", "b.ODT", "c.ods", "d.odp")] == ["pptx", "odt", "ods", "odp"]
-    assert [kind_of(n) for n in ("a.doc", "b.xls", "c.xlsm", "d.rtf", "e.ppt", "f.pptm", "noextension")] == [None] * 7
+    assert [kind_of(n) for n in ("a.doc", "b.xls", "e.ppt")] == ["doc", "xls", "ppt"]  # through LibreOffice (#289)
+    assert [kind_of(n) for n in ("c.xlsm", "d.rtf", "f.pptm", "noextension")] == [None] * 4
 
 
 def test_cell_references_are_written_as_excel_writes_them():

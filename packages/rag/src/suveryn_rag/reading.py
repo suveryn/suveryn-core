@@ -53,12 +53,13 @@ class ReaderCrashed(Exception):
 
 class Unreadable(ValueError):
     """The document can't be read. ``code`` is a refusal of the registry's ``document`` area
-    (suveryn_harness/messages.json), with ``detail``'s numbers as its parameters (``pages``, ``max``,
+    (suveryn_harness/messages.json), or a part of it that is missing (``unavailable``: no LibreOffice for an old Word
+    file), with ``detail``'s numbers as its parameters (``pages``, ``max``,
     ``minutes``); anything else is ``document.unreadable``. A ValueError, as the reasons were before they had
     codes."""
 
     def __init__(self, message: str, code: str = "document.unreadable", **detail: int):
         super().__init__(message)
         known = messages.CODES.get(code)
-        self.code = code if known and code.startswith("document.") and known.kind == "refused" else "document.unreadable"
+        self.code = code if known and code.startswith("document.") and known.kind in ("refused", "unavailable") else "document.unreadable"
         self.detail = {k: int(v) for k, v in detail.items()}

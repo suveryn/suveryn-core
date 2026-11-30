@@ -299,6 +299,9 @@ def test_a_documents_file_opens_as_uploaded_pdf_in_the_browser_word_downloaded()
         r = c.get(f"/v1/documents/{DOC}/original")
         assert r.headers["content-type"] == "image/jpeg" and r.headers["content-disposition"].startswith("inline;")
         assert r.headers["content-security-policy"].startswith("sandbox") and r.headers["x-content-type-options"] == "nosniff"
+        docs.originals = {DOC: ("akte.doc", Original("application/msword", b"\xd0\xcf\x11\xe0"))}  # old Word (#289): downloaded
+        r = c.get(f"/v1/documents/{DOC}/original")
+        assert r.headers["content-type"] == "application/msword" and r.headers["content-disposition"].startswith("attachment;")
         docs.originals = {DOC: ("copier.tif", Original("image/tiff", b"II*\x00"))}
         r = c.get(f"/v1/documents/{DOC}/original")
         assert r.headers["content-type"] == "image/tiff" and r.headers["content-disposition"].startswith("attachment;")
@@ -454,10 +457,10 @@ def test_a_zip_adds_each_document_inside_and_says_what_was_left_out():
         assert c.get(f"/v1/documents/jobs/{body['jobs'][0]['id']}").json()["status"] == "queued"
         stored = sorted(p.suffix for p in (svc.settings.work_dir / "uploads").iterdir())
         assert stored == [".zip"]  # kept until its documents are read, each unpacked in its turn
-        r = c.post("/v1/documents", files={"file": ("photos.zip", io.BytesIO(zip_of({"a.heic": b"\0\0\0\x18ftypheic", "b.doc": b"\xd0\xcf"})),
+        r = c.post("/v1/documents", files={"file": ("photos.zip", io.BytesIO(zip_of({"a.heic": b"\0\0\0\x18ftypheic", "b.docm": b"PK\x03\x04"})),
                                                     "application/zip")})
         assert r.status_code == 202 and r.json()["jobs"] == []  # nothing to read: each file says why
-        assert r.json()["skipped"] == [{"name": "a.heic", "failure": HEIC}, {"name": "b.doc", "failure": UNSUPPORTED}]
+        assert r.json()["skipped"] == [{"name": "a.heic", "failure": HEIC}, {"name": "b.docm", "failure": UNSUPPORTED}]
         r = c.post("/v1/documents", files={"file": ("empty.zip", io.BytesIO(zip_of({})), "application/zip")})
         assert r.status_code == 415 and r.json()["code"] == "upload.archive_empty"
 

@@ -8,11 +8,11 @@ import { messageText } from "./messages";
 describe("the files sūveryn reads", () => {
   it("offers every format the server reads, and only those", () => {
     const extensions = DOCUMENT_FILES.filter((a) => a.startsWith("."));
-    expect(extensions).toEqual([".pdf", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".md", ".markdown", ".csv", ".tsv", ".txt", ".json", ".xml", ".html", ".htm",
+    expect(extensions).toEqual([".pdf", ".docx", ".xlsx", ".pptx", ".doc", ".xls", ".ppt", ".odt", ".ods", ".odp", ".md", ".markdown", ".csv", ".tsv", ".txt", ".json", ".xml", ".html", ".htm",
                                ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"]);
     expect(ACCEPTED_FILES.filter((a) => a.startsWith("."))).toEqual([...extensions, ".zip", ".eml"]);  // and archives and emails holding them
     for (const ext of extensions) expect(`deed${ext}`).toMatch(DOCUMENT_EXTENSION);
-    expect("deed.doc").not.toMatch(DOCUMENT_EXTENSION);
+    expect("deed.docm").not.toMatch(DOCUMENT_EXTENSION);
     expect("photo.heic").not.toMatch(DOCUMENT_EXTENSION);
   });
 
@@ -20,6 +20,7 @@ describe("the files sūveryn reads", () => {
     expect(["a.docx", "b.XLSX", "c.md", "d.csv", "e.pdf", "f"].map(formatName)).toEqual(["Word", "Excel", "Markdown", "CSV", "", ""]);
     expect(["a.txt", "b.json", "c.htm", "d.eml"].map(formatName)).toEqual(["TXT", "JSON", "HTML", "EML"]);
     expect(["a.pptx", "b.odt", "c.ods", "d.odp"].map(formatName)).toEqual(["PowerPoint", "ODT", "ODS", "ODP"]);
+    expect(["a.doc", "b.XLS", "c.ppt"].map(formatName)).toEqual(["Word", "Excel", "PowerPoint"]);  // old Office (#289)
     expect(["a.jpg", "b.JPEG", "c.png", "d.tif", "e.tiff", "f.webp"].map(formatName)).toEqual(["JPEG", "JPEG", "PNG", "TIFF", "TIFF", "WebP"]);
   });
 

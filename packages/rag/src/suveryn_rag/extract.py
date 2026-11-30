@@ -223,8 +223,9 @@ class Extractor:
         self._cpu_converter = cpu_converter
 
     def extract(self, pdf: Path, owner: str | None = None, watch: Watch | None = None) -> Extraction:
-        """Extract one file: a PDF here, a photo or scan made into a PDF first (``images``), any other kind
-        sūveryn reads (by its extension) in ``formats``. The original file is only read; every intermediate
+        """Extract one file: a PDF here, a photo or scan made into a PDF first (``images``), an old Office file
+        made into its modern format by LibreOffice first (``old_office``), any other kind sūveryn reads (by its
+        extension) in ``formats``. The original file is only read; every intermediate
         file lives in a private work directory that is deleted before this returns, also on errors. ``owner``
         is for ``IsolatedExtractor``'s interface; in-process there is no reader to replace. ``watch`` hears how
         far it has got (``reading``) and is asked between steps whether to stop."""
@@ -243,6 +244,16 @@ class Extractor:
                 extraction = self._extract_pdf(converted, watch, work)
             extraction.timings["image"] = seconds
             return extraction
+        if kind in formats.OLD_OFFICE_KINDS:
+            from . import old_office
+
+            watch.report(Progress("read"))
+            t0 = time.perf_counter()
+            with private_workdir(self.settings.work_dir) as work:
+                converted = old_office.convert(pdf, kind, work)
+                reading = formats.read(converted, old_office.MODERN[kind], self.settings.chunk_max_tokens * 3)
+            return Extraction(document=None, pages=reading.pages, ocr_pages=0, mixed_pages=0, passages=reading.passages,
+                              furniture=reading.furniture, timings={"read": time.perf_counter() - t0})
         if kind not in (None, "pdf"):
             watch.report(Progress("read"))
             t0 = time.perf_counter()
