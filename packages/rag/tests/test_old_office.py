@@ -152,6 +152,14 @@ def test_a_picture_a_document_links_to_on_the_web_is_never_fetched(tmp_path):
     server = http.server.HTTPServer(("127.0.0.1", 8765), Listener)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
+        # the namespace itself cuts the network: the server is reached without it and not through it, whatever
+        # LibreOffice does with a link (CI's -nogui packages may not fetch one at all)
+        import subprocess
+        import sys
+        reach = [sys.executable, "-c", "import socket; socket.create_connection(('127.0.0.1', 8765), 5).close()"]
+        assert subprocess.run(reach, capture_output=True, timeout=30).returncode == 0
+        assert subprocess.run([*old_office.without_network(), *reach], capture_output=True, timeout=30).returncode != 0
+        heard.clear()
         old_office.convert(FIXTURES / "linked.doc", "doc", tmp_path)
         time.sleep(0.5)
         assert heard == []
