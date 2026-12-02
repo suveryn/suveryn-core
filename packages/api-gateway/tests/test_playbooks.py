@@ -912,6 +912,8 @@ def test_a_run_that_cant_go_on_after_its_reading_fails_at_once_with_a_reference(
     line = next(r.getMessage() for r in caplog.records if ref in r.getMessage())
     assert "OSError at " in line and "advance" in line and "notary-ghent" not in caplog.text
     assert handed_over() == {ref: "playbook"}  # for Status, and nothing of the exception (suveryn-tracker#294)
+    entry = handed_over(whole=True)[ref]  # work a request started carries that request on (#300)
+    assert entry["request"] == "POST /v1/cases/{case_id}/playbooks/runs/{run_id}/answer" and entry["error"] == "OSError"
 
 
 @needs_db

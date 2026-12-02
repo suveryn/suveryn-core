@@ -178,13 +178,13 @@ def version() -> str | None:
         release = dict(line.split("=", 1) for line in OS_RELEASE.read_text().splitlines() if "=" in line)
         if release.get("IMAGE_ID", "").strip('"').startswith("suveryn") and (v := release.get("IMAGE_VERSION", "").strip('"')):
             parts.append(v[:30])
-    except OSError:
+    except (OSError, ValueError):  # missing, or not text (a reference's file must never fail on it)
         pass
     try:
         built = CORE_BUILT.read_text().strip()  # "suveryn-core@<full commit>"
         if built.startswith("suveryn-core@"):
             parts.append(f"core {built.split('@', 1)[1][:7]}")
-    except OSError:
+    except (OSError, ValueError):
         pass
     return " · ".join(parts) or None
 
@@ -194,7 +194,24 @@ def version() -> str | None:
 # it (suveryn-tracker#300). A function, read only when something fails. Work a request started (a playbook run)
 # carries it on; a tool or background work has none.
 REQUEST: ContextVar[Callable[[], str | None] | None] = ContextVar("suveryn_request", default=None)
-_ERROR = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,99}")  # an exception's type: a name, never its message
+
+# The shapes of a log line's parts (suveryn-tracker#300), checked where it is written and again where it is read:
+# whatever doesn't have its shape is left out, so a message, a value or a name can't pass as one. Their lengths bound
+# what a broken or hostile writer can put in a row: a version as Status shows it, a request line, a Python name, and
+# where (up to the six frames ``unplanned`` writes, each a file, a line and a function).
+ERROR_TYPE = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,99}")  # an exception's type: a name, never its message
+PLACE = re.compile(r"[\w.<>-]{1,100}:\d{1,7} [\w.<>]{1,100}")  # one frame: "pdf.py:12 parse"
+ROUTE = re.compile(r"[A-Z]{3,10}( /[\w./{}-]{0,190})?")  # "PUT /v1/cases/{case_id}", or the method alone
+VERSION = re.compile(r"[\w .·+-]{1,60}")  # "1.2.0 · core a34d3fb"
+
+
+def log_line(version: object = None, request: object = None, error: object = None, where: object = None) -> dict:
+    """A reference's log line, each part kept only if it has its shape (above), else None."""
+    places = where.split(" < ") if isinstance(where, str) and len(where) <= 1000 else []
+    return {"version": version if isinstance(version, str) and VERSION.fullmatch(version) else None,
+            "request": request if isinstance(request, str) and ROUTE.fullmatch(request) else None,
+            "error": error if isinstance(error, str) and ERROR_TYPE.fullmatch(error) else None,
+            "where": where if places and all(PLACE.fullmatch(p) for p in places) else None}
 
 _handover_failed = False  # said once per process: a folder that can't be written to stays so
 
@@ -202,7 +219,7 @@ _handover_failed = False  # said once per process: a folder that can't be writte
 def _current_request() -> str | None:
     said = REQUEST.get()
     try:
-        return said()[:200] if said is not None and said() else None
+        return said() if said is not None else None
     except Exception:  # noqa: BLE001 - what the request was never fails the failure it reports
         return None
 
@@ -212,20 +229,19 @@ def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime |
     """Hand a reference over for Status: ``<ref>.json`` holding the reference, when (``at``), the part, the code and,
     for Copy on Status, its log line (suveryn-tracker#300; the decision's rule 5): the version at that moment
     (``version``), the request being answered (``REQUEST``), the exception's type (``error``) and where it was
-    raised (``where``, as ``unplanned`` gives it); never the exception's message, which may quote a document.
-    Nothing else. Written whole (a temporary file renamed into place) so the gateway never reads half of one. The
+    raised (``where``, as ``unplanned`` gives it); never the exception's message, which may quote a document. A
+    part without its shape is left out (``log_line``). Nothing else. Written whole (a temporary file renamed into place) so the gateway never reads half of one. The
     one way a reference reaches Status, for the gateway and for the appliance's tools alike (core's
     docs/design/messages.md says the contract). The file is ``0640`` from the moment it exists, whatever the writer's umask (suveryn-tracker#299):
     its group reads it, others don't; it holds no client data. Its group is the folder's when the folder is setgid,
     which the appliance makes it, in a group the gateway is in (#295). Never fails the failure it reports:
     if the file can't be written, False, and the log line under the reference still has it."""
     global _handover_failed
-    if part not in PARTS or not REFERENCE.fullmatch(ref) or CODES[code].kind != "internal" \
-            or (error is not None and not _ERROR.fullmatch(error)):
-        raise ValueError(f"not a reference, a part, an internal code and a type: {ref!r} {part!r} {code!r} {error!r}")
-    entry = {"ref": ref, "at": (at or datetime.now(UTC)).isoformat(), "part": part, "code": code,
-             "version": version(), "request": _current_request(), "error": error, "where": where[:400] if where else None}
+    if part not in PARTS or not REFERENCE.fullmatch(ref) or CODES[code].kind != "internal":
+        raise ValueError(f"not a reference, a part and an internal code: {ref!r} {part!r} {code!r}")  # a programming error
     try:
+        entry = {"ref": ref, "at": (at or datetime.now(UTC)).isoformat(), "part": part, "code": code,
+                 **log_line(version(), _current_request(), error, where)}
         folder = handover_folder()
         folder.mkdir(parents=True, exist_ok=True)
         part_file = folder / f".{ref}.json.part"
@@ -258,8 +274,7 @@ def unplanned(exc: BaseException, part: str | None = None, *, error: str | None 
     ref = reference()
     raised = " < ".join(f"{f.filename.rsplit('/', 1)[-1]}:{f.lineno} {f.name}" for f in reversed(frames)) or "?"
     if part is not None:
-        kind = error or type(exc).__name__
-        hand_over(ref, part, error=kind if _ERROR.fullmatch(kind) else None, where=where or raised)
+        hand_over(ref, part, error=error or type(exc).__name__, where=where or raised)
     return ref, raised
 
 

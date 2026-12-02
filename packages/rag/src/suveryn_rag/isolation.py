@@ -56,7 +56,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO
 
-from suveryn_harness.messages import unplanned
+from suveryn_harness.messages import ERROR_TYPE, PLACE, unplanned
 
 from .config import RagSettings
 from .extract import Extraction
@@ -270,17 +270,16 @@ def _progress_from_json(data) -> Progress | None:
     return Progress(data["step"], n(data.get("done")), n(data.get("total")))
 
 
-# What a reader may say of a crash: a Python name, and places as `unplanned` writes them ("pdf.py:12 parse < …").
-# The reader is untrusted (a document may have taken it over): anything else is "?", never written to the log.
-_KIND = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,99}")
-_PLACE = re.compile(r"[\w.<>-]{1,100}:\d{1,7} [\w.<>]{1,100}")
+# What a reader may say of a crash: a Python name, and places as `unplanned` writes them ("pdf.py:12 parse < …"),
+# the shapes core's messages module keeps for a reference's log line. The reader is untrusted (a document may have
+# taken it over): anything else is "?", never written to the log.
 
 
 def _crash_from_json(kind, where) -> tuple[str, str]:
     """A crash the reader sent, as the gateway logs it: its type and its places, each only if it has their shape."""
     places = where.split(" < ") if isinstance(where, str) and len(where) <= 1000 else []
-    return (kind if isinstance(kind, str) and _KIND.fullmatch(kind) else "?",
-            " < ".join(places) if places and all(_PLACE.fullmatch(p) for p in places) else "?")
+    return (kind if isinstance(kind, str) and ERROR_TYPE.fullmatch(kind) else "?",
+            " < ".join(places) if places and all(PLACE.fullmatch(p) for p in places) else "?")
 
 
 def make_extractor(settings: RagSettings):

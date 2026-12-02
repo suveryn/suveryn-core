@@ -278,6 +278,12 @@ def test_a_reference_records_the_request_being_answered_and_the_type_and_place_i
     assert (entry["error"], entry["where"]) == ("MemoryError", "pdf.py:12 read < worker.py:40 run")
     assert json.loads((tmp_path / f"{odd}.json").read_text(encoding="utf-8"))["error"] is None
 
+    bad = tmp_path / "os-release"  # a version that can't be read never fails the failure either
+    bad.write_bytes(b"IMAGE_ID=suveryn\nIMAGE_VERSION=\xff\xfe\n")
+    monkeypatch.setattr("suveryn_harness.messages.OS_RELEASE", bad)
+    unreadable, _ = unplanned(RuntimeError(), "request")
+    assert json.loads((tmp_path / f"{unreadable}.json").read_text(encoding="utf-8"))["error"] == "RuntimeError"
+
     def broken():
         raise KeyError("scope")
     token = REQUEST.set(broken)  # what the request was never fails the failure it reports

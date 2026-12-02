@@ -213,8 +213,9 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
   method and route template (`PUT /v1/cases/{case_id}/members/{user}`, OpenTelemetry's `http.route`: never a value
   sent in it; the gateway sets `messages.REQUEST` for each request, and work a request started carries it on),
   `error` the exception's type and `where` where it was raised, as the log line has them (the reader's own, for a
-  failure in the reader); never the exception's message. Each is null where it isn't known; a file from before has
-  none and is still taken in. `messages.unplanned(exc, part)` hands it over, written whole (a temporary name renamed into
+  failure in the reader); never the exception's message. Before a request is routed, only its method. Each part is
+  kept only with its shape (`messages.log_line`), where it is written and again where it is read, and is null
+  otherwise or where it isn't known; a file from before has none and is still taken in. `messages.unplanned(exc, part)` hands it over, written whole (a temporary name renamed into
   place); the appliance's tools use the same function (#295), and `messages.hand_over` for a reference they make
   themselves. Handing over never fails what it reports: the log line still has the reference, and a folder that
   can't be written to is said once in the log. Every service and tool is given the folder (`SUVERYN_REFERENCES_DIR`);

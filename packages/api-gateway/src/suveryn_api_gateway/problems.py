@@ -138,9 +138,10 @@ def install(app: FastAPI) -> None:
 
 def route_of(request: Request) -> str | None:
     """The request as its method and route template ("PUT /v1/cases/{case_id}/members/{user}", OpenTelemetry's
-    http.route): never a value sent in it. None before it is routed, or for a path no route has."""
+    http.route): never a value sent in it. Before it is routed (signing in), or for a path no route has, the method
+    alone, as OpenTelemetry leaves http.route out then."""
     route = getattr(request.scope.get("route"), "path", None)
-    return f"{request.method} {route}" if isinstance(route, str) else None
+    return f"{request.method} {route}" if isinstance(route, str) else request.method
 
 
 def catch_all(app: FastAPI) -> None:

@@ -70,19 +70,36 @@ def test_what_is_handed_over_is_taken_in_once_and_a_file_that_isnt_one_is_set_as
     assert "Peeters" not in caplog.text  # logged by its file's name only
     assert take_in(store, folder()) == 0 and len(store.kept) == 2  # set aside: never read again
 
-    # a file handed over before #300 has no log line: still taken in, without one; an odd part of one is left out
+    # a file handed over before #300 has no log line: still taken in, without one. A part of one without its shape
+    # (a message where a type should be, a value in the request) is left out: whoever wrote the file
     (folder() / "BC2D-3EFG.json").write_text(json.dumps({"ref": "BC2D-3EFG", "at": NOW.isoformat(), "part": "setup",
                                                          "code": "system.internal"}))
-    (folder() / "HJ4K-5LMN.json").write_text(json.dumps({"ref": "HJ4K-5LMN", "at": NOW.isoformat(), "part": "clock",
-                                                         "code": "system.internal", "error": 12, "where": "x" * 900}))
-    assert take_in(store, folder()) == 2
-    old, odd = store.kept["BC2D-3EFG"], store.kept["HJ4K-5LMN"]
+    (folder() / "HJ4K-5LMN.json").write_text(json.dumps({
+        "ref": "HJ4K-5LMN", "at": NOW.isoformat(), "part": "clock", "code": "system.internal", "version": "1.2.0\nPeeters",
+        "request": "GET /v1/cases?name=Peeters", "error": "FileNotFoundError: /srv/Peeters.pdf", "where": "x" * 900}))
+    (folder() / "JK5L-6MNP.json").write_text(json.dumps({
+        "ref": "JK5L-6MNP", "at": NOW.isoformat(), "part": "backup", "code": "system.internal", "version": "1.2.0 · core a34d3fb",
+        "request": None, "error": "OSError", "where": "suveryn-backup:1012 copy_set < suveryn-backup:1288 nightly"}))
+    assert take_in(store, folder()) == 3
+    old, odd, good = store.kept["BC2D-3EFG"], store.kept["HJ4K-5LMN"], store.kept["JK5L-6MNP"]
     assert (old.version, old.request, old.error, old.where) == (None, None, None, None)
-    assert odd.error is None and len(odd.where) == 400
+    assert (odd.version, odd.request, odd.error, odd.where) == (None, None, None, None)
+    assert (good.version, good.error, good.where) == ("1.2.0 · core a34d3fb", "OSError", "suveryn-backup:1012 copy_set < suveryn-backup:1288 nightly")
 
 
 def test_a_reference_as_typed_is_compared_without_case_spaces_or_dash():
     assert normalised("7f3k 92qd") == normalised("7F3K-92QD") == "7F3K92QD"
+
+
+def test_a_request_is_its_method_and_route_template_and_before_routing_its_method_alone():
+    """#300, as OpenTelemetry's http.route: never a value sent in it."""
+    from types import SimpleNamespace
+
+    from suveryn_api_gateway.problems import route_of
+    from suveryn_harness.messages import ROUTE
+    routed = SimpleNamespace(method="PUT", scope={"route": SimpleNamespace(path="/v1/cases/{case_id}/members/{user}")})
+    assert route_of(routed) == "PUT /v1/cases/{case_id}/members/{user}" and ROUTE.fullmatch(route_of(routed))
+    assert route_of(SimpleNamespace(method="POST", scope={})) == "POST"  # signing in, before any route matched
 
 
 @pytest.mark.parametrize("path, part", [

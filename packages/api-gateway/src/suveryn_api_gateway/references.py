@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from suveryn_harness.messages import CODES, PARTS, REFERENCE, handover_folder
+from suveryn_harness.messages import CODES, PARTS, REFERENCE, handover_folder, log_line
 
 from .db import PgStore
 from .description import Answer
@@ -26,7 +26,6 @@ log = logging.getLogger("suveryn.gateway")
 
 KEEP_DAYS = 30
 MAX_LISTED = 500  # the newest, should something fail in a loop
-LOG_LINE = {"version": 60, "request": 200, "error": 100, "where": 400}  # a reference's log line, and each part's longest
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS failure_references (
@@ -101,10 +100,10 @@ class ReferenceStore(PgStore):
 def read(path: Path) -> FailureReference | None:
     """One handed-over file as an entry, or None when it isn't one: a reference of the registry's shape, a time with
     its zone, a known part, a listed code of kind ``internal``; its log line where the file has one (a file handed
-    over before #300 has none), each part text of a bounded length or left out."""
+    over before #300 has none), each part only if it has its shape (``messages.log_line``), as it was written."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        line = {k: v[:limit] for k, limit in LOG_LINE.items() if isinstance(v := raw.get(k), str) and v}
+        line = log_line(raw.get("version"), raw.get("request"), raw.get("error"), raw.get("where"))
         entry = FailureReference(ref=raw["ref"], at=datetime.fromisoformat(raw["at"]), part=raw["part"], code=raw["code"], **line)
     except (OSError, ValueError, KeyError, TypeError):
         return None
