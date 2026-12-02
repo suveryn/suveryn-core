@@ -179,12 +179,11 @@ def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime |
         folder.mkdir(parents=True, exist_ok=True)
         part_file = folder / f".{ref}.json.part"
         # 0640 from the start and again after the umask (the web setup's is 0077): the gateway must read it
-        fd = os.open(part_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o640)
-        try:
-            os.fchmod(fd, 0o640)
-            os.write(fd, json.dumps(entry).encode("utf-8"))
-        finally:
-            os.close(fd)
+        # a new file, never one planted before it (O_EXCL, O_NOFOLLOW); written whole, also on a nearly full disk
+        fd = os.open(part_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o640)
+        os.fchmod(fd, 0o640)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(entry))
         part_file.replace(folder / f"{ref}.json")
         return True
     except Exception as e:  # noqa: BLE001 - never fails the failure it reports (a folder, a home that isn't there)
