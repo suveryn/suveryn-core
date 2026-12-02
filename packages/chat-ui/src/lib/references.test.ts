@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { FailureReference } from "../api";
 import { FailureReferencePart } from "../generated/gateway";
 import { tableFor } from "../i18n";
-import { asWritten, clipboardText, found, normalised } from "./references";
+import { asWritten, clipboardText, found, normalised, toAsk } from "./references";
 
 const CASES: { typed: string; normalised: string }[] =
   JSON.parse(readFileSync(new URL("../../../api-gateway/tests/reference_cases.json", import.meta.url), "utf8")).cases;
@@ -27,6 +27,18 @@ describe("finding a reference", () => {
     expect(found(all, "")).toEqual(all);
     expect(found(all, "zzzz")).toEqual([]);
     expect(asWritten("zz9q 4wtx")).toBe("ZZ9Q-4WTX");
+  });
+});
+
+describe("asking the server for a reference not listed", () => {
+  it("asks for a whole one not among those listed, once: a mistyped one is never asked again", () => {
+    const listed = [ref({ ref: "7F3K-92QD" })];
+    const asked = new Set<string>();
+    expect(toAsk("7f3k92q", listed, asked)).toBeNull();           // not whole yet
+    expect(toAsk("7f3k-92qd", listed, asked)).toBeNull();         // listed
+    expect(toAsk("zz9q 4wtx", listed, asked)).toBe("ZZ9Q4WTX");   // the review of #296: asked once ...
+    asked.add("ZZ9Q4WTX");
+    expect(toAsk("zz9q4wtx", listed, asked)).toBeNull();          // ... and not again, whatever the server answered
   });
 });
 

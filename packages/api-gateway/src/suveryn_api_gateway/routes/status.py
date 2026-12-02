@@ -169,7 +169,7 @@ async def list_references(request: Request, find: str | None = None):
         raise Problem("system.unavailable", "The references are not available right now: the database can't be reached.")
     wanted = normalised(find) if find is not None else None
     return FailureReferences(days=KEEP_DAYS, references=await run_in_threadpool(store.recent, wanted),
-                             time_zone=appliance_zone_name())
+                             time_zone=appliance_zone_name() or "UTC")  # unnamed: Copy writes UTC, and says so
 
 
 @router.get("/v1/admin/status", response_model=AdminStatus, responses=refusals())

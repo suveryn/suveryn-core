@@ -6,16 +6,15 @@
  * among those listed (the server lists the newest 500) is asked of the server. Nothing else about a failure is shown.
  */
 import { CircleAlert, CircleCheck } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { listReferences, type FailureReference } from "../api";
 import { useT } from "../i18n";
 import * as fmt from "../i18n/format";
 import { dayLabel } from "../lib/conversations";
-import { asWritten, clipboardText, found, normalised } from "../lib/references";
+import { asWritten, clipboardText, found, toAsk } from "../lib/references";
 import { CopyButton, DataTable, InlineNotice, NARROW, Pager, SearchField, useMedia, type TableColumn } from "../ui";
 
 const PAGE = 10;
-const WHOLE = 8; // a reference's letters and digits ("7F3K92QD")
 
 /** "Today 10:21", "Yesterday 16:05", "28 Nov 02:31": as the access log writes when. */
 const when = (iso: string) => `${dayLabel(iso)} ${fmt.time(iso)}`;
@@ -30,6 +29,7 @@ export function AdminReferences({ reload }: { reload: number }) {
   const [copyFailed, setCopyFailed] = useState(false);
   const [typed, setTyped] = useState("");
   const [asked, setAsked] = useState<FailureReference[]>([]);  // found by the server beyond the newest listed
+  const askedFor = useRef(new Set<string>());                     // each asked once per visit (lib/references.ts, toAsk)
   const [page, setPage] = useState(0);
   useEffect(() => {
     listReferences()
@@ -44,10 +44,12 @@ export function AdminReferences({ reload }: { reload: number }) {
   useEffect(() => setPage(0), [typed]);
   // a whole reference not among those listed: the server keeps more than it lists (references.MAX_LISTED)
   useEffect(() => {
-    const q = normalised(typed);
-    if (q.length !== WHOLE || !listed || found(all, typed).length > 0) return;
-    listReferences(q).then((r) => setAsked((before) => [...before, ...r.references])).catch(() => setFailed(true));
-  }, [typed, listed, all]);
+    const q = listed && toAsk(typed, listed.references, askedFor.current);
+    if (!q) return;
+    askedFor.current.add(q);
+    listReferences(q).then((r) => { if (r.references.length) setAsked((before) => [...before, ...r.references]); })
+      .catch(() => setFailed(true));
+  }, [typed, listed]);
 
   const heading = <h2 id="references" className="label">{m.references}</h2>;
   if (!listed) {

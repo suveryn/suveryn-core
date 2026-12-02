@@ -261,9 +261,9 @@ def test_the_list_says_the_appliances_time_zone_a_reference_is_copied_in(monkeyp
     from suveryn_api_gateway.routes import backups
     monkeypatch.setenv("TZ", "Europe/Brussels")
     assert backups.appliance_zone_name() == "Europe/Brussels"
-    monkeypatch.setenv("TZ", "Not/AZone")  # set wrong: where /etc/localtime leads, or UTC
+    monkeypatch.setenv("TZ", "Not/AZone")  # set wrong: where /etc/localtime leads
     monkeypatch.setattr(backups.os.path, "realpath",  # as the appliance's links lead (the data partition's, then zoneinfo)
                         lambda p, **_: "/usr/share/zoneinfo/Europe/Paris" if p == "/etc/localtime" else p)
     assert backups.appliance_zone_name() == "Europe/Paris"
     monkeypatch.setattr(backups.os.path, "realpath", lambda p, **_: "/etc/localtime")
-    assert backups.appliance_zone_name() == "UTC"
+    assert backups.appliance_zone_name() is None  # a copied file: no name; the list then says UTC

@@ -19,6 +19,15 @@ export function found(references: FailureReference[], typed: string): FailureRef
   return q ? references.filter((r) => normalised(r.ref).includes(q)) : references;
 }
 
+const WHOLE = 8; // a reference's letters and digits ("7F3K92QD")
+
+/** The reference to ask the server for, or null: a whole one typed, not among those listed (the server lists the
+ *  newest 500 and keeps more), and not asked before in this visit, so a mistyped one is asked once, never again. */
+export function toAsk(typed: string, listed: FailureReference[], asked: ReadonlySet<string>): string | null {
+  const q = normalised(typed);
+  return q.length === WHOLE && !asked.has(q) && found(listed, typed).length === 0 ? q : null;
+}
+
 /** What was typed, as a reference is written ("7f3k92qd" is "7F3K-92QD"): for "No reference … in the last 30 days". */
 export function asWritten(typed: string): string {
   const q = normalised(typed);
