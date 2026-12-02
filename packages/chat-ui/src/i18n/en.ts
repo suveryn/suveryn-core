@@ -1086,6 +1086,7 @@ const en = {
   referenceSearch: "Search for a reference",
   referenceNotFound: m("No reference {ref} in the last 30 days.", "ref"),
   referenceShape: "A reference has eight characters, with no 0, O, 1 or I. An older one is only in the appliance's log.",
+  referencesUnavailable: "The references can't be read right now.",
   referencesNone: "No errors with a reference in the last 30 days.",
   referencesOlder: "Older than 30 days: only in the appliance's log.",
   referenceCopy: m("Copy reference {ref}", "ref"),

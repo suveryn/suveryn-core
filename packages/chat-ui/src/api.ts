@@ -411,8 +411,9 @@ export async function askBackupService(body: gateway.BackupRequest, seconds = 60
 /** Administration › Status (docs/design/admin.md): the six checks, counts only. */
 export const getAdminStatus = () => answered(gateway.getApplianceStatus());
 
-/** The references of the last 30 days, newest first, each with its log line (suveryn-tracker#294, #300). */
-export const listReferences = () => answered(gateway.listReferences());
+/** The references of the last 30 days, newest first, each with its log line (suveryn-tracker#294, #300); with
+ *  `find`, the one it names, also beyond the newest the list holds. */
+export const listReferences = (find?: string) => answered(gateway.listReferences(find ? { find } : undefined));
 
 /** The models installed on this appliance, with which one is loaded and which is the default. */
 export const listModels = () => answered(gateway.listModels());

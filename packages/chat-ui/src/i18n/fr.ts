@@ -1042,6 +1042,7 @@ const fr: Messages = {
   referenceSearch: "Rechercher une référence",
   referenceNotFound: m("Aucune référence {ref} au cours des 30 derniers jours."),
   referenceShape: "Une référence compte huit caractères, sans 0, O, 1 ni I. Une plus ancienne ne figure que dans le journal de l'appliance.",
+  referencesUnavailable: "Les références ne peuvent pas être lues pour l'instant.",
   referencesNone: "Aucune erreur avec référence au cours des 30 derniers jours.",
   referencesOlder: "Plus de 30 jours : uniquement dans le journal de l'appliance.",
   referenceCopy: m("Copier la référence {ref}"),

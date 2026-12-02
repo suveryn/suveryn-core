@@ -28,6 +28,7 @@ from ..clock import WARN_MS
 from ..description import Answer
 from ..problems import refusals
 from ..references import KEEP_DAYS, FailureReferences, normalised, take_in, tidy
+from .backups import appliance_zone_name
 from .common import Database, admin_or_403, signin_status
 
 log = logging.getLogger("suveryn.gateway")
@@ -167,7 +168,8 @@ async def list_references(request: Request, find: str | None = None):
     if store is None:
         raise Problem("system.unavailable", "The references are not available right now: the database can't be reached.")
     wanted = normalised(find) if find is not None else None
-    return FailureReferences(days=KEEP_DAYS, references=await run_in_threadpool(store.recent, wanted))
+    return FailureReferences(days=KEEP_DAYS, references=await run_in_threadpool(store.recent, wanted),
+                             time_zone=appliance_zone_name())
 
 
 @router.get("/v1/admin/status", response_model=AdminStatus, responses=refusals())

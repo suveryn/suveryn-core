@@ -224,7 +224,7 @@ const ADMIN_STATUS = {
 };
 /** Three errors with a reference in the last 30 days (board 83), newest first, each with its log line (#300). */
 const REFERENCES = {
-  days: 30,
+  days: 30, time_zone: "Europe/Brussels",
   references: [
     { ref: "7F3K-92QD", at: ago(2 * HOUR), part: "answer", code: "system.internal", version: "2026.11.1",
       request: "POST /v1/conversations/{conversation_id}/questions", error: "KeyError", where: "grounding.py:212 cite < chat.py:180 answer" },
@@ -533,9 +533,9 @@ export const CASE_118 = CASES.find((c) => c.id === "c118")!;
 
 export const AS_READER_123: Route[] = [["GET", /^\/v1\/cases\/c123$/, { ...CASE_123, my_role: "reader" }]];
 
-/** The recovery key last tested four months ago (board B01): Status asks for attention. */
 /** No error with a reference in the last 30 days (board 83). */
-export const NO_REFERENCES: Route[] = [["GET", /^\/v1\/admin\/references/, { days: 30, references: [] }]];
+export const NO_REFERENCES: Route[] = [["GET", /^\/v1\/admin\/references/, { days: 30, references: [], time_zone: "Europe/Brussels" }]];
+/** The recovery key last tested four months ago (board B01): Status asks for attention. */
 export const KEY_TEST_DUE: Route[] = [["GET", /^\/v1\/admin\/backups$/, { ...BACKUPS, key_test: { at: ago(120 * DAY), ok: true } }]];
 /** The run finished and confirmed (board P04, 9): a new run starts a new conversation. */
 export const RUN_DONE = runIn({ status: "done", step: null, finished_at: ago(30 * MIN), confirmed_by: "mieke@kantoor.be", confirmed_at: ago(30 * MIN),

@@ -668,11 +668,13 @@ export interface FailureReference {
 }
 
 /**
- * The references of the last ``days`` days, newest first; with ``find``, the one it names.
+ * The references of the last ``days`` days, newest first, at most ``MAX_LISTED``; with ``find``, the one it
+ * names. ``time_zone``: the appliance's (an IANA name), which a reference's time is shown and copied in (#296).
  */
 export interface FailureReferences {
   days: number;
   references: FailureReference[];
+  time_zone: string;
 }
 
 export type CheckId = typeof CheckId[keyof typeof CheckId];

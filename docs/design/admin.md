@@ -25,9 +25,7 @@ browser. Artboards 26 to 29 show the first pages, still with tabs; 30 to 43 are 
   a back arrow to it. Tables become lists, row menus and dialogs become sheets, targets 44 px.
 
 **Status** (30, B01): plain words, no product names. It reads `GET /v1/admin/status`; the gateway
-checks every minute, so "since" is when a failure began. The references of the last 30 days
-(`GET /v1/admin/references`, suveryn-tracker#294) are for the list a person's reference is found in; that list
-waits for its board (#296).
+checks every minute, so "since" is when a failure began.
 
 - *Needs attention*, only when something does, each with the button that fixes it. A key test with a file
   that isn't this appliance's recovery key says so on *Backups* only, in the code's own sentence ("This key

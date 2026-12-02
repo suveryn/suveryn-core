@@ -225,7 +225,7 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
   and when the list is read, keeps each 30 days, and lists the newest 500 to administrators
   (`GET /v1/admin/references`, `find` for one), each with its log line. A database that is down is planned for: the files wait, and no
   reference is made for it. A file that isn't one is set aside as `.unreadable` and goes after 30 days; one a
-  writer left half written (`.<ref>.json.part`) goes after an hour. Status's list waits for its board (#296). The support request that sends them to
+  writer left half written (`.<ref>.json.part`) goes after an hour. Status lists them (#296; docs/design/admin.md, *Status*). The support request that sends them to
   Sūveryn Labs comes with the appliance's support (#35).
 
 Keycloak's own pages and e-mails keep Keycloak's message files; this is for what sūveryn's server says.

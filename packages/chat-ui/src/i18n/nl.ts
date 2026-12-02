@@ -1042,6 +1042,7 @@ const nl: Messages = {
   referenceSearch: "Referentie zoeken",
   referenceNotFound: m("Geen referentie {ref} in de laatste 30 dagen."),
   referenceShape: "Een referentie heeft acht tekens, zonder 0, O, 1 of I. Een oudere staat alleen in het logboek van de appliance.",
+  referencesUnavailable: "De referenties kunnen nu niet gelezen worden.",
   referencesNone: "Geen fouten met een referentie in de laatste 30 dagen.",
   referencesOlder: "Ouder dan 30 dagen: alleen in het logboek van de appliance.",
   referenceCopy: m("Referentie {ref} kopiëren"),

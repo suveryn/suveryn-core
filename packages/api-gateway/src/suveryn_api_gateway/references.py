@@ -64,10 +64,12 @@ class FailureReference(Answer):
 
 
 class FailureReferences(Answer):
-    """The references of the last ``days`` days, newest first; with ``find``, the one it names."""
+    """The references of the last ``days`` days, newest first, at most ``MAX_LISTED``; with ``find``, the one it
+    names. ``time_zone``: the appliance's (an IANA name), which a reference's time is shown and copied in (#296)."""
 
     days: int
     references: list[FailureReference]
+    time_zone: str = "UTC"
 
 
 def normalised(text: str) -> str:

@@ -125,6 +125,25 @@ def appliance_zone() -> tzinfo:
         return ZoneInfo("UTC")
 
 
+def appliance_zone_name() -> str:
+    """The name of the appliance's time zone ("Europe/Brussels"), as ``appliance_zone`` finds it: ``TZ``, else where
+    /etc/localtime leads (on the appliance a link to the data partition's, which links into /usr/share/zoneinfo),
+    else "UTC". For a screen that shows a time in it (Status's references, #296)."""
+    if (key := os.environ.get("TZ", "").lstrip(":")):
+        try:
+            return ZoneInfo(key).key
+        except (ValueError, KeyError, OSError):
+            pass
+    target = os.path.realpath("/etc/localtime")
+    if "/zoneinfo/" in target:
+        name = target.split("/zoneinfo/", 1)[1]
+        try:
+            return ZoneInfo(name).key
+        except (ValueError, KeyError, OSError):
+            pass
+    return "UTC"
+
+
 def read_settings(now: datetime | None = None) -> BackupSettings | None:
     try:
         raw = json.loads(SETTINGS.read_text())

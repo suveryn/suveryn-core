@@ -15,8 +15,7 @@ import { CASE_118, CASE_124, CONVERSATION, MANAGES_109, MANAGES_118 } from "./sa
 import { Steps, type Step } from "./steps";
 import { hold, offline, replace } from "./fakeApi";
 import { AS_READER_123, CONVERSATIONS_DOWN, VERSIONS, VERSIONS_STOPPED_FAILED } from "./sample";
-import { NO_REFERENCES } from "./sample";
-import { AS_READER, EMPTY_OFFICE, KEY_TEST_DUE, NO_RUN, RUN_DONE, RUN_CANCELLED, RUN_FAILED, RUN_PAUSED, RUN_READING, RUN_STOPPED } from "./sample";
+import { AS_READER, EMPTY_OFFICE, KEY_TEST_DUE, NO_REFERENCES, NO_RUN, RUN_DONE, RUN_CANCELLED, RUN_FAILED, RUN_PAUSED, RUN_READING, RUN_STOPPED } from "./sample";
 import type { Lang } from "../i18n";
 
 type Preview = {

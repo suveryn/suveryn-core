@@ -35,7 +35,7 @@ describe("what Copy puts on the clipboard", () => {
     const text = clipboardText(ref({
       ref: "7F3K-92QD", version: "1.4.2 · core 5743915", request: "POST /v1/conversations/{conversation_id}/questions",
       error: "KeyError", where: "grounding.py:212 cite < chat.py:180 answer",
-    }), tableFor("nl"), "Europe/Brussels");
+    }), tableFor("nl"), "Europe/Brussels");  // the appliance's zone, whatever the browser's
     const lines = text.split("\n");
     expect(lines[0]).toBe("Referentie: 7F3K-92QD");
     expect(lines[1]).toMatch(/^Wanneer: .*2026, .*\(Europe\/Brussels\)$/);

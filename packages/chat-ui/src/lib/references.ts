@@ -8,9 +8,10 @@ import type { FailureReference } from "../api";
 import type { Messages } from "../i18n";
 import * as fmt from "../i18n/format";
 
-/** A reference as typed, the way it is compared: upper case, without the dash or spaces ("7f3k 92qd" is
- *  "7F3K92QD"). The server's `references.normalised` does the same; reference_cases.json tests both. */
-export const normalised = (typed: string): string => typed.toUpperCase().replace(/[^0-9A-Z]/g, "");
+/** A reference as typed, the way it is compared: upper case, letters and digits only ("7f3k 92qd" is "7F3K92QD").
+ *  The server's `references.normalised` does the same (any script's letters and digits, as Python's isalnum);
+ *  reference_cases.json tests both. */
+export const normalised = (typed: string): string => typed.toUpperCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** The references whose own matches what is typed so far, from one character on; all of them for nothing typed. */
 export function found(references: FailureReference[], typed: string): FailureReference[] {
@@ -28,12 +29,12 @@ export function asWritten(typed: string): string {
  *  text to send to whoever supports the appliance (the decision Messages are codes, rule 5). The log part as the
  *  server has it: the request as its route, the exception's type and where it was raised; never its message. A
  *  line the server doesn't know (a reference handed over before #300) is left out. */
-export function clipboardText(r: FailureReference, m: Messages, zone: string = fmt.timeZone()): string {
+export function clipboardText(r: FailureReference, m: Messages, zone: string): string {
   const where = r.error && r.where ? m.referenceRaisedIn({ error: r.error, where: r.where }) : r.error ?? r.where;
   const log = [r.request, where].filter(Boolean).join(" · ");
   return [
     `${m.referenceClipboard.reference}: ${r.ref}`,
-    `${m.referenceClipboard.when}: ${fmt.date(r.at)}, ${fmt.timeWithSeconds(r.at)} (${zone})`,
+    `${m.referenceClipboard.when}: ${fmt.date(r.at, undefined, zone)}, ${fmt.timeWithSeconds(r.at, undefined, zone)} (${zone})`,
     `${m.referenceClipboard.part}: ${m.referencePart[r.part]}`,
     r.version ? `${m.referenceClipboard.version}: ${r.version}` : "",
     log ? `${m.referenceClipboard.log}: ${log}` : "",

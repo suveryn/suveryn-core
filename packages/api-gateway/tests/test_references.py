@@ -254,3 +254,16 @@ def test_what_the_folder_set_aside_goes_after_30_days_and_a_half_written_file_af
             _os.utime(f / name, (mtime, mtime))
     tidy(f)
     assert sorted(p.name for p in f.iterdir()) == [".AB2C-3DEF.json.part", "b.unreadable"]
+
+
+def test_the_list_says_the_appliances_time_zone_a_reference_is_copied_in(monkeypatch):
+    """#296: Copy writes a reference's time in the appliance's zone, named; the list says which."""
+    from suveryn_api_gateway.routes import backups
+    monkeypatch.setenv("TZ", "Europe/Brussels")
+    assert backups.appliance_zone_name() == "Europe/Brussels"
+    monkeypatch.setenv("TZ", "Not/AZone")  # set wrong: where /etc/localtime leads, or UTC
+    monkeypatch.setattr(backups.os.path, "realpath",  # as the appliance's links lead (the data partition's, then zoneinfo)
+                        lambda p, **_: "/usr/share/zoneinfo/Europe/Paris" if p == "/etc/localtime" else p)
+    assert backups.appliance_zone_name() == "Europe/Paris"
+    monkeypatch.setattr(backups.os.path, "realpath", lambda p, **_: "/etc/localtime")
+    assert backups.appliance_zone_name() == "UTC"

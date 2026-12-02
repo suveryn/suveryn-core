@@ -216,7 +216,8 @@
      "version": "1.2.0 · core a34d3fb",
      "where": "suveryn-backup:1012 copy_set < suveryn-backup:1288 nightly"
     }
-   ]
+   ],
+   "time_zone": "Europe/Brussels"
   },
   "media_type": "application/json",
   "status": 200
