@@ -204,18 +204,24 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
   `installer-text/<lang>.json`, the console's language files: the chat and the web setup don't word these two areas.
 - **An administrator finds a reference** (#294; the decision's rule 5). Every reference handed out on an installed
   appliance is handed over as one file, `<ref>.json` in `SUVERYN_REFERENCES_DIR` (`/var/lib/suveryn/references` on
-  the appliance), holding `{ref, at, part, code}` and nothing else, mode `0640` whatever the writer's umask (#299; a file takes its
+  the appliance), holding `{ref, at, part, code}` and its log line, and nothing else, mode `0640` whatever the writer's umask (#299; a file takes its
   writer's group unless the folder is setgid, so the appliance makes the folder setgid in a group the gateway is in): `at` with its time zone, `part` one of
   `messages.PARTS` (what was being done: `request`, `answer`, `document`, `playbook`, `administration`,
   `background`, and the appliance's tools' `backup`, `restore`, `setup`, `clock`, `console`), `code` a listed code
-  of kind `internal`. `messages.unplanned(exc, part)` hands it over, written whole (a temporary name renamed into
+  of kind `internal`. The log line is what *Copy* on Status takes along (#300; the decision's rule 5): `version` the
+  appliance's at that moment (`messages.version`, as Status shows it), `request` the request being answered as its
+  method and route template (`PUT /v1/cases/{case_id}/members/{user}`, OpenTelemetry's `http.route`: never a value
+  sent in it; the gateway sets `messages.REQUEST` for each request, and work a request started carries it on),
+  `error` the exception's type and `where` where it was raised, as the log line has them (the reader's own, for a
+  failure in the reader); never the exception's message. Each is null where it isn't known; a file from before has
+  none and is still taken in. `messages.unplanned(exc, part)` hands it over, written whole (a temporary name renamed into
   place); the appliance's tools use the same function (#295), and `messages.hand_over` for a reference they make
   themselves. Handing over never fails what it reports: the log line still has the reference, and a folder that
   can't be written to is said once in the log. Every service and tool is given the folder (`SUVERYN_REFERENCES_DIR`);
   the tools write to it, and the gateway reads and removes in it, so the appliance gives the gateway's user the
   right to remove there (#295). The gateway takes the files into its database (`failure_references`) every minute
   and when the list is read, keeps each 30 days, and lists the newest 500 to administrators
-  (`GET /v1/admin/references`, `find` for one). A database that is down is planned for: the files wait, and no
+  (`GET /v1/admin/references`, `find` for one), each with its log line. A database that is down is planned for: the files wait, and no
   reference is made for it. A file that isn't one is set aside as `.unreadable` and goes after 30 days; one a
   writer left half written (`.<ref>.json.part`) goes after an hour. Status's list waits for its board (#296). The support request that sends them to
   Sūveryn Labs comes with the appliance's support (#35).

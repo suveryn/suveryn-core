@@ -26,7 +26,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from suveryn_harness.messages import Problem, general, loggable, message, problem, unplanned
+from suveryn_harness.messages import REQUEST, Problem, general, loggable, message, problem, unplanned
 from suveryn_harness.schemas import Message  # noqa: F401 - the one shape of a message, re-exported for the routes
 
 log = logging.getLogger("suveryn.gateway")
@@ -136,12 +136,20 @@ def install(app: FastAPI) -> None:
         return JSONResponse(body, status_code=422, media_type=MEDIA_TYPE)
 
 
+def route_of(request: Request) -> str | None:
+    """The request as its method and route template ("PUT /v1/cases/{case_id}/members/{user}", OpenTelemetry's
+    http.route): never a value sent in it. None before it is routed, or for a path no route has."""
+    route = getattr(request.scope.get("route"), "path", None)
+    return f"{request.method} {route}" if isinstance(route, str) else None
+
+
 def catch_all(app: FastAPI) -> None:
     """Anything nobody planned for becomes ``system.internal`` with a reference. Added last, so it is the outermost
     middleware and nothing passes it."""
 
     @app.middleware("http")
     async def nobody_planned(request: Request, call_next):
+        REQUEST.set(lambda: route_of(request))  # a reference given while answering it records it (#300)
         try:
             return await call_next(request)
         except Exception as exc:  # noqa: BLE001 - this is the one place everything unplanned ends

@@ -650,13 +650,21 @@ export const FailureReferencePart = {
 
 /**
  * A reference handed out on this appliance: ``ref`` as the person read it, ``at`` when, ``part`` what was being
- * done, ``code`` a code of the registry (``system.internal`` unless a tool says another).
+ * done, ``code`` a code of the registry (``system.internal`` unless a tool says another). Then its log line, which
+ * Copy on Status takes along (suveryn-tracker#300; the decision's rule 5): ``version`` the appliance's then,
+ * ``request`` the request being answered as its method and route template, ``error`` the exception's type and
+ * ``where`` where it was raised. Never the exception's message. Each is null where it wasn't known (a reference
+ * handed over before these were, background work without a request).
  */
 export interface FailureReference {
   at: string;
   code: string;
+  error: string | null;
   part: FailureReferencePart;
   ref: string;
+  request: string | null;
+  version: string | null;
+  where: string | null;
 }
 
 /**

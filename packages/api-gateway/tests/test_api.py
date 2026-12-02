@@ -95,6 +95,8 @@ def test_a_model_that_answers_something_unreadable_is_an_unplanned_failure_not_a
     assert r.events[-1][0] == "error"  # streamed: the answer's last event
     assert (r.status_code, r.json()["kind"], r.json()["code"]) == (500, "internal", "system.internal") and r.json()["params"]["ref"]
     assert handed_over()[r.json()["params"]["ref"]] == "answer"  # for Status (suveryn-tracker#294)
+    entry = handed_over(whole=True)[r.json()["params"]["ref"]]  # failed while streaming: the request it answered (#300)
+    assert entry["request"] == "POST /v1/conversations/{conversation_id}/questions" and entry["error"]
     with make_client(fake_backend(garbled="models")) as c:  # the list of models, too
         r = c.get("/v1/models")
         assert (r.status_code, r.json()["code"]) == (500, "system.internal")
