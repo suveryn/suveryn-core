@@ -23,8 +23,8 @@ over 100 million pixels refused before decoding. HEIC photos are refused (`uploa
 and a small picture an email shows in its own text (under 100 KB: a logo) is listed as part of the message
 (`upload.picture_not_attached`). A TIFF cut short is refused as damaged. **Old Word and PowerPoint files (.doc, .ppt)** are
 made into .docx or .pptx by LibreOffice in the reader's private work directory ([`old_office.py`](src/suveryn_rag/old_office.py):
-headless, a fresh profile with macros off and links never updated, no network (refused where none can be cut,
-unless `SUVERYN_READER_OFFLINE=1` vouches for the sandbox), a time limit; a protected one refused before it runs), then read below as Word and PowerPoint are. **Old Excel (.xls)** is read with
+headless, a fresh profile with macros off and links never updated, no network (checked each time: sockets refused,
+as in the appliance's sandbox, or a network namespace of its own; refused where neither), a time limit; a protected one refused before it runs), then read below as Word and PowerPoint are. **Old Excel (.xls)** is read with
 xlrd, its values as last saved (LibreOffice would recalculate them). **Word (.docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
 .odp), Markdown (.md), CSV, TSV, text (.txt), JSON, XML, HTML and email (.eml)** files are read directly ([`formats.py`](src/suveryn_rag/formats.py)), in the same
 sandboxed reader: their text and structure are in the file, so there is no OCR, layout model or page check.

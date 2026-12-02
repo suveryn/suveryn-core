@@ -110,17 +110,13 @@ def test_protected_damaged_and_missing_libreoffice_each_say_so(tmp_path, monkeyp
     with pytest.raises(Unreadable) as e:
         old_office.convert(damaged, "doc", tmp_path / "w")
     assert e.value.code == "document.damaged"
-    monkeypatch.setattr(old_office, "without_network", lambda: [])  # no network namespace can be made here
-    monkeypatch.delenv("SUVERYN_READER_OFFLINE", raising=False)
+    monkeypatch.setattr(old_office, "network_refused", lambda: False)  # the reader can reach a network
+    monkeypatch.setattr(old_office, "without_network", lambda: [])  # and no network namespace can be made here
     (tmp_path / "x").mkdir()
     with pytest.raises(Unreadable) as e:
         old_office.convert(FIXTURES / "deed.doc", "doc", tmp_path / "x")
-    assert e.value.code == "document.converter_unavailable"  # never with a network nobody vouched for
+    assert e.value.code == "document.converter_unavailable"  # never with a network
     assert not any((tmp_path / "x").iterdir())  # refused before LibreOffice runs
-    monkeypatch.setenv("SUVERYN_READER_OFFLINE", "0")  # only "1" vouches: a "0" meant no
-    with pytest.raises(Unreadable) as e:
-        old_office.convert(FIXTURES / "deed.doc", "doc", tmp_path / "x")
-    assert e.value.code == "document.converter_unavailable"
     monkeypatch.setenv("SUVERYN_SOFFICE", "no-such-libreoffice")
     with pytest.raises(Unreadable) as e:
         old_office.convert(FIXTURES / "deed.doc", "doc", tmp_path)
@@ -168,6 +164,33 @@ def test_a_picture_a_document_links_to_on_the_web_is_never_fetched(tmp_path):
         server.server_close()
 
 
+def test_core_checks_the_network_itself_and_never_runs_libreoffice_with_one(monkeypatch):
+    """suveryn-tracker#297: no setting says the reader is offline; core checks. A refused socket (the appliance's
+    sandbox) runs LibreOffice as it is; a socket allowed runs it in a namespace; allowed and no namespace refuses."""
+    import errno
+    import socket as sockets
+    monkeypatch.setattr(old_office, "without_network", lambda: ["unshare", "--net", "--map-root-user"])
+
+    def refuse(code):
+        def make(family, kind=-1, *args):
+            if family in (sockets.AF_INET, sockets.AF_INET6):
+                raise OSError(code, "refused")
+            return real(family, kind, *args)
+        return make
+    real = sockets.socket
+    monkeypatch.setattr(sockets, "socket", refuse(errno.EACCES))  # as the appliance's seccomp filter answers
+    assert old_office.network_refused() and old_office.isolation() == []
+    monkeypatch.setattr(sockets, "socket", refuse(errno.ENETUNREACH))  # some other failure is no proof
+    assert not old_office.network_refused() and old_office.isolation()[0] == "unshare"
+    monkeypatch.setattr(sockets, "socket", real)  # a machine with a network, as this one
+    assert not old_office.network_refused() and old_office.isolation()[0] == "unshare"
+    monkeypatch.setattr(old_office, "without_network", lambda: [])
+    with pytest.raises(Unreadable) as e:
+        old_office.isolation()
+    assert e.value.code == "document.converter_unavailable"
+    assert "SUVERYN_READER_OFFLINE" not in Path(old_office.__file__).read_text()  # no setting to trust
+
+
 def test_a_conversion_over_its_time_limit_is_stopped_with_everything_it_started(tmp_path, monkeypatch):
     """A stand-in for LibreOffice that starts a child and both wait: the time limit kills both."""
     stand_in = tmp_path / "soffice"
@@ -175,7 +198,7 @@ def test_a_conversion_over_its_time_limit_is_stopped_with_everything_it_started(
     stand_in.write_text(f"#!/bin/sh\nsleep 600 &\necho $! > {marker}\nwait\n")
     stand_in.chmod(0o700)
     monkeypatch.setenv("SUVERYN_SOFFICE", str(stand_in))
-    monkeypatch.setenv("SUVERYN_READER_OFFLINE", "1")  # the stand-in needs no namespace to show the time limit
+    monkeypatch.setattr(old_office, "isolation", lambda: [])  # the stand-in needs no namespace to show the time limit
     monkeypatch.setattr(old_office, "TIMEOUT_S", 1)
     work = tmp_path / "work"
     work.mkdir()
