@@ -222,6 +222,18 @@ const ADMIN_STATUS = {
   checks: [check("answering", { in_progress: 1, waiting: 0 }), check("reading", { in_progress: 0, waiting: 0 }), check("signin"),
            check("data"), check("disk", { free: 1_420_000_000_000, total: 2_000_000_000_000 }), check("clock", { offset_ms: 120, synced: true })],
 };
+/** Three errors with a reference in the last 30 days (board 83), newest first, each with its log line (#300). */
+const REFERENCES = {
+  days: 30,
+  references: [
+    { ref: "7F3K-92QD", at: ago(2 * HOUR), part: "answer", code: "system.internal", version: "2026.11.1",
+      request: "POST /v1/conversations/{conversation_id}/questions", error: "KeyError", where: "grounding.py:212 cite < chat.py:180 answer" },
+    { ref: "QM4T-8XBW", at: ago(DAY + 3 * HOUR), part: "document", code: "system.internal", version: "2026.11.1",
+      request: null, error: "MemoryError", where: "pdf.py:88 pages < isolation.py:290 serve" },
+    { ref: "H6NP-2LZC", at: ago(4 * DAY), part: "backup", code: "system.internal", version: "2026.11.1",
+      request: null, error: "OSError", where: "suveryn-backup:1012 copy_set < suveryn-backup:1288 nightly" },
+  ],
+};
 const ADMIN_CASES = CASES.map((c) => ({ ...c, manager_username: "test@kantoor.be", manager_name: "Test Beheerder", members: 3 }));
 const CASE_SETTINGS = { default_access: "office", keep: "5y", conversations_keep: "1y", two_step: false, office_name: "Thirdexpert Notarissen", updated_at: ago(10 * DAY), updated_by: "Test Beheerder" };
 const totals = (requests: number, tokens: number) => ({ requests, prompt_tokens: Math.round(tokens * 0.9), completion_tokens: Math.round(tokens * 0.1), total_tokens: tokens });
@@ -404,6 +416,7 @@ export const routes: Route[] = [
   ["GET", /^\/v1\/admin\/playbooks$/, PLAYBOOKS],
   ["GET", /^\/v1\/admin\/backups$/, BACKUPS],
   ["GET", /^\/v1\/admin\/status$/, ADMIN_STATUS],
+  ["GET", /^\/v1\/admin\/references/, REFERENCES],
   ["GET", /^\/v1\/admin\/cases$/, ADMIN_CASES],
   ["GET", /^\/v1\/admin\/cases\/settings$/, CASE_SETTINGS],
   ["GET", /^\/v1\/admin\/usage\/rates$/, OFFICE_USAGE.rates],
@@ -521,6 +534,8 @@ export const CASE_118 = CASES.find((c) => c.id === "c118")!;
 export const AS_READER_123: Route[] = [["GET", /^\/v1\/cases\/c123$/, { ...CASE_123, my_role: "reader" }]];
 
 /** The recovery key last tested four months ago (board B01): Status asks for attention. */
+/** No error with a reference in the last 30 days (board 83). */
+export const NO_REFERENCES: Route[] = [["GET", /^\/v1\/admin\/references/, { days: 30, references: [] }]];
 export const KEY_TEST_DUE: Route[] = [["GET", /^\/v1\/admin\/backups$/, { ...BACKUPS, key_test: { at: ago(120 * DAY), ok: true } }]];
 /** The run finished and confirmed (board P04, 9): a new run starts a new conversation. */
 export const RUN_DONE = runIn({ status: "done", step: null, finished_at: ago(30 * MIN), confirmed_by: "mieke@kantoor.be", confirmed_at: ago(30 * MIN),

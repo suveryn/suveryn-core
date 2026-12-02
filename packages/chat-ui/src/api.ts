@@ -347,6 +347,7 @@ export type BackupDisk = gateway.Disk;
  *  failing, while it fails. */
 export type StatusCheck = gateway.Check;
 export type AdminStatus = gateway.AdminStatus;
+export type FailureReference = gateway.FailureReference;
 
 /** The failure this file's calls throw for an answer that isn't the one asked for: signed out; the gateway's code
  *  with its words; or, for one that says it went well but isn't the gateway's (a proxy's or a hotel network's page,
@@ -409,6 +410,9 @@ export async function askBackupService(body: gateway.BackupRequest, seconds = 60
 
 /** Administration › Status (docs/design/admin.md): the six checks, counts only. */
 export const getAdminStatus = () => answered(gateway.getApplianceStatus());
+
+/** The references of the last 30 days, newest first, each with its log line (suveryn-tracker#294, #300). */
+export const listReferences = () => answered(gateway.listReferences());
 
 /** The models installed on this appliance, with which one is loaded and which is the default. */
 export const listModels = () => answered(gateway.listModels());

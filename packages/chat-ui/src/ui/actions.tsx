@@ -26,8 +26,10 @@ export function LinkButton({ href, children, variant = "primary", className, new
  * Copies `text`. The label changes to `copiedLabel` for a few seconds, which a screen reader announces
  * (a live region). If the browser refuses the clipboard, `onFail` can point the person to the text.
  */
-export function CopyButton({ text, label, copiedLabel, onFail }: { text: string; label: string; copiedLabel: string;
-                                                                  onFail?: () => void }) {
+export function CopyButton({ text, label, copiedLabel, onFail, ariaLabel }: { text: string; label: string; copiedLabel: string;
+                                                                  onFail?: () => void;
+                                                                  /** Says what is copied, where several are ("Copy reference 7F3K-92QD"). */
+                                                                  ariaLabel?: string }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -36,7 +38,7 @@ export function CopyButton({ text, label, copiedLabel, onFail }: { text: string;
   }, [copied]);
   return (
     <>
-      <Button size="small" onPress={async () => {
+      <Button size="small" aria-label={ariaLabel && !copied ? ariaLabel : undefined} onPress={async () => {
         try { await navigator.clipboard.writeText(text); setCopied(true); } catch { onFail?.(); }
       }}>
         {copied ? <Check size={14} aria-hidden className="ui-icon-ok" /> : <Copy size={14} aria-hidden />}

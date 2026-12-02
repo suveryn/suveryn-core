@@ -88,7 +88,10 @@ def test_what_is_handed_over_is_taken_in_once_and_a_file_that_isnt_one_is_set_as
 
 
 def test_a_reference_as_typed_is_compared_without_case_spaces_or_dash():
-    assert normalised("7f3k 92qd") == normalised("7F3K-92QD") == "7F3K92QD"
+    """The cases the chat UI's search passes too (reference_cases.json, #296): one way to compare, tested on both."""
+    from pathlib import Path
+    cases = json.loads((Path(__file__).parent / "reference_cases.json").read_text(encoding="utf-8"))["cases"]
+    assert [normalised(c["typed"]) for c in cases] == [c["normalised"] for c in cases]
 
 
 def test_a_request_is_its_method_and_route_template_and_before_routing_its_method_alone():

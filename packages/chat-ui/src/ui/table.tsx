@@ -47,8 +47,8 @@ export function DataTable<T extends { id: string }>({ label, columns, rows, onRo
   onRowAction?: (row: T) => void;
   sort?: SortDescriptor;
   onSortChange?: (sort: SortDescriptor) => void;
-  /** What the body says when there are no rows. */
-  empty?: string;
+  /** What the body says when there are no rows: a sentence, or more (a line and what to try). */
+  empty?: ReactNode;
   /** What belongs to the whole table (a total, "Kept 180 days"): on the band under the rows. Left out
    *  when nothing does. */
   footer?: ReactNode;
@@ -73,7 +73,8 @@ export function DataTable<T extends { id: string }>({ label, columns, rows, onRo
             </Column>
           ))}
         </TableHeader>
-        <TableBody className="ui-table-body" items={rows} renderEmptyState={() => <p className="ui-table-empty">{empty}</p>}>
+        <TableBody className="ui-table-body" items={rows} renderEmptyState={() => typeof empty === "string" || empty == null
+          ? <p className="ui-table-empty">{empty}</p> : <div className="ui-table-empty">{empty}</div>}>
           {(row) => (
             <Row id={row.id} className="ui-table-row" columns={columns}>
               {(c) => <Cell className="ui-table-cell" data-align={c.align}>{c.render(row)}</Cell>}

@@ -795,6 +795,24 @@ span.chip-run { cursor: default; }
 .admin-skeleton span { display: block; height: 12px; border-radius: 4px; background: var(--surface-alt); }
 .admin-skeleton span:first-child { width: 16px; height: 16px; }
 .admin-skeleton span:last-child { width: 40%; }
+/* Status: errors with a reference (board 83, suveryn-tracker#296) */
+.references-head { display: flex; align-items: flex-start; gap: var(--space-4); margin-bottom: var(--space-3); }
+.references-head .caption { flex: 1; min-width: 0; margin: 0; }
+.references-search { width: 256px; flex: none; }
+.references-head[data-narrow] { flex-direction: column; align-items: stretch; }
+.references-head[data-narrow] .references-search { width: 100%; min-height: 44px; }
+.reference-row-ref { display: inline-flex; align-items: center; gap: var(--space-3); }
+.reference-ref { display: inline-block; min-width: 10.5ch; font-weight: 600; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.reference-none-found { text-align: left; }
+.reference-none-found p { margin: 0; color: var(--text); }
+.reference-none-found p.caption { margin-top: var(--space-1); color: var(--text-dim); }
+.references-none { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-body-sm); }
+.references-blocks { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); }
+.references-blocks li { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); }
+.references-blocks li + li { border-top: 1px solid var(--line); }
+.references-blocks .reference-ref { font-size: var(--text-body); }
+.references-blocks .ui-button { min-height: 44px; }
+
 .admin-overview { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--space-3); }
 .admin-tile { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); }
 .admin-tile-label { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-caption); color: var(--text-dim); }

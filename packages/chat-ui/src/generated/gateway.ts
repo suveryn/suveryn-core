@@ -3560,8 +3560,9 @@ export const getListReferencesUrl = (params?: ListReferencesParams,) => {
 /**
  * The references of failures nobody planned for, handed out on this appliance in the last 30 days, newest first
  * (suveryn-tracker#294): by this server and by the appliance's own tools. ``find``: the one it names, as typed
- * (case, spaces and the dash don't matter). Each is the reference, when, what was being done and its code; the
- * detail is in the log, never here. For administrators.
+ * (case, spaces and the dash don't matter). Each is the reference, when, what was being done and its code, and its
+ * log line for Copy on Status (#300): the version, the request as its route, the exception's type and where it was
+ * raised; never its message. For administrators.
  * @summary List References
  */
 export const listReferences = async (params?: ListReferencesParams, options?: Parameters<typeof gatewayFetch>[1]): Promise<listReferencesResponse> => {

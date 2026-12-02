@@ -10,7 +10,7 @@ import re
 import time
 
 from playwright.sync_api import expect
-from conftest import COLLEAGUE, PUBLIC_URL, administration, ask, dialog, new_case, open_case, sign_in, sign_out, upload
+from conftest import COLLEAGUE, PUBLIC_URL, RUN, administration, ask, dialog, new_case, open_case, sign_in, sign_out, upload
 
 CASE = f"E2E/{int(time.time()) % 100000:05d}"  # new on every run: a reference is unique in the office
 
@@ -254,6 +254,28 @@ def test_administration_pages_open_and_status_is_sound(page):
     expect(page.get_by_text("e2e", exact=True)).to_be_visible()  # SUVERYN_VERSION, in the overview
     administration(page, "Playbooks")
     expect(page.get_by_text(re.compile(r"Deed intake \d+\.\d+")).first).to_be_visible()  # the version shipped, whichever it is
+
+
+def test_status_finds_a_reference_as_typed_and_copies_it_with_its_log_line(page, monkeypatch):
+    """suveryn-tracker#296 (board 83): a reference one of the appliance's tools handed over (#295) is on Status; typed
+    in lower case without its dash it is found, and Copy puts it on the clipboard with its log line."""
+    from suveryn_harness.messages import hand_over, reference
+    monkeypatch.setenv("SUVERYN_REFERENCES_DIR", str(RUN / "references"))  # the stack's folder, not the test's own
+    monkeypatch.setenv("SUVERYN_VERSION", "e2e")
+    ref = reference()
+    assert hand_over(ref, "backup", error="OSError", where="suveryn-backup:1012 copy_set < suveryn-backup:1288 nightly")
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=PUBLIC_URL)
+    sign_in(page)
+    administration(page, "Status")
+    section = page.get_by_role("region", name="Errors with a reference")
+    section.get_by_role("searchbox", name="Search for a reference").fill(ref.lower().replace("-", ""))
+    expect(section.get_by_text(re.compile(r"^1 of \d+ in the last 30 days\.$"))).to_be_visible()
+    expect(section.get_by_role("row", name=re.compile(ref))).to_contain_text("Backups")
+    section.get_by_role("button", name=f"Copy reference {ref}").click()
+    expect(section.get_by_role("button", name="Copied")).to_be_visible()
+    copied = page.evaluate("navigator.clipboard.readText()")
+    assert copied.splitlines()[0] == f"Reference: {ref}" and "Part: Backups" in copied and "Version: e2e" in copied
+    assert copied.splitlines()[-1] == "Log: OSError in suveryn-backup:1012 copy_set < suveryn-backup:1288 nightly"
 
 
 def test_a_price_typed_and_saved_without_leaving_the_field_is_saved(page):

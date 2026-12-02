@@ -1,0 +1,12 @@
+{
+  "about": "A reference as typed and as it is compared (suveryn-tracker#296): case, the dash and spaces don't count. The gateway's references.normalised (test_references.py) and the chat UI's lib/references.ts normalised (references.test.ts) both pass every case.",
+  "cases": [
+    {"typed": "7F3K-92QD", "normalised": "7F3K92QD"},
+    {"typed": "7f3k92qd", "normalised": "7F3K92QD"},
+    {"typed": "7F3K 92QD", "normalised": "7F3K92QD"},
+    {"typed": " 7f3k-92qd ", "normalised": "7F3K92QD"},
+    {"typed": "7f3k–92qd", "normalised": "7F3K92QD"},
+    {"typed": "7f3k", "normalised": "7F3K"},
+    {"typed": "", "normalised": ""}
+  ]
+}

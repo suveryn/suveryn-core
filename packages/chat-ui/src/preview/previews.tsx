@@ -15,6 +15,7 @@ import { CASE_118, CASE_124, CONVERSATION, MANAGES_109, MANAGES_118 } from "./sa
 import { Steps, type Step } from "./steps";
 import { hold, offline, replace } from "./fakeApi";
 import { AS_READER_123, CONVERSATIONS_DOWN, VERSIONS, VERSIONS_STOPPED_FAILED } from "./sample";
+import { NO_REFERENCES } from "./sample";
 import { AS_READER, EMPTY_OFFICE, KEY_TEST_DUE, NO_RUN, RUN_DONE, RUN_CANCELLED, RUN_FAILED, RUN_PAUSED, RUN_READING, RUN_STOPPED } from "./sample";
 import type { Lang } from "../i18n";
 
@@ -162,6 +163,15 @@ export const PREVIEWS: Preview[] = [
   { id: "b01-status", board: "B01", lang: "nl", title: "Status", render: admin("Status") },
   { id: "b01-attention", board: "B01", lang: "nl", title: "Status: vraagt aandacht (herstelsleutel niet getest)", setup: () => replace(KEY_TEST_DUE),
     render: admin("Status") },
+  { id: "b83-references-found", board: "83", lang: "nl", title: "Status: een referentie gevonden (getypt \"7f3k92qd\")",
+    render: admin("Status", { type: "7f3k92qd", into: "Referentie zoeken" }) },
+  { id: "b83-references-not-found", board: "83", lang: "nl", title: "Status: geen referentie gevonden",
+    render: admin("Status", { type: "zz9q4wtx", into: "Referentie zoeken" }) },
+  { id: "b83-references-none", board: "83", lang: "nl", title: "Status: geen fouten met een referentie in 30 dagen",
+    setup: () => replace(NO_REFERENCES), render: admin("Status") },
+  { id: "b83-references-narrow", board: "83", lang: "nl", title: "Status: fouten met een referentie, smal (390 px)", width: 390,
+    render: app({ click: "Menu openen" }, { click: "Account: Test Beheerder" }, { click: "Beheer" }, { click: "Status" },
+                { scrollTo: "Fouten met een referentie" }) },
   { id: "b03-users", board: "B03", lang: "nl", title: "Gebruikers", render: admin("Gebruikers") },
   { id: "b05-cases", board: "B05", lang: "nl", title: "Dossiers", render: admin("Dossiers") },
   { id: "b06-playbooks", board: "B06", lang: "nl", title: "Playbooks", render: admin("Playbooks") },
