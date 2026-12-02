@@ -164,31 +164,73 @@ def test_a_picture_a_document_links_to_on_the_web_is_never_fetched(tmp_path):
         server.server_close()
 
 
-def test_core_checks_the_network_itself_and_never_runs_libreoffice_with_one(monkeypatch):
-    """suveryn-tracker#297: no setting says the reader is offline; core checks. A refused socket (the appliance's
-    sandbox) runs LibreOffice as it is; a socket allowed runs it in a namespace; allowed and no namespace refuses."""
+def test_core_checks_the_network_itself_and_never_runs_libreoffice_with_one(tmp_path, monkeypatch):
+    """suveryn-tracker#297: no setting says the reader is offline; core checks. Every network socket refused (the
+    appliance's sandbox) runs LibreOffice as it is; any one allowed runs it in a namespace; allowed and no namespace
+    refuses."""
     import errno
     import socket as sockets
-    monkeypatch.setattr(old_office, "without_network", lambda: ["unshare", "--net", "--map-root-user"])
+    real = sockets.socket
+    namespace = ["unshare", "--net", "--map-root-user"]
+    monkeypatch.setattr(old_office, "without_network", lambda: namespace)
 
-    def refuse(code):
-        def make(family, kind=-1, *args):
+    def sockets_that(answer):
+        """socket.socket, with each network family and kind answered by ``answer``: an errno raises it, None opens."""
+        class Opened:  # a socket opened, whatever this machine itself allows
+            def close(self):
+                pass
+
+        def make(family=sockets.AF_INET, kind=sockets.SOCK_STREAM, *args):
             if family in (sockets.AF_INET, sockets.AF_INET6):
-                raise OSError(code, "refused")
+                code = answer(family, kind)
+                if code is not None:
+                    raise OSError(code, "refused")
+                return Opened()
             return real(family, kind, *args)
         return make
-    real = sockets.socket
-    monkeypatch.setattr(sockets, "socket", refuse(errno.EACCES))  # as the appliance's seccomp filter answers
-    assert old_office.network_refused() and old_office.isolation() == []
-    monkeypatch.setattr(sockets, "socket", refuse(errno.ENETUNREACH))  # some other failure is no proof
-    assert not old_office.network_refused() and old_office.isolation()[0] == "unshare"
-    monkeypatch.setattr(sockets, "socket", real)  # a machine with a network, as this one
-    assert not old_office.network_refused() and old_office.isolation()[0] == "unshare"
+
+    cases = [  # (what each network socket answers, whether that is proof of no network)
+        (lambda f, k: errno.EACCES, True),  # as the appliance's seccomp filter answers
+        (lambda f, k: errno.EPERM, True),
+        (lambda f, k: errno.EAFNOSUPPORT, True),  # as systemd's RestrictAddressFamilies answers
+        (lambda f, k: errno.EAFNOSUPPORT if f == sockets.AF_INET6 else errno.EACCES, True),  # a kernel without IPv6
+        (lambda f, k: errno.EMFILE, False),  # too many files open: no proof
+        (lambda f, k: None if f == sockets.AF_INET6 else errno.EACCES, False),  # IPv6 left open
+        (lambda f, k: None if f == sockets.AF_INET else errno.EACCES, False),  # IPv4 left open
+        (lambda f, k: None if k == sockets.SOCK_DGRAM else errno.EACCES, False),  # UDP left open: name lookups
+        (lambda f, k: None, False),  # a machine with a network
+    ]
+    for answer, refused in cases:
+        monkeypatch.setattr(sockets, "socket", sockets_that(answer))
+        assert old_office.network_refused() is refused, cases.index((answer, refused))  # which case failed
+        assert old_office.no_network_prefix() == ([] if refused else namespace)
+    monkeypatch.setattr(sockets, "socket", real)
     monkeypatch.setattr(old_office, "without_network", lambda: [])
     with pytest.raises(Unreadable) as e:
-        old_office.isolation()
+        old_office.no_network_prefix()
     assert e.value.code == "document.converter_unavailable"
     assert "SUVERYN_READER_OFFLINE" not in Path(old_office.__file__).read_text()  # no setting to trust
+
+    # what convert() runs: LibreOffice itself where every socket is refused, through the namespace where not
+    import subprocess
+    run = []
+
+    class Stop(Exception):
+        pass
+
+    def popen(command, **kwargs):
+        run.append(command)
+        raise Stop
+    monkeypatch.setattr(old_office, "without_network", lambda: namespace)
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setenv("SUVERYN_SOFFICE", "/bin/true")  # convert() only needs a program it can find
+    for answer, first in [(lambda f, k: errno.EACCES, "/bin/true"), (lambda f, k: None, "unshare")]:
+        monkeypatch.setattr(sockets, "socket", sockets_that(answer))
+        work = tmp_path / first.strip("/").replace("/", "-")
+        work.mkdir()
+        with pytest.raises(Stop):
+            old_office.convert(FIXTURES / "deed.doc", "doc", work)
+        assert run[-1][0] == first and "--convert-to" in run[-1]
 
 
 def test_a_conversion_over_its_time_limit_is_stopped_with_everything_it_started(tmp_path, monkeypatch):
@@ -198,7 +240,7 @@ def test_a_conversion_over_its_time_limit_is_stopped_with_everything_it_started(
     stand_in.write_text(f"#!/bin/sh\nsleep 600 &\necho $! > {marker}\nwait\n")
     stand_in.chmod(0o700)
     monkeypatch.setenv("SUVERYN_SOFFICE", str(stand_in))
-    monkeypatch.setattr(old_office, "isolation", lambda: [])  # the stand-in needs no namespace to show the time limit
+    monkeypatch.setattr(old_office, "no_network_prefix", lambda: [])  # the stand-in needs no namespace to show the time limit
     monkeypatch.setattr(old_office, "TIMEOUT_S", 1)
     work = tmp_path / "work"
     work.mkdir()
