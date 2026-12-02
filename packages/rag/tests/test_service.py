@@ -274,6 +274,8 @@ def test_a_crash_in_the_reader_is_internal_with_a_reference_its_log_line_has(tmp
     line = next(r.getMessage() for r in caplog.records if out["failure"]["params"]["ref"] in r.getMessage())
     assert line.endswith("ValueError at pdf.py:12 parse < isolation.py:290 serve (in the reader)")
     assert handed_over() == {out["failure"]["params"]["ref"]: "document"}  # for Status (suveryn-tracker#294)
+    [entry] = handed_over(whole=True).values()  # with the reader's own type and place, for Copy on Status (#300)
+    assert (entry["error"], entry["where"], entry["request"]) == ("ValueError", "pdf.py:12 parse < isolation.py:290 serve", None)
 
 
 def test_a_document_read_again_after_a_lost_connection_is_staged_again(tmp_path, monkeypatch):

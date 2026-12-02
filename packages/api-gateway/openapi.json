@@ -2952,7 +2952,7 @@
     "type": "object"
    },
    "FailureReference": {
-    "description": "A reference handed out on this appliance: ``ref`` as the person read it, ``at`` when, ``part`` what was being\ndone, ``code`` a code of the registry (``system.internal`` unless a tool says another).",
+    "description": "A reference handed out on this appliance: ``ref`` as the person read it, ``at`` when, ``part`` what was being\ndone, ``code`` a code of the registry (``system.internal`` unless a tool says another). Then its log line, which\nCopy on Status takes along (suveryn-tracker#300; the decision's rule 5): ``version`` the appliance's then,\n``request`` the request being answered as its method and route template, ``error`` the exception's type and\n``where`` where it was raised. Never the exception's message. Each is null where it wasn't known (a reference\nhanded over before these were, background work without a request).",
     "properties": {
      "at": {
       "format": "date-time",
@@ -2962,6 +2962,17 @@
      "code": {
       "title": "Code",
       "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
      },
      "part": {
       "enum": [
@@ -2983,13 +2994,50 @@
      "ref": {
       "title": "Ref",
       "type": "string"
+     },
+     "request": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     },
+     "where": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Where"
      }
     },
     "required": [
      "ref",
      "at",
      "part",
-     "code"
+     "code",
+     "version",
+     "request",
+     "error",
+     "where"
     ],
     "title": "FailureReference",
     "type": "object"

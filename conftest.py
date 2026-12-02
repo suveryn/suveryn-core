@@ -18,11 +18,12 @@ def references_handed_over_here(monkeypatch, tmp_path):
 
 @pytest.fixture
 def handed_over(tmp_path):
-    """The references handed over in this test, as ``{ref: part}`` (suveryn-tracker#294)."""
+    """The references handed over in this test, as ``{ref: part}`` (suveryn-tracker#294); ``whole=True``: as
+    ``{ref: the file's entry}``, with its log line (#300)."""
     import json
 
-    def read() -> dict[str, str]:
+    def read(whole: bool = False) -> dict:
         folder = tmp_path / "references"
-        return {e["ref"]: e["part"] for e in (json.loads(p.read_text(encoding="utf-8"))
-                                               for p in sorted(folder.glob("*.json")))} if folder.is_dir() else {}
+        entries = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*.json"))] if folder.is_dir() else []
+        return {e["ref"]: e if whole else e["part"] for e in entries}
     return read

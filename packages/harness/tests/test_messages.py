@@ -226,12 +226,14 @@ def test_releasing_adds_the_registrys_codes_and_takes_none_away(tmp_path, monkey
 
 
 def test_a_reference_is_handed_over_as_one_file_and_never_fails_the_failure(tmp_path, monkeypatch):
-    """suveryn-tracker#294: with what was being done, an unplanned failure's reference is handed over for Status as
-    ``<ref>.json`` with the reference, when, the part and the code, and nothing else; a folder that can't be written
-    to loses the file, never the failure's own answer."""
+    """suveryn-tracker#294, #300: with what was being done, an unplanned failure's reference is handed over for Status
+    as ``<ref>.json`` with the reference, when, the part and the code, and its log line (the version, the request,
+    the exception's type and where it was raised), never its message; a folder that can't be written to loses the
+    file, never the failure's own answer."""
     from suveryn_harness.messages import REFERENCE, hand_over, unplanned
 
     monkeypatch.setenv("SUVERYN_REFERENCES_DIR", str(tmp_path / "refs"))
+    monkeypatch.setenv("SUVERYN_VERSION", "1.2.0 · core a34d3fb")
     try:
         raise ValueError("Compromis_Peeters.pdf: price 412.500")  # a message that must never be handed over
     except ValueError as e:
@@ -239,8 +241,11 @@ def test_a_reference_is_handed_over_as_one_file_and_never_fails_the_failure(tmp_
     assert REFERENCE.fullmatch(ref) and "test_messages.py" in where
     [handed] = list((tmp_path / "refs").iterdir())
     entry = json.loads(handed.read_text(encoding="utf-8"))
-    assert handed.name == f"{ref}.json" and set(entry) == {"ref", "at", "part", "code"}
+    assert handed.name == f"{ref}.json"
+    assert set(entry) == {"ref", "at", "part", "code", "version", "request", "error", "where"}
     assert (entry["ref"], entry["part"], entry["code"]) == (ref, "document", "system.internal")
+    assert (entry["version"], entry["request"], entry["error"], entry["where"]) == \
+        ("1.2.0 · core a34d3fb", None, "ValueError", where)  # no request: none was being answered
     assert "Peeters" not in handed.read_text(encoding="utf-8") and "412" not in handed.read_text(encoding="utf-8")
 
     assert unplanned(ValueError(), None)[0] and len(list((tmp_path / "refs").iterdir())) == 1  # no part: not handed over
@@ -249,6 +254,44 @@ def test_a_reference_is_handed_over_as_one_file_and_never_fails_the_failure(tmp_
     (tmp_path / "blocked").write_text("a file where the folder should be")
     monkeypatch.setenv("SUVERYN_REFERENCES_DIR", str(tmp_path / "blocked"))
     assert hand_over("7F3K-92QD", "backup") is False  # can't be written: False, and nothing raised
+
+
+def test_a_reference_records_the_request_being_answered_and_the_type_and_place_it_is_given(tmp_path, monkeypatch):
+    """suveryn-tracker#300: the gateway says which request it is answering (``REQUEST``, as its route template); a
+    reference given meanwhile records it. Where the failure happened elsewhere (the reader), its type and place are
+    the ones given; a type that isn't a name is left out rather than handed over."""
+    from suveryn_harness.messages import REQUEST, unplanned
+
+    monkeypatch.setenv("SUVERYN_REFERENCES_DIR", str(tmp_path))
+    monkeypatch.delenv("SUVERYN_VERSION", raising=False)
+    token = REQUEST.set(lambda: "PUT /v1/cases/{case_id}/members/{user}")
+    try:
+        ref, _ = unplanned(RuntimeError("Peeters"), "request")
+        crashed, _ = unplanned(RuntimeError(), "document", error="MemoryError", where="pdf.py:12 read < worker.py:40 run")
+        odd, _ = unplanned(RuntimeError(), "document", error="not a name: Peeters")
+    finally:
+        REQUEST.reset(token)
+    entry = json.loads((tmp_path / f"{ref}.json").read_text(encoding="utf-8"))
+    assert (entry["request"], entry["error"]) == ("PUT /v1/cases/{case_id}/members/{user}", "RuntimeError")
+    assert "Peeters" not in (tmp_path / f"{ref}.json").read_text(encoding="utf-8")
+    entry = json.loads((tmp_path / f"{crashed}.json").read_text(encoding="utf-8"))
+    assert (entry["error"], entry["where"]) == ("MemoryError", "pdf.py:12 read < worker.py:40 run")
+    assert json.loads((tmp_path / f"{odd}.json").read_text(encoding="utf-8"))["error"] is None
+
+    bad = tmp_path / "os-release"  # a version that can't be read never fails the failure either
+    bad.write_bytes(b"IMAGE_ID=suveryn\nIMAGE_VERSION=\xff\xfe\n")
+    monkeypatch.setattr("suveryn_harness.messages.OS_RELEASE", bad)
+    unreadable, _ = unplanned(RuntimeError(), "request")
+    assert json.loads((tmp_path / f"{unreadable}.json").read_text(encoding="utf-8"))["error"] == "RuntimeError"
+
+    def broken():
+        raise KeyError("scope")
+    token = REQUEST.set(broken)  # what the request was never fails the failure it reports
+    try:
+        later, _ = unplanned(RuntimeError(), "request")
+    finally:
+        REQUEST.reset(token)
+    assert json.loads((tmp_path / f"{later}.json").read_text(encoding="utf-8"))["request"] is None
 
 
 def test_a_handed_over_reference_is_readable_by_the_folders_group_whatever_the_writers_umask(tmp_path, monkeypatch):

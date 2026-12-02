@@ -37,21 +37,25 @@ def test_a_nearly_full_disk_is_not_enough(setup, monkeypatch):  # noqa: F811
 
 
 def test_status_shows_the_appliances_version(tmp_path, monkeypatch):
-    """Decision, 29 October: Status shows the version, without the installation having to set it."""
+    """Decision, 29 October: Status shows the version, without the installation having to set it. The one function
+    is core's messages.version, which a handed-over reference records too (suveryn-tracker#300)."""
     from suveryn_api_gateway.routes import status
+    from suveryn_harness import messages
+
+    assert status.version is messages.version
 
     monkeypatch.delenv("SUVERYN_VERSION", raising=False)
-    monkeypatch.setattr(status, "OS_RELEASE", tmp_path / "os-release")
-    monkeypatch.setattr(status, "CORE_BUILT", tmp_path / "built")
-    assert status.appliance_version() is None  # a development machine
+    monkeypatch.setattr(messages, "OS_RELEASE", tmp_path / "os-release")
+    monkeypatch.setattr(messages, "CORE_BUILT", tmp_path / "built")
+    assert messages.version() is None  # a development machine
     (tmp_path / "built").write_text("suveryn-core@a34d3fb3b732847d619cffb26cd26e463d7ae929\n")
-    assert status.appliance_version() == "core a34d3fb"  # installed with the provisioning
+    assert messages.version() == "core a34d3fb"  # installed with the provisioning
     (tmp_path / "os-release").write_text('ID=ubuntu\nIMAGE_ID="suveryn"\nIMAGE_VERSION="1.2.0"\n')
-    assert status.appliance_version() == "1.2.0 · core a34d3fb"  # the read-only system
+    assert messages.version() == "1.2.0 · core a34d3fb"  # the read-only system
     (tmp_path / "os-release").write_text('ID=ubuntu\nIMAGE_ID="other"\nIMAGE_VERSION="9"\n')
-    assert status.appliance_version() == "core a34d3fb"
+    assert messages.version() == "core a34d3fb"
     monkeypatch.setenv("SUVERYN_VERSION", "1.2.1-rc1")
-    assert status.appliance_version() == "1.2.1-rc1"
+    assert messages.version() == "1.2.1-rc1"
 
 
 def test_every_answer_of_status_is_what_the_description_says(setup, tmp_path, monkeypatch):  # noqa: F811
@@ -95,7 +99,10 @@ def test_every_answer_of_status_is_what_the_description_says(setup, tmp_path, mo
         for row in body["references"]:
             row["at"] = "2026-11-22T09:00:00Z"
     c.app.state.references = Database("reference", FakeReferences())
-    hand_over("7F3K-92QD", "backup", at=datetime.now(UTC) - timedelta(days=1))
+    monkeypatch.setenv("SUVERYN_VERSION", "1.2.0 · core a34d3fb")  # as an appliance records it (#300)
+    hand_over("7F3K-92QD", "backup", at=datetime.now(UTC) - timedelta(days=1), error="OSError",
+              where="suveryn-backup:1012 copy_set < suveryn-backup:1288 nightly")  # a backup's log line, fictional
+    monkeypatch.delenv("SUVERYN_VERSION")
     assert check("GET", "/v1/admin/references", 401).json()["code"] == "auth.signed_out"
     assert check("GET", "/v1/admin/references", 403, keep="references_not_an_administrator", headers=user).json()["code"] == "request.forbidden"
     listed = check("GET", "/v1/admin/references", 200, keep="references", tidy=same_at, headers=admin).json()

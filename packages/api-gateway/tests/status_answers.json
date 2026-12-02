@@ -209,8 +209,12 @@
     {
      "at": "2026-11-22T09:00:00Z",
      "code": "system.internal",
+     "error": "OSError",
      "part": "backup",
-     "ref": "7F3K-92QD"
+     "ref": "7F3K-92QD",
+     "request": null,
+     "version": "1.2.0 · core a34d3fb",
+     "where": "suveryn-backup:1012 copy_set < suveryn-backup:1288 nightly"
     }
    ]
   },

@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from suveryn_harness.messages import CODES, PARTS, REFERENCE, handover_folder
+from suveryn_harness.messages import CODES, PARTS, REFERENCE, handover_folder, log_line
 
 from .db import PgStore
 from .description import Answer
@@ -35,6 +35,11 @@ CREATE TABLE IF NOT EXISTS failure_references (
     code  text NOT NULL
 );
 CREATE INDEX IF NOT EXISTS failure_references_at ON failure_references (at);
+-- its log line, for Copy on Status (suveryn-tracker#300); a table made before has none, and gains them here
+ALTER TABLE failure_references ADD COLUMN IF NOT EXISTS version text;
+ALTER TABLE failure_references ADD COLUMN IF NOT EXISTS request text;
+ALTER TABLE failure_references ADD COLUMN IF NOT EXISTS error   text;
+ALTER TABLE failure_references ADD COLUMN IF NOT EXISTS "where" text;
 """
 
 Part = Literal[PARTS]  # messages.PARTS
@@ -42,12 +47,20 @@ Part = Literal[PARTS]  # messages.PARTS
 
 class FailureReference(Answer):
     """A reference handed out on this appliance: ``ref`` as the person read it, ``at`` when, ``part`` what was being
-    done, ``code`` a code of the registry (``system.internal`` unless a tool says another)."""
+    done, ``code`` a code of the registry (``system.internal`` unless a tool says another). Then its log line, which
+    Copy on Status takes along (suveryn-tracker#300; the decision's rule 5): ``version`` the appliance's then,
+    ``request`` the request being answered as its method and route template, ``error`` the exception's type and
+    ``where`` where it was raised. Never the exception's message. Each is null where it wasn't known (a reference
+    handed over before these were, background work without a request)."""
 
     ref: str
     at: datetime
     part: Part
     code: str
+    version: str | None = None
+    request: str | None = None
+    error: str | None = None
+    where: str | None = None
 
 
 class FailureReferences(Answer):
@@ -67,15 +80,17 @@ class ReferenceStore(PgStore):
 
     def keep(self, entries: list[FailureReference]) -> None:
         for e in entries:
-            self._execute("INSERT INTO failure_references (ref, at, part, code) VALUES (%s, %s, %s, %s)"
-                          " ON CONFLICT (ref) DO NOTHING", (e.ref, e.at, e.part, e.code))
+            self._execute('INSERT INTO failure_references (ref, at, part, code, version, request, error, "where")'
+                          " VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (ref) DO NOTHING",
+                          (e.ref, e.at, e.part, e.code, e.version, e.request, e.error, e.where))
 
     def recent(self, find: str | None = None, days: int = KEEP_DAYS) -> list[FailureReference]:
         since = datetime.now(UTC) - timedelta(days=days)
-        rows = self._execute("SELECT ref, at, part, code FROM failure_references WHERE at >= %s"
+        rows = self._execute('SELECT ref, at, part, code, version, request, error, "where" FROM failure_references WHERE at >= %s'
                              " AND (%s::text IS NULL OR replace(ref, '-', '') = %s) ORDER BY at DESC, ref LIMIT %s",
                              (since, find, find, MAX_LISTED)).fetchall()
-        return [FailureReference(ref=r[0], at=r[1], part=r[2], code=r[3]) for r in rows]
+        return [FailureReference(ref=r[0], at=r[1], part=r[2], code=r[3], version=r[4], request=r[5], error=r[6], where=r[7])
+                for r in rows]
 
     def purge(self, days: int = KEEP_DAYS) -> None:
         """Forget the references older than ``days``."""
@@ -84,10 +99,12 @@ class ReferenceStore(PgStore):
 
 def read(path: Path) -> FailureReference | None:
     """One handed-over file as an entry, or None when it isn't one: a reference of the registry's shape, a time with
-    its zone, a known part, a listed code of kind ``internal``."""
+    its zone, a known part, a listed code of kind ``internal``; its log line where the file has one (a file handed
+    over before #300 has none), each part only if it has its shape (``messages.log_line``), as it was written."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        entry = FailureReference(ref=raw["ref"], at=datetime.fromisoformat(raw["at"]), part=raw["part"], code=raw["code"])
+        line = log_line(raw.get("version"), raw.get("request"), raw.get("error"), raw.get("where"))
+        entry = FailureReference(ref=raw["ref"], at=datetime.fromisoformat(raw["at"]), part=raw["part"], code=raw["code"], **line)
     except (OSError, ValueError, KeyError, TypeError):
         return None
     known = CODES.get(entry.code)

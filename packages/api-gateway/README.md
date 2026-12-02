@@ -120,7 +120,7 @@ Every `/v1/...` endpoint needs a signed-in user: 401 without one, 503 if sign-in
 | `SUVERYN_LOG_LEVEL` | Default `INFO`: how much of sūveryn's own log (the `suveryn.*` loggers) goes to stderr, and so to the journal (`DEBUG`, `INFO`, `WARNING`, `ERROR`). The lines hold ids, counts and kinds, never document text |
 | `SUVERYN_DIRECTORY_CLIENT_ID` | Default `suveryn-directory`: the client that reads the office's accounts for cases (suveryn-tracker#10) |
 | `SUVERYN_DIRECTORY_CLIENT_SECRET` | Its secret (`0600` file); without it the directory is unavailable and members can't be added |
-| `SUVERYN_VERSION` | The version Administration › Status shows (optional). Without it: the read-only system's release (`IMAGE_VERSION`) and the core commit it was built with, or that commit alone |
+| `SUVERYN_VERSION` | The version Administration › Status shows and a handed-over reference records (`messages.version`; optional). Without it: the read-only system's release (`IMAGE_VERSION`) and the core commit it was built with, or that commit alone |
 | `SUVERYN_OS_RELEASE`, `SUVERYN_CORE_BUILT` | Where Administration › Status reads the version without `SUVERYN_VERSION`: the system's `os-release` (default `/usr/lib/os-release`) and the core build stamp (default `/opt/suveryn/core/.suveryn-built`) |
 | `SUVERYN_DATA_PATH` | The office's data, whose free space Status reports (default `/var/lib/suveryn`, the data partition on an appliance) |
 | `SUVERYN_BACKUP_STATUS` | The backup service's status file (default `/var/lib/suveryn/backup/status.json`) |

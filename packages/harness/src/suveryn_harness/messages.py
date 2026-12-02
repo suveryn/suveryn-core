@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
+from contextvars import ContextVar
 import os
 import re
 import secrets
@@ -159,22 +161,89 @@ def handover_folder() -> Path:
     return Path(given) if given else Path.home() / ".local" / "state" / "suveryn" / "references"
 
 
+# Where the version is read without SUVERYN_VERSION: the system's release and core's build stamp (``version``).
+OS_RELEASE = Path(os.environ.get("SUVERYN_OS_RELEASE", "/usr/lib/os-release"))
+CORE_BUILT = Path(os.environ.get("SUVERYN_CORE_BUILT", "/opt/suveryn/core/.suveryn-built"))
+
+
+def version() -> str | None:
+    """The appliance's version, as Status shows it (decision, 29 October) and as a handed-over reference records it:
+    ``SUVERYN_VERSION`` when set, else the read-only system's release (``IMAGE_VERSION`` in os-release, sūveryn's
+    image only) and the core commit the appliance was built with, e.g. "1.2.0 · core a34d3fb"; on a machine installed
+    with the provisioning, the core commit alone. None when none of these is there (a development machine)."""
+    if (given := os.environ.get("SUVERYN_VERSION", "").strip()):
+        return given[:60]
+    parts = []
+    try:
+        release = dict(line.split("=", 1) for line in OS_RELEASE.read_text().splitlines() if "=" in line)
+        if release.get("IMAGE_ID", "").strip('"').startswith("suveryn") and (v := release.get("IMAGE_VERSION", "").strip('"')):
+            parts.append(v[:30])
+    except (OSError, ValueError):  # missing, or not text (a reference's file must never fail on it)
+        pass
+    try:
+        built = CORE_BUILT.read_text().strip()  # "suveryn-core@<full commit>"
+        if built.startswith("suveryn-core@"):
+            parts.append(f"core {built.split('@', 1)[1][:7]}")
+    except (OSError, ValueError):
+        pass
+    return " · ".join(parts) or None
+
+
+# The request being answered, as its method and route template ("PUT /v1/cases/{case_id}/members/{user}", as
+# OpenTelemetry's http.route): set by the gateway for each request, so a reference given while answering it records
+# it (suveryn-tracker#300). A function, read only when something fails. Work a request started (a playbook run)
+# carries it on; a tool or background work has none.
+REQUEST: ContextVar[Callable[[], str | None] | None] = ContextVar("suveryn_request", default=None)
+
+# The shapes of a log line's parts (suveryn-tracker#300), checked where it is written and again where it is read:
+# whatever doesn't have its shape is left out: a message can't pass as a type or a place, nor a query string as a
+# request. A request's shape is its characters only (a path with a value in it would pass): that it is the route
+# template is what core's writer guarantees (``REQUEST``), not this check. Their lengths bound
+# what a broken or hostile writer can put in a row: a version as Status shows it, a request line, a Python name, and
+# where (up to the six frames ``unplanned`` writes, each a file, a line and a function).
+ERROR_TYPE = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,99}")  # an exception's type: a name, never its message
+PLACE = re.compile(r"[\w.<>-]{1,100}:\d{1,7} [\w.<>]{1,100}")  # one frame: "pdf.py:12 parse"
+ROUTE = re.compile(r"[A-Z]{3,10}( /[\w./{}-]{0,190})?")  # "PUT /v1/cases/{case_id}", or the method alone
+VERSION = re.compile(r"[\w .·+-]{1,60}")  # "1.2.0 · core a34d3fb"
+
+
+def log_line(version: object = None, request: object = None, error: object = None, where: object = None) -> dict:
+    """A reference's log line, each part kept only if it has its shape (above), else None."""
+    places = where.split(" < ") if isinstance(where, str) and len(where) <= 1000 else []
+    return {"version": version if isinstance(version, str) and VERSION.fullmatch(version) else None,
+            "request": request if isinstance(request, str) and ROUTE.fullmatch(request) else None,
+            "error": error if isinstance(error, str) and ERROR_TYPE.fullmatch(error) else None,
+            "where": where if places and all(PLACE.fullmatch(p) for p in places) else None}
+
 _handover_failed = False  # said once per process: a folder that can't be written to stays so
 
 
-def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime | None = None) -> bool:
-    """Hand a reference over for Status: ``<ref>.json`` holding ``{ref, at, part, code}`` and nothing else, written
-    whole (a temporary file renamed into place) so the gateway never reads half of one. The one way a reference
-    reaches Status, for the gateway and for the appliance's tools alike (core's docs/design/messages.md says the
-    contract). The file is ``0640`` from the moment it exists, whatever the writer's umask (suveryn-tracker#299):
+def _current_request() -> str | None:
+    said = REQUEST.get()
+    try:
+        return said() if said is not None else None
+    except Exception:  # noqa: BLE001 - what the request was never fails the failure it reports
+        return None
+
+
+def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime | None = None, *,
+              error: str | None = None, where: str | None = None) -> bool:
+    """Hand a reference over for Status: ``<ref>.json`` holding the reference, when (``at``), the part, the code and,
+    for Copy on Status, its log line (suveryn-tracker#300; the decision's rule 5): the version at that moment
+    (``version``), the request being answered (``REQUEST``), the exception's type (``error``) and where it was
+    raised (``where``, as ``unplanned`` gives it); never the exception's message, which may quote a document. A
+    part without its shape is left out (``log_line``). Nothing else. Written whole (a temporary file renamed into place) so the gateway never reads half of one. The
+    one way a reference reaches Status, for the gateway and for the appliance's tools alike (core's
+    docs/design/messages.md says the contract). The file is ``0640`` from the moment it exists, whatever the writer's umask (suveryn-tracker#299):
     its group reads it, others don't; it holds no client data. Its group is the folder's when the folder is setgid,
     which the appliance makes it, in a group the gateway is in (#295). Never fails the failure it reports:
     if the file can't be written, False, and the log line under the reference still has it."""
     global _handover_failed
     if part not in PARTS or not REFERENCE.fullmatch(ref) or CODES[code].kind != "internal":
         raise ValueError(f"not a reference, a part and an internal code: {ref!r} {part!r} {code!r}")  # a programming error
-    entry = {"ref": ref, "at": (at or datetime.now(UTC)).isoformat(), "part": part, "code": code}
     try:
+        entry = {"ref": ref, "at": (at or datetime.now(UTC)).isoformat(), "part": part, "code": code,
+                 **log_line(version(), _current_request(), error, where)}
         folder = handover_folder()
         folder.mkdir(parents=True, exist_ok=True)
         part_file = folder / f".{ref}.json.part"
@@ -194,17 +263,21 @@ def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime |
         return False
 
 
-def unplanned(exc: BaseException, part: str | None = None) -> tuple[str, str]:
+def unplanned(exc: BaseException, part: str | None = None, *, error: str | None = None,
+              where: str | None = None) -> tuple[str, str]:
     """For a failure nobody planned for: a new reference, and where it was raised, for the log line that carries the
     reference ("documents.py:137 delete_document < routing.py:360 run"). The exception's type is the caller's to
     add; never its message, which may quote a document or name a file. The one place this is worked out: an HTTP
     answer, a stream, a playbook run and a reading all log an unplanned failure alike. With ``part``, what was being
-    done, the reference is handed over for Status too (``hand_over``; suveryn-tracker#294)."""
+    done, the reference is handed over for Status too (``hand_over``; suveryn-tracker#294), with the exception's type
+    and where it was raised; ``error`` and ``where`` say them instead where the failure happened elsewhere (the
+    reader's own type and place, sent back to the gateway)."""
     frames = traceback.extract_tb(exc.__traceback__)[-6:]
     ref = reference()
+    raised = " < ".join(f"{f.filename.rsplit('/', 1)[-1]}:{f.lineno} {f.name}" for f in reversed(frames)) or "?"
     if part is not None:
-        hand_over(ref, part)
-    return ref, " < ".join(f"{f.filename.rsplit('/', 1)[-1]}:{f.lineno} {f.name}" for f in reversed(frames)) or "?"
+        hand_over(ref, part, error=error or type(exc).__name__, where=where or raised)
+    return ref, raised
 
 
 class Problem(Exception):

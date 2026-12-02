@@ -2,7 +2,9 @@
 
 A failure nobody planned for hands its reference over as a file (``messages.hand_over``), by this server or by the
 appliance's own tools; the gateway takes the files into its database, keeps them 30 days and lists them. An entry is
-the reference, when, the part and the code: never what the exception said. Fictional values only.
+the reference, when, the part and the code, and its log line for Copy on Status (#300: the version, the request as
+its route template, the exception's type and where it was raised): never what the exception said, nor a value sent
+in the request. Fictional values only.
 """
 
 import json
@@ -68,9 +70,36 @@ def test_what_is_handed_over_is_taken_in_once_and_a_file_that_isnt_one_is_set_as
     assert "Peeters" not in caplog.text  # logged by its file's name only
     assert take_in(store, folder()) == 0 and len(store.kept) == 2  # set aside: never read again
 
+    # a file handed over before #300 has no log line: still taken in, without one. A part of one without its shape
+    # (a message where a type should be, a value in the request) is left out: whoever wrote the file
+    (folder() / "BC2D-3EFG.json").write_text(json.dumps({"ref": "BC2D-3EFG", "at": NOW.isoformat(), "part": "setup",
+                                                         "code": "system.internal"}))
+    (folder() / "HJ4K-5LMN.json").write_text(json.dumps({
+        "ref": "HJ4K-5LMN", "at": NOW.isoformat(), "part": "clock", "code": "system.internal", "version": "1.2.0\nPeeters",
+        "request": "GET /v1/cases?name=Peeters", "error": "FileNotFoundError: /srv/Peeters.pdf", "where": "x" * 900}))
+    (folder() / "JK5L-6MNP.json").write_text(json.dumps({
+        "ref": "JK5L-6MNP", "at": NOW.isoformat(), "part": "backup", "code": "system.internal", "version": "1.2.0 · core a34d3fb",
+        "request": None, "error": "OSError", "where": "suveryn-backup:1012 copy_set < suveryn-backup:1288 nightly"}))
+    assert take_in(store, folder()) == 3
+    old, odd, good = store.kept["BC2D-3EFG"], store.kept["HJ4K-5LMN"], store.kept["JK5L-6MNP"]
+    assert (old.version, old.request, old.error, old.where) == (None, None, None, None)
+    assert (odd.version, odd.request, odd.error, odd.where) == (None, None, None, None)
+    assert (good.version, good.error, good.where) == ("1.2.0 · core a34d3fb", "OSError", "suveryn-backup:1012 copy_set < suveryn-backup:1288 nightly")
+
 
 def test_a_reference_as_typed_is_compared_without_case_spaces_or_dash():
     assert normalised("7f3k 92qd") == normalised("7F3K-92QD") == "7F3K92QD"
+
+
+def test_a_request_is_its_method_and_route_template_and_before_routing_its_method_alone():
+    """#300, as OpenTelemetry's http.route: never a value sent in it."""
+    from types import SimpleNamespace
+
+    from suveryn_api_gateway.problems import route_of
+    from suveryn_harness.messages import ROUTE
+    routed = SimpleNamespace(method="PUT", scope={"route": SimpleNamespace(path="/v1/cases/{case_id}/members/{user}")})
+    assert route_of(routed) == "PUT /v1/cases/{case_id}/members/{user}" and ROUTE.fullmatch(route_of(routed))
+    assert route_of(SimpleNamespace(method="POST", scope={})) == "POST"  # signing in, before any route matched
 
 
 @pytest.mark.parametrize("path, part", [
@@ -87,14 +116,14 @@ def test_a_failure_nobody_planned_for_is_listed_for_an_administrator_and_nobody_
     app = create_app(LlamaServerClient(LLMSettings(base_url="http://llm"), transport=httpx.MockTransport(lambda r: httpx.Response(404))),
                      load_documents=False, auth=auth, references=store)
 
-    @app.get("/v1/documents/test/unplanned")
-    async def unplanned():
+    @app.get("/v1/documents/test/{name}/unplanned")
+    async def unplanned(name: str):
         raise FileNotFoundError("/srv/suveryn/originals/Echtscheiding Peeters.pdf")
 
     hand_over("7F3K-92QD", "backup", at=NOW - timedelta(minutes=5))  # one of the appliance's tools
     with TestClient(app) as c:
         user, admin = as_user(kc, "u-bob"), as_user(kc, "u-alice", admin=True)
-        ref = c.get("/v1/documents/test/unplanned", headers=user).json()["params"]["ref"]
+        ref = c.get("/v1/documents/test/Peeters/unplanned", headers=user).json()["params"]["ref"]
         assert c.get("/v1/admin/references", headers=user).status_code == 403
         r = c.get("/v1/admin/references", headers=admin)
         assert r.status_code == 200, r.text
@@ -102,7 +131,10 @@ def test_a_failure_nobody_planned_for_is_listed_for_an_administrator_and_nobody_
         assert body["days"] == 30
         assert [(e["ref"], e["part"], e["code"]) for e in body["references"]] == [
             (ref, "document", "system.internal"), ("7F3K-92QD", "backup", "system.internal")]  # newest first
-        assert "Peeters" not in r.text and "FileNotFound" not in r.text
+        mine = body["references"][0]
+        assert (mine["request"], mine["error"]) == ("GET /v1/documents/test/{name}/unplanned", "FileNotFoundError")
+        assert "test_references.py" in mine["where"] and body["references"][1]["request"] is None
+        assert "Peeters" not in r.text and "originals" not in r.text  # never the message, nor a value sent
         found = c.get("/v1/admin/references", params={"find": ref.lower().replace("-", " ")}, headers=admin).json()
         assert [e["ref"] for e in found["references"]] == [ref]
         assert c.get("/v1/admin/references", params={"find": "ZZZZ-ZZZZ"}, headers=admin).json()["references"] == []
@@ -119,15 +151,33 @@ def test_without_a_database_the_files_wait_and_the_list_says_it_is_unavailable()
 
 
 @needs_db
+def test_a_table_made_before_the_log_line_gains_it_and_keeps_its_references():
+    """#300: the table #294 made has no log line; a gateway starting on it adds the columns, safe to repeat."""
+    import psycopg
+    with psycopg.connect(URL, autocommit=True) as conn:
+        conn.execute("DROP TABLE IF EXISTS failure_references")
+        conn.execute("CREATE TABLE failure_references (ref text PRIMARY KEY, at timestamptz NOT NULL, part text NOT NULL,"
+                     " code text NOT NULL)")
+        conn.execute("INSERT INTO failure_references VALUES ('6666-7777', now(), 'backup', 'system.internal')")
+    ReferenceStore(URL)
+    store = ReferenceStore(URL)  # twice: changes nothing
+    [old] = [e for e in store.recent() if e.ref == "6666-7777"]
+    assert (old.part, old.version, old.error) == ("backup", None, None)
+
+
+@needs_db
 def test_the_database_keeps_a_reference_30_days_finds_it_and_forgets_it_after():
     store = ReferenceStore(URL)
     mine = [f"{c}{c}{c}{c}-{d}{d}{d}{d}" for c, d in zip("23", "45")]
     store._execute("DELETE FROM failure_references WHERE ref = ANY(%s)", (mine,))
-    store.keep([FailureReference(ref=mine[0], at=NOW - timedelta(days=2), part="restore", code="system.internal"),
+    store.keep([FailureReference(ref=mine[0], at=NOW - timedelta(days=2), part="restore", code="system.internal",
+                                 version="1.2.0 · core a34d3fb", error="OSError", where="restore:88 run"),
                 FailureReference(ref=mine[1], at=NOW - timedelta(days=40), part="clock", code="system.internal")])
     store.keep([FailureReference(ref=mine[0], at=NOW, part="answer", code="system.internal")])  # again: changes nothing
     listed = [e for e in store.recent() if e.ref in mine]
     assert [(e.ref, e.part) for e in listed] == [(mine[0], "restore")]  # the 40-day-old one isn't listed
+    assert (listed[0].version, listed[0].request, listed[0].error, listed[0].where) == \
+        ("1.2.0 · core a34d3fb", None, "OSError", "restore:88 run")  # its log line (#300)
     assert [e.ref for e in store.recent(normalised(mine[0].lower()))] == [mine[0]]
     store.purge()
     assert store._execute("SELECT ref FROM failure_references WHERE ref = ANY(%s)", (mine,)).fetchall() == [(mine[0],)]
@@ -166,6 +216,8 @@ def test_background_work_that_fails_is_listed_as_background(monkeypatch, handed_
         task.cancel()
     asyncio.run(one_minute())
     assert list(handed_over().values()) == ["background"]
+    [entry] = handed_over(whole=True).values()  # its log line (#300): no request was being answered
+    assert (entry["request"], entry["error"]) == (None, "RuntimeError") and "status.py" in entry["where"]
 
 
 def test_handing_over_never_fails_the_failure_and_says_once_that_it_cant(tmp_path, monkeypatch, caplog):
