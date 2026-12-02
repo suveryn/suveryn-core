@@ -11,10 +11,13 @@ in the isolated reader, like OCR, never in the gateway:
 - **In the reader's process group**: when a document is cancelled or the reader is replaced, the gateway kills the
   reader's group, LibreOffice with it, as it does OCRmyPDF's Ghostscript and Tesseract.
 - **No macros, no links, no network**: the profile switches macros off and never updates links (``PROFILE``). A
-  document can still name a picture on the web, which LibreOffice would fetch; so LibreOffice runs in a network
-  namespace of its own, with no network at all (``unshare``, ``without_network``). Where the system allows none, an
-  old Word or PowerPoint file is refused, unless ``SUVERYN_READER_OFFLINE=1`` says the reader's sandbox itself has no
-  network (the appliance's, once it is shown to have none): never with a network nobody vouched for.
+  document can still name a picture on the web, which LibreOffice would fetch; so core checks, every time, that
+  LibreOffice can't reach a network (``no_network_prefix``), and never trusts a setting that says so (suveryn-tracker#297):
+  where the reader can't open a network socket at all (the appliance's sandbox refuses every socket but local ones),
+  LibreOffice runs as it is; where it can, LibreOffice runs in a network namespace of its own, with no network
+  (``unshare``, ``without_network``); where neither holds, the file is refused. Not covered by either: a link written
+  as a host name may make the system's resolver look the name up through a local socket (to check on the appliance
+  image); it holds for both, since local sockets are reachable inside a namespace too.
 - **A time limit** (``TIMEOUT_S``): LibreOffice and everything it started are killed, and the file is refused.
 - **Protected files** are refused as such before LibreOffice sees them: Word's "encrypted" flag, PowerPoint's
   encrypted-summary stream (MS-DOC, MS-PPT; read with olefile).
@@ -83,8 +86,39 @@ def without_network() -> list[str]:
                 return [tool, *NO_NETWORK[1:]]
         except (OSError, subprocess.SubprocessError):
             pass
-    log.warning("no network namespace can be made here: old Word and PowerPoint files are refused unless SUVERYN_READER_OFFLINE is set")
     return []
+
+
+def network_refused() -> bool:
+    """Whether this process can't open a network socket at all: IPv4 and IPv6, TCP and UDP (name lookups travel by
+    UDP), each refused by the system (EACCES or EPERM, as the appliance's seccomp filter answers) or its family not
+    available (EAFNOSUPPORT, as systemd's RestrictAddressFamilies answers). A socket opened, or any other error
+    (too many files open, say), is no proof: then the network counts as reachable. Checked each time."""
+    import errno
+    import socket
+
+    refused = (errno.EACCES, errno.EPERM, errno.EAFNOSUPPORT)
+    for family in (socket.AF_INET, socket.AF_INET6):
+        for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
+            try:
+                socket.socket(family, kind).close()
+            except OSError as e:
+                if e.errno in refused:
+                    continue
+            return False  # opened, or failed for a reason that proves nothing
+    return True
+
+
+def no_network_prefix() -> list[str]:
+    """How LibreOffice runs without a network here: [] where the reader can't open a network socket at all, the
+    namespace's prefix where one can be made. Raises ``Unreadable`` where neither: never with a network."""
+    if network_refused():
+        return []
+    prefix = without_network()
+    if prefix:
+        return prefix
+    log.warning("the reader can reach a network and no network namespace can be made: old Word and PowerPoint files are refused")
+    raise Unreadable("LibreOffice can't be run without a network here", "document.converter_unavailable")
 
 
 def _descendants(pid: int) -> list[int]:
@@ -125,10 +159,7 @@ def convert(path: Path, kind: str, work: Path) -> Path:
     if soffice is None:
         raise Unreadable(f"LibreOffice isn't installed for the reader: old {name} files can't be read",
                          "document.converter_unavailable")
-    offline = without_network()
-    if not offline and os.environ.get("SUVERYN_READER_OFFLINE") != "1":  # never with a network nobody vouched for
-        raise Unreadable("LibreOffice can't be run without a network here, and the reader's sandbox isn't said to have "
-                         "none (SUVERYN_READER_OFFLINE)", "document.converter_unavailable")
+    offline = no_network_prefix()  # checked, never assumed: [] only where the reader can't open a network socket
     source = work / f"document.{kind}"
     shutil.copyfile(path, source)
     profile = work / "libreoffice"
