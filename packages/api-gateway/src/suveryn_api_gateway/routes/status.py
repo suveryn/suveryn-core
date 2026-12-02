@@ -174,7 +174,7 @@ def references_taken_in(db: Database, purge: bool = False):
         if purge:
             store.purge()
             tidy()
-    except psycopg.Error as e:
+    except (psycopg.OperationalError, psycopg.InterfaceError) as e:  # down, as app.py answers 503 for it; a bug isn't
         log.warning("references: the database can't be reached (%s); the handed-over files wait", type(e).__name__)
         return None
     return store
