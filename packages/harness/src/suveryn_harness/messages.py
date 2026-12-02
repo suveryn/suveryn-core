@@ -166,8 +166,10 @@ def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime |
     """Hand a reference over for Status: ``<ref>.json`` holding ``{ref, at, part, code}`` and nothing else, written
     whole (a temporary file renamed into place) so the gateway never reads half of one. The one way a reference
     reaches Status, for the gateway and for the appliance's tools alike (core's docs/design/messages.md says the
-    contract). Never fails the failure it reports: if the file can't be written, False, and the log line under the
-    reference still has it."""
+    contract). The file is ``0640`` from the moment it exists, whatever the writer's umask (suveryn-tracker#299):
+    its group reads it, others don't; it holds no client data. Its group is the folder's when the folder is setgid,
+    which the appliance makes it, in a group the gateway is in (#295). Never fails the failure it reports:
+    if the file can't be written, False, and the log line under the reference still has it."""
     global _handover_failed
     if part not in PARTS or not REFERENCE.fullmatch(ref) or CODES[code].kind != "internal":
         raise ValueError(f"not a reference, a part and an internal code: {ref!r} {part!r} {code!r}")  # a programming error
@@ -176,7 +178,12 @@ def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime |
         folder = handover_folder()
         folder.mkdir(parents=True, exist_ok=True)
         part_file = folder / f".{ref}.json.part"
-        part_file.write_text(json.dumps(entry), encoding="utf-8")
+        # 0640 from the start and again after the umask (the web setup's is 0077): the gateway must read it
+        # a new file, never one planted before it (O_EXCL, O_NOFOLLOW); written whole, also on a nearly full disk
+        fd = os.open(part_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o640)
+        os.fchmod(fd, 0o640)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(entry))
         part_file.replace(folder / f"{ref}.json")
         return True
     except Exception as e:  # noqa: BLE001 - never fails the failure it reports (a folder, a home that isn't there)
