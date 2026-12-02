@@ -9,13 +9,13 @@ import { answerExport, savedTurn, savedWord, type SavedAnswer } from "./saved";
 const passage: Citation = { text: "The price is EUR 300,000.", source: { document_id: "d1", page: 2, location: "p. 2" } };
 const turn: AssistantTurn = {
   id: "turn-1", role: "assistant", text: "The price is EUR 300,000 [1].", citations: [passage], status: "done", grounded: true,
-  model: "Qwen3.8-27B", calculations: [], unverifiedFigures: [], citationIssues: [], instructionLikeSources: [],
+  model: "Qwen3.8-27B", calculations: [], warnings: [],
 };
 
 /** An answer as the gateway saves it to its case, copied from the answer it stored (conversations.SavedAnswer, #251). */
 const saved: SavedAnswer = {
   question: "What is the price?", answer: turn.text, answeredOn: "2026-10-19T10:00:00Z", model: turn.model, citations: [passage],
-  calculations: [], unverifiedFigures: [], citationIssues: [], instructionLikeSources: [], supportSpans: [],
+  calculations: [], warnings: [], supportSpans: [],
   filenames: { d1: "deed.pdf" }, turnId: "turn-1", caseRef: "2026/0611",
 };
 

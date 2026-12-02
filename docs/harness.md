@@ -165,7 +165,7 @@ tested:
   differs by the reading and is still refused. Each figure is checked, as a whole number, against the passages
   the answer cites; one they don't hold is looked up in the other passages given, and the server adds markers for
   the fewest passages that hold it (`… = 12.924,53 [3]`; a streamed answer gets them with `done`).
-- **Figures in no passage** (`unverified_figures` in `support.py`). A figure in the answer that is in none of the
+- **Figures in no passage** (`unverified_figures` in `support.py`; an `answer.figure_unverified` warning). A figure in the answer that is in none of the
   passages, is no calculation's result and wasn't in the question is listed; the interface
   underlines it. Values are compared (`410.000` is `410.000,00`). A figure with a separator or a scale word, of five
   digits or more, written in words from a thousand, or with a measure (below) is checked; plain numbers up to four
@@ -202,8 +202,12 @@ tested:
   passages contain it, and an audit event records where (ids and pages, never the text).
 
 What comes out: the answer with its `[n]` markers, `citations` (marker `[n]` is `citations[n-1]`),
-`calculations`, `unverified_figures`, `citation_issues`, `support_spans` and `instruction_like_sources`. The
-interface shows each of these to the reader.
+`calculations`, `support_spans` and `warnings`. What the checks found is one list of warnings of the registry
+(suveryn-tracker#157), made in one place (`support.answer_warnings`): `calc.*` for a calculation that couldn't be
+made or has a figure in no cited passage (by its place in `calculations`), `answer.figure_unverified`,
+`answer.citation_mismatch` (by marker; one per other passage that holds the item) and
+`answer.source_instruction_like`. The findings' own lists stay in the harness, which asks again by them; they are
+never sent. The interface shows each warning to the reader and marks the figure or the marker it is about.
 
 ## Playbooks
 

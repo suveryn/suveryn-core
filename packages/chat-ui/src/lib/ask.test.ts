@@ -55,7 +55,7 @@ describe("an answer", () => {
 
   it("finished: its text, citations and model, and nothing it didn't have", () => {
     const p = answerPatch(done, { thought: "", partial: false });
-    expect(p).toMatchObject({ text: done.answer, status: "done", model: "qwen", calculations: [], unverifiedFigures: [] });
+    expect(p).toMatchObject({ text: done.answer, status: "done", model: "qwen", calculations: [], warnings: [] });
     expect(p).not.toHaveProperty("reasoning");
     expect(p).not.toHaveProperty("partial");
     expect(p).not.toHaveProperty("truncated");

@@ -174,8 +174,7 @@ const served = (c: SavedConversation): SavedConversation => ({
                attached: t.attachments.flatMap((a) => (a.documentId ? [a.documentId] : [])), model: null, thinking: !!next?.thinking };
     }
     return { seq, role: "assistant", text: t.text, kind: "answer", parent, outcome: t.status === "done" ? "done" : t.status === "stopped" ? "stopped" : "failed",
-             model: t.model ?? null, citations: t.citations, calculations: t.calculations ?? [], unverified_figures: t.unverifiedFigures ?? [],
-             citation_issues: t.citationIssues ?? [], support_spans: t.supportSpans ?? [], instruction_like_sources: t.instructionLikeSources ?? [],
+             model: t.model ?? null, citations: t.citations, calculations: t.calculations ?? [], warnings: t.warnings ?? [], support_spans: t.supportSpans ?? [],
              reasoning: t.reasoning ?? "", thought_seconds: t.thoughtSeconds ?? null, thinking_cut: !!t.thinkingCut, narrowed_to: null,
              complete: t.partial ? false : null, asked_again: false, finish_reason: t.truncated ? "length" : "stop", failure: t.failure ?? null };
   }) as unknown as Turn[],
@@ -299,7 +298,7 @@ const RUN_SUMMARY: RunSummary = {
   starter: "u-mieke", conversation_id: "conv-run", title: { nl: "Akte-intake", en: "Deed intake", fr: "Intake de l'acte" },
 };
 export const RUN: Run = {
-  ...RUN_SUMMARY, instruction_like_sources: [], steps: {}, playbook: DEED_INTAKE, facts_seq: 1, requested: {},
+  ...RUN_SUMMARY, warnings: [], steps: {}, playbook: DEED_INTAKE, facts_seq: 1, requested: {},
   checks: { deposit_within_price: { status: "holds", rule: "deposit <= price", left: "€ 38.500", right: "€ 385.000", missing: [] },
             deed_after_agreement: { status: "holds", rule: "agreement_date < deed_deadline", left: "12 oktober 2026", right: "12 februari 2027", missing: [] } },
   facts: [

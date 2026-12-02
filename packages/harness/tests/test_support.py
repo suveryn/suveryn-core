@@ -114,3 +114,38 @@ def test_a_contracts_defined_term_is_no_name():
     assert flagged("De Verkoper is Els Maes [2].") == ["Maes"]                    # the name is in passage 1
     assert flagged("Jan Peters is de Koper [1].") == ["Peters"]                   # a name misspelled
     assert flagged("Notaris De Smet bevestigt de verkoop [2].") == ["Notaris", "Smet"]
+
+
+def test_what_the_checks_found_is_sent_as_warnings_of_the_registry_and_nothing_else():
+    """suveryn-tracker#157: an answer says what to check as ``{kind, code, params}`` warnings, made in one place
+    (``support.answer_warnings``), in the order a reader meets them; the findings' own fields stay in the harness."""
+    from suveryn_harness.schemas import ChatResponse, CitationIssue
+    from suveryn_harness.support import answer_warnings
+
+    calcs = [Calculation(expression="1 / 0", result=None, error="division by zero", code="calc.division_by_zero"),
+             Calculation(expression="100 + 7", result="107", figures_not_in_sources=["7"])]
+    issues = [CitationIssue(marker=0, n=1, item="2027", found_in=[2, 3]),
+              CitationIssue(marker=1, n=2, item="Peters", written_as="Peeters")]
+    got = [(w.code, w.params) for w in answer_warnings(calcs, ["451.000,00"], issues, [2, 0])]
+    assert got == [
+        ("calc.division_by_zero", {"calculation": 0}),
+        ("calc.figure_unverified", {"calculation": 1, "figure": "7"}),
+        ("answer.figure_unverified", {"figure": "451.000,00"}),
+        ("answer.citation_mismatch", {"marker": 0, "source": 1, "item": "2027", "found_in": 2}),
+        ("answer.citation_mismatch", {"marker": 0, "source": 1, "item": "2027", "found_in": 3}),
+        ("answer.citation_mismatch", {"marker": 1, "source": 2, "item": "Peters", "written_as": "Peeters"}),
+        ("answer.source_instruction_like", {"source": 2}),
+        ("answer.source_instruction_like", {}),  # a later reading's passage: no number to point to
+    ]
+    assert {w.kind for w in answer_warnings(calcs, ["9"], issues, [2])} == {"warning"}
+
+    done = ChatResponse(id="x", model="m", answer="a", calculations=calcs, unverified_figures=["9"],
+                        citation_issues=issues, instruction_like_sources=[2],
+                        warnings=answer_warnings(calcs, ["9"], issues, [2]))
+    sent = done.model_dump(mode="json")
+    assert not {"unverified_figures", "citation_issues", "instruction_like_sources"} & set(sent)
+    assert not {"code", "figures_not_in_sources"} & set(sent["calculations"][0])
+    assert len(sent["warnings"]) == 7
+    described = ChatResponse.model_json_schema(mode="serialization")
+    properties = set(described["properties"]) | set(described["$defs"]["Calculation"]["properties"])
+    assert not {"unverified_figures", "citation_issues", "instruction_like_sources", "code", "figures_not_in_sources"} & properties

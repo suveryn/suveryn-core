@@ -552,6 +552,21 @@ def test_a_reading_that_ends_after_its_run_was_stopped_writes_nothing(runs):
     assert runs.write_facts(other_case, other, "read", fact, reading=True) is True and len(runs.facts_for_run(other)) == 1
 
 
+@needs_db
+def test_a_runs_passages_that_address_an_ai_are_warnings_of_the_registry(runs):
+    """suveryn-tracker#157: what a reading found to check is said as the answer says it, a warning per passage; one of
+    a later reading (0) can't be pointed to, so it names none. The run stores the passages' numbers, as before."""
+    from suveryn_api_gateway.playbooks import StepState
+
+    cid = uuid.uuid4()
+    rid = uuid.UUID(runs.create(cid, DEED_INTAKE, [DOC], ALICE, None).id)
+    assert runs.get(rid, cid).warnings == []
+    runs.set_step(rid, "read", "reading", {"read": StepState(status="active")}, suspicious=[2, 0])
+    assert [w.model_dump() for w in runs.get(rid, cid).warnings] == [
+        {"kind": "warning", "code": "answer.source_instruction_like", "params": {"source": 2}},
+        {"kind": "warning", "code": "answer.source_instruction_like", "params": {}}]
+
+
 def test_a_runs_document_is_written_in_the_chosen_language_else_its_documents_else_its_starters():
     """suveryn-tracker#131 (the decision of 12 November 2026, with the founder's choice of 28 November: the starter's
     when nothing else says): the case's or the start's choice, else what the documents it read are in."""

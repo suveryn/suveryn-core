@@ -293,7 +293,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
   // confirmed reads "Last: today, done", not "Running" until the next read of the list; e2e run 42386404733).
   useEffect(() => {
     if (!openRun) return;
-    const { turns: _t, facts: _f, steps: _s, checks: _c, playbook: _p, requested: _r, instruction_like_sources: _i, ...summary } = openRun;
+    const { turns: _t, facts: _f, steps: _s, checks: _c, playbook: _p, requested: _r, warnings: _w, ...summary } = openRun;
     setRunsHere((rs) => (rs.some((x) => x.id === openRun.id)
       ? rs.map((x) => (x.id === openRun.id ? { ...x, ...summary } : x))
       : openRun.case_id === caseId ? [summary, ...rs] : rs));

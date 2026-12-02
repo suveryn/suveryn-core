@@ -142,13 +142,13 @@ def test_a_message_read_back_is_what_the_registry_has_today_and_nothing_else():
 ENDINGS = (
     "unavailable", "unreachable", "not_found", "missing", "gone", "invalid", "mismatch", "unsupported", "out_of_range",
     "unreadable", "damaged", "empty", "expired", "changed", "full", "busy", "exists", "protected", "removed", "unsafe",
-    "outside", "unclear", "mixed", "low", "recovered", "refused", "failed", "unfinished",
+    "outside", "unclear", "mixed", "low", "recovered", "unverified", "refused", "failed", "unfinished",
     r"too_(?:large|many|long|short|slow|new)", r"not_a_[a-z]+", r"no_[a-z]+", r"already_[a-z]+", r"[a-z_]+_only",
     r"not_(?:allowed|local|writable|switched_off|checked|asked|attached)",
     "paused", "ended", "closed", "synced", "started", "signed_out", "interrupted", "moved_on")
 # The codes that state a fact in words of their own.
 OWN_WORDS = {"case.single_manager", "case.strictly_confidential", "conversation.in_case", "account.last_administrator",
-             "account.own_account", "account.manages_cases", "calc.division_by_zero", "document.instruction_like_text",
+             "account.own_account", "account.manages_cases", "calc.division_by_zero", "document.instruction_like_text", "answer.source_instruction_like",
              "setup.password_common", "setup.password_personal", "setup.manifest_other_appliance"}
 # Words a condition no longer uses: each has one word of the list instead, or names the cure and not the fact.
 BANNED = re.compile(r"too_big|none_found|_first$|^wrong_|^unknown$|_unknown$|timeout|^not_zip$")

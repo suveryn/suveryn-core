@@ -20,21 +20,23 @@ type SourceRef = Kept<gateway.SourceRef, "decimals">;
  *  saved turn (suveryn-tracker#12): the conversation's own mark, not the gateway's answer's. ``context``: the text
  *  around it on its page (board G11): the passage is ``text.slice(start, end)``. */
 export type Citation = Omit<Kept<gateway.Citation, "context">, "source"> & { source: SourceRef | null; removed?: boolean };
-/** A fact in a cited claim that the cited passage doesn't contain (suveryn-tracker#11). ``marker`` is the
- *  0-based place of the [n] among the answer's valid markers; ``found_in``: other passages that do contain it. */
-export type CitationIssue = gateway.CitationIssue;
+/** What an answer's checks found that a reader should check: a warning of the registry (suveryn-tracker#157),
+ *  read through ``lib/answer.ts`` (``figuresToCheck``, ``citationIssues``, ``aimedAtAi``, ``calculationChecks``). */
+export type AnswerWarning = gateway.Message;
+/** A fact in a cited claim that the cited passage doesn't contain (suveryn-tracker#11), as the page reads the
+ *  ``answer.citation_mismatch`` warnings of one marker (``citationIssues``): ``marker`` is the 0-based place of the
+ *  [n] among the answer's valid markers; ``found_in``: other passages that do contain it. */
+export type CitationIssue = { marker: number; n: number; item: string; found_in: number[]; written_as: string | null };
 /** A calculation the server computed exactly; the model only chose the figures. ``result`` null: it couldn't be
- *  computed (``code`` says why, a code of the registry; ``error`` in English, for developers);
- *  ``figures_not_in_sources``: figures to check, which don't appear in the passages given; ``read_as``: figures that
+ *  computed (the answer's ``calc.*`` warning says why; ``error`` in English, for developers); ``read_as``: figures that
  *  read either way ("28.848"), read as the documents that write them write decimals. */
-export type Calculation = Kept<gateway.Calculation, "code" | "read_as" | "read_with">;
+export type Calculation = Kept<gateway.Calculation, "read_as" | "read_with">;
 /** What the source card marks for one marker, from the server (suveryn-tracker#25): the sentences of passage ``n``
  *  the claim rests on, and its facts; [start, end) offsets into the passage's text. ``how`` "meaning": found by the
  *  embedding model, in other words or another language (step 3). */
 export type SupportSpan = Kept<gateway.SupportSpan, "how">;
-/** A whole answer. ``unverified_figures``: figures in no passage and no calculation's result, to flag for checking;
- *  ``citation_issues``: facts the cited passage doesn't contain, to flag the marker; ``instruction_like_sources``:
- *  passages whose text addresses an AI, to tell the reader (suveryn-tracker#21); ``reasoning``, ``thought_seconds``:
+/** A whole answer. ``warnings``: what its checks found, to show under it and to mark in it (a figure, a marker;
+ *  suveryn-tracker#157); ``reasoning``, ``thought_seconds``:
  *  *Thorough*, what the model thought before answering (never in ``answer``) and for how long; ``thinking_cut``: it
  *  thought past its allowance and was answered again without thinking; ``narrowed_to``: the question named one
  *  document, and only that one was read. */

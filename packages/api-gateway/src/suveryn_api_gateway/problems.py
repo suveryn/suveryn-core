@@ -20,14 +20,14 @@ answer, the one shape below, as ``application/problem+json``.
 from __future__ import annotations
 
 import logging
-from typing import Literal
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from suveryn_harness.messages import Problem, general, loggable, message, problem, unplanned
+from suveryn_harness.schemas import Message  # noqa: F401 - the one shape of a message, re-exported for the routes
 
 log = logging.getLogger("suveryn.gateway")
 
@@ -36,14 +36,6 @@ MEDIA_TYPE = "application/problem+json"
 # there): signed out; another site's request, or not an administrator; nobody planned for it; sign-in or the
 # database down.
 EVERY_OPERATION = (401, 403, 500, 503)
-
-
-class Message(BaseModel):
-    """A message as it travels inside an answer: a code of the registry, its kind and its values."""
-
-    kind: Literal["refused", "unavailable", "internal", "warning"]
-    code: str
-    params: dict[str, str | int | float | None]
 
 
 class InvalidPart(BaseModel):
@@ -56,6 +48,9 @@ class InvalidPart(BaseModel):
 
 class ProblemDetails(Message):
     """What the gateway answers instead of the answer asked for (RFC 9457): the standard members, and the message's."""
+
+    # ``errors`` is sent only with ``request.invalid``: described as optional, unlike an answer's members with a default
+    model_config = ConfigDict(json_schema_serialization_defaults_required=False)
 
     type: str
     title: str

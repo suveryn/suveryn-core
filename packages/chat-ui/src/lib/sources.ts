@@ -4,7 +4,7 @@
  */
 import type { CitationIssue } from "../api";
 import type { AssistantTurn } from "../types";
-import { markerClaims, spanParts, type PassagePart } from "./answer";
+import { citationIssues, markerClaims, spanParts, type PassagePart } from "./answer";
 
 type Verdict =
   | { kind: "sentence" }    // opened from a marker: everything in its sentence is in the passage
@@ -17,7 +17,7 @@ type Verdict =
 export function verdictOf(turn: AssistantTurn, n: number, occ: number | null): Verdict {
   if (turn.citations[n - 1]?.removed) return null;
   if (turn.status !== "done") return { kind: "unchecked" };
-  const issues = (turn.citationIssues ?? []).filter((i) => (occ === null ? i.n === n : i.marker === occ));
+  const issues = citationIssues(turn.warnings).filter((i) => (occ === null ? i.n === n : i.marker === occ));
   if (issues.length) return { kind: "issues", issues };
   return { kind: occ === null ? "source" : "sentence" };
 }

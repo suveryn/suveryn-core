@@ -52,6 +52,7 @@ from pydantic import BaseModel, Field, ValidationError, model_serializer
 from suveryn_harness.facts import MAX_VALUE, FactAlternative, FactCitation, RunFact, computed_or_none, marked
 from suveryn_harness.language import load
 from suveryn_harness.messages import message, stored
+from suveryn_harness.support import answer_warnings
 from suveryn_playbooks import LANGUAGES, Playbook, StepKind, covered, from_record, to_record
 
 from .conversations import SCHEMA as CONVERSATIONS_SCHEMA
@@ -78,7 +79,8 @@ CREATE TABLE IF NOT EXISTS playbook_runs (
     error text,
     result_document_id uuid,
     out_of_date boolean NOT NULL DEFAULT false,
-    instruction_like_sources jsonb NOT NULL DEFAULT '[]',
+    -- What its reading found to check, as warnings of the registry: a passage that addresses an AI (#157).
+    warnings jsonb NOT NULL DEFAULT '[]',
     -- The routine (docs/design/playbooks.md, "The routine"): where the run is, each step's state, and
     -- the pauses and endings. The facts are in case_facts, one row per version.
     step text,
@@ -292,7 +294,9 @@ class Run(RunSummary):
     checks: dict[str, CheckOut] = Field(default_factory=dict)
     # The playbook the run started under, as the UI needs it (labels, steps, lists), from the run's own record.
     playbook: PlaybookOut
-    instruction_like_sources: list[int] = Field(default_factory=list)
+    # What to check about its reading: a passage it was given addresses an AI (``answer.source_instruction_like``;
+    # suveryn-tracker#157), stored as it is sent, as codes and parameters.
+    warnings: list[Message] = Field(default_factory=list)
     steps: dict[str, StepState] = Field(default_factory=dict)
     turns: list[RunTurn] = Field(default_factory=list)
 
@@ -490,7 +494,7 @@ class RunStore(TurnStore):
                " confirmed_by, confirmed_at, model, error, result_document_id, out_of_date,"
                " step, language, paused_by, paused_at, ended_by, ended_reason, starter, conversation_id, document_language,"
                " written_language")
-    _N = 25  # columns above; ``instruction_like_sources`` and ``steps`` follow in ``get``
+    _N = 25  # columns above; ``warnings`` and ``steps`` follow in ``get``
 
     # -- runs
 
@@ -537,14 +541,14 @@ class RunStore(TurnStore):
         return {str(r[1]): self._summary(r) for r in rows}
 
     def get(self, run_id: uuid.UUID, case_id: uuid.UUID) -> Run | None:
-        r = self._execute(f"SELECT {self.COLUMNS}, instruction_like_sources, steps, manifest, requested, checks FROM playbook_runs"
+        r = self._execute(f"SELECT {self.COLUMNS}, warnings, steps, manifest, requested, checks FROM playbook_runs"
                           " WHERE id = %s AND case_id = %s", (run_id, case_id)).fetchone()
         if r is None:
             return None
         summary = self._summary(r)
-        suspicious, steps, manifest, requested, checks = r[self._N], r[self._N + 1], r[self._N + 2], r[self._N + 3], r[self._N + 4]
+        warnings, steps, manifest, requested, checks = r[self._N], r[self._N + 1], r[self._N + 2], r[self._N + 3], r[self._N + 4]
         return Run(**summary.model_dump(), facts=self.facts_for_run(run_id), facts_seq=self.facts_seq(run_id),
-                   instruction_like_sources=suspicious,
+                   warnings=[Message(**w) for w in warnings or []],
                    steps={k: StepState(**v) for k, v in steps.items()}, turns=[RunTurn.of(t) for t in self.turns_of(uuid.UUID(summary.conversation_id))],
                    playbook=playbook_out(from_record(manifest), self.inactive()), requested=requested or {},
                    checks={k: CheckOut(**v) for k, v in (checks or {}).items()})
@@ -576,14 +580,15 @@ class RunStore(TurnStore):
     def set_step(self, run_id: uuid.UUID, step: str | None, status: Status, steps: dict[str, StepState],
                  model: str | None = None, suspicious: list[int] | None = None) -> bool:
         """Where the run is now and the state of every step; the model and the suspicious sources when
-        a read ended. False when the run is no longer going (stopped or cancelled while a read was in
-        flight): nothing is written then."""
+        a read ended, kept as the warnings the run says (``support.answer_warnings``). False when the run is no
+        longer going (stopped or cancelled while a read was in flight): nothing is written then."""
         self._execute("UPDATE playbook_runs SET step = %s, status = %s, steps = %s, model = coalesce(%s, model),"
-                      " instruction_like_sources = coalesce(%s, instruction_like_sources),"
+                      " warnings = coalesce(%s, warnings),"
                       " finished_at = CASE WHEN %s IN ('done', 'stopped', 'cancelled', 'failed') THEN now() ELSE finished_at END"
                       " WHERE id = %s AND status IN ('reading', 'waiting', 'paused')",  # never reopens a run that ended meanwhile
                       (step, status, json.dumps({k: v.model_dump(mode="json") for k, v in steps.items()}), model,
-                       json.dumps(suspicious) if suspicious is not None else None, status, run_id))
+                       None if suspicious is None else json.dumps([w.model_dump(mode="json") for w in answer_warnings([], [], [], suspicious)]),
+                       status, run_id))
         return self._execute("SELECT 1 FROM playbook_runs WHERE id = %s AND status = %s", (run_id, status)).fetchone() is not None
 
     def set_documents(self, run_id: uuid.UUID, documents: list[str]) -> None:

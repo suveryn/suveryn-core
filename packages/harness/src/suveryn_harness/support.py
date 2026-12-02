@@ -32,7 +32,8 @@ from decimal import Decimal
 from .calc import failed_marker
 from .language import words as language_words
 from .marking import answer_sentences, cited_style
-from .schemas import Calculation, Citation, CitationIssue
+from .messages import message
+from .schemas import Calculation, Citation, CitationIssue, Message
 from .values import MONTHS, PERCENT_SIGN, Found, Style, decimal_style, fold, read
 
 GROUP = re.compile(r"(?:\[\d{1,2}\])+")
@@ -305,3 +306,26 @@ def _elsewhere(per_source: list, item, cited: list[int]) -> list[int]:
 
 def _written_date(claim: str, d: tuple[int, int, int]) -> str:
     return next((claim[f.start:f.end] for f in read(claim) if f.kind == "date" and f.value == d), f"{d[0]}/{d[1]}/{d[2]}")
+
+
+def answer_warnings(calculations: list[Calculation], unverified: list[str], issues: list[CitationIssue],
+                    instruction_like: list[int]) -> list[Message]:
+    """What a grounded answer's checks found, as the warnings of the registry it carries (suveryn-tracker#157): the
+    one place the findings become messages, for a new answer and for one stored before (the gateway's
+    ``conversations.current_answer``). In the order a reader meets them: each calculation's (``calc.*``, by its place
+    in ``calculations``), the figures in no passage, each citation's (one per other passage that holds the item, so
+    every value is one parameter), the passages that address an AI (0: a passage of a playbook's later reading, which
+    has no number the reader sees, so its warning names none)."""
+    out = []
+    for i, c in enumerate(calculations):
+        if c.result is None:
+            out.append(message(c.code or "calc.unreadable", calculation=i))
+        out += [message("calc.figure_unverified", calculation=i, figure=f) for f in c.figures_not_in_sources]
+    out += [message("answer.figure_unverified", figure=f) for f in unverified]
+    for issue in issues:
+        said = {"marker": issue.marker, "source": issue.n, "item": issue.item,
+                **({"written_as": issue.written_as} if issue.written_as else {})}
+        out += [message("answer.citation_mismatch", **said, found_in=n) for n in issue.found_in] or \
+            [message("answer.citation_mismatch", **said)]
+    out += [message("answer.source_instruction_like", **({"source": n} if n else {})) for n in instruction_like]
+    return [Message(**m) for m in out]

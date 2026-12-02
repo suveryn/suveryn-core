@@ -35,7 +35,7 @@ from .schemas import (
     Usage,
 )
 from .marking import Meaning, cited_style, needs_meaning, support_spans
-from .support import citation_issues, misplaced_names, states_words, unverified_figures
+from .support import answer_warnings, citation_issues, misplaced_names, states_words, unverified_figures
 
 log = logging.getLogger("suveryn.harness")
 
@@ -232,10 +232,12 @@ class ChatService:
         """A grounded answer's checks: its calculations made, its figures and citations checked against the passages."""
         calc = CalcRewriter(_source(citations), _written(citations))
         text, calculations, unverified, issues = _finish(calc, calc.feed(response.answer) + calc.flush(), citations, req)
+        suspicious = _suspicious(citations, owner, response.model)
         return response.model_copy(update={"answer": text, "citations": citations, "calculations": calculations,
                                            "unverified_figures": unverified, "citation_issues": issues,
                                            "support_spans": await self._support_spans(text, citations),
-                                           "instruction_like_sources": _suspicious(citations, owner, response.model)})
+                                           "instruction_like_sources": suspicious,
+                                           "warnings": answer_warnings(calculations, unverified, issues, suspicious)})
 
     async def _asked_again(self, prepared: ChatRequest, first: ChatResponse, citations: list[Citation], req: ChatRequest,
                            owner: str) -> ChatResponse:
@@ -349,10 +351,12 @@ class ChatService:
         if finish_reason == "length":  # counts only: how often Thorough thinks past its budget (Pod check of a318b65)
             log.info("answer stopped at the length limit: thinking=%s reasoning_chars=%d answer_chars=%d",
                      bool(thought), sum(len(x) for x in thought), len(answer))
+        suspicious = _suspicious(citations, owner, model)
         done = ChatResponse(id=f"chat-{uuid.uuid4().hex}", model=model, answer=answer,
                                 citations=citations, calculations=calculations, unverified_figures=unverified,
                                 citation_issues=issues, support_spans=await self._support_spans(answer, citations) if calc else [],
-                                instruction_like_sources=_suspicious(citations, owner, model),
+                                instruction_like_sources=suspicious,
+                                warnings=answer_warnings(calculations, unverified, issues, suspicious),
                                 finish_reason=finish_reason, usage=usage, reasoning="".join(thought).strip(),
                                 thought_seconds=round(ended - began, 1) if began is not None else None, thinking_cut=cut, narrowed_to=named,
                                 complete=complete if req.document_ids else None)

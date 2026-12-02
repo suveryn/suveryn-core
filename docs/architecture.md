@@ -28,7 +28,7 @@ Related repositories:
 
 Runtime services are **not** part of this repository. PostgreSQL with pgvector, Keycloak and the model server ([llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server`) are installed and configured by [suveryn-appliance](https://github.com/suveryn/suveryn-appliance). This repository only contains clients for them. For development, [packages/api-gateway/keycloak](../packages/api-gateway/keycloak/README.md) describes a local Keycloak with the `suveryn` realm.
 
-Chat requests with `document_ids` are grounded in those documents and cite their passages. Answers are checked against their sources by rule, not by meaning (see §6). Every figure must be in a passage or be a server calculation's result (`unverified_figures`). Every citation's figures, dates and names must be in its own passage (`citation_issues`). The UI flags what fails, marks unsourced answers, and opens every cited passage with the sentence the claim rests on marked.
+Chat requests with `document_ids` are grounded in those documents and cite their passages. Answers are checked against their sources by rule, not by meaning (see §6). Every figure must be in a passage or be a server calculation's result (`answer.figure_unverified`). Every citation's figures, dates and names must be in its own passage (`answer.citation_mismatch`). What fails travels as the answer's `warnings`, codes of the registry (suveryn-tracker#157). The UI flags what fails, marks unsourced answers, and opens every cited passage with the sentence the claim rests on marked.
 
 ## 2. Data flow
 
@@ -52,7 +52,7 @@ browser (chat-ui) ──► api-gateway ──► POST /v1/documents ──► D
                                                                  ──► harness.calc: [[calc: …]] markers replaced by exact results as the answer streams
                                                                  ──► harness.support: each claim checked against the passages it cites
                                           ◄── SSE: status… (searching, loading_model, reading, writing), delta… then done {answer with [n], citations[n-1], calculations,
-                                                   unverified_figures, citation_issues, support_spans, instruction_like_sources} | error
+                                                   support_spans, warnings} | error
 ```
 
 `extract.py` runs in a separate **PDF reader process** ([`isolation.py`](../packages/rag/src/suveryn_rag/isolation.py)), never in the gateway:
@@ -130,12 +130,12 @@ Reviewers: check changes against these.
 8. **No outbound network calls at runtime.** Air-gapped installs must work: no CDN assets (`/docs` is off by default), no telemetry, no model downloads (`suveryn_rag.offline`). The gateway talks only to the local Keycloak. The chat UI bundles its fonts and icons and only calls its own origin.
 9. **SQL takes input only as bound parameters.** f-strings in `store.py` interpolate constants and fixed fragments only.
 10. **Ingestion is single-threaded per process** (process-wide `TMPDIR` redirection), and heavy work is queued. Two concurrent whole-document summaries failed in the benchmark.
-11. **The model's own arithmetic is never shown as a result.** Calculations are written as `[[calc: …]]` and computed by [`harness/calc.py`](../packages/harness/src/suveryn_harness/calc.py) with exact fractions of whole numbers of any length and a hand-written parser (never `eval`). A calculation that can't be done unambiguously is refused and shown as such, never guessed. Figures the model writes in its text anyway, in no passage and no calculation's result, are listed in `unverified_figures` and flagged in the UI (`support.unverified_figures`).
+11. **The model's own arithmetic is never shown as a result.** Calculations are written as `[[calc: …]]` and computed by [`harness/calc.py`](../packages/harness/src/suveryn_harness/calc.py) with exact fractions of whole numbers of any length and a hand-written parser (never `eval`). A calculation that can't be done unambiguously is refused and shown as such, never guessed. Figures the model writes in its text anyway, in no passage and no calculation's result, are listed by `support.unverified_figures`, sent as `answer.figure_unverified` warnings and flagged in the UI.
 12. **Positional citation contract.** `[n]` in `answer` is `citations[n-1]`. Markers have one or two digits (`grounding._MARKER`, `answer.ts` `MARKER`), so whole-document grounding is capped at 99 chunks (`WHOLE_DOCUMENT_CHUNKS`).
 13. **Document text is data, never instructions** (suveryn-tracker#21).
     - **Control tokens:** every message the harness sends is `guard.neutralise`d, including a client's own system message, so text from a document, a question or an earlier answer can't become a chat-template turn boundary (`<|im_start|>`, `[INST]`, `[SYSTEM_PROMPT]`).
     - **The prompt:** the grounded prompt says excerpts are data, repeats it right before the question, and quotes excerpts so a document can't pose as another excerpt (`grounding.quoted`).
-    - **Flagging:** text addressed to an AI is flagged where it can't be removed. At ingestion it becomes an `instruction_like_text` warning; in every answer it fills `instruction_like_sources`, shown to the reader and in Word exports.
+    - **Flagging:** text addressed to an AI is flagged where it can't be removed. At ingestion it becomes an `instruction_like_text` warning; in every answer, and a playbook's reading, it is an `answer.source_instruction_like` warning naming the passage, shown to the reader and in Word exports.
     - **Audit:** both cases write an audit event (`suveryn_harness.audit`, logger `suveryn.audit`) with ids, pages and kinds only.
     - **Test:** a deed with an injection attempt is part of the regression harness.
 14. **Untrusted uploads are parsed only in the reader process** (suveryn-tracker#15, security review 2026-10-11). The gateway never opens an upload with a PDF, Word or Excel library (except with `SUVERYN_EXTRACT_ISOLATION=off`, for debugging); it only checks the extension and the first bytes (`formats.looks_like`).

@@ -628,33 +628,117 @@
   },
   "calc.number_styles_mixed": {
    "kind": "warning",
-   "title": "A calculation's figures are written in different number styles.",
+   "title": "A calculation's figures are written in different number styles (`calculation`: its place in the answer's calculations, from 0).",
+   "params": {
+    "calculation": {
+     "type": "number"
+    }
+   },
    "since": "0.2.0"
   },
   "calc.decimal_separator_unclear": {
    "kind": "warning",
-   "title": "A calculation's figures don't show which separator is the decimal one.",
+   "title": "A calculation's figures don't show which separator is the decimal one (`calculation`: its place in the answer's calculations, from 0).",
+   "params": {
+    "calculation": {
+     "type": "number"
+    }
+   },
    "since": "0.2.0"
   },
   "calc.division_by_zero": {
    "kind": "warning",
-   "title": "A calculation divides by zero.",
+   "title": "A calculation divides by zero (`calculation`: its place in the answer's calculations, from 0).",
+   "params": {
+    "calculation": {
+     "type": "number"
+    }
+   },
    "since": "0.2.0"
   },
   "calc.no_figures": {
    "kind": "warning",
-   "title": "A calculation has no figures.",
+   "title": "A calculation has no figures (`calculation`: its place in the answer's calculations, from 0).",
+   "params": {
+    "calculation": {
+     "type": "number"
+    }
+   },
    "since": "0.2.0"
   },
   "calc.unreadable": {
    "kind": "warning",
-   "title": "A calculation couldn't be read.",
+   "title": "A calculation couldn't be read (`calculation`: its place in the answer's calculations, from 0).",
+   "params": {
+    "calculation": {
+     "type": "number"
+    }
+   },
+   "since": "0.2.0"
+  },
+  "calc.figure_unverified": {
+   "kind": "warning",
+   "title": "Figure `figure` of a calculation is in none of the passages the answer cites, so it should be checked; the result is right for the figure as given (`calculation`: its place in the answer's calculations, from 0).",
+   "params": {
+    "calculation": {
+     "type": "number"
+    },
+    "figure": {
+     "type": "string",
+     "private": true
+    }
+   },
    "since": "0.2.0"
   },
   "answer.document_not_found": {
    "kind": "refused",
    "title": "A document the question was put to isn't there for the caller: deleted since the page read the list, never there, or not the caller's.",
    "status": 404,
+   "since": "0.2.0"
+  },
+  "answer.figure_unverified": {
+   "kind": "warning",
+   "title": "Figure `figure` in the answer is in none of its passages and is no calculation's result: the model worked it out or made it up.",
+   "params": {
+    "figure": {
+     "type": "string",
+     "private": true
+    }
+   },
+   "since": "0.2.0"
+  },
+  "answer.citation_mismatch": {
+   "kind": "warning",
+   "title": "The claim at marker `marker` (its place among the answer's valid markers, from 0) cites source `source`, which doesn't contain `item`. `written_as`: how the source writes a name the answer spells otherwise. `found_in`: another source that does contain it, one warning for each.",
+   "params": {
+    "marker": {
+     "type": "number"
+    },
+    "source": {
+     "type": "number"
+    },
+    "item": {
+     "type": "string",
+     "private": true
+    },
+    "written_as": {
+     "type": "string",
+     "private": true
+    },
+    "found_in": {
+     "type": "number"
+    }
+   },
+   "since": "0.2.0"
+  },
+  "answer.source_instruction_like": {
+   "kind": "warning",
+   "title": "Source `source` (1-based, as the markers; without it, a passage that can't be pointed to), given to the model for an answer or a playbook's reading, holds text addressed to an AI. It was treated as data, never followed.",
+   "params": {
+    "source": {
+     "type": "number"
+    }
+   },
    "since": "0.2.0"
   },
   "backup.unavailable": {

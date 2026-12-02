@@ -32,6 +32,8 @@ def test_a_passage_addressed_to_an_ai_is_flagged_and_audited_without_its_text(ca
     with caplog.at_level(logging.WARNING, logger="suveryn.audit"):
         r = asyncio.run(service(captured).answer(req, "user-a"))
     assert r.instruction_like_sources == [2]
+    # what the reader is told: a warning of the registry naming the source (suveryn-tracker#157)
+    assert [w.model_dump() for w in r.warnings] == [{"kind": "warning", "code": "answer.source_instruction_like", "params": {"source": 2}}]
     [event] = [json.loads(rec.getMessage()) for rec in caplog.records if rec.name == "suveryn.audit"]
     assert event["event"] == "instruction_like_passages" and event["user"] == "user-a"
     assert event["documents"] == ["doc-1"] and event["pages"] == [7] and event["kinds"] == ["ignore-instructions"]
@@ -46,4 +48,5 @@ def test_streamed_answers_are_flagged_too():
 
     async def run():
         return [e async for e in service(captured).answer_stream(req, "user-a")][-1]
-    assert asyncio.run(run()).response.instruction_like_sources == [2]
+    done = asyncio.run(run()).response
+    assert done.instruction_like_sources == [2] and [w.code for w in done.warnings] == ["answer.source_instruction_like"]

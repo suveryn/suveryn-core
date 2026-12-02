@@ -28,7 +28,7 @@ const SUMMARY: RunSummary = {
   ended_reason: null, starter: "u-ines", conversation_id: "conv-1", title: {}, step_kind: null,
 };
 const RUN: Run = {
-  ...SUMMARY, playbook: PLAYBOOK, instruction_like_sources: [], steps: {}, facts_seq: 1, requested: {}, checks: {},
+  ...SUMMARY, playbook: PLAYBOOK, warnings: [], steps: {}, facts_seq: 1, requested: {}, checks: {},
   facts: [
     aFact({ id: "price", value: "EUR 415.000,00", citations: [aCitation({ n: 1, document_id: "d1", filename: "akte.pdf", page: 2, location: null, text: "De prijs bedraagt EUR 412.500,00.",
                                                          ranges: [[0, 33]], facts: [[18, 21]] })],  // as the server marks it
