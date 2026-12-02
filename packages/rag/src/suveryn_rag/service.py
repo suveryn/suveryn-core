@@ -327,7 +327,7 @@ def _too_large() -> dict:
 def _crashed(e: Exception) -> str:
     """A reference for a reading that failed in a way nobody planned for, logged with the exception's type and where
     it was raised, never its message, which may name the file or quote it (the decision of 12 November, rule 5)."""
-    ref, where = unplanned(e)
+    ref, where = unplanned(e, "document")
     if isinstance(e, ReaderCrashed):  # it failed in the reader: its type and place, as the reader sent them
         log.error("document failed: internal %s: %s at %s (in the reader)", ref, e.kind, e.where)
     else:

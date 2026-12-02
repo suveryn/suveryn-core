@@ -19,14 +19,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+import psycopg
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
-from suveryn_harness.messages import unplanned
+from suveryn_harness.messages import Problem, unplanned
 
 from ..clock import WARN_MS
 from ..description import Answer
 from ..problems import refusals
-from .common import admin_or_403, signin_status
+from ..references import KEEP_DAYS, FailureReferences, normalised, take_in, tidy
+from .common import Database, admin_or_403, signin_status
 
 log = logging.getLogger("suveryn.gateway")
 router = APIRouter(tags=["status"])  # the group its operations are in, in the description (description.py)
@@ -144,17 +146,52 @@ class StatusMonitor:
             return self.latest
 
     async def run(self, state) -> None:
-        """Every minute, for as long as the gateway runs; one failing check never stops it."""
+        """Every minute, for as long as the gateway runs; one failing check never stops it. The references handed
+        over since (suveryn-tracker#294) are taken in then too, and the ones older than 30 days forgotten."""
         while True:
             try:
                 status = await self.check(state)
                 for c in status.checks:
                     if not c.ok and c.since == status.checked_at:
                         log.warning("status: %s stopped working", c.id)
+                await run_in_threadpool(references_taken_in, state.references, True)
             except Exception as e:  # noqa: BLE001 - the monitor must outlive any one failure
-                ref, where = unplanned(e)
+                ref, where = unplanned(e, "background")
                 log.error("status check: internal %s: %s at %s", ref, type(e).__name__, where)
             await asyncio.sleep(INTERVAL_S)
+
+
+def references_taken_in(db: Database, purge: bool = False):
+    """The references' store with every handed-over reference taken in (and, with ``purge``, the old ones and what
+    the folder set aside forgotten), or None without a database: the files wait for it. A database that is down is
+    known and planned for (Status says so on its own): no reference is made for it, and it isn't taken for the
+    references' list while it is down."""
+    store = db.get() if db.configured else None
+    if store is None:
+        return None
+    try:
+        take_in(store)
+        if purge:
+            store.purge()
+            tidy()
+    except (psycopg.OperationalError, psycopg.InterfaceError) as e:  # down, as app.py answers 503 for it; a bug isn't
+        log.warning("references: the database can't be reached (%s); the handed-over files wait", type(e).__name__)
+        return None
+    return store
+
+
+@router.get("/v1/admin/references", response_model=FailureReferences, responses=refusals())
+async def list_references(request: Request, find: str | None = None):
+    """The references of failures nobody planned for, handed out on this appliance in the last 30 days, newest first
+    (suveryn-tracker#294): by this server and by the appliance's own tools. ``find``: the one it names, as typed
+    (case, spaces and the dash don't matter). Each is the reference, when, what was being done and its code; the
+    detail is in the log, never here. For administrators."""
+    admin_or_403(request)
+    store = await run_in_threadpool(references_taken_in, request.app.state.references)
+    if store is None:
+        raise Problem("system.unavailable", "The references are not available right now: the database can't be reached.")
+    wanted = normalised(find) if find is not None else None
+    return FailureReferences(days=KEEP_DAYS, references=await run_in_threadpool(store.recent, wanted))
 
 
 @router.get("/v1/admin/status", response_model=AdminStatus, responses=refusals())

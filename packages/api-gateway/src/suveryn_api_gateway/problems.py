@@ -59,6 +59,19 @@ class ProblemDetails(Message):
     errors: list[InvalidPart] | None = None  # with ``request.invalid`` only
 
 
+def part_of(path: str) -> str:
+    """What a request was doing, by its path, for the reference Status lists (suveryn-tracker#294; ``messages.PARTS``)."""
+    if "/playbooks" in path:
+        return "playbook"
+    if path.startswith(("/v1/chat", "/v1/conversations")):
+        return "answer"
+    if path.startswith("/v1/documents"):
+        return "document"
+    if path.startswith("/v1/admin"):
+        return "administration"
+    return "request"
+
+
 def refusals(*statuses: int, signed_in: bool = True) -> dict:
     """``responses=`` for a route whose refusals are described: the statuses of the codes its own code raises, and
     the ones every operation can answer. ``described`` gives them their media type, and the status of a request
@@ -132,7 +145,7 @@ def catch_all(app: FastAPI) -> None:
         try:
             return await call_next(request)
         except Exception as exc:  # noqa: BLE001 - this is the one place everything unplanned ends
-            ref, where = unplanned(exc)
+            ref, where = unplanned(exc, part_of(request.url.path))
             log.error("internal %s: %s %s: %s at %s", ref, request.method, request.url.path, type(exc).__name__, where)
             return answer("system.internal", ref=ref)
 

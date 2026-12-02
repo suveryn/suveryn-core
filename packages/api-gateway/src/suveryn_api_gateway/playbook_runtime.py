@@ -465,7 +465,7 @@ class Runtime:
                                                     {"playbook": playbook.id, "version": run.playbook_version, "run": run.id})
             self.store.set_result(rid, document_id, language)
         except Exception as e:  # noqa: BLE001 - the confirmation stands; the document can be made again
-            ref, where = unplanned(e)
+            ref, where = unplanned(e, "playbook")
             log.error("playbook result not stored: internal %s: %s at %s", ref, type(e).__name__, where)
 
     def document_language(self, run: Run) -> str:

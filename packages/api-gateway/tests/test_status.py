@@ -84,6 +84,25 @@ def test_every_answer_of_status_is_what_the_description_says(setup, tmp_path, mo
     disk = answer["checks"][4]
     assert (disk["ok"], disk["since"], disk["free"], disk["total"]) == (True, None, 300 * 1024**3, 900 * 1024**3)
 
+    # the references of the last 30 days (suveryn-tracker#294): an administrator's; without the database, 503
+    from datetime import UTC, datetime, timedelta
+
+    from suveryn_api_gateway.routes.common import Database
+    from suveryn_harness.messages import hand_over
+    from test_references import FakeReferences
+
+    def same_at(body):
+        for row in body["references"]:
+            row["at"] = "2026-11-22T09:00:00Z"
+    c.app.state.references = Database("reference", FakeReferences())
+    hand_over("7F3K-92QD", "backup", at=datetime.now(UTC) - timedelta(days=1))
+    assert check("GET", "/v1/admin/references", 401).json()["code"] == "auth.signed_out"
+    assert check("GET", "/v1/admin/references", 403, keep="references_not_an_administrator", headers=user).json()["code"] == "request.forbidden"
+    listed = check("GET", "/v1/admin/references", 200, keep="references", tidy=same_at, headers=admin).json()
+    assert [(e["ref"], e["part"]) for e in listed["references"]] == [("7F3K-92QD", "backup")]
+    c.app.state.references = Database("reference")
+    assert check("GET", "/v1/admin/references", 503, keep="references_unavailable", headers=admin).json()["code"] == "system.unavailable"
+
     # health is public: no sign-in, the same body with 200 and, while the model server isn't ready, with 503
     def health(transport, expected, keep):
         app = create_app(LlamaServerClient(LLMSettings(base_url="http://llm"), transport=transport), load_documents=False,
@@ -97,5 +116,7 @@ def test_every_answer_of_status_is_what_the_description_says(setup, tmp_path, mo
                                                                               "model": None, "detail": None}
     assert health(unreachable_backend(), 503, "unreachable")["backend"]["reachable"] is False
     check.kept.check()
-    # not seen: what nobody planned for; and for Status, sign-in or the database down
-    assert check.not_seen() == {("GET", "/health", 500), ("GET", "/v1/admin/status", 500), ("GET", "/v1/admin/status", 503)}
+    # not seen: what nobody planned for; for Status, sign-in or the database down; and the references' 422, which
+    # their search (``find``) never gives, any text being a search
+    assert check.not_seen() == {("GET", "/health", 500), ("GET", "/v1/admin/status", 500), ("GET", "/v1/admin/status", 503),
+                                ("GET", "/v1/admin/references", 500), ("GET", "/v1/admin/references", 422)}

@@ -93,6 +93,7 @@ from .routes.common import (
     flush_soon,
     owner_of,
 )
+from .references import ReferenceStore
 from .usage import UsageSettings, UsageStore
 
 # Names other modules and the tests take from here; the routes own them now.
@@ -171,7 +172,7 @@ def sign_in_unavailable(e: Exception) -> JSONResponse:
 def create_app(client: LlamaServerClient | None = None, documents=None, *, load_documents: bool = True,
                auth: Authenticator | None = None, conversations=None, usage=None, cases=None,
                case_settings: CaseSettings | None = None, directory=None,
-               rate_limits: RateLimits | None = None, runs=None, avatars=None, accounts=None) -> FastAPI:
+               rate_limits: RateLimits | None = None, runs=None, avatars=None, accounts=None, references=None) -> FastAPI:
     """Build the FastAPI app.
 
     ``client``, ``documents``, ``auth``, ``conversations``, ``usage`` and ``cases`` let tests inject a
@@ -179,7 +180,8 @@ def create_app(client: LlamaServerClient | None = None, documents=None, *, load_
     a usage store and a case store; in production all are created from environment variables when
     the app starts. ``case_settings`` sets the appliance's default access for cases (tests);
     ``directory`` injects the office's user list (``directory.py``), ``accounts`` the account management
-    of Administration › Users (``accounts.py``).
+    of Administration › Users (``accounts.py``), ``references`` the store of the references Status lists
+    (``references.py``).
     """
     authenticator = auth or Authenticator(AuthSettings.from_env())
     cases_settings = case_settings or CaseSettings.from_env()
@@ -224,6 +226,10 @@ def create_app(client: LlamaServerClient | None = None, documents=None, *, load_
                                      else _connector(ConversationStore, ConversationSettings.from_env()))
         app.state.usage = Database("token usage", usage, None if usage is not None or not own_db
                                    else _connector(UsageStore, UsageSettings.from_env()))
+        # The references of the last 30 days, for Status (suveryn-tracker#294), in the gateway's own database.
+        database_url = os.environ.get("SUVERYN_DATABASE_URL", "")
+        app.state.references = Database("reference", references, None if references is not None or not own_db or not database_url
+                                        else (lambda: ReferenceStore(database_url)))
         app.state.cases = Database("case", cases, None if cases is not None or not own_db
                                    else _connector(CaseStore, cases_settings))
         # Playbook runs (suveryn-tracker#51) live in the cases' database: no cases, no runs.
@@ -294,7 +300,7 @@ def create_app(client: LlamaServerClient | None = None, documents=None, *, load_
                     if usage_store is not None:
                         await run_in_threadpool(usage_store.purge)
                 except Exception as e:  # noqa: BLE001 - the sweep must outlive any one failure
-                    ref, where = unplanned(e)
+                    ref, where = unplanned(e, "background")
                     log.error("sweep: internal %s: %s at %s", ref, type(e).__name__, where)
                 await asyncio.sleep(SWEEP_RETRY_S if waiting else SWEEP_INTERVAL_S)
 

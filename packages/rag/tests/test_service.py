@@ -262,7 +262,7 @@ def test_a_failure_carries_its_code_for_the_interface(tmp_path):
     assert "error_ref" not in other.public()
 
 
-def test_a_crash_in_the_reader_is_internal_with_a_reference_its_log_line_has(tmp_path, caplog):
+def test_a_crash_in_the_reader_is_internal_with_a_reference_its_log_line_has(tmp_path, caplog, handed_over):
     """The isolated reader, by default on an appliance, failed while it read in a way nobody planned for: the job fails
     as system.internal with a reference, never as a file that can't be read, and the log has the reference with the
     reader's exception type and where it was raised (the review of #268)."""
@@ -273,6 +273,7 @@ def test_a_crash_in_the_reader_is_internal_with_a_reference_its_log_line_has(tmp
     assert (out["failure"]["kind"], out["failure"]["code"], out["error"]) == ("internal", "system.internal", "ValueError")
     line = next(r.getMessage() for r in caplog.records if out["failure"]["params"]["ref"] in r.getMessage())
     assert line.endswith("ValueError at pdf.py:12 parse < isolation.py:290 serve (in the reader)")
+    assert handed_over() == {out["failure"]["params"]["ref"]: "document"}  # for Status (suveryn-tracker#294)
 
 
 def test_a_document_read_again_after_a_lost_connection_is_staged_again(tmp_path, monkeypatch):

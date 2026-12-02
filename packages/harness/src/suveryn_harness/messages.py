@@ -14,10 +14,13 @@ file by its path, before any of sūveryn's services exist (suveryn-tracker#141).
 from __future__ import annotations
 
 import json
+import logging
+import os
 import re
 import secrets
 import traceback
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 KINDS = ("refused", "unavailable", "internal", "warning")
@@ -139,13 +142,62 @@ def reference() -> str:
     return f"{raw[:4]}-{raw[4:]}"
 
 
-def unplanned(exc: BaseException) -> tuple[str, str]:
+# What was being done when a reference was given (suveryn-tracker#294): the part an administrator reads on Status.
+# The chat server's: a request (any other), an answer, reading a document, a playbook, administration, background
+# work (the sweep, Status's own checks). The appliance's tools' (#295): backups, a restore, the web setup, the clock,
+# the console after installation.
+PARTS = ("request", "answer", "document", "playbook", "administration", "background",
+         "backup", "restore", "setup", "clock", "console")
+REFERENCE = re.compile(r"[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}")
+
+
+def handover_folder() -> Path:
+    """Where a reference is handed over for Status (suveryn-tracker#294): one file per reference, which the gateway
+    keeps for 30 days and lists for administrators. ``SUVERYN_REFERENCES_DIR``, which the appliance sets for every
+    service and tool and makes (#295); else, on a developer's machine, under the user's home."""
+    given = os.environ.get("SUVERYN_REFERENCES_DIR")
+    return Path(given) if given else Path.home() / ".local" / "state" / "suveryn" / "references"
+
+
+_handover_failed = False  # said once per process: a folder that can't be written to stays so
+
+
+def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime | None = None) -> bool:
+    """Hand a reference over for Status: ``<ref>.json`` holding ``{ref, at, part, code}`` and nothing else, written
+    whole (a temporary file renamed into place) so the gateway never reads half of one. The one way a reference
+    reaches Status, for the gateway and for the appliance's tools alike (core's docs/design/messages.md says the
+    contract). Never fails the failure it reports: if the file can't be written, False, and the log line under the
+    reference still has it."""
+    global _handover_failed
+    if part not in PARTS or not REFERENCE.fullmatch(ref) or CODES[code].kind != "internal":
+        raise ValueError(f"not a reference, a part and an internal code: {ref!r} {part!r} {code!r}")  # a programming error
+    entry = {"ref": ref, "at": (at or datetime.now(UTC)).isoformat(), "part": part, "code": code}
+    try:
+        folder = handover_folder()
+        folder.mkdir(parents=True, exist_ok=True)
+        part_file = folder / f".{ref}.json.part"
+        part_file.write_text(json.dumps(entry), encoding="utf-8")
+        part_file.replace(folder / f"{ref}.json")
+        return True
+    except Exception as e:  # noqa: BLE001 - never fails the failure it reports (a folder, a home that isn't there)
+        if not _handover_failed:
+            _handover_failed = True
+            logging.getLogger("suveryn").warning("references can't be handed over for Status (%s): only the log has them",
+                                                 type(e).__name__)
+        return False
+
+
+def unplanned(exc: BaseException, part: str | None = None) -> tuple[str, str]:
     """For a failure nobody planned for: a new reference, and where it was raised, for the log line that carries the
     reference ("documents.py:137 delete_document < routing.py:360 run"). The exception's type is the caller's to
     add; never its message, which may quote a document or name a file. The one place this is worked out: an HTTP
-    answer, a stream, a playbook run and a reading all log an unplanned failure alike."""
+    answer, a stream, a playbook run and a reading all log an unplanned failure alike. With ``part``, what was being
+    done, the reference is handed over for Status too (``hand_over``; suveryn-tracker#294)."""
     frames = traceback.extract_tb(exc.__traceback__)[-6:]
-    return reference(), " < ".join(f"{f.filename.rsplit('/', 1)[-1]}:{f.lineno} {f.name}" for f in reversed(frames)) or "?"
+    ref = reference()
+    if part is not None:
+        hand_over(ref, part)
+    return ref, " < ".join(f"{f.filename.rsplit('/', 1)[-1]}:{f.lineno} {f.name}" for f in reversed(frames)) or "?"
 
 
 class Problem(Exception):

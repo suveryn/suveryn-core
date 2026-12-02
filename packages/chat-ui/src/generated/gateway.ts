@@ -631,6 +631,42 @@ export interface ActiveIn {
   active: boolean;
 }
 
+export type FailureReferencePart = typeof FailureReferencePart[keyof typeof FailureReferencePart];
+
+
+export const FailureReferencePart = {
+  request: 'request',
+  answer: 'answer',
+  document: 'document',
+  playbook: 'playbook',
+  administration: 'administration',
+  background: 'background',
+  backup: 'backup',
+  restore: 'restore',
+  setup: 'setup',
+  clock: 'clock',
+  console: 'console',
+} as const;
+
+/**
+ * A reference handed out on this appliance: ``ref`` as the person read it, ``at`` when, ``part`` what was being
+ * done, ``code`` a code of the registry (``system.internal`` unless a tool says another).
+ */
+export interface FailureReference {
+  at: string;
+  code: string;
+  part: FailureReferencePart;
+  ref: string;
+}
+
+/**
+ * The references of the last ``days`` days, newest first; with ``find``, the one it names.
+ */
+export interface FailureReferences {
+  days: number;
+  references: FailureReference[];
+}
+
 export type CheckId = typeof CheckId[keyof typeof CheckId];
 
 
@@ -2374,6 +2410,10 @@ export const PreviewOfficeSettingsConversationsKeep = {
   manual: 'manual',
 } as const;
 
+export type ListReferencesParams = {
+  find?: string | null;
+};
+
 export type GetOfficeUsageParams = {
   start?: string | null;
   end?: string | null;
@@ -3450,6 +3490,80 @@ export const setPlaybookActive = async (playbook: string,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(activeIn)
+  }
+);}
+
+
+
+export type listReferencesResponse200 = {
+  data: FailureReferences
+  status: 200
+}
+
+export type listReferencesResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type listReferencesResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type listReferencesResponse422 = {
+  data: ProblemDetails
+  status: 422
+}
+
+export type listReferencesResponse500 = {
+  data: ProblemDetails
+  status: 500
+}
+
+export type listReferencesResponse503 = {
+  data: ProblemDetails
+  status: 503
+}
+
+export type listReferencesResponseSuccess = (listReferencesResponse200) & {
+  headers: Headers;
+};
+export type listReferencesResponseError = (listReferencesResponse401 | listReferencesResponse403 | listReferencesResponse422 | listReferencesResponse500 | listReferencesResponse503) & {
+  headers: Headers;
+};
+
+export type listReferencesResponse = (listReferencesResponseSuccess | listReferencesResponseError)
+
+export const getListReferencesUrl = (params?: ListReferencesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/v1/admin/references?${stringifiedParams}` : `/v1/admin/references`
+}
+
+/**
+ * The references of failures nobody planned for, handed out on this appliance in the last 30 days, newest first
+ * (suveryn-tracker#294): by this server and by the appliance's own tools. ``find``: the one it names, as typed
+ * (case, spaces and the dash don't matter). Each is the reference, when, what was being done and its code; the
+ * detail is in the log, never here. For administrators.
+ * @summary List References
+ */
+export const listReferences = async (params?: ListReferencesParams, options?: Parameters<typeof gatewayFetch>[1]): Promise<listReferencesResponse> => {
+
+  return gatewayFetch<listReferencesResponse>(getListReferencesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

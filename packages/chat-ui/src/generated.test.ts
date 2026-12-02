@@ -17,6 +17,7 @@ const NOT_CALLED: Record<string, string> = {
   addRunDocuments: "no screen sends a document for a request the run has already had answered yet",
   createUpload: "an upload is sent by XMLHttpRequest, which alone reports how far it is (api.ts, uploadDocument): to the generated address, with the generated body",
   getDocumentOriginal: "the file as uploaded is opened by the browser, as a link: the generated address (api.ts, originalUrl)",
+  listReferences: "the list of references on Status waits for its design board (suveryn-tracker#296; the founder's choice of 2 December 2026)",
   askInConversation: "a question in a saved conversation is answered as a stream, read as it comes (api.ts, askInConversation): at the generated address, with the generated body and events",
 };
 /** Whether hand-written `text` names the address `generated` code calls: at the start of a string, each part

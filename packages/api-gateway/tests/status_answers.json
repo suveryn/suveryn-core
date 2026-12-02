@@ -202,6 +202,47 @@
   "media_type": "application/json",
   "status": 200
  },
+ "references": {
+  "body": {
+   "days": 30,
+   "references": [
+    {
+     "at": "2026-11-22T09:00:00Z",
+     "code": "system.internal",
+     "part": "backup",
+     "ref": "7F3K-92QD"
+    }
+   ]
+  },
+  "media_type": "application/json",
+  "status": 200
+ },
+ "references_not_an_administrator": {
+  "body": {
+   "code": "request.forbidden",
+   "detail": "Only administrators can see this.",
+   "kind": "refused",
+   "params": {},
+   "status": 403,
+   "title": "The caller may not do this.",
+   "type": "urn:suveryn:problem:request.forbidden"
+  },
+  "media_type": "application/problem+json",
+  "status": 403
+ },
+ "references_unavailable": {
+  "body": {
+   "code": "system.unavailable",
+   "detail": "The references are not available right now: the database can't be reached.",
+   "kind": "unavailable",
+   "params": {},
+   "status": 503,
+   "title": "A part of the server isn't available.",
+   "type": "urn:suveryn:problem:system.unavailable"
+  },
+  "media_type": "application/problem+json",
+  "status": 503
+ },
  "unreachable": {
   "body": {
    "auth": {
