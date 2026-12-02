@@ -14,3 +14,15 @@ def references_handed_over_here(monkeypatch, tmp_path):
     """A failure nobody planned for hands its reference over as a file (``messages.hand_over``; suveryn-tracker#294):
     in a test, into the test's own folder, never this machine's."""
     monkeypatch.setenv("SUVERYN_REFERENCES_DIR", str(tmp_path / "references"))
+
+
+@pytest.fixture
+def handed_over(tmp_path):
+    """The references handed over in this test, as ``{ref: part}`` (suveryn-tracker#294)."""
+    import json
+
+    def read() -> dict[str, str]:
+        folder = tmp_path / "references"
+        return {e["ref"]: e["part"] for e in (json.loads(p.read_text(encoding="utf-8"))
+                                               for p in sorted(folder.glob("*.json")))} if folder.is_dir() else {}
+    return read

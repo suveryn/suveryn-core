@@ -209,10 +209,14 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
   `background`, and the appliance's tools' `backup`, `restore`, `setup`, `clock`, `console`), `code` a listed code
   of kind `internal`. `messages.unplanned(exc, part)` hands it over, written whole (a temporary name renamed into
   place); the appliance's tools use the same function (#295), and `messages.hand_over` for a reference they make
-  themselves. Handing over never fails what it reports: the log line still has the reference. The gateway takes
-  the files into its database (`failure_references`) every minute and when the list is read, keeps each 30 days,
-  and lists them to administrators (`GET /v1/admin/references`); a file that isn't one is set aside as
-  `.unreadable`. Status's list of them waits for its board (#296). The support request that sends them to
+  themselves. Handing over never fails what it reports: the log line still has the reference, and a folder that
+  can't be written to is said once in the log. Every service and tool is given the folder (`SUVERYN_REFERENCES_DIR`);
+  the tools write to it, and the gateway reads and removes in it, so the appliance gives the gateway's user the
+  right to remove there (#295). The gateway takes the files into its database (`failure_references`) every minute
+  and when the list is read, keeps each 30 days, and lists the newest 500 to administrators
+  (`GET /v1/admin/references`, `find` for one). A database that is down is planned for: the files wait, and no
+  reference is made for it. A file that isn't one is set aside as `.unreadable` and goes after 30 days; one a
+  writer left half written (`.<ref>.json.part`) goes after an hour. Status's list waits for its board (#296). The support request that sends them to
   Sūveryn Labs comes with the appliance's support (#35).
 
 Keycloak's own pages and e-mails keep Keycloak's message files; this is for what sūveryn's server says.

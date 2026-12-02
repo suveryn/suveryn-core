@@ -107,6 +107,8 @@ def take_in(store: ReferenceStore, folder: Path | None = None) -> int:
     files = sorted(p for p in folder.glob("*.json") if not p.name.startswith("."))
     for path in files:
         entry = read(path)
+        if entry is None and not path.exists():
+            continue  # taken in meanwhile by the other taker (Status's minute, or a list being read)
         if entry is None:
             log.warning("references: %s isn't a handed-over reference; set aside", path.name)
             try:
@@ -123,3 +125,19 @@ def take_in(store: ReferenceStore, folder: Path | None = None) -> int:
         except OSError:
             pass
     return len(taken)
+
+
+def tidy(folder: Path | None = None) -> None:
+    """What the folder keeps that isn't waiting: a file set aside (``.unreadable``) goes after ``KEEP_DAYS``, like
+    the references, and one a writer left half written (``.part``, a crash) after an hour."""
+    folder = folder or handover_folder()
+    if not folder.is_dir():
+        return
+    now = datetime.now(UTC).timestamp()
+    for pattern, age in (("*.unreadable", KEEP_DAYS * 86400), (".*.part", 3600)):
+        for path in folder.glob(pattern):
+            try:
+                if now - path.stat().st_mtime > age:
+                    path.unlink()
+            except OSError:
+                pass

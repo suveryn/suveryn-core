@@ -131,3 +131,71 @@ def test_the_database_keeps_a_reference_30_days_finds_it_and_forgets_it_after():
     assert [e.ref for e in store.recent(normalised(mine[0].lower()))] == [mine[0]]
     store.purge()
     assert store._execute("SELECT ref FROM failure_references WHERE ref = ANY(%s)", (mine,)).fetchall() == [(mine[0],)]
+
+
+def test_a_database_that_is_down_makes_no_reference_and_the_files_wait(caplog, handed_over):
+    """The review of #294: a database that is down is known (Status says so on its own); taking the references in
+    then must not make an unplanned failure of it every minute, which would fill the list once it is back."""
+    import psycopg
+    from suveryn_api_gateway.routes.common import Database
+    from suveryn_api_gateway.routes.status import references_taken_in
+
+    class Down(FakeReferences):
+        def keep(self, entries):
+            raise psycopg.OperationalError("the connection is lost")
+
+    hand_over("7F3K-92QD", "clock")
+    assert references_taken_in(Database("reference", Down()), purge=True) is None
+    assert handed_over() == {"7F3K-92QD": "clock"}  # still there, and nothing new
+    assert "OperationalError" in caplog.text and "internal" not in caplog.text
+
+
+def test_background_work_that_fails_is_listed_as_background(monkeypatch, handed_over):
+    """Status's own minute, the gateway's background work: its reference is handed over too (criterion 1)."""
+    import asyncio
+
+    from suveryn_api_gateway.routes import status
+
+    async def check(self, state):
+        raise RuntimeError("nobody planned for this")
+
+    async def one_minute():
+        monkeypatch.setattr(status.StatusMonitor, "check", check)
+        task = asyncio.create_task(status.StatusMonitor().run(object()))
+        await asyncio.sleep(0.2)
+        task.cancel()
+    asyncio.run(one_minute())
+    assert list(handed_over().values()) == ["background"]
+
+
+def test_handing_over_never_fails_the_failure_and_says_once_that_it_cant(tmp_path, monkeypatch, caplog):
+    """The review of #294: a home that isn't there (a service's user has none) or a folder that can't be written to
+    loses the file, says so once in the log, and never the failure's own answer."""
+    from pathlib import Path
+
+    import suveryn_harness.messages as messages
+
+    def no_home():
+        raise RuntimeError("Could not determine home directory.")
+    monkeypatch.setattr(Path, "home", no_home)
+    monkeypatch.setattr(messages, "_handover_failed", False)
+    assert hand_over("7F3K-92QD", "backup") is True  # the folder is given: the home is never asked for
+    monkeypatch.delenv("SUVERYN_REFERENCES_DIR")
+    assert hand_over("AB2C-3DEF", "backup") is False and hand_over("GH4J-5KLM", "backup") is False
+    assert caplog.text.count("can't be handed over") == 1  # said once
+
+
+def test_what_the_folder_set_aside_goes_after_30_days_and_a_half_written_file_after_an_hour():
+    import os as _os
+
+    from suveryn_api_gateway.references import tidy
+
+    old = datetime.now(UTC).timestamp() - 31 * 86400
+    f = folder()
+    f.mkdir(parents=True, exist_ok=True)
+    for name, mtime in (("a.unreadable", old), ("b.unreadable", None), (".7F3K-92QD.json.part", old), (".AB2C-3DEF.json.part", None)):
+        (f / name).write_text("x")
+        if mtime:
+            _os.utime(f / name, (mtime, mtime))
+    tidy(f)
+    assert sorted(p.name for p in f.iterdir()) == [".AB2C-3DEF.json.part", "b.unreadable"]

@@ -14,6 +14,7 @@ file by its path, before any of sūveryn's services exist (suveryn-tracker#141).
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import secrets
@@ -152,8 +153,13 @@ REFERENCE = re.compile(r"[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}")
 
 def handover_folder() -> Path:
     """Where a reference is handed over for Status (suveryn-tracker#294): one file per reference, which the gateway
-    keeps for 30 days and lists for administrators. ``SUVERYN_REFERENCES_DIR``; the appliance makes it."""
-    return Path(os.environ.get("SUVERYN_REFERENCES_DIR", Path.home() / ".local" / "state" / "suveryn" / "references"))
+    keeps for 30 days and lists for administrators. ``SUVERYN_REFERENCES_DIR``, which the appliance sets for every
+    service and tool and makes (#295); else, on a developer's machine, under the user's home."""
+    given = os.environ.get("SUVERYN_REFERENCES_DIR")
+    return Path(given) if given else Path.home() / ".local" / "state" / "suveryn" / "references"
+
+
+_handover_failed = False  # said once per process: a folder that can't be written to stays so
 
 
 def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime | None = None) -> bool:
@@ -162,9 +168,10 @@ def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime |
     reaches Status, for the gateway and for the appliance's tools alike (core's docs/design/messages.md says the
     contract). Never fails the failure it reports: if the file can't be written, False, and the log line under the
     reference still has it."""
-    if part not in PARTS or not REFERENCE.fullmatch(ref):
-        raise ValueError(f"not a reference and a part: {ref!r} {part!r}")  # a programming error, at once
-    entry = {"ref": ref, "at": (at or datetime.now(UTC)).isoformat(), "part": part, "code": CODES[code].name}
+    global _handover_failed
+    if part not in PARTS or not REFERENCE.fullmatch(ref) or CODES[code].kind != "internal":
+        raise ValueError(f"not a reference, a part and an internal code: {ref!r} {part!r} {code!r}")  # a programming error
+    entry = {"ref": ref, "at": (at or datetime.now(UTC)).isoformat(), "part": part, "code": code}
     try:
         folder = handover_folder()
         folder.mkdir(parents=True, exist_ok=True)
@@ -172,7 +179,11 @@ def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime |
         part_file.write_text(json.dumps(entry), encoding="utf-8")
         part_file.replace(folder / f"{ref}.json")
         return True
-    except OSError:
+    except Exception as e:  # noqa: BLE001 - never fails the failure it reports (a folder, a home that isn't there)
+        if not _handover_failed:
+            _handover_failed = True
+            logging.getLogger("suveryn").warning("references can't be handed over for Status (%s): only the log has them",
+                                                 type(e).__name__)
         return False
 
 

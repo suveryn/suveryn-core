@@ -817,7 +817,7 @@ def test_an_answer_in_words_whose_model_answer_cant_be_read_is_an_unplanned_fail
 
 
 @needs_db
-def test_a_reading_whose_model_answer_cant_be_read_fails_the_run_with_a_reference(runs):
+def test_a_reading_whose_model_answer_cant_be_read_fails_the_run_with_a_reference(runs, handed_over):
     """The other way to the model, a read step: the run fails as an unplanned failure, not as a model that is down (#164)."""
     kc, cases, history, docs = FakeKeycloak(), FakeCases(), FakeConversations(), FakeDocuments(owner=ALICE)
     auth = Authenticator(SETTINGS, OIDCProvider(SETTINGS, transport=httpx.MockTransport(kc.handler)))
@@ -834,6 +834,7 @@ def test_a_reading_whose_model_answer_cant_be_read_fails_the_run_with_a_referenc
         deliver(c, RUN.format(cid=cid, rid=rid), alice, text="Het compromis.")
         failed = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "failed")
         assert (failed["failure"]["kind"], failed["failure"]["code"]) == ("internal", "system.internal") and failed["failure"]["params"]["ref"]
+        assert handed_over()[failed["failure"]["params"]["ref"]] == "playbook"  # for Status (suveryn-tracker#294)
 
 
 @needs_db
@@ -884,7 +885,7 @@ def test_a_reading_that_cant_start_fails_its_run_at_once(runs, monkeypatch, capl
 
 
 @needs_db
-def test_a_run_that_cant_go_on_after_its_reading_fails_at_once_with_a_reference(runs, monkeypatch, caplog):
+def test_a_run_that_cant_go_on_after_its_reading_fails_at_once_with_a_reference(runs, monkeypatch, caplog, handed_over):
     """The code review of 25 November: a step that failed after the model's answer was in left the run reading
     until the hourly sweep called it interrupted by a restart. Now it fails at once, as nobody planned for it."""
     from suveryn_api_gateway.playbook_runtime import Runtime
@@ -910,6 +911,7 @@ def test_a_run_that_cant_go_on_after_its_reading_fails_at_once_with_a_reference(
     ref = failed["failure"]["params"]["ref"]
     line = next(r.getMessage() for r in caplog.records if ref in r.getMessage())
     assert "OSError at " in line and "advance" in line and "notary-ghent" not in caplog.text
+    assert handed_over() == {ref: "playbook"}  # for Status, and nothing of the exception (suveryn-tracker#294)
 
 
 @needs_db

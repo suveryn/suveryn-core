@@ -88,12 +88,13 @@ def test_a_model_that_cant_be_reached_is_a_part_that_is_down(make_client):
         assert (r.status_code, r.json()["kind"], r.json()["code"]) == (503, "unavailable", "model.unavailable")
 
 
-def test_a_model_that_answers_something_unreadable_is_an_unplanned_failure_not_a_part_that_is_down(make_client):
+def test_a_model_that_answers_something_unreadable_is_an_unplanned_failure_not_a_part_that_is_down(make_client, handed_over):
     """suveryn-tracker#164: model.unavailable was said for it too; now a reference the log has, asked or streamed."""
     with make_client(fake_backend(garbled=True)) as c:
         r = ask(c, REQ)
     assert r.events[-1][0] == "error"  # streamed: the answer's last event
     assert (r.status_code, r.json()["kind"], r.json()["code"]) == (500, "internal", "system.internal") and r.json()["params"]["ref"]
+    assert handed_over()[r.json()["params"]["ref"]] == "answer"  # for Status (suveryn-tracker#294)
     with make_client(fake_backend(garbled="models")) as c:  # the list of models, too
         r = c.get("/v1/models")
         assert (r.status_code, r.json()["code"]) == (500, "system.internal")
