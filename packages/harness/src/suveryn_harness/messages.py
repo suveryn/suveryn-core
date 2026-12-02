@@ -196,7 +196,9 @@ def version() -> str | None:
 REQUEST: ContextVar[Callable[[], str | None] | None] = ContextVar("suveryn_request", default=None)
 
 # The shapes of a log line's parts (suveryn-tracker#300), checked where it is written and again where it is read:
-# whatever doesn't have its shape is left out, so a message, a value or a name can't pass as one. Their lengths bound
+# whatever doesn't have its shape is left out: a message can't pass as a type or a place, nor a query string as a
+# request. A request's shape is its characters only (a path with a value in it would pass): that it is the route
+# template is what core's writer guarantees (``REQUEST``), not this check. Their lengths bound
 # what a broken or hostile writer can put in a row: a version as Status shows it, a request line, a Python name, and
 # where (up to the six frames ``unplanned`` writes, each a file, a line and a function).
 ERROR_TYPE = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,99}")  # an exception's type: a name, never its message
