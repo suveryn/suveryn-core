@@ -48,7 +48,7 @@ export function AdminReferences({ reload }: { reload: number }) {
     if (!q) return;
     askedFor.current.add(q);
     listReferences(q).then((r) => { if (r.references.length) setAsked((before) => [...before, ...r.references]); })
-      .catch(() => setFailed(true));
+      .catch(() => { askedFor.current.delete(q); setFailed(true); });  // not answered: asked again when typed again
   }, [typed, listed]);
 
   const heading = <h2 id="references" className="label">{m.references}</h2>;

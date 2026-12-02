@@ -22,7 +22,8 @@ export function found(references: FailureReference[], typed: string): FailureRef
 const WHOLE = 8; // a reference's letters and digits ("7F3K92QD")
 
 /** The reference to ask the server for, or null: a whole one typed, not among those listed (the server lists the
- *  newest 500 and keeps more), and not asked before in this visit, so a mistyped one is asked once, never again. */
+ *  newest 500 and keeps more), and not answered before in this visit, so a mistyped one is asked once, never
+ *  again (the screen forgets a question the server didn't answer). */
 export function toAsk(typed: string, listed: FailureReference[], asked: ReadonlySet<string>): string | null {
   const q = normalised(typed);
   return q.length === WHOLE && !asked.has(q) && found(listed, typed).length === 0 ? q : null;
