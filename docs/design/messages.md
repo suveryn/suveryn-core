@@ -204,7 +204,7 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
   `installer-text/<lang>.json`, the console's language files: the chat and the web setup don't word these two areas.
 - **An administrator finds a reference** (#294; the decision's rule 5). Every reference handed out on an installed
   appliance is handed over as one file, `<ref>.json` in `SUVERYN_REFERENCES_DIR` (`/var/lib/suveryn/references` on
-  the appliance), holding `{ref, at, part, code}` and nothing else: `at` with its time zone, `part` one of
+  the appliance), holding `{ref, at, part, code}` and nothing else, mode `0640` whatever the writer's umask (#299): `at` with its time zone, `part` one of
   `messages.PARTS` (what was being done: `request`, `answer`, `document`, `playbook`, `administration`,
   `background`, and the appliance's tools' `backup`, `restore`, `setup`, `clock`, `console`), `code` a listed code
   of kind `internal`. `messages.unplanned(exc, part)` hands it over, written whole (a temporary name renamed into

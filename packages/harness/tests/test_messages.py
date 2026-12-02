@@ -249,3 +249,19 @@ def test_a_reference_is_handed_over_as_one_file_and_never_fails_the_failure(tmp_
     (tmp_path / "blocked").write_text("a file where the folder should be")
     monkeypatch.setenv("SUVERYN_REFERENCES_DIR", str(tmp_path / "blocked"))
     assert hand_over("7F3K-92QD", "backup") is False  # can't be written: False, and nothing raised
+
+
+def test_a_handed_over_reference_is_readable_by_the_folders_group_whatever_the_writers_umask(tmp_path, monkeypatch):
+    """suveryn-tracker#299: the appliance's web setup writes under a umask of 0077, and its references must still be
+    read by the gateway, through the folder's group; never by others."""
+    import os
+
+    from suveryn_harness.messages import hand_over
+
+    monkeypatch.setenv("SUVERYN_REFERENCES_DIR", str(tmp_path / "refs"))
+    before = os.umask(0o077)
+    try:
+        assert hand_over("7F3K-92QD", "setup") is True
+    finally:
+        os.umask(before)
+    assert ((tmp_path / "refs" / "7F3K-92QD.json").stat().st_mode & 0o777) == 0o640

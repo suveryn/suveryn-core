@@ -166,8 +166,9 @@ def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime |
     """Hand a reference over for Status: ``<ref>.json`` holding ``{ref, at, part, code}`` and nothing else, written
     whole (a temporary file renamed into place) so the gateway never reads half of one. The one way a reference
     reaches Status, for the gateway and for the appliance's tools alike (core's docs/design/messages.md says the
-    contract). Never fails the failure it reports: if the file can't be written, False, and the log line under the
-    reference still has it."""
+    contract). The file is ``0640`` whatever the writer's umask (suveryn-tracker#299): the folder's group, the
+    gateway's on an appliance, reads it, others don't; it holds no client data. Never fails the failure it reports:
+    if the file can't be written, False, and the log line under the reference still has it."""
     global _handover_failed
     if part not in PARTS or not REFERENCE.fullmatch(ref) or CODES[code].kind != "internal":
         raise ValueError(f"not a reference, a part and an internal code: {ref!r} {part!r} {code!r}")  # a programming error
@@ -177,6 +178,7 @@ def hand_over(ref: str, part: str, code: str = "system.internal", at: datetime |
         folder.mkdir(parents=True, exist_ok=True)
         part_file = folder / f".{ref}.json.part"
         part_file.write_text(json.dumps(entry), encoding="utf-8")
+        part_file.chmod(0o640)  # not the writer's umask: the web setup's is 0077, and the gateway must read it
         part_file.replace(folder / f"{ref}.json")
         return True
     except Exception as e:  # noqa: BLE001 - never fails the failure it reports (a folder, a home that isn't there)
