@@ -326,7 +326,7 @@ async def _run_failed(store: RunStore, run_id: uuid.UUID, e: Exception) -> None:
         log.warning("playbook run %s failed: %s (%s)", run_id, code, type(e).__name__)
         failure = message(code)
     else:
-        ref, where = unplanned(e)
+        ref, where = unplanned(e, "playbook")
         log.error("playbook run failed: internal %s: %s at %s", ref, type(e).__name__, where)
         failure = message("system.internal", ref=ref)
     try:
@@ -704,7 +704,7 @@ async def cancel_run(case_id: str, run_id: str, body: CancelIn, request: Request
         try:
             await run_in_threadpool(docs_or_503(request).withdraw, run.result_document_id, Scope.case(uuid.UUID(case.id)), username, body.reason)
         except Exception as e:  # noqa: BLE001 - the cancel stands; the mark can be set again
-            ref, where = unplanned(e)
+            ref, where = unplanned(e, "playbook")
             log.error("playbook result not marked withdrawn: internal %s: %s at %s", ref, type(e).__name__, where)
     await log_access(request, uuid.UUID(case.id), "playbook_cancelled", {"playbook": pb.id, "run": run.id})
     return await run_in_threadpool(store.get, rid, uuid.UUID(case.id))

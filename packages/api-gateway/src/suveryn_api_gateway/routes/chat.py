@@ -233,7 +233,7 @@ async def _stream(chat_service: ChatService, req: ChatRequest, owner: str, heard
     except Exception as e:  # noqa: BLE001 - the stream must end with an event; the client discards the partial answer
         # Nobody planned for it: a reference for the person, and the log line under it. The exception's type and where
         # it was raised, never its message, which may hold document text (the decision of 12 November, rule 5).
-        ref, where = unplanned(e)
+        ref, where = unplanned(e, "answer")
         log.error("chat stream failed: internal %s: %s at %s", ref, type(e).__name__, where)
         failed = message("system.internal", ref=ref)
         heard.failure = failed

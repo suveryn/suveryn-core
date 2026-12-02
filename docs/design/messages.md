@@ -202,6 +202,17 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
   and the installed appliance meet the same situations. An installation that stops on something nobody planned for
   is `system.internal` with a reference the installer's log has. Its words stay in suveryn-appliance's
   `installer-text/<lang>.json`, the console's language files: the chat and the web setup don't word these two areas.
-- Status shows recent references to the administrator, with the support request: with the appliance's part.
+- **An administrator finds a reference** (#294; the decision's rule 5). Every reference handed out on an installed
+  appliance is handed over as one file, `<ref>.json` in `SUVERYN_REFERENCES_DIR` (`/var/lib/suveryn/references` on
+  the appliance), holding `{ref, at, part, code}` and nothing else: `at` with its time zone, `part` one of
+  `messages.PARTS` (what was being done: `request`, `answer`, `document`, `playbook`, `administration`,
+  `background`, and the appliance's tools' `backup`, `restore`, `setup`, `clock`, `console`), `code` a listed code
+  of kind `internal`. `messages.unplanned(exc, part)` hands it over, written whole (a temporary name renamed into
+  place); the appliance's tools use the same function (#295), and `messages.hand_over` for a reference they make
+  themselves. Handing over never fails what it reports: the log line still has the reference. The gateway takes
+  the files into its database (`failure_references`) every minute and when the list is read, keeps each 30 days,
+  and lists them to administrators (`GET /v1/admin/references`); a file that isn't one is set aside as
+  `.unreadable`. Status's list of them waits for its board (#296). The support request that sends them to
+  Sūveryn Labs comes with the appliance's support (#35).
 
 Keycloak's own pages and e-mails keep Keycloak's message files; this is for what sūveryn's server says.

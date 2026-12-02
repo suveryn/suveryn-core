@@ -5,3 +5,12 @@ import os
 from pathlib import Path
 
 os.environ.setdefault("SUVERYN_PACKS_DIR", str(Path(__file__).parent / "packages" / "playbooks" / "tests" / "fixtures" / "packs"))
+
+import pytest  # noqa: E402 - after the environment above, which must come before any package is imported
+
+
+@pytest.fixture(autouse=True)
+def references_handed_over_here(monkeypatch, tmp_path):
+    """A failure nobody planned for hands its reference over as a file (``messages.hand_over``; suveryn-tracker#294):
+    in a test, into the test's own folder, never this machine's."""
+    monkeypatch.setenv("SUVERYN_REFERENCES_DIR", str(tmp_path / "references"))

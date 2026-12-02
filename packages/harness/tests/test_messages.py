@@ -223,3 +223,29 @@ def test_releasing_adds_the_registrys_codes_and_takes_none_away(tmp_path, monkey
     with pytest.raises(AssertionError, match="zz.kept_from_before"):
         test_a_released_code_is_never_renamed_or_removed()
 
+
+
+def test_a_reference_is_handed_over_as_one_file_and_never_fails_the_failure(tmp_path, monkeypatch):
+    """suveryn-tracker#294: with what was being done, an unplanned failure's reference is handed over for Status as
+    ``<ref>.json`` with the reference, when, the part and the code, and nothing else; a folder that can't be written
+    to loses the file, never the failure's own answer."""
+    from suveryn_harness.messages import REFERENCE, hand_over, unplanned
+
+    monkeypatch.setenv("SUVERYN_REFERENCES_DIR", str(tmp_path / "refs"))
+    try:
+        raise ValueError("Compromis_Peeters.pdf: price 412.500")  # a message that must never be handed over
+    except ValueError as e:
+        ref, where = unplanned(e, "document")
+    assert REFERENCE.fullmatch(ref) and "test_messages.py" in where
+    [handed] = list((tmp_path / "refs").iterdir())
+    entry = json.loads(handed.read_text(encoding="utf-8"))
+    assert handed.name == f"{ref}.json" and set(entry) == {"ref", "at", "part", "code"}
+    assert (entry["ref"], entry["part"], entry["code"]) == (ref, "document", "system.internal")
+    assert "Peeters" not in handed.read_text(encoding="utf-8") and "412" not in handed.read_text(encoding="utf-8")
+
+    assert unplanned(ValueError(), None)[0] and len(list((tmp_path / "refs").iterdir())) == 1  # no part: not handed over
+    with pytest.raises(ValueError):
+        hand_over("7F3K-92QD", "somewhere")  # a part that isn't one is a programming error
+    (tmp_path / "blocked").write_text("a file where the folder should be")
+    monkeypatch.setenv("SUVERYN_REFERENCES_DIR", str(tmp_path / "blocked"))
+    assert hand_over("7F3K-92QD", "backup") is False  # can't be written: False, and nothing raised

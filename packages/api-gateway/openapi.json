@@ -2951,6 +2951,71 @@
     "title": "FactIn",
     "type": "object"
    },
+   "FailureReference": {
+    "description": "A reference handed out on this appliance: ``ref`` as the person read it, ``at`` when, ``part`` what was being\ndone, ``code`` a code of the registry (``system.internal`` unless a tool says another).",
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "part": {
+      "enum": [
+       "request",
+       "answer",
+       "document",
+       "playbook",
+       "administration",
+       "background",
+       "backup",
+       "restore",
+       "setup",
+       "clock",
+       "console"
+      ],
+      "title": "Part",
+      "type": "string"
+     },
+     "ref": {
+      "title": "Ref",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ref",
+     "at",
+     "part",
+     "code"
+    ],
+    "title": "FailureReference",
+    "type": "object"
+   },
+   "FailureReferences": {
+    "description": "The references of the last ``days`` days, newest first; with ``find``, the one it names.",
+    "properties": {
+     "days": {
+      "title": "Days",
+      "type": "integer"
+     },
+     "references": {
+      "items": {
+       "$ref": "#/components/schemas/FailureReference"
+      },
+      "title": "References",
+      "type": "array"
+     }
+    },
+    "required": [
+     "days",
+     "references"
+    ],
+    "title": "FailureReferences",
+    "type": "object"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -8321,6 +8386,96 @@
     "summary": "Set Playbook Active",
     "tags": [
      "playbooks"
+    ]
+   }
+  },
+  "/v1/admin/references": {
+   "get": {
+    "description": "The references of failures nobody planned for, handed out on this appliance in the last 30 days, newest first\n(suveryn-tracker#294): by this server and by the appliance's own tools. ``find``: the one it names, as typed\n(case, spaces and the dash don't matter). Each is the reference, when, what was being done and its code; the\ndetail is in the log, never here. For administrators.",
+    "operationId": "list_references",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "find",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Find"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FailureReferences"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "422": {
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "List References",
+    "tags": [
+     "status"
     ]
    }
   },

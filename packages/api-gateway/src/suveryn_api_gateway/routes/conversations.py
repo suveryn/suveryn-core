@@ -200,7 +200,7 @@ async def ask_in_conversation(conversation_id: str, body: QuestionIn, request: R
                         if later(d) and (gone is None or not gone(d)):
                             await run_in_threadpool(store.remove_document, owner, uuid.UUID(d), False, None)
             except Exception as e:  # noqa: BLE001 - the question stays, unanswered; the log has a reference, never the text
-                ref, where = unplanned(e)
+                ref, where = unplanned(e, "answer")
                 log.error("an answer couldn't be stored: internal %s: %s at %s", ref, type(e).__name__, where)
         return written[0]
 
