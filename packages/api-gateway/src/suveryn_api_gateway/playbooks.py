@@ -55,6 +55,7 @@ from suveryn_harness.messages import message, stored
 from suveryn_harness.support import answer_warnings
 from suveryn_playbooks import LANGUAGES, Playbook, StepKind, covered, from_record, to_record
 
+from .cases import DocumentLanguageChoice
 from .conversations import SCHEMA as CONVERSATIONS_SCHEMA
 from .conversations import Turn, TurnStore
 from .description import Answer
@@ -301,18 +302,15 @@ class Run(RunSummary):
     turns: list[RunTurn] = Field(default_factory=list)
 
 
-# A document's language as a person chooses it (suveryn-tracker#131): one of the product's languages.
-DocumentLanguage = Literal[LANGUAGES]  # type: ignore[valid-type]
-
-
 class StartIn(BaseModel):
     """Body of ``POST /v1/cases/{id}/playbooks/{playbook}/runs``: which documents to read (none: all
     the case's uploaded documents, at the time the read step runs) and the thread's language."""
 
     document_ids: list[str] = Field(default_factory=list, max_length=50)
     language: str | None = Field(default=None, pattern=r"^[a-z]{2}$")  # None: the caller's Accept-Language, else English
-    # The language its document is written in, chosen at the start; None: the case's (suveryn-tracker#131)
-    document_language: DocumentLanguage | None = None
+    # The language its document is written in, chosen at the start; None: the case's (suveryn-tracker#131); "auto":
+    # the language of the documents it reads, whatever the case's (suveryn-tracker#288, the founder's choice)
+    document_language: DocumentLanguageChoice | None = None
 
 
 class AnswerIn(BaseModel):

@@ -1721,6 +1721,7 @@ export const StartInDocumentLanguage = {
   en: 'en',
   nl: 'nl',
   fr: 'fr',
+  auto: 'auto',
 } as const;
 
 /**

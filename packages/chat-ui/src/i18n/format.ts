@@ -23,6 +23,10 @@ const dates = (options: Intl.DateTimeFormatOptions) => (w: When, l: string = cur
   }
 };
 
+/** A language's name inside a sentence (#288): "French" (nl "Frans", fr "français"), from the browser's CLDR names. */
+export const languageName = (code: string, l: string = current()): string =>
+  new Intl.DisplayNames([l], { type: "language" }).of(code) ?? code;
+
 /** "5 Nov" (nl "5 nov", fr "5 nov."). */
 export const day = dates({ day: "numeric", month: "short" });
 /** "5 November" (nl "5 november", fr "5 novembre"). */

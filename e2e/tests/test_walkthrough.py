@@ -191,10 +191,26 @@ def test_a_case_with_a_colleague_and_deed_intake_to_its_summary(page, deed):
     dialog(page).get_by_role("button", name="Type").click()
     page.get_by_role("option", name="Sale", exact=True).click()
     dialog(page).get_by_role("button", name="Save", exact=True).click()
-    # the deed goes into the case, and the playbook runs as a conversation
+    # the case's document language (board 82, suveryn-tracker#288): its manager sets French, said before Save
+    page.get_by_role("button", name=re.compile("^Members: ")).click()
+    dialog(page).get_by_role("button", name=re.compile("Document language")).click()
+    page.get_by_role("option", name="Français", exact=True).click()
+    expect(dialog(page).get_by_text("After Save, new summaries are written in French.", exact=False)).to_be_visible()
+    dialog(page).get_by_role("button", name="Save", exact=True).click()
+    # the deed goes into the case, and the playbook runs as a conversation: Automatic for this run (the founder's
+    # choice on #288), so its summary is in the language of the deed it reads, Dutch, while the case stays French
     upload(page, deed, into_case=True)
     page.get_by_role("button", name="Apply a playbook to this case").click()
-    page.get_by_role("menuitem", name=re.compile("^Deed intake")).click()
+    language = page.get_by_role("menuitem", name=re.compile("^Document language"))
+    expect(language).to_contain_text("Français")  # the case's setting, until one is chosen for this run
+    language.click()
+    expect(page.get_by_role("menuitemradio", name=re.compile("^Français")).first).to_contain_text("The case's setting")
+    page.get_by_role("menuitemradio", name=re.compile("^Automatic")).click()
+    page.get_by_role("button", name="Apply a playbook to this case").click()
+    expect(page.get_by_role("menuitem", name=re.compile("^Document language"))).to_contain_text("Automatic")
+    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/playbooks/deed-intake/runs")) as started:
+        page.get_by_role("menuitem", name=re.compile("^Deed intake")).click()
+    assert started.value.post_data_json["document_language"] == "auto"
     page.get_by_text("Nora Notaris started Deed intake").wait_for()
     page.get_by_role("button", name="Use the documents already in the case").click()
     # deed intake 1.5 also asks for the title deed and the certificates, by name; this case has neither
@@ -220,6 +236,7 @@ def test_a_case_with_a_colleague_and_deed_intake_to_its_summary(page, deed):
     page.get_by_role("button", name="Confirm the facts").click()
     page.get_by_text(re.compile("Confirmed by Nora Notaris")).wait_for()
     expect(page.get_by_text("The summary is in the case's documents.")).to_be_visible()
+    expect(page.get_by_text("Written in Dutch", exact=True)).to_be_visible()  # Automatic: the deed's language (#288)
     expect(page.get_by_role("button", name=f"2 documents in case {CASE}")).to_be_visible()
     # the playbook menu says when it last ran here and how it ended (board P04, 9)
     page.get_by_role("button", name="New conversation or new case").click()
@@ -227,7 +244,19 @@ def test_a_case_with_a_colleague_and_deed_intake_to_its_summary(page, deed):
     page.get_by_role("menuitem", name=f"New conversation in case {CASE}").click()
     page.get_by_role("button", name="Apply a playbook to this case").click()
     expect(page.get_by_text("Last: Today · Done · starts a new conversation")).to_be_visible()
-    page.keyboard.press("Escape")
+    # after the start the row is back on the case's setting (board 82: the choice was for that run only)
+    expect(page.get_by_role("menuitem", name=re.compile("^Document language"))).to_contain_text("Français")
+    # a run started in English on a case set to French (board 82): English for that run only, the case unchanged
+    page.get_by_role("menuitem", name=re.compile("^Document language")).click()
+    page.get_by_role("menuitemradio", name=re.compile("^English")).click()
+    page.get_by_role("button", name="Apply a playbook to this case").click()
+    with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/playbooks/deed-intake/runs")) as started:
+        page.get_by_role("menuitem", name=re.compile("^Deed intake")).click()
+    assert started.value.post_data_json["document_language"] == "en"
+    page.get_by_text("Nora Notaris started Deed intake").last.wait_for()
+    page.get_by_role("button", name=re.compile("^Members: ")).click()
+    expect(dialog(page).get_by_role("button", name=re.compile("Document language"))).to_contain_text("Français")
+    dialog(page).get_by_role("button", name="Cancel").click()
 
 
 def test_the_colleague_reads_the_case_and_its_summary(page, deed):
@@ -235,7 +264,8 @@ def test_the_colleague_reads_the_case_and_its_summary(page, deed):
     open_case(page, CASE)
     page.get_by_role("button", name=f"2 documents in case {CASE}").click()
     # the summary is in the case's documents, made by the playbook, never a source; written in its document language
-    # (suveryn-tracker#131): nobody chose one and the deed it read is Dutch, so Dutch, though the run was started in English
+    # (suveryn-tracker#131): the case is set to French, but the run was started on Automatic (#288) and the deed it read
+    # is Dutch, so Dutch, though the run was started from an English screen
     expect(page.get_by_text(re.compile(rf"Akte-intake {re.escape(CASE)} \(\d+\.\d+\)"))).to_be_visible()  # any version
     expect(page.get_by_text("Not a source", exact=True)).to_be_visible()
     expect(page.get_by_text("akte-testdorp.pdf")).to_be_visible()

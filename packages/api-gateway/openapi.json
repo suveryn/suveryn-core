@@ -5886,7 +5886,8 @@
         "enum": [
          "en",
          "nl",
-         "fr"
+         "fr",
+         "auto"
         ],
         "type": "string"
        },

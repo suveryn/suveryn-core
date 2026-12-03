@@ -616,7 +616,8 @@ def test_a_runs_summary_is_written_in_its_document_language_and_says_which(runs)
 
 @needs_db
 def test_a_run_takes_its_cases_document_language_or_the_one_chosen_at_the_start(runs):
-    """suveryn-tracker#131: the case's document language goes with a run it starts; one chosen at the start wins."""
+    """suveryn-tracker#131: the case's document language goes with a run it starts; one chosen at the start wins, and
+    Automatic chosen at the start leaves it to the documents the run reads (#288)."""
     kc, cases, history, docs = FakeKeycloak(), FakeCases(), FakeConversations(), FakeDocuments(owner=ALICE)
     auth = Authenticator(SETTINGS, OIDCProvider(SETTINGS, transport=httpx.MockTransport(kc.handler)))
     llm = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=llm_transport([], text=TABLE))
@@ -633,7 +634,13 @@ def test_a_run_takes_its_cases_document_language_or_the_one_chosen_at_the_start(
         second = start({})
         assert (second["language"], second["document_language"]) == ("nl", "fr")  # the thread in the starter's, the document in the case's
         stop(second)
-        assert start({"document_language": "en"})["document_language"] == "en"
+        third = start({"document_language": "en"})
+        assert third["document_language"] == "en"
+        stop(third)
+        # #288: Automatic chosen at the start, on a case set to French: from the documents it reads, the case unchanged
+        assert start({"document_language": "auto"})["document_language"] is None
+        assert c.get(f"/v1/cases/{cid}", headers=alice).json()["document_language"] == "fr"
+        assert c.post(f"/v1/cases/{cid}/playbooks/deed-intake/runs", json={"document_language": "de"}, headers=alice).status_code == 422
         assert c.patch(f"/v1/cases/{cid}", json={"document_language": "auto"}, headers=alice).json()["document_language"] is None
 
 

@@ -7,14 +7,14 @@
  * playbook and the model, and send. On the start screen, "Work in a case" chooses a case (§2, artboard 01).
  */
 import {
-  ArrowUp, Check, ChevronDown, Files, Folder, FolderPlus, Lock, Paperclip, Plus, Route, SlidersHorizontal, Square, TriangleAlert
+  ArrowUp, Check, ChevronDown, Files, Folder, FolderPlus, Languages, Lock, Paperclip, Plus, Route, SlidersHorizontal, Square, TriangleAlert
 } from "lucide-react";
 import { keepDraft, readDraft } from "../lib/draft";
-import { useRef, useState, type KeyboardEvent } from "react";
-import type { Case, ModelInfo, PlaybookInfo } from "../api";
+import { useEffect, useReducer, useRef, useState, type KeyboardEvent } from "react";
+import type { Case, DocumentLanguageChoice, ModelInfo, PlaybookInfo } from "../api";
 import type { Attachment } from "../types";
 import { isPending } from "../types";
-import { lang, useT } from "../i18n";
+import { lang, LANGS, LANGUAGE_NAMES, useT } from "../i18n";
 import { ACCEPTED_FILES } from "../lib/formats";
 import { playbookWords } from "../lib/playbooks";
 import { modelName } from "../lib/model";
@@ -64,7 +64,11 @@ type Props = {
   /** The playbooks that fit the open case, and what to do when one is chosen. In a case the chip is always there
    *  (suveryn-tracker#228): with none, its menu says so. null: not read yet (no chip); no onPlaybook: no chip. */
   playbooks?: PlaybookInfo[] | null;
-  onPlaybook?: (slug: string) => void;
+  /** Starts the playbook, its document in `documentLanguage` (#288): the choice made in the menu, or null for the
+   *  case's setting. Resolves false when nothing was started (the choice is kept then). */
+  onPlaybook?: (slug: string, documentLanguage: DocumentLanguageChoice | null) => void | Promise<boolean>;
+  /** The case's document language (#288): what the Playbook menu's language row starts from; null is Automatic. */
+  caseDocumentLanguage?: string | null;
   /** The case's manager's way to its type, offered in the menu when no playbook fits (board 80); null for everyone else. */
   onChangeType?: (() => void) | null;
   /** Per playbook (slug), its last run in this case in words (board P04, 9); none for one never run here. */
@@ -80,6 +84,28 @@ type Props = {
 
 const CASES_IN_CHIP = 8;
 
+/** What the Playbook menu's language row holds (#288): the choice for the next run, or null for the case's setting.
+ *  A choice stays until a run is started with it or another case opens; a start that fails keeps it. */
+export function rowChoice(_now: DocumentLanguageChoice | null, event: { choose: DocumentLanguageChoice } | "started" | "case"):
+    DocumentLanguageChoice | null {
+  return typeof event === "object" ? event.choose : null;
+}
+
+/** The Playbook menu's Document language row (board 82, #288): the run's choice, else the case's setting, with the
+ *  four options and the case's own marked "The case's setting". For the run being started only. */
+export function documentLanguageRow(chosen: DocumentLanguageChoice | null, caseSetting: string | null | undefined,
+                                    m: ReturnType<typeof useT>): { now: DocumentLanguageChoice; entry: MenuEntry } {
+  const setting = (caseSetting ?? "auto") as DocumentLanguageChoice;
+  const now = chosen ?? setting;
+  const name = (l: DocumentLanguageChoice) => (l === "auto" ? m.documentLanguageAutomatic : LANGUAGE_NAMES[l]);
+  return { now, entry: {
+    id: "document-language", label: m.documentLanguage, icon: <Languages size={16} />, meta: name(now),
+    submenu: (["auto", ...LANGS] as DocumentLanguageChoice[]).map((l) => ({
+      id: `doclang:${l}`, label: name(l), description: l === setting ? m.documentLanguageCaseSetting : undefined })),
+    selected: `doclang:${now}`,
+  } };
+}
+
 /** The playbook menu of a case no playbook fits (board 80, suveryn-tracker#228): one line, as text, and for the case's
  *  manager the one item that changes its type. */
 export function emptyPlaybookMenu(caseType: string, manager: boolean, m: ReturnType<typeof useT>): { note: string; entries: MenuEntry[] } {
@@ -89,7 +115,7 @@ export function emptyPlaybookMenu(caseType: string, manager: boolean, m: ReturnT
 
 export function Composer({ askAbout = null, caseNote = null, locked = false, attachments, models, chosenModel, onChooseModel, thinking, onThinking, disabledReason, busy, onAttach,
                           onRemoveAttachment, onUseAsSource, onDeleteAttachment, onSend, onStop, caseReference, caseType,
-                          playbooks = [], onPlaybook, onChangeType = null, playbookNotes = {}, compact = false, hint = null, placeholder, workInCase = null }: Props) {
+                          playbooks = [], onPlaybook, caseDocumentLanguage = null, onChangeType = null, playbookNotes = {}, compact = false, hint = null, placeholder, workInCase = null }: Props) {
   const m = useT();
   // The draft outlives a sign-in in this tab (lib/draft.ts).
   const [text, setTextState] = useState(readDraft);
@@ -130,6 +156,14 @@ export function Composer({ askAbout = null, caseNote = null, locked = false, att
   const empty = emptyPlaybookMenu(caseType ?? "", !!onChangeType, m);
   const noneLine = empty.note;
   const changeType = empty.entries;
+  // The run's document language (board 82): chosen here for the next start only; another case starts again from its own
+  const [docLang, row] = useReducer(rowChoice, null);
+  useEffect(() => row("case"), [caseReference]);
+  const languageRow = documentLanguageRow(docLang, caseDocumentLanguage, m);
+  const setDocLang = (choose: DocumentLanguageChoice) => row({ choose });
+  const startPlaybook = (slug: string) => {
+    void Promise.resolve(onPlaybook?.(slug, docLang)).then((started) => { if (started !== false) row("started"); });
+  };
   const playbookEntries: MenuEntry[] = (playbooks ?? []).map((p) => ({
     id: p.slug, label: playbookWords(p, lang()).title, icon: <Route size={16} />,
     description: [playbookWords(p, lang()).summary, `v${p.version}`].filter(Boolean).join(" · "),
@@ -142,7 +176,8 @@ export function Composer({ askAbout = null, caseNote = null, locked = false, att
   const moreEntries: MenuEntry[] = [
     { id: "attach", label: attachLabel, icon: <Paperclip size={16} /> },
     ...(chip ? [{ heading: m.playbook, note: none ? noneLine : undefined,
-                  items: (none ? changeType : playbookEntries).map((e) => (e === "-" || "heading" in e ? e : { ...e, id: `playbook:${e.id}` })) }] : []),
+                  items: [...(none ? changeType : playbookEntries).map((e) => (e === "-" || "heading" in e ? e : { ...e, id: `playbook:${e.id}` })),
+                          ...(none ? [] : [languageRow.entry])] }] : []),
     ...(models.length > 1 ? [{ id: "model", label: m.model, meta: modelName(current?.id)?.family, submenu: models.map((x) => ({
       id: `model:${x.id}`, label: modelName(x.id)?.full ?? x.id,
       description: (x.loaded ? m.modelReady : m.modelLoadsWhenChosen) + (x.thinks ? ` · ${m.modelThinks}` : ""),
@@ -156,7 +191,8 @@ export function Composer({ askAbout = null, caseNote = null, locked = false, att
   const onMore = (id: string) => {
     if (id === "attach") picker.open();
     else if (id === "playbook:change-type") onChangeType?.();
-    else if (id.startsWith("playbook:")) onPlaybook?.(id.slice(9));
+    else if (id.startsWith("doclang:")) setDocLang(id.slice(8) as DocumentLanguageChoice);
+    else if (id.startsWith("playbook:")) startPlaybook(id.slice(9));
     else if (id.startsWith("model:")) onChooseModel(id.slice(6));
     else if (id.startsWith("think:")) onThinking(id === "think:thorough");
   };
@@ -229,8 +265,9 @@ export function Composer({ askAbout = null, caseNote = null, locked = false, att
                         popoverClassName="playbook-menu"
                         header={<span className="ui-menu-eyebrow">{(caseType ? m.playbookMenuTitleType({ reference: caseReference ?? "", type: caseType }) : m.playbookMenuTitle({ reference: caseReference ?? "" }))}</span>}
                         note={none ? noneLine : undefined}
-                        entries={none ? (changeType.length ? ["-" as const, ...changeType] : []) : playbookEntries}
-                        onAction={(id) => (id === "change-type" ? onChangeType?.() : onPlaybook?.(id))}>
+                        entries={none ? (changeType.length ? ["-" as const, ...changeType] : []) : [...playbookEntries, "-", languageRow.entry]}
+                        onAction={(id) => (id === "change-type" ? onChangeType?.()
+                          : id.startsWith("doclang:") ? setDocLang(id.slice(8) as DocumentLanguageChoice) : startPlaybook(id))}>
               <Route size={13} aria-hidden /> {m.playbook} <ChevronDown size={13} aria-hidden />
             </ActionMenu>
           )}

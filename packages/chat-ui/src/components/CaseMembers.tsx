@@ -20,7 +20,8 @@ import {
   casePlaybooks, handOver, listCaseEvents, listMembers, removeMember, searchUsers, setMember, updateCase,
   type Case, type CaseEvent, type Member, type Person,
 } from "../api";
-import { lang, useT } from "../i18n";
+import { lang, LANGS, LANGUAGE_NAMES, useT } from "../i18n";
+import * as fmt from "../i18n/format";
 import { time } from "../i18n/format";
 import { playbookWords } from "../lib/playbooks";
 import { dayLabel } from "../lib/conversations";
@@ -41,12 +42,19 @@ type Props = {
 };
 
 /** What Save sends (board 80): only what was changed; a stored type no longer offered isn't sent back. */
-export function caseChanges(kase: Case, now: { type: string; confidential: boolean; access: Case["access"] }) {
+export function caseChanges(kase: Case, now: { type: string; confidential: boolean; access: Case["access"]; documentLanguage?: string }) {
   return {
     ...(now.type !== kase.type ? { type: now.type } : {}),
+    ...(now.documentLanguage !== undefined && now.documentLanguage !== (kase.document_language ?? "auto")
+      ? { document_language: now.documentLanguage as Parameters<typeof updateCase>[1]["document_language"] } : {}),
     ...(now.confidential !== !!kase.confidential ? { confidential: now.confidential } : {}),
     ...(now.access !== kase.access ? { access: now.access } : {}),
   };
+}
+
+/** A case's document language as the Select offers it (board 82): Automatic, then each language in its own name. */
+export function documentLanguageOptions(m: ReturnType<typeof useT>) {
+  return [{ id: "auto", label: m.documentLanguageAutomaticLong }, ...LANGS.map((l) => ({ id: l, label: LANGUAGE_NAMES[l] }))];
 }
 
 export function roleLabel(role: string | null, m: ReturnType<typeof useT>): string {
@@ -67,6 +75,7 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
   const [confidential, setConfidential] = useState<boolean | null>(null);
   const [access, setAccess] = useState<Case["access"] | null>(null);
   const [type, setType] = useState<string | null>(null);
+  const [docLang, setDocLang] = useState<string | null>(null);  // the document language (#288): "auto", en, nl, fr
   const typeAt = useRef<HTMLElement>(null);
   const accessAt = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -75,12 +84,13 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
     try { setMembers(await listMembers(kase.id)); } catch (e) { setError((e as Error).message); }
   }, [kase.id]);
   useEffect(() => {
-    if (open) { setError(null); setQuery(""); setFound([]); setHandingOver(null); setConfidential(null); setAccess(null); setType(null); refresh(); }
+    if (open) { setError(null); setQuery(""); setFound([]); setHandingOver(null); setConfidential(null); setAccess(null); setType(null); setDocLang(null); refresh(); }
   }, [open, refresh]);
   const confidentialNow = confidential ?? !!kase.confidential;
   const accessNow = access ?? kase.access;
   const typeNow = type ?? kase.type;
-  const changes = caseChanges(kase, { type: typeNow, confidential: confidentialNow, access: accessNow });
+  const docLangNow = docLang ?? kase.document_language ?? "auto";
+  const changes = caseChanges(kase, { type: typeNow, confidential: confidentialNow, access: accessNow, documentLanguage: docLangNow });
   // Opened at a section: its control takes the focus once the dialog has placed its own (on its first field or ×).
   useEffect(() => {
     if (!open || !focus) return;
@@ -150,6 +160,24 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
           </>}
         {typeNow !== kase.type && (
           <InlineNotice icon={<Info size={14} />} status>{m.caseTypeWillOffer({ type: caseTypeLabel(typeNow, types) })}</InlineNotice>
+        )}
+      </section>
+      {/* board 82 (suveryn-tracker#288): the language its summaries and documents are written in, applied by Save */}
+      <section className="case-settings-section">
+        <h3 className="ui-label">{m.documentLanguage}</h3>
+        {canManage
+          ? <SelectField name="document_language" label={m.documentLanguage} hideLabel description={m.documentLanguageHint}
+                         options={documentLanguageOptions(m)} value={docLangNow} onChange={setDocLang}
+                         describedBy={docLangNow !== (kase.document_language ?? "auto") ? "document-language-notice" : undefined} />
+          : <>
+            <p className="case-settings-value">{documentLanguageOptions(m).find((o) => o.id === docLangNow)?.label}</p>
+            <p className="ui-hint">{m.documentLanguageHint}</p>
+          </>}
+        {docLangNow !== (kase.document_language ?? "auto") && (
+          <div id="document-language-notice">
+            <InlineNotice icon={<Info size={14} />} status>{docLangNow === "auto" ? m.documentLanguageWillBeAutomatic
+              : m.documentLanguageWillBe({ language: fmt.languageName(docLangNow) })}</InlineNotice>
+          </div>
         )}
       </section>
       <section className="case-settings-section" ref={accessAt}>
