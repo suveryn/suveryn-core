@@ -5880,12 +5880,9 @@
         "enum": [
          "en",
          "nl",
-         "fr"
+         "fr",
+         "auto"
         ],
-        "type": "string"
-       },
-       {
-        "const": "auto",
         "type": "string"
        },
        {

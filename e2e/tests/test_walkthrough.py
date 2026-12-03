@@ -193,7 +193,7 @@ def test_a_case_with_a_colleague_and_deed_intake_to_its_summary(page, deed):
     dialog(page).get_by_role("button", name="Save", exact=True).click()
     # the case's document language (board 82, suveryn-tracker#288): its manager sets French, said before Save
     page.get_by_role("button", name=re.compile("^Members: ")).click()
-    dialog(page).get_by_role("button", name=re.compile("^Document language")).click()
+    dialog(page).get_by_role("button", name=re.compile("Document language")).click()
     page.get_by_role("option", name="Français", exact=True).click()
     expect(dialog(page).get_by_text("After Save, new summaries are written in French.", exact=False)).to_be_visible()
     dialog(page).get_by_role("button", name="Save", exact=True).click()
@@ -253,7 +253,7 @@ def test_a_case_with_a_colleague_and_deed_intake_to_its_summary(page, deed):
     assert started.value.post_data_json["document_language"] == "en"
     page.get_by_text("Nora Notaris started Deed intake").last.wait_for()
     page.get_by_role("button", name=re.compile("^Members: ")).click()
-    expect(dialog(page).get_by_role("button", name=re.compile("^Document language"))).to_contain_text("Français")
+    expect(dialog(page).get_by_role("button", name=re.compile("Document language"))).to_contain_text("Français")
     dialog(page).get_by_role("button", name="Cancel").click()
 
 
@@ -262,7 +262,8 @@ def test_the_colleague_reads_the_case_and_its_summary(page, deed):
     open_case(page, CASE)
     page.get_by_role("button", name=f"2 documents in case {CASE}").click()
     # the summary is in the case's documents, made by the playbook, never a source; written in its document language
-    # (suveryn-tracker#131): nobody chose one and the deed it read is Dutch, so Dutch, though the run was started in English
+    # (suveryn-tracker#131): the case is set to French, but the run was started on Automatic (#288) and the deed it read
+    # is Dutch, so Dutch, though the run was started from an English screen
     expect(page.get_by_text(re.compile(rf"Akte-intake {re.escape(CASE)} \(\d+\.\d+\)"))).to_be_visible()  # any version
     expect(page.get_by_text("Not a source", exact=True)).to_be_visible()
     expect(page.get_by_text("akte-testdorp.pdf")).to_be_visible()

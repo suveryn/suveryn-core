@@ -584,9 +584,12 @@ export const caseRuns = (caseId: string) => answered(gateway.listCaseRuns(encode
 /** The live run per case the caller may read (reading, waiting or paused), keyed by case id: the chip on the case lists. */
 export const activeRuns = () => answered(gateway.listAllActiveRuns());
 /** Starts a run (a contributor's right) in the thread's language and walks it to its first wait; 409 while one is live. */
-/** A run of the case's playbook, its thread in `language`; its document in `documentLanguage` (#288): a language,
- *  "auto" for the documents it reads whatever the case's, or null for the case's setting. */
-export const startRun = (caseId: string, slug: string, language: string, documentLanguage: "en" | "nl" | "fr" | "auto" | null = null,
+/** A run's document language as chosen at its start (#288): a language, or "auto" for its documents' whatever the case's. */
+export type DocumentLanguageChoice = NonNullable<gateway.StartInDocumentLanguage>;
+
+/** A run of the case's playbook, its thread in `language`; its document in `documentLanguage` (#288): a choice, or
+ *  null for the case's setting as the server has it now. */
+export const startRun = (caseId: string, slug: string, language: string, documentLanguage: DocumentLanguageChoice | null = null,
                          documentIds: string[] = []) =>
   answered(gateway.startRun(encodeURIComponent(caseId), encodeURIComponent(slug),
                             { document_ids: documentIds, language, document_language: documentLanguage }));

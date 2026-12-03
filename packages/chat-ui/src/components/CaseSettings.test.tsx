@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { Case } from "../api";
 import { setLang, TABLES_FOR_TESTS } from "../i18n";
 import { caseChanges } from "./CaseMembers";
-import { Composer, documentLanguageRow, emptyPlaybookMenu } from "./Composer";
+import { Composer, documentLanguageRow, emptyPlaybookMenu, rowChoice } from "./Composer";
 import { ConfidentialBand } from "./ConfidentialBand";
 
 const none = () => {};
@@ -79,6 +79,12 @@ describe("the case's document language (board 82, suveryn-tracker#288)", () => {
       ["doclang:fr", "Français", "The case's setting"]]);
     expect(documentLanguageRow("auto", "fr", m).now).toBe("auto");  // Automatic for this run, whatever the case's (#288)
     expect(documentLanguageRow(null, null, m).now).toBe("auto");
+  });
+  it("holds a choice for the next run only: until a run starts with it or another case opens (the review of #288)", () => {
+    expect(rowChoice(null, { choose: "en" })).toBe("en");
+    expect(rowChoice("en", { choose: "auto" })).toBe("auto");
+    expect(rowChoice("en", "started")).toBeNull();
+    expect(rowChoice("en", "case")).toBeNull();
   });
   it("isn't offered in the empty menu of a case no playbook fits (board 80)", () => {
     expect(composer({ caseReference: "TEST-1", caseType: "Estate", playbooks: [], onPlaybook: none })).not.toContain("Document language");

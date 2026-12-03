@@ -29,7 +29,7 @@ import {
   cancelJob, deleteDocument, documentConversations, getHealth, isArchiveUpload, listDocuments, askInConversation, uploadDocument,
   getMe, ME_CHANGED, StreamFailure, listModels, onSignedOut, signIn, signOut, type Health, type Job, type Me, type ModelInfo, type StoredDocument,
   type AnswerHandlers, type Citation, type ConversationSummary, listConversations, getConversation, deleteConversation,
-  deleteAllConversations, getMyUsage, listCases, listCasesOverview, deleteCase, getCase, closeCase, type Case, type CaseOverview, type Member,
+  deleteAllConversations, getMyUsage, listCases, listCasesOverview, deleteCase, getCase, closeCase, type Case, type CaseOverview, type DocumentLanguageChoice, type Member,
   listMembers, departedNames, shareConversation, confirmAsSource, saveTurnAsDocument, documentContent, listAllConversations, listAllDocuments, pinCase, pinConversation, casePlaybooks, startRun, type PlaybookInfo, type Run, type RunSummary, activeRuns as activeRuns_, caseRuns, listAdminPlaybooks, getBackups,
   HttpError,
 } from "./api";
@@ -46,7 +46,7 @@ import { afterCheck, archiveCards, attachmentFromJob, cardForStored, checkJobs, 
          usedAsSource } from "./lib/uploads";
 import { CaseState } from "./components/CaseState";
 import { factsCountText, RunPanel, RunSourcePanel, runStatusWord, RunThread, runChipText, lastRunLine, useRun, waitsFor, type RunPanelView } from "./components/RunConversation";
-import { Composer, type DocumentLanguageChoice } from "./components/Composer";
+import { Composer } from "./components/Composer";
 import { DeleteDocumentDialog } from "./components/DeleteDocumentDialog";
 import { AssistantMessage, SourcePanel, UserMessage, type AnswerVersions, type OpenSource, type SaveToCase } from "./components/Messages";
 import { savedWord } from "./lib/saved";
@@ -948,19 +948,21 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
   };
   // The composer's Playbook menu: always a new conversation in the case, titled with the playbook (handover of
   // 30 October 2026, board 53). One live run per playbook per case: a second start opens the live one.
-  const startPlaybook = async (slug: string, documentLanguage: DocumentLanguageChoice | null = null) => {
-    if (!currentCase) return;
+  const startPlaybook = async (slug: string, documentLanguage: DocumentLanguageChoice | null = null): Promise<boolean> => {
+    if (!currentCase) return false;
     // a run of it still open in this case: choosing the playbook opens that conversation (board P04, 9)
     const open = lastRunOf(slug);
-    if (open && open.case_id === currentCase.id && LIVE_RUN.includes(open.status)) { openPlaybookRun(open.id); return; }
+    if (open && open.case_id === currentCase.id && LIVE_RUN.includes(open.status)) { openPlaybookRun(open.id); return true; }
     try {
       const run = await startRun(currentCase.id, slug, lang(), documentLanguage);
       openPlaybookRun(run.id);
       setOpenRun(run);
       refreshConversations();
+      return true;
     } catch (e) {
       const live = e instanceof HttpError ? liveRunInstead(e.problem) : null;
       if (live) openPlaybookRun(live); else setProblem((e as Error).message);
+      return !!live;  // nothing started: the menu keeps its language choice (#288)
     }
   };
   // A document from the list of everything: go to its place, with the document ready to ask about.
@@ -1382,7 +1384,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
                   onUseAsSource={useNoticedAsSource} onDeleteAttachment={deleteNoticed}
                   onSend={send} onStop={stop} caseReference={currentCase?.reference ?? null}
                   caseType={currentCase ? caseTypeLabel(currentCase.type, caseTypes) : null}
-                  playbooks={playbooksFor === `${caseId} ${caseType}` ? playbooks : null} onPlaybook={administers ? undefined : (slug, docLang) => void startPlaybook(slug, docLang)}
+                  playbooks={playbooksFor === `${caseId} ${caseType}` ? playbooks : null} onPlaybook={administers ? undefined : (slug, docLang) => startPlaybook(slug, docLang)}
                   caseDocumentLanguage={currentCase?.document_language ?? null}
                   onChangeType={manages && !closed ? () => openSettings("type") : null} playbookNotes={playbookNotes}
                   compact={narrow} hint={start && firstUse ? m.personalHint : null} placeholder={start ? m.startPlaceholder : !currentCase && turns.length > 0 ? m.replyPlaceholder : undefined /* a personal conversation under way: "Reply…" (board G03) */}

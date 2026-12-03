@@ -168,6 +168,8 @@
 .ui-popover-rich { min-width: 272px; max-width: 360px; }
 .ui-popover-sub { min-width: 10rem; }
 .ui-menu-item-rich { grid-template-columns: auto minmax(0, 1fr) auto auto; column-gap: var(--space-2); padding: 7px var(--space-2); min-height: 36px; }
+/* a phone (docs/design/chat-ui.md §2: targets 44 px): every menu's and submenu's rows, the "+" sheet's too */
+@media (max-width: 767px) { .ui-menu-item, .ui-menu-item-rich, .ui-option { min-height: 44px; } }
 .ui-menu-item-rich .ui-menu-item-icon { display: flex; color: var(--text-dim); }
 .ui-menu-item-rich .ui-menu-item-label { grid-column: 2; font-size: var(--text-ui-sm); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-menu-item-rich .ui-menu-item-meta { grid-column: 3; display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-caption); color: var(--text-dimmer); white-space: nowrap; }

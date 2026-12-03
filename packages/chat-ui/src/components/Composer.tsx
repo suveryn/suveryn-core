@@ -10,8 +10,8 @@ import {
   ArrowUp, Check, ChevronDown, Files, Folder, FolderPlus, Languages, Lock, Paperclip, Plus, Route, SlidersHorizontal, Square, TriangleAlert
 } from "lucide-react";
 import { keepDraft, readDraft } from "../lib/draft";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { Case, ModelInfo, PlaybookInfo } from "../api";
+import { useEffect, useReducer, useRef, useState, type KeyboardEvent } from "react";
+import type { Case, DocumentLanguageChoice, ModelInfo, PlaybookInfo } from "../api";
 import type { Attachment } from "../types";
 import { isPending } from "../types";
 import { lang, LANGS, LANGUAGE_NAMES, useT } from "../i18n";
@@ -64,8 +64,9 @@ type Props = {
   /** The playbooks that fit the open case, and what to do when one is chosen. In a case the chip is always there
    *  (suveryn-tracker#228): with none, its menu says so. null: not read yet (no chip); no onPlaybook: no chip. */
   playbooks?: PlaybookInfo[] | null;
-  /** Starts the playbook, its document in `documentLanguage` (#288): a language, or "auto" for its documents'. */
-  onPlaybook?: (slug: string, documentLanguage: DocumentLanguageChoice) => void;
+  /** Starts the playbook, its document in `documentLanguage` (#288): the choice made in the menu, or null for the
+   *  case's setting. Resolves false when nothing was started (the choice is kept then). */
+  onPlaybook?: (slug: string, documentLanguage: DocumentLanguageChoice | null) => void | Promise<boolean>;
   /** The case's document language (#288): what the Playbook menu's language row starts from; null is Automatic. */
   caseDocumentLanguage?: string | null;
   /** The case's manager's way to its type, offered in the menu when no playbook fits (board 80); null for everyone else. */
@@ -83,7 +84,12 @@ type Props = {
 
 const CASES_IN_CHIP = 8;
 
-export type DocumentLanguageChoice = "auto" | "en" | "nl" | "fr";
+/** What the Playbook menu's language row holds (#288): the choice for the next run, or null for the case's setting.
+ *  A choice stays until a run is started with it or another case opens; a start that fails keeps it. */
+export function rowChoice(_now: DocumentLanguageChoice | null, event: { choose: DocumentLanguageChoice } | "started" | "case"):
+    DocumentLanguageChoice | null {
+  return typeof event === "object" ? event.choose : null;
+}
 
 /** The Playbook menu's Document language row (board 82, #288): the run's choice, else the case's setting, with the
  *  four options and the case's own marked "The case's setting". For the run being started only. */
@@ -151,10 +157,13 @@ export function Composer({ askAbout = null, caseNote = null, locked = false, att
   const noneLine = empty.note;
   const changeType = empty.entries;
   // The run's document language (board 82): chosen here for the next start only; another case starts again from its own
-  const [docLang, setDocLang] = useState<DocumentLanguageChoice | null>(null);
-  useEffect(() => setDocLang(null), [caseReference]);
+  const [docLang, row] = useReducer(rowChoice, null);
+  useEffect(() => row("case"), [caseReference]);
   const languageRow = documentLanguageRow(docLang, caseDocumentLanguage, m);
-  const startPlaybook = (slug: string) => { onPlaybook?.(slug, languageRow.now); setDocLang(null); };
+  const setDocLang = (choose: DocumentLanguageChoice) => row({ choose });
+  const startPlaybook = (slug: string) => {
+    void Promise.resolve(onPlaybook?.(slug, docLang)).then((started) => { if (started !== false) row("started"); });
+  };
   const playbookEntries: MenuEntry[] = (playbooks ?? []).map((p) => ({
     id: p.slug, label: playbookWords(p, lang()).title, icon: <Route size={16} />,
     description: [playbookWords(p, lang()).summary, `v${p.version}`].filter(Boolean).join(" · "),

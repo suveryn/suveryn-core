@@ -338,7 +338,7 @@ with Automatic and the three languages, the chosen one with the dot and the case
 setting". A choice is for the next run only: it shows on the row, goes with the start (`document_language`:
 Automatic as `auto`, the documents' language whatever the case's), and the row goes back to the case's setting after
 a start or in another case. Not in the menu of a case no playbook fits. The run's summary card says, dimmed,
-"Written in {language}" after *Word (.docx)*. Choosing one starts
+"Written in {language}" after *Word (.docx)*. Choosing a playbook starts
 it as a new conversation in the case (board 53), or opens the conversation of a run of it still open: a playbook is a conversation, listed with the route
 icon in the column, in *Recent* and in the Conversations overview, opened in the conversation's place
 with the facts in a panel beside it ([playbooks.md](playbooks.md), "The chat UI"; boards 52 to 54).

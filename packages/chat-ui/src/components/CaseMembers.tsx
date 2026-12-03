@@ -46,7 +46,7 @@ export function caseChanges(kase: Case, now: { type: string; confidential: boole
   return {
     ...(now.type !== kase.type ? { type: now.type } : {}),
     ...(now.documentLanguage !== undefined && now.documentLanguage !== (kase.document_language ?? "auto")
-      ? { document_language: now.documentLanguage as "en" | "nl" | "fr" | "auto" } : {}),
+      ? { document_language: now.documentLanguage as Parameters<typeof updateCase>[1]["document_language"] } : {}),
     ...(now.confidential !== !!kase.confidential ? { confidential: now.confidential } : {}),
     ...(now.access !== kase.access ? { access: now.access } : {}),
   };
