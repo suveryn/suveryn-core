@@ -127,6 +127,22 @@ export const PREVIEWS: Preview[] = [
       <MembersDialog open kase={CASE_124} canManage canHandOver officeWide onChanged={nothing} onClose={nothing} /></Steps> },
   { id: "g80-settings-member", board: "G80", lang: "nl", title: "Instellingen en leden: een lid leest mee",
     render: () => <MembersDialog open kase={CASE_118} canManage={false} canHandOver={false} officeWide onChanged={nothing} onClose={nothing} /> },
+  // the case's document language (board 82, suveryn-tracker#288): in the settings, where a run starts, on its summary
+  { id: "82-settings", board: "82", lang: "nl", title: "Documenttaal: de beheerder, Automatisch",
+    render: () => <MembersDialog open kase={CASE_124} canManage canHandOver officeWide onChanged={nothing} onClose={nothing} /> },
+  { id: "82-settings-french", board: "82", lang: "nl", title: "Documenttaal: Français gekozen, nog niet bewaard",
+    render: () => <Steps steps={[{ click: "Automatisch (uit de documenten)" }, { click: "Français" }]}>
+      <MembersDialog open kase={CASE_124} canManage canHandOver officeWide onChanged={nothing} onClose={nothing} /></Steps> },
+  { id: "82-settings-member", board: "82", lang: "nl", title: "Documenttaal: een lid leest mee",
+    render: () => <MembersDialog open kase={{ ...CASE_118, document_language: "fr" }} canManage={false} canHandOver={false} officeWide
+                                 onChanged={nothing} onClose={nothing} /> },
+  { id: "82-menu", board: "82", lang: "nl", title: "Het playbookmenu: de documenttaal voor deze uitvoering", setup: () => replace(NO_RUN),
+    render: app({ click: "124" }, { click: "Een playbook toepassen op dit dossier" }, { click: "Documenttaal" }) },
+  { id: "82-summary", board: "82", lang: "nl", title: "De samenvatting: geschreven in", setup: () => replace(RUN_DONE),
+    render: app({ click: "Akte-intake" }) },
+  { id: "82-narrow-sheet", board: "82", lang: "nl", title: "Smal (390 px): de documenttaal in het blad van de +", width: 390,
+    setup: () => replace(NO_RUN),
+    render: app({ click: "Menu openen" }, { click: "Dossiers" }, { click: "124" }, { click: "Document, playbook of model" }, { click: "Documenttaal" }) },
   { id: "g80-no-playbook", board: "G80", lang: "nl", title: "Geen playbook voor dit type: de beheerder kan het type wijzigen", setup: () => replace(MANAGES_109),
     render: app({ click: "Dossiers" }, { click: "109" }, { click: "Een playbook toepassen op dit dossier" }) },
   { id: "g80-no-playbook-member", board: "G80", lang: "nl", title: "Geen playbook voor dit type: een lid",

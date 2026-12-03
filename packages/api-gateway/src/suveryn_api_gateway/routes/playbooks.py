@@ -236,9 +236,10 @@ async def start_run(case_id: str, playbook: str, body: StartIn, request: Request
     if any(d not in uploaded for d in body.document_ids):
         raise Problem("request.not_found", "Unknown document.")
     language = body.language or _accepted_language(request)
-    # its document's language: chosen at the start, else the case's; None: from the documents it reads (#131)
-    run = await run_in_threadpool(store.create, cid, pb, body.document_ids, who(request)[0], None, language, owner_of(request),
-                                  body.document_language or case.document_language)
+    # its document's language: chosen at the start, else the case's; None: from the documents it reads (#131), as
+    # "auto" at the start asks for whatever the case's (#288)
+    chosen = None if body.document_language == "auto" else body.document_language or case.document_language
+    run = await run_in_threadpool(store.create, cid, pb, body.document_ids, who(request)[0], None, language, owner_of(request), chosen)
     await log_access(request, cid, "playbook_started", {"playbook": pb.id, "version": pb.version, "run": run.id,
                                                         "documents": body.document_ids})
     await touch_case(request, Scope.case(cid))

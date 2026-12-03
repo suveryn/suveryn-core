@@ -637,6 +637,8 @@ function SummaryTurn({ run, kase, playbook, nameOf, title }: { run: Run; kase: C
         </div>
         <div className="answer-actions">
           <Button variant="plain" className="copy-button" onPress={word}><Download size={14} aria-hidden /> {m.downloadWord}</Button>
+          {/* board 82: the language its document was written in, always (#288) */}
+          <span className="caption run-written-in">{m.writtenIn({ language: fmt.languageName(documentLanguage(run)) })}</span>
         </div>
       </div>
     </div>

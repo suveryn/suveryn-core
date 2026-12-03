@@ -1028,6 +1028,15 @@ const nl: Messages = {
   onUsbDisk: "Op de USB-schijf",
   onNetworkShare: "Op de netwerkshare",
   usersTile: m("{n, number} van {max, number}"),
+  // De documenttaal van een dossier (suveryn-tracker#288, bord 82)
+  documentLanguage: "Documenttaal",
+  documentLanguageHint: "De taal waarin de samenvattingen en documenten van dit dossier geschreven worden.",
+  documentLanguageAutomaticLong: "Automatisch (uit de documenten)",
+  documentLanguageAutomatic: "Automatisch",
+  documentLanguageCaseSetting: "Instelling van het dossier",
+  documentLanguageWillBe: m("Na Bewaren worden nieuwe samenvattingen in het {language} geschreven. Wat al geschreven is, blijft zoals het is."),
+  documentLanguageWillBeAutomatic: "Na Bewaren kiest sūveryn de taal van de meeste documenten die een playbook leest. Wat al geschreven is, blijft zoals het is.",
+  writtenIn: m("Geschreven in het {language}"),
   // Beheer › Gebruikers (admin.md, artboards 32 en 34)
   userName: "Naam",
   userEmail: "E-mail",

@@ -332,7 +332,13 @@ administrator switched off those that do, the menu says one line, "There is no p
 {type}.", as text, not an item (the menu's description), and for the case's manager one item under a divider,
 *Change the case type*, which opens *Settings and members* at its type. The narrow composer's "+" sheet shows
 the same under its *Playbook* heading (board 80). Each item shows the name, one line, the version, and its coverage
-from `covered()`: "Covered" (teal) or "Not covered" (ink triangle, never blocking). Choosing one starts
+from `covered()`: "Covered" (teal) or "Not covered" (ink triangle, never blocking). Under the playbooks, a
+divider and **Document language** (board 82, suveryn-tracker#288): the case's setting as its meta, and a submenu
+with Automatic and the three languages, the chosen one with the dot and the case's own marked "The case's
+setting". A choice is for the next run only: it shows on the row, goes with the start (`document_language`:
+Automatic as `auto`, the documents' language whatever the case's), and the row goes back to the case's setting after
+a start or in another case. Not in the menu of a case no playbook fits. The run's summary card says, dimmed,
+"Written in {language}" after *Word (.docx)*. Choosing one starts
 it as a new conversation in the case (board 53), or opens the conversation of a run of it still open: a playbook is a conversation, listed with the route
 icon in the column, in *Recent* and in the Conversations overview, opened in the conversation's place
 with the facts in a panel beside it ([playbooks.md](playbooks.md), "The chat UI"; boards 52 to 54).
@@ -577,15 +583,21 @@ and its strings (artboards 26 to 43). The colour and copy rules of section 1 app
 and who sees it, opened from the case's menu, the column's and the Cases overview's row menu, the members in the
 case header, the band's *Change access* and the playbook menu's *Change the case type* (each at its own
 section). Under its title, who can change it: "You manage this case." or "Only {name}, the case manager, can
-change this." Three sections:
+change this." Four sections:
 
 - **Type**: for the manager a `Select` from the server's list, with "The type decides which playbooks this case
   offers." and, once changed, a grey notice before *Save*: "After Save, this case offers the playbooks for
   {type}." A stored type no longer offered shows as stored.
+- **Document language** (board 82, suveryn-tracker#288): the language the case's summaries and documents are
+  written in. For the manager a `Select`: *Automatic (from the documents)*, *English*, *Nederlands*, *Français*
+  (each in its own name), with "The language this case's summaries and documents are written in."; once changed,
+  a grey notice before *Save*, linked to the field: in a language, "After Save, new summaries are written in
+  {language}."; back to Automatic, what Automatic does; both "What is already written stays as it is."
+  (`PATCH /v1/cases/{id}`, `document_language`). A new case starts on Automatic.
 - **Access**: Strictly confidential and who sees the case (section 11).
 - **Members**: as before; adding, changing or removing a member is immediate.
 
-The type and the access wait for *Save*; *Cancel* leaves them. Everyone else who can open the case sees the
+The type, the document language and the access wait for *Save*; *Cancel* leaves them. Everyone else who can open the case sees the
 same to read, with *Close* only.
 
 ## 9. Still to build

@@ -1712,15 +1712,6 @@ export interface SayIn {
   unknown?: boolean;
 }
 
-export type StartInDocumentLanguage = typeof StartInDocumentLanguage[keyof typeof StartInDocumentLanguage] | null;
-
-
-export const StartInDocumentLanguage = {
-  en: 'en',
-  nl: 'nl',
-  fr: 'fr',
-} as const;
-
 /**
  * Body of ``POST /v1/cases/{id}/playbooks/{playbook}/runs``: which documents to read (none: all
  * the case's uploaded documents, at the time the read step runs) and the thread's language.
@@ -1728,7 +1719,7 @@ export const StartInDocumentLanguage = {
 export interface StartIn {
   /** @maxItems 50 */
   document_ids?: string[];
-  document_language?: StartInDocumentLanguage;
+  document_language?: 'en' | 'nl' | 'fr' | 'auto' | null;
   language?: string | null;
 }
 

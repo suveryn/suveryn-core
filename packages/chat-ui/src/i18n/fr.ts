@@ -1028,6 +1028,15 @@ const fr: Messages = {
   onUsbDisk: "Sur le disque USB",
   onNetworkShare: "Sur le partage réseau",
   usersTile: m("{n, number} sur {max, number}"),
+  // La langue des documents d'un dossier (suveryn-tracker#288, tableau 82)
+  documentLanguage: "Langue des documents",
+  documentLanguageHint: "La langue dans laquelle les synthèses et documents de ce dossier sont rédigés.",
+  documentLanguageAutomaticLong: "Automatique (d'après les documents)",
+  documentLanguageAutomatic: "Automatique",
+  documentLanguageCaseSetting: "Réglage du dossier",
+  documentLanguageWillBe: m("Après Enregistrer, les nouvelles synthèses sont rédigées en {language}. Ce qui est déjà rédigé reste tel quel."),
+  documentLanguageWillBeAutomatic: "Après Enregistrer, sūveryn choisit la langue de la plupart des documents lus par un playbook. Ce qui est déjà rédigé reste tel quel.",
+  writtenIn: m("Rédigé en {language}"),
   // Administration › Utilisateurs (admin.md, planches 32 et 34)
   userName: "Nom",
   userEmail: "E-mail",

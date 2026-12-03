@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { Case } from "../api";
 import { setLang, TABLES_FOR_TESTS } from "../i18n";
 import { caseChanges } from "./CaseMembers";
-import { Composer, emptyPlaybookMenu } from "./Composer";
+import { Composer, documentLanguageRow, emptyPlaybookMenu } from "./Composer";
 import { ConfidentialBand } from "./ConfidentialBand";
 
 const none = () => {};
@@ -56,5 +56,31 @@ describe("Save in the case's settings", () => {
     expect(caseChanges(kase, { type: "gift", confidential: true, access: "restricted" })).toEqual({});  // a stored type no longer offered, kept
     expect(caseChanges(kase, { type: "sale", confidential: true, access: "restricted" })).toEqual({ type: "sale" });
     expect(caseChanges(kase, { type: "gift", confidential: false, access: "default" })).toEqual({ confidential: false, access: "default" });
+  });
+});
+
+describe("the case's document language (board 82, suveryn-tracker#288)", () => {
+  setLang("en");
+  const m = TABLES_FOR_TESTS.en;
+  const kase = { id: "c1", reference: "TEST-1", type: "gift", access: "restricted", confidential: false, document_language: null } as Case;
+  const same = { type: "gift", confidential: false, access: "restricted" as const };
+  it("is sent by Save only when changed, Automatic as auto", () => {
+    expect(caseChanges(kase, { ...same, documentLanguage: "auto" })).toEqual({});
+    expect(caseChanges(kase, { ...same, documentLanguage: "fr" })).toEqual({ document_language: "fr" });
+    expect(caseChanges({ ...kase, document_language: "fr" }, { ...same, documentLanguage: "auto" })).toEqual({ document_language: "auto" });
+  });
+  it("is the Playbook menu's row for the next run: the case's setting until another is chosen, marked as the case's", () => {
+    const row = documentLanguageRow(null, "fr", m);
+    expect(row.now).toBe("fr");
+    expect(row.entry !== "-" && !("heading" in row.entry) && row.entry.meta).toBe("Français");
+    const options = row.entry !== "-" && !("heading" in row.entry) ? row.entry.submenu ?? [] : [];
+    expect(options.map((o) => o !== "-" && !("heading" in o) ? [o.id, o.label, o.description ?? ""] : [])).toEqual([
+      ["doclang:auto", "Automatic", ""], ["doclang:en", "English", ""], ["doclang:nl", "Nederlands", ""],
+      ["doclang:fr", "Français", "The case's setting"]]);
+    expect(documentLanguageRow("auto", "fr", m).now).toBe("auto");  // Automatic for this run, whatever the case's (#288)
+    expect(documentLanguageRow(null, null, m).now).toBe("auto");
+  });
+  it("isn't offered in the empty menu of a case no playbook fits (board 80)", () => {
+    expect(composer({ caseReference: "TEST-1", caseType: "Estate", playbooks: [], onPlaybook: none })).not.toContain("Document language");
   });
 });

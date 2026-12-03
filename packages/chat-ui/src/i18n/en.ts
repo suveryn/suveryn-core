@@ -1072,6 +1072,15 @@ const en = {
   onUsbDisk: "On the USB disk",
   onNetworkShare: "On the network share",
   usersTile: m("{n, number} of {max, number}", "n", "max"),
+  // The case's document language (suveryn-tracker#288, board 82)
+  documentLanguage: "Document language",
+  documentLanguageHint: "The language this case's summaries and documents are written in.",
+  documentLanguageAutomaticLong: "Automatic (from the documents)",
+  documentLanguageAutomatic: "Automatic",
+  documentLanguageCaseSetting: "The case's setting",
+  documentLanguageWillBe: m("After Save, new summaries are written in {language}. What is already written stays as it is.", "language"),
+  documentLanguageWillBeAutomatic: "After Save, sūveryn chooses the language most of the documents a playbook reads are in. What is already written stays as it is.",
+  writtenIn: m("Written in {language}", "language"),
   // Administration › Users (admin.md, artboards 32 and 34)
   userName: "Name",
   userEmail: "E-mail",

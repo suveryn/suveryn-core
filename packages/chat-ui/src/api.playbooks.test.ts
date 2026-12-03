@@ -48,7 +48,7 @@ describe("a run", () => {
     expect((await getRun(CASE, RUN)).id).toBe(RUN);
     expect((await caseRuns(CASE)).map((r) => [r.id, r.step_kind, r.title.nl])).toEqual([[RUN, "request", "Akte-intake"]]);
     expect((await activeRuns())[CASE].step).toBe("agreement");
-    expect(sent).toEqual([asked("POST", `/v1/cases/${CASE}/playbooks/deed-intake/runs`, { document_ids: [], language: "nl" }), asked("GET", `${RUNS}/${RUN}`),
+    expect(sent).toEqual([asked("POST", `/v1/cases/${CASE}/playbooks/deed-intake/runs`, { document_ids: [], language: "nl", document_language: null }), asked("GET", `${RUNS}/${RUN}`),
       asked("GET", RUNS), asked("GET", "/v1/playbooks/runs/active")]);
   });
 

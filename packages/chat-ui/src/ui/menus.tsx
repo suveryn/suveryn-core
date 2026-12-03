@@ -92,7 +92,7 @@ export function Select({ label, options, value, onChange, icon, className }: Sel
 }
 
 /** A select with a visible label and an optional hint, for forms (the backup disk, the retention). */
-export function SelectField({ name, label, description, options, value, onChange, size, placeholder, hideLabel }: {
+export function SelectField({ name, label, description, options, value, onChange, size, placeholder, hideLabel, describedBy }: {
   name: string; label: string; description?: string; options: Option[]; value: string; onChange: (id: string) => void;
   /** As the text fields (fields.tsx, FieldSize). */
   size?: "regular" | "small";
@@ -100,9 +100,12 @@ export function SelectField({ name, label, description, options, value, onChange
   placeholder?: string;
   /** The label for screen readers only (a table's column header already says it). */
   hideLabel?: boolean;
+  /** The id of a line beside the field that says more about the choice (a notice of what Save will do). */
+  describedBy?: string;
 }) {
   return (
     <AriaSelect name={name} selectedKey={value || null} onSelectionChange={(k) => k != null && onChange(String(k))} placeholder={placeholder}
+                aria-describedby={describedBy}
                 className="ui-field ui-select-field" data-size={size === "small" ? "small" : undefined}>
       <Label className={hideLabel ? "ui-visually-hidden" : "ui-label"}>{label}</Label>
       <AriaButton className="ui-input ui-select-field-button">

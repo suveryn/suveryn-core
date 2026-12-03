@@ -58,3 +58,10 @@ describe("dates, numbers and lists", () => {
       .toEqual([true, false]);
   });
 });
+
+describe("a language's name inside a sentence (#288)", () => {
+  it("is the reader's language's word for it", () => {
+    expect([fmt.languageName("fr", "nl-BE"), fmt.languageName("fr", "en-GB"), fmt.languageName("fr", "fr-BE")]).toEqual(["Frans", "French", "français"]);
+    expect(fmt.languageName("nl", "fr-BE")).toBe("néerlandais");
+  });
+});

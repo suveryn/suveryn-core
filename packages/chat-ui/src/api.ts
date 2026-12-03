@@ -584,8 +584,12 @@ export const caseRuns = (caseId: string) => answered(gateway.listCaseRuns(encode
 /** The live run per case the caller may read (reading, waiting or paused), keyed by case id: the chip on the case lists. */
 export const activeRuns = () => answered(gateway.listAllActiveRuns());
 /** Starts a run (a contributor's right) in the thread's language and walks it to its first wait; 409 while one is live. */
-export const startRun = (caseId: string, slug: string, language: string, documentIds: string[] = []) =>
-  answered(gateway.startRun(encodeURIComponent(caseId), encodeURIComponent(slug), { document_ids: documentIds, language }));
+/** A run of the case's playbook, its thread in `language`; its document in `documentLanguage` (#288): a language,
+ *  "auto" for the documents it reads whatever the case's, or null for the case's setting. */
+export const startRun = (caseId: string, slug: string, language: string, documentLanguage: "en" | "nl" | "fr" | "auto" | null = null,
+                         documentIds: string[] = []) =>
+  answered(gateway.startRun(encodeURIComponent(caseId), encodeURIComponent(slug),
+                            { document_ids: documentIds, language, document_language: documentLanguage }));
 /** Answers the step the run waits on: an ask's facts (a value per fact; empty: still unknown), or a request (the
  *  documents are in, or ``none`` when the step allows it). The answer goes into the thread and the run walks on. */
 export const answerRun = (caseId: string, runId: string, stepId: string, answer: Omit<gateway.AnswerIn, "step_id"> = {}) =>

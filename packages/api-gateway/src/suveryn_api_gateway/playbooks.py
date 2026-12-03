@@ -311,8 +311,9 @@ class StartIn(BaseModel):
 
     document_ids: list[str] = Field(default_factory=list, max_length=50)
     language: str | None = Field(default=None, pattern=r"^[a-z]{2}$")  # None: the caller's Accept-Language, else English
-    # The language its document is written in, chosen at the start; None: the case's (suveryn-tracker#131)
-    document_language: DocumentLanguage | None = None
+    # The language its document is written in, chosen at the start; None: the case's (suveryn-tracker#131); "auto":
+    # the language of the documents it reads, whatever the case's (suveryn-tracker#288, the founder's choice)
+    document_language: DocumentLanguage | Literal["auto"] | None = None
 
 
 class AnswerIn(BaseModel):
