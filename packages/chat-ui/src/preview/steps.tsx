@@ -11,6 +11,7 @@ export type Step =
   | { key: string }                                   // a key on what has the focus ("Tab", "Escape")
   | { hover: string }
   | { drop: string[] }                                 // files chosen in the file picker, by name (board G13; fakeApi.ts answers them)
+  | { scrollTo: string }                              // a heading, by its text, to the top of the screen (a section below the fold)
   | { wait: number };
 
 const CONTROLS = 'button, a[href], [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"], [role="row"], [role="tab"], [role="link"], [role="treeitem"], summary, label';
@@ -79,6 +80,13 @@ async function play(steps: Step[]): Promise<void> {
       input.files = files.files;
       input.dispatchEvent(new Event("change", { bubbles: true }));
       await pause(400);
+      continue;
+    }
+    if ("scrollTo" in s) {
+      const heading = await waitFor(() => [...document.querySelectorAll("h1, h2, h3")].find((h) => nameOf(h) === s.scrollTo) ?? null);
+      if (!heading) { console.warn(`preview: no heading "${s.scrollTo}"`); return; }
+      heading.scrollIntoView({ block: "start" });
+      await pause(150);
       continue;
     }
     if ("type" in s) {

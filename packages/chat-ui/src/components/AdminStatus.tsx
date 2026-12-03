@@ -19,6 +19,7 @@ import { messageText, type Message } from "../lib/messages";
 import { measureClock, sendClock, type Measured } from "../lib/clock";
 import { Button, Dialog, InlineNotice, Notice } from "../ui";
 import type { AdminPage } from "./Admin";
+import { AdminReferences } from "./AdminReferences";
 
 const ICON: Record<StatusCheck["id"], ReactNode> = {
   answering: <Brain size={16} aria-hidden />, reading: <FileText size={16} aria-hidden />, signin: <Lock size={16} aria-hidden />,
@@ -34,7 +35,9 @@ export function AdminStatus({ onOpen }: { onOpen: (page: AdminPage) => void }) {
   const [backups, setBackups] = useState<BackupStatus | null>(null);
   const [users, setUsers] = useState<UsersList | null>(null);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(0);  // the references are read again with the checks
   const load = useCallback(async () => {
+    setLoaded((n) => n + 1);
     try {
       setStatus(await getAdminStatus());
       setFailed(false);
@@ -138,6 +141,9 @@ export function AdminStatus({ onOpen }: { onOpen: (page: AdminPage) => void }) {
           </>
         )}
       </section>
+
+      {/* Board 83 (suveryn-tracker#296): errors with a reference, under the checks; no row under Needs attention */}
+      <AdminReferences reload={loaded} />
 
       {(status?.version || backups?.last_success || counted !== null) && (
         <section aria-labelledby="status-overview">

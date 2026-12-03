@@ -109,15 +109,26 @@ class BackupStatus(Answer):
     settings: BackupSettings | None = None
 
 
+def appliance_zone_name() -> str | None:
+    """The name of the appliance's time zone ("Europe/Brussels"): ``TZ`` when set and known, else where
+    /etc/localtime leads (on the appliance a link to the data partition's, which links into /usr/share/zoneinfo).
+    None where neither names one (a copied /etc/localtime: ``appliance_zone`` reads it). Not SUVERYN_TIMEZONE, which
+    the installer doesn't set (VM check of 28 October, finding 5)."""
+    for name in (os.environ.get("TZ", "").lstrip(":"), os.path.realpath("/etc/localtime").partition("/zoneinfo/")[2]):
+        if name:
+            try:
+                return ZoneInfo(name).key
+            except (ValueError, KeyError, OSError):
+                pass
+    return None
+
+
 def appliance_zone() -> tzinfo:
-    """The appliance's own time zone, the one the backup tool's hour is in (it runs on local time): ``TZ`` when
-    set, else /etc/localtime, else UTC. Not SUVERYN_TIMEZONE, which the installer doesn't set (VM check of 28
-    October, finding 5: the page said 03:00 in Brussels while the backup ran at 03:00 UTC)."""
-    if (key := os.environ.get("TZ", "").lstrip(":")):
-        try:
-            return ZoneInfo(key)
-        except (ValueError, KeyError, OSError):
-            pass
+    """The appliance's own time zone, the one the backup tool's hour is in (it runs on local time): the one
+    ``appliance_zone_name`` names, else what /etc/localtime holds, else UTC (VM check of 28 October, finding 5: the
+    page said 03:00 in Brussels while the backup ran at 03:00 UTC)."""
+    if (name := appliance_zone_name()):
+        return ZoneInfo(name)
     try:
         with open("/etc/localtime", "rb") as f:
             return ZoneInfo.from_file(f)

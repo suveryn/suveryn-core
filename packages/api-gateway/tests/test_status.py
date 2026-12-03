@@ -99,6 +99,7 @@ def test_every_answer_of_status_is_what_the_description_says(setup, tmp_path, mo
         for row in body["references"]:
             row["at"] = "2026-11-22T09:00:00Z"
     c.app.state.references = Database("reference", FakeReferences())
+    monkeypatch.setenv("TZ", "Europe/Brussels")  # the appliance's zone, the list's time_zone (#296), whatever this machine's
     monkeypatch.setenv("SUVERYN_VERSION", "1.2.0 · core a34d3fb")  # as an appliance records it (#300)
     hand_over("7F3K-92QD", "backup", at=datetime.now(UTC) - timedelta(days=1), error="OSError",
               where="suveryn-backup:1012 copy_set < suveryn-backup:1288 nightly")  # a backup's log line, fictional

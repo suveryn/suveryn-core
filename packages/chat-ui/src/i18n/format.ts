@@ -13,8 +13,15 @@ const current = (): string => LOCALES[lang()];
 
 type When = Date | string | number;
 const at = (w: When): Date => (w instanceof Date ? w : new Date(w));
-const dates = (options: Intl.DateTimeFormatOptions) => (w: When, l: string = current()): string =>
-  new Intl.DateTimeFormat(l, options).format(at(w));
+/** Each date format, in the browser's time zone, or in ``zone`` (an IANA name: the appliance's, where a time is
+ *  copied for its log) when it is one the browser knows. */
+const dates = (options: Intl.DateTimeFormatOptions) => (w: When, l: string = current(), zone?: string): string => {
+  try {
+    return new Intl.DateTimeFormat(l, zone ? { ...options, timeZone: zone } : options).format(at(w));
+  } catch {
+    return new Intl.DateTimeFormat(l, options).format(at(w)); // a zone this browser doesn't know: its own
+  }
+};
 
 /** "5 Nov" (nl "5 nov", fr "5 nov."). */
 export const day = dates({ day: "numeric", month: "short" });

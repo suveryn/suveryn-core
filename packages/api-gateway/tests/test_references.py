@@ -88,7 +88,10 @@ def test_what_is_handed_over_is_taken_in_once_and_a_file_that_isnt_one_is_set_as
 
 
 def test_a_reference_as_typed_is_compared_without_case_spaces_or_dash():
-    assert normalised("7f3k 92qd") == normalised("7F3K-92QD") == "7F3K92QD"
+    """The cases the chat UI's search passes too (reference_cases.json, #296): one way to compare, tested on both."""
+    from pathlib import Path
+    cases = json.loads((Path(__file__).parent / "reference_cases.json").read_text(encoding="utf-8"))["cases"]
+    assert [normalised(c["typed"]) for c in cases] == [c["normalised"] for c in cases]
 
 
 def test_a_request_is_its_method_and_route_template_and_before_routing_its_method_alone():
@@ -251,3 +254,16 @@ def test_what_the_folder_set_aside_goes_after_30_days_and_a_half_written_file_af
             _os.utime(f / name, (mtime, mtime))
     tidy(f)
     assert sorted(p.name for p in f.iterdir()) == [".AB2C-3DEF.json.part", "b.unreadable"]
+
+
+def test_the_list_says_the_appliances_time_zone_a_reference_is_copied_in(monkeypatch):
+    """#296: Copy writes a reference's time in the appliance's zone, named; the list says which."""
+    from suveryn_api_gateway.routes import backups
+    monkeypatch.setenv("TZ", "Europe/Brussels")
+    assert backups.appliance_zone_name() == "Europe/Brussels"
+    monkeypatch.setenv("TZ", "Not/AZone")  # set wrong: where /etc/localtime leads
+    monkeypatch.setattr(backups.os.path, "realpath",  # as the appliance's links lead (the data partition's, then zoneinfo)
+                        lambda p, **_: "/usr/share/zoneinfo/Europe/Paris" if p == "/etc/localtime" else p)
+    assert backups.appliance_zone_name() == "Europe/Paris"
+    monkeypatch.setattr(backups.os.path, "realpath", lambda p, **_: "/etc/localtime")
+    assert backups.appliance_zone_name() is None  # a copied file: no name; the list then says UTC

@@ -25,9 +25,7 @@ browser. Artboards 26 to 29 show the first pages, still with tabs; 30 to 43 are 
   a back arrow to it. Tables become lists, row menus and dialogs become sheets, targets 44 px.
 
 **Status** (30, B01): plain words, no product names. It reads `GET /v1/admin/status`; the gateway
-checks every minute, so "since" is when a failure began. The references of the last 30 days
-(`GET /v1/admin/references`, suveryn-tracker#294) are for the list a person's reference is found in; that list
-waits for its board (#296).
+checks every minute, so "since" is when a failure began.
 
 - *Needs attention*, only when something does, each with the button that fixes it. A key test with a file
   that isn't this appliance's recovery key says so on *Backups* only, in the code's own sentence ("This key
@@ -55,6 +53,15 @@ waits for its board (#296).
   while a time server keeps the clock. How: the gateway's README, *The clock*. When the browsers' earlier
   reports say "On time" but this PC measures it off, the row says what this PC measured, and this PC's
   measurement is reported and the checks read again.
+- **Errors with a reference** (board 83, suveryn-tracker#296), under the checks: the references of the last 30
+  days, newest first, ten per page, each with when ("Today 09:30"), the part in plain words ("Answering a
+  question", "Backups") and the reference, with *Copy*. Copy puts the reference on the clipboard with its log
+  line, as plain text to send to the supplier: when (with the time zone), the part, the version, the request as
+  its route, the exception's type and where it was raised; never its message (the decision *Messages are
+  codes*, rule 5). Nothing else about a failure is on the screen. A field finds one as typed, from one
+  character: case, the dash and spaces don't count (`lib/references.ts`, as the gateway compares; one set of
+  cases tests both). None in 30 days: one line with the teal check, no field. Narrow: a block per reference.
+  No row under *Needs attention*: a reference asks nothing to be done. The list: `GET /v1/admin/references`.
 - An overview of tiles: the version, when the appliance has one (its release and the core commit, or
   `SUVERYN_VERSION`); the last backup ("Last night 02:14 · On the USB disk"); the users against the
   agreement ("12 of 15"). The support tile and the update row come with *Licence* and the updates.

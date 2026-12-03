@@ -28,6 +28,7 @@ from ..clock import WARN_MS
 from ..description import Answer
 from ..problems import refusals
 from ..references import KEEP_DAYS, FailureReferences, normalised, take_in, tidy
+from .backups import appliance_zone_name
 from .common import Database, admin_or_403, signin_status
 
 log = logging.getLogger("suveryn.gateway")
@@ -159,14 +160,16 @@ def references_taken_in(db: Database, purge: bool = False):
 async def list_references(request: Request, find: str | None = None):
     """The references of failures nobody planned for, handed out on this appliance in the last 30 days, newest first
     (suveryn-tracker#294): by this server and by the appliance's own tools. ``find``: the one it names, as typed
-    (case, spaces and the dash don't matter). Each is the reference, when, what was being done and its code; the
-    detail is in the log, never here. For administrators."""
+    (case, spaces and the dash don't matter). Each is the reference, when, what was being done and its code, and its
+    log line for Copy on Status (#300): the version, the request as its route, the exception's type and where it was
+    raised; never its message. For administrators."""
     admin_or_403(request)
     store = await run_in_threadpool(references_taken_in, request.app.state.references)
     if store is None:
         raise Problem("system.unavailable", "The references are not available right now: the database can't be reached.")
     wanted = normalised(find) if find is not None else None
-    return FailureReferences(days=KEEP_DAYS, references=await run_in_threadpool(store.recent, wanted))
+    return FailureReferences(days=KEEP_DAYS, references=await run_in_threadpool(store.recent, wanted),
+                             time_zone=appliance_zone_name() or "UTC")  # unnamed: Copy writes UTC, and says so
 
 
 @router.get("/v1/admin/status", response_model=AdminStatus, responses=refusals())

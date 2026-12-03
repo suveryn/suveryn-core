@@ -274,6 +274,8 @@ def gateway_env() -> dict[str, str]:
         "SUVERYN_BACKUP_SETTINGS": str(RUN / "backup" / "backups.json"),
         "SUVERYN_BACKUP_REQUESTS": str(RUN / "backup" / "requests"),
         "SUVERYN_BACKUP_KEY_TEST": str(RUN / "backup" / "key-test"),
+        # where references are handed over for Status (#294); the references scenario hands one over as a tool does
+        "SUVERYN_REFERENCES_DIR": str(RUN / "references"),
     }
     if PACKS_DIR:
         env["SUVERYN_PACKS_DIR"] = PACKS_DIR

@@ -3043,7 +3043,7 @@
     "type": "object"
    },
    "FailureReferences": {
-    "description": "The references of the last ``days`` days, newest first; with ``find``, the one it names.",
+    "description": "The references of the last ``days`` days, newest first, at most ``MAX_LISTED``; with ``find``, the one it\nnames. ``time_zone``: the appliance's (an IANA name), which a reference's time is shown and copied in (#296).",
     "properties": {
      "days": {
       "title": "Days",
@@ -3055,11 +3055,17 @@
       },
       "title": "References",
       "type": "array"
+     },
+     "time_zone": {
+      "default": "UTC",
+      "title": "Time Zone",
+      "type": "string"
      }
     },
     "required": [
      "days",
-     "references"
+     "references",
+     "time_zone"
     ],
     "title": "FailureReferences",
     "type": "object"
@@ -8439,7 +8445,7 @@
   },
   "/v1/admin/references": {
    "get": {
-    "description": "The references of failures nobody planned for, handed out on this appliance in the last 30 days, newest first\n(suveryn-tracker#294): by this server and by the appliance's own tools. ``find``: the one it names, as typed\n(case, spaces and the dash don't matter). Each is the reference, when, what was being done and its code; the\ndetail is in the log, never here. For administrators.",
+    "description": "The references of failures nobody planned for, handed out on this appliance in the last 30 days, newest first\n(suveryn-tracker#294): by this server and by the appliance's own tools. ``find``: the one it names, as typed\n(case, spaces and the dash don't matter). Each is the reference, when, what was being done and its code, and its\nlog line for Copy on Status (#300): the version, the request as its route, the exception's type and where it was\nraised; never its message. For administrators.",
     "operationId": "list_references",
     "parameters": [
      {
