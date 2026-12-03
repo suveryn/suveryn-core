@@ -244,6 +244,8 @@ def test_a_case_with_a_colleague_and_deed_intake_to_its_summary(page, deed):
     page.get_by_role("menuitem", name=f"New conversation in case {CASE}").click()
     page.get_by_role("button", name="Apply a playbook to this case").click()
     expect(page.get_by_text("Last: Today · Done · starts a new conversation")).to_be_visible()
+    # after the start the row is back on the case's setting (board 82: the choice was for that run only)
+    expect(page.get_by_role("menuitem", name=re.compile("^Document language"))).to_contain_text("Français")
     # a run started in English on a case set to French (board 82): English for that run only, the case unchanged
     page.get_by_role("menuitem", name=re.compile("^Document language")).click()
     page.get_by_role("menuitemradio", name=re.compile("^English")).click()
