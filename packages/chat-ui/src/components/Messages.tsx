@@ -28,10 +28,9 @@ import {
 } from "../lib/copy";
 import type { AssistantTurn, UserTurn } from "../types";
 import { AssistantMark } from "./Brand";
-import { messageText } from "../lib/messages";
+import { messageText, noticeOf } from "../lib/messages";
 import { AttachmentChip } from "./Chips";
 import { lookIcon } from "./FailureNotice";
-import { noticeOf } from "../lib/messages";
 
 /** Why an answer failed, in the reader's language now: from its code when it has one, else the words kept. */
 export function failureWords(turn: Pick<AssistantTurn, "failure" | "error">, m: ReturnType<typeof useT>): string {

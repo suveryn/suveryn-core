@@ -25,7 +25,7 @@ const withoutComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, (c) 
 const BY_STATUS = new RegExp([
   /\bstatus\s*(?:===?|!==?|>=?|<=?)\s*[1-5]\d\d\b/,           // e.status === 409
   /\b[1-5]\d\d\s*(?:===?|!==?)\s*[\w.]*status\b/,              // 409 === e.status
-  /\[[\d\s,]*[1-5]\d\d[\d\s,]*\]\.includes\([\w.]*status\)/,  // [404, 409].includes(e.status)
+  /\[[\d\s,]*[1-5]\d\d[\d\s,]*\]\.includes\((?:[^()]|\([^()]*\))*status\)/,  // [404, 409].includes(e.status), ((e as HttpError).status)
   /\bcase\s+[1-5]\d\d\s*:/,                                     // switch (e.status) { case 409: }
 ].map((r) => r.source).join("|"));
 
@@ -45,6 +45,7 @@ describe("a screen acts on the code and its kind, never on the status", () => {
     expect(BY_STATUS.test("const unreachable = e.status >= 500;")).toBe(true);
     expect(BY_STATUS.test("if ([404, 409].includes(e.status)) return;")).toBe(true);
     expect(BY_STATUS.test("  case 409: return m.taken;")).toBe(true);
+    expect(BY_STATUS.test("if ([409].includes((e as HttpError).status)) return;")).toBe(true);
     expect(withoutComments("/* one\n two */\nx").split("\n")).toHaveLength(3);  // lines kept
     expect(BY_STATUS.test("if (failureOf(e).code === \"case.reference_exists\") {")).toBe(false);
   });

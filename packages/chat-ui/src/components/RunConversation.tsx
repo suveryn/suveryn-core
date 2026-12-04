@@ -34,7 +34,7 @@ import {
 import { ACCEPTED_FILES } from "../lib/formats";
 import { dayLabel } from "../lib/conversations";
 import { checkJob } from "../lib/uploads";
-import { failureOf, messageText, type Message } from "../lib/messages";
+import { failureOf, messageText, noticeOf, type Message } from "../lib/messages";
 import { exportRef } from "../lib/marks";
 import { aimedAtAi } from "../lib/answer";
 import { EVENTS, eventText, personTurnText, playbookTurnText } from "../lib/runTurns";
@@ -44,7 +44,7 @@ import {
 import { AssistantMark } from "./Brand";
 import { SourcePanel } from "./Messages";
 import type { AssistantTurn } from "../types";
-import { type Failure, FailureNotice, failureText, said } from "./FailureNotice";
+import { type Failure, FailureNotice, failureText, lookIcon, said } from "./FailureNotice";
 
 const POLL_MS = 1500;
 const LIVE: RunStatus[] = ["reading", "waiting", "paused"];
@@ -106,6 +106,9 @@ export function runChipText(run: RunSummary, playbook: Pick<PlaybookInfo, "steps
     : run.status === "waiting" && people ? waitsFor(run, playbook, m, people.me, people.starterName) : stepLabel(run, playbook, m);
   return what ? `${name} · ${what}` : name;
 }
+
+/** How a failed run reads: by the message it stored; one without, as something nobody planned for. */
+const runFailedLook = (run: Pick<Run, "failure">) => noticeOf(run.failure ?? { kind: "internal", code: "system.internal" });
 
 /** Why a run failed, in the reader's language: the message it stored (a code of the registry with its kind). */
 const failureLabel = (failure: Message | null, m: Words): string => (failure ? messageText(failure, m) : m.messageKinds.internal);
@@ -274,7 +277,9 @@ export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, p
         {run.status === "failed" && (
           <div className="turn-assistant">
             <Speaking />
-            <p className="answer-failed"><CircleX size={14} aria-hidden /><span>{failureLabel(run.failure, m)}</span>
+            {/* how it reads follows its message, as a failed answer's does (suveryn-tracker#156): a model that is down is calm */}
+            <p className="answer-failed" data-tone={runFailedLook(run).tone}>
+              <span className="answer-failed-icon" aria-hidden>{lookIcon(runFailedLook(run))}</span><span>{failureLabel(run.failure, m)}</span>
               {onRestart && canAnswer && <TextButton link onPress={onRestart}>{m.retryRun}</TextButton>}</p>
           </div>
         )}
