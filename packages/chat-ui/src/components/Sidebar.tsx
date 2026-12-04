@@ -183,7 +183,8 @@ export function Sidebar(p: Props) {
     const row = (
       <Button key={c.id} variant="plain" className={underCase ? "side-sub" : "side-recent"} data-guide={underCase || undefined}
               data-run={(underCase && !!c.run_id && !!runStateOf(c.run_id)) || undefined}
-              onPress={() => p.onOpenConversation(c)} aria-current={current ? "page" : undefined} title={hint}>
+              onPress={() => p.onOpenConversation(c)} aria-current={current ? "page" : undefined}
+              title={c.shielded ? undefined : listedTitle(c)}>
         {underCase
           ? <span className="side-dot" data-current={current || undefined} aria-hidden />
           : c.shielded ? <MessageSquareLock size={14} aria-hidden /> : c.run_id ? <Route size={14} aria-hidden />
@@ -191,6 +192,8 @@ export function Sidebar(p: Props) {
         {/* §11: a strictly confidential case's conversation, without its title */}
         <span className="side-text" data-shielded={c.shielded || undefined}
               aria-label={c.shielded && r ? m.shieldedIn({ ref: r }) : undefined}>{listedTitle(c)}</span>
+        {/* who can see it, for a screen reader; the icon says it to the eye (never in a tooltip, suveryn-tracker#309) */}
+        <span className="visually-hidden">{hint}</span>
         {/* board G02: a colleague's shared conversation says whose it is, by first name */}
         {underCase ? (c.run_id ? (runStateOf(c.run_id)
                         ? <span className="side-meta side-run-state">{runStateOf(c.run_id)}</span>
@@ -250,7 +253,7 @@ export function Sidebar(p: Props) {
     return (
       <Expander key={c.id} className="side-case" toggleFirst expanded={expanded} onToggle={(v) => toggle(c.id, v)}
                 onOpen={() => p.onOpenCase(c)} current={c.id === p.currentCase?.id}
-                toggleLabel={m.caseConversationsToggle({ ref: c.reference })} title={m.openCase({ reference: c.reference, name: c.name })}
+                toggleLabel={m.caseConversationsToggle({ ref: c.reference })} title={`${c.reference} ${c.name}`}
                 icon={c.state === "closed" ? <Lock size={16} /> : c.confidential ? <FolderKey size={16} /> : expanded ? <FolderOpen size={16} /> : <Folder size={16} />}
                 label={<><b>{c.reference}</b> <span className="side-dim">{c.state === "closed" ? `${m.caseClosed} · ` : ""}{c.name}</span></>}
                 actions={

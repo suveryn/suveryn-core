@@ -10,7 +10,7 @@ import * as fmt from "../i18n/format";
 import { markOrigin } from "../lib/marks";
 import { Button, Dialog, FileButton, IconButton, Progress, TextButton } from "../ui";
 import { ACCEPTED_FILES } from "../lib/formats";
-import { failureText, pageList, reviewHint } from "../lib/review";
+import { failureText, pageList } from "../lib/review";
 import type { Attachment } from "../types";
 
 /**
@@ -63,7 +63,7 @@ export function AttachmentCard({ a, onRemove, onUseAsSource, onDelete, onReplace
         <span className="card-attachment-state" data-tone="ok"><Check size={14} aria-hidden />{[m.cardReady, a.pages ? m.pages({ n: a.pages }) : ""].filter(Boolean).join(" · ")}</span>
       )}
       {a.status === "needs_review" && (
-        <span className="card-attachment-state" data-tone="warn" role="status" title={a.note ? undefined : reviewHint(a.reviewPages)}>
+        <span className="card-attachment-state" data-tone="warn" role="status">
           <TriangleAlert size={14} aria-hidden />{a.note ?? (a.reviewPages?.length
             ? m.cardCheckWhy({ pages: pageList(a.reviewPages), why: a.reviewKind ?? "" })
             : m.cardCheckNeeded)}
@@ -152,13 +152,11 @@ export function AttachmentChip({ a, onRemove, onUseAsSource, onDelete }: {
   }
   const busy = a.status === "uploading" || a.status === "queued" || a.status === "processing";
   const label = a.status === "needs_review" && a.reviewPages?.length ? m.readyCheckPages({ pages: pageList(a.reviewPages) }) : STATUS_LABEL[a.status];
-  const title = a.status === "needs_review" ? m.labelValue({ label: a.filename, value: reviewHint(a.reviewPages) })
-    : a.status === "failed" ? m.labelValue({ label: a.filename, value: a.lost ? m.uploadLost : failureText(m, a.failure, a.error) }) : a.filename;
   if (a.removed) {  // the document was deleted and its name taken out (suveryn-tracker#12)
     return <span className="chip-attachment chip-removed"><CircleX size={12} aria-hidden /><span className="chip-name">{m.documentRemoved}</span></span>;
   }
   return (
-    <span className="chip-attachment" title={title}>
+    <span className="chip-attachment" title={a.filename}>
       {busy ? <LoaderCircle size={12} className="spin" aria-hidden /> :
         a.status === "failed" ? <CircleX size={12} aria-hidden /> :
         a.status === "needs_review" || a.status === "noticed" ? <TriangleAlert size={12} aria-hidden /> :

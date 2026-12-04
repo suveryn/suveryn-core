@@ -219,7 +219,6 @@ const nl: Messages = {
   officeNameHint: "Staat na de naam van elke persoon in de kolom en in het accountmenu.",
   signInConsoleLead: "Geavanceerd:",
   signInConsole: "Aanmeldbeheer openen (Keycloak)",
-  openCase: m("Dossier {reference} openen, {name}"),
   deleteCase: "Dossier verwijderen",
   deleteCaseTitle: m("Dossier {reference} verwijderen?"),
   deleteCaseBody: "Documenten en gesprekken worden mee verwijderd. Wilt u het bewaren, sluit het dan af.",
@@ -382,7 +381,6 @@ const nl: Messages = {
   stopTitle: "Stoppen (Esc)",
   keepTyping: "U kunt al verder typen…",
 
-  modelTag: m("Antwoorden komen van {model}, dat op deze server draait"),
   model: "Model",
   modelReady: "Klaar",
   modelLoadsWhenChosen: "Laadt wanneer u het kiest",
@@ -453,7 +451,6 @@ const nl: Messages = {
   calculatedBy: "Berekend door sūveryn, niet uit de documenten gelezen:",
   calcAllSourced: "Elk bedrag komt uit de bronnen.",
   calcReadAs: m("{comma, select, true {Gelezen zoals de documenten ze schrijven, met decimalen na een komma: {figures}.} other {Gelezen zoals de documenten ze schrijven, met decimalen na een punt: {figures}.}}"),
-  unverifiedTitle: "Niet in de documenten en niet berekend. Controleer dit bedrag.",
 
 
   tokensToday: m("{n} tokens vandaag"),
@@ -757,7 +754,6 @@ const nl: Messages = {
   documentsSummary: m("{n, plural, one {{cases, plural, one {{n, number} document in # dossier en uw eigen ruimte} other {{n, number} document in # dossiers en uw eigen ruimte}}} other {{cases, plural, one {{n, number} documenten in # dossier en uw eigen ruimte} other {{n, number} documenten in # dossiers en uw eigen ruimte}}}}"),
   documentSearchPlaceholder: "Zoek op naam of dossier…",
   upload: "Uploaden",
-  uploadHint: "Uploaden naar de plaats die open is, klaar om er een vraag over te stellen",
   filterStatus: "Status",
   statusReady: "Klaar",
   statusReview: "Na te kijken",
@@ -833,7 +829,6 @@ const nl: Messages = {
   offlineSend: "Verzenden kan zodra de server terug is.",
   answerCutOff: "Antwoord onderbroken: de verbinding viel weg.",
   regenerate: "Opnieuw genereren",
-  regenerateWhat: "Dezelfde vraag opnieuw stellen; dit antwoord blijft bewaard.",
   answerVersion: m("Antwoord {n} van {total}"),
   previousAnswer: "Vorig antwoord",
   nextAnswer: "Volgend antwoord",

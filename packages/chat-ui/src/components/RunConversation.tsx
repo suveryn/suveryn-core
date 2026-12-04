@@ -470,9 +470,10 @@ function FactCard({ fact, label, group, canAnswer, active, onSave, onSource }: {
         <div className="fact-card-main">
           <span className="fact-card-label">{label}</span>
           {editing ? (
-            <div ref={field} title={m.pbFieldHint}>
+            <div ref={field}>
               <TextArea label={m.changeValue({ label, value: fact.value || m.answerPlaceholder })} hideLabel value={draft} onChange={setDraft} onKeyDown={onKey}
                         rows={1} className="playbook-fact-field" isReadOnly={saving} />
+              <p className="caption fact-field-hint">{m.pbFieldHint}</p>
             </div>
           ) : fact.value ? <span className="fact-card-value">{fact.value}</span> : <em className="fact-unknown">{m.answerPlaceholder}</em>}
         </div>
@@ -521,7 +522,7 @@ function AddEntryCard({ list, fields, count, words, canAnswer, onAdd, inline = f
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); setDraft({}); }
   };
   const fieldsOpen = open && (
-    <div className="fact-card-entry-fields" title={m.pbFieldHint}>
+    <div className="fact-card-entry-fields">
       {keys.map((field) => (
         <TextArea key={field} label={fieldLabel(field)} value={draft[field] ?? ""} onChange={(v) => setDraft({ ...draft, [field]: v })}
                   onKeyDown={onKey} rows={1} className="playbook-fact-field" isReadOnly={saving} />

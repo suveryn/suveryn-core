@@ -202,7 +202,7 @@ export function AdminUsage({ onOpen }: { onOpen: (page: AdminPage) => void }) {
                   <tbody>
                     {report.per_user.map((u) => (
                       <tr key={u.user_id}>
-                        <th scope="row" title={u.username ?? u.user_id}>{u.name ?? u.username ?? m.unknownUser}</th>
+                        <th scope="row">{u.name ?? u.username ?? m.unknownUser}</th>
                         <td>{whole(u.totals.requests)}</td><td>{whole(u.totals.prompt_tokens)}</td>
                         <td>{whole(u.totals.completion_tokens)}</td><td>{whole(u.totals.total_tokens)}</td>
                         <td>{u.cost !== null ? amount(u.cost, report.rates.currency) : ""}</td>
