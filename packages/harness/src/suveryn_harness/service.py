@@ -22,7 +22,7 @@ from .grounding import (
     without_earlier_markers,
 )
 from .guard import instruction_like
-from .llm import BackendError, LlamaServerClient, UnreadableAnswer
+from .llm import BackendError, EmptyAnswer, LlamaServerClient, UnreadableAnswer
 from .thinking import THINKING_TOKENS
 from .schemas import (
     Calculation,
@@ -286,7 +286,8 @@ class ChatService:
 
         Status steps are the pipeline's real stages, so a UI can say what is happening: searching
         the documents, loading a model, reading the passages or writing. Raises ``BackendError``
-        or ``UnreadableAnswer`` (possibly after some deltas) or ``DocumentsUnavailable``. Closing the generator stops the
+        or ``UnreadableAnswer`` (possibly after some deltas) or ``DocumentsUnavailable``, and ``EmptyAnswer`` when the
+        model finished without a word of answer: never ``Done`` with nothing in it. Closing the generator stops the
         model (``LLMClient.stream``).
         """
         if req.document_ids:
@@ -342,6 +343,12 @@ class ChatService:
             parts.append(rest)
             yield Delta(rest)
         answer = "".join(parts)
+        if not answer.strip():
+            # Finished, and nothing to show (after the second try, when it thought past its allowance): said as its
+            # own message, never as an answer with nothing in it (suveryn-tracker#234). Counts only.
+            log.info("the model finished without a word of answer: thinking=%s reasoning_chars=%d finish_reason=%s",
+                     bool(thought), sum(len(x) for x in thought), finish_reason)
+            raise EmptyAnswer("the model finished without a word of answer")
         answer, calculations, unverified, issues = _finish(calc, answer, citations, req) if calc else (answer, [], [], [])
         model = await self.llm.model_name(req.model)
         if calc and citations and not cited_numbers(answer, len(citations)):

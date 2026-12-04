@@ -696,6 +696,12 @@
    "status": 404,
    "since": "0.2.0"
   },
+  "answer.empty": {
+   "kind": "refused",
+   "title": "The model finished its answer without writing a word of it: there is nothing to show. Asking again can help.",
+   "retry": true,
+   "since": "0.2.0"
+  },
   "answer.figure_unverified": {
    "kind": "warning",
    "title": "Figure `figure` in the answer is in none of its passages and is no calculation's result: the model worked it out or made it up.",

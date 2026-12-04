@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from model_server import cut_short as model_cut_short
 from model_server import garbled as model_garbled
+from model_server import streamed as model_streamed
 from suveryn_api_gateway.app import create_app
 from suveryn_api_gateway.auth import Authenticator
 from suveryn_harness import LlamaServerClient, LLMSettings
@@ -16,7 +17,8 @@ from conftest import ask
 MODEL = "Qwen3.8-27B-UD-Q4_K_M.gguf"
 
 
-def fake_backend(health_status: int = 200, chat_status: int = 200, garbled: bool | str = False, cut_short: str | None = None):
+def fake_backend(health_status: int = 200, chat_status: int = 200, garbled: bool | str = False, cut_short: str | None = None,
+                 says: str | None = None):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/health":
             return httpx.Response(health_status, json={"status": "ok" if health_status == 200 else "loading"})
@@ -31,6 +33,8 @@ def fake_backend(health_status: int = 200, chat_status: int = 200, garbled: bool
                 return model_garbled()
             if cut_short is not None:  # began to answer, and never said it had finished
                 return model_cut_short(cut_short)
+            if says is not None:  # finished, with these words
+                return model_streamed(says)
             chunks = [{"choices": [{"delta": {"content": t}, "finish_reason": None}]} for t in ("Een ", "akte.")]
             chunks.append({"choices": [{"delta": {}, "finish_reason": "stop"}]})
             chunks.append({"choices": [], "usage": {"prompt_tokens": 12, "completion_tokens": 3}})
@@ -122,6 +126,16 @@ def test_a_model_answer_that_ends_before_it_finished_is_the_model_being_down_nev
     assert last_events(r) == ["error"] and r.events[-1][0] == "error"
     assert (r.status_code, r.json()["kind"], r.json()["code"]) == (503, "unavailable", "model.unavailable")
     assert "Een akte" not in caplog.text  # the log says what failed, never what the model wrote
+
+
+@pytest.mark.parametrize("says", ["", "  \n"], ids=["nothing", "spaces"])
+def test_an_answer_the_model_finished_without_a_word_says_so_and_is_never_an_empty_answer(make_client, says):
+    """suveryn-tracker#234: it ended as ``done`` with nothing in it, an empty bubble and no message."""
+    with make_client(fake_backend(says=says)) as c:
+        r = ask(c, REQ)
+    assert last_events(r) == ["error"]
+    said = r.events[-1][1]
+    assert (said["kind"], said["code"], said["params"]) == ("refused", "answer.empty", {})
 
 
 def test_a_streamed_answer_whose_events_run_out_still_ends_with_its_one_last_event(make_client, monkeypatch):

@@ -166,7 +166,8 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
 - **What only the page says isn't in the registry.** "This page lost track of the upload" is the page's own
   sentence (`uploadLost`), said when an upload's job is gone; the server never sends it.
 - **An answer that fails says why as a message** (#153). The stream's `error` event is `{kind, code, params}`
-  (and `detail`, English): `model.unavailable`, `document.unavailable`, `answer.document_not_found`, or
+  (and `detail`, English): `model.unavailable`, `document.unavailable`, `answer.document_not_found`,
+  `answer.empty` (the model finished without a word: never an answer with nothing in it, #234), or
   `system.internal` with a reference. The page keeps the message with the turn, so a saved failure is worded again
   in the reader's language of the day it is shown. "The connection closed before the answer was complete" is the
   page's own sentence: the server never says it.

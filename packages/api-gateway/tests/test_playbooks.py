@@ -867,6 +867,27 @@ def test_a_reading_the_model_never_finished_fails_the_run_as_the_model_being_dow
 
 
 @needs_db
+def test_a_reading_the_model_finished_without_a_word_fails_the_run_as_unreadable(runs):
+    """suveryn-tracker#234: the chat says ``answer.empty``; a reading with nothing in it stays what it was, an answer
+    the playbook can't read as its facts."""
+    kc, cases, history, docs = FakeKeycloak(), FakeCases(), FakeConversations(), FakeDocuments(owner=ALICE)
+    auth = Authenticator(SETTINGS, OIDCProvider(SETTINGS, transport=httpx.MockTransport(kc.handler)))
+    usual = llm_transport([]).handle_request
+    llm = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=httpx.MockTransport(
+        lambda request: streamed("")
+        if request.url.path.endswith("/chat/completions") else usual(request)))
+    app = create_app(llm, documents=docs, load_documents=False, auth=auth, conversations=history, cases=cases, runs=runs,
+                     case_settings=CaseSettings(default_access="members", keep="6m"), directory=FakeDirectory())
+    with TestClient(app) as c:
+        cid, alice, _ = a_case_with_a_contributor(c, kc)
+        rid = c.post(f"/v1/cases/{cid}/playbooks/deed-intake/runs", json={"language": "nl"}, headers=alice).json()["id"]
+        docs.docs[DOC] = (Scope.case(uuid.UUID(cid)), "uploaded")
+        deliver(c, RUN.format(cid=cid, rid=rid), alice, text="Het compromis.")
+        failed = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "failed")
+        assert failed["failure"] == {"kind": "refused", "code": "run.answer_unreadable", "params": {}}
+
+
+@needs_db
 @pytest.mark.parametrize("failure, code", [
     (lambda: OSError("/var/lib/suveryn/notary-ghent: nobody planned for this"), "system.internal"),
     (lambda: SearchUnavailable("the documents' database is restarting", "system.database_unavailable"), "system.database_unavailable"),

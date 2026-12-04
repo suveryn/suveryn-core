@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 from conftest import kept
-from model_server import cut_short
+from model_server import cut_short, streamed
 from fastapi.testclient import TestClient
 from suveryn_api_gateway.app import create_app
 from suveryn_api_gateway.auth import Authenticator, OIDCProvider
@@ -324,6 +324,29 @@ def test_an_answer_the_model_never_finished_is_stored_as_failed_not_as_an_answer
     assert ended == ["error"]
     (_, _, _), (role, text, meta) = stored(store, cid)
     assert (role, text, meta["outcome"], meta["failure"]["code"]) == ("assistant", "", "failed", "model.unavailable")
+
+
+@needs_db
+def test_an_answer_without_a_word_is_stored_as_failed_and_asked_again_from_there(store):
+    """suveryn-tracker#234: stored like any failed answer, so the person asks again from it (*Regenerate*)."""
+    answers = ["", "€ 345.000"]
+
+    def model(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/chat/completions":
+            return streamed(answers.pop(0))
+        return httpx.Response(200, json={"data": [{"id": "m.gguf"}]}) if request.url.path == "/v1/models" else httpx.Response(404)
+    c, kc = app(store, httpx.MockTransport(model))
+    alice, cid = as_user(kc, ALICE), str(uuid.uuid4())
+    with c:
+        with c.stream("POST", f"/v1/conversations/{cid}/questions", json={"text": "Wat is de koopprijs?"}, headers=alice) as r:
+            last = events(r)[-1]
+        assert (last[0], last[1]["code"], last[1]["kind"]) == ("error", "answer.empty", "refused")
+        (_, _, _), (role, text, meta) = stored(store, cid)
+        assert (role, text, meta["outcome"], meta["failure"]["code"]) == ("assistant", "", "failed", "answer.empty")
+        question = store.turns_of(uuid.UUID(cid))[0].seq
+        with c.stream("POST", f"/v1/conversations/{cid}/questions", json={"again": question}, headers=alice) as r:
+            assert events(r)[-1][0] == "done"
+    assert [(role, text) for role, text, _ in stored(store, cid)][-1] == ("assistant", "€ 345.000")
 
 
 @needs_db
