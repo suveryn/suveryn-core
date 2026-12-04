@@ -17,6 +17,7 @@ import { removeMyAvatar, setMyAvatar, type Me } from "../api";
 import { useT } from "../i18n";
 import * as fmt from "../i18n/format";
 import { Avatar, Button, Dialog, FileButton, Slider, TextButton } from "../ui";
+import { type Failure, dialogFailure } from "./FailureNotice";
 
 const FRAME = 240;      // CSS pixels of the editing canvas
 const OUTPUT = 512;     // pixels of the square sent to the server
@@ -59,7 +60,7 @@ export function AvatarDialog({ open, me, onClose, onChanged }: {
   const [framing, setFraming] = useState<Framing>({ zoom: 1, x: 0, y: 0 });
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ startX: number; startY: number; x: number; y: number } | null>(null);
   const bitmap = useRef<ImageBitmap | null>(null);
@@ -116,19 +117,19 @@ export function AvatarDialog({ open, me, onClose, onChanged }: {
       const etag = await setMyAvatar(blob);
       onChanged(etag);
       onClose();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(e); } finally { setBusy(false); }
   };
   const remove = async () => {
     setBusy(true);
     setRemoving(true);
     setError(null);
-    try { await removeMyAvatar(); onChanged(null); onClose(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); setRemoving(false); }
+    try { await removeMyAvatar(); onChanged(null); onClose(); } catch (e) { setError(e); } finally { setBusy(false); setRemoving(false); }
   };
 
   return (
     // A form with a second outcome: Remove the picture (while none is being framed), Use this picture
     // once one is. The focus starts on the picker.
-    <Dialog isOpen={open} onClose={onClose} kind="form" title={m.avatarTitle} busy={busy} closeLabel={m.close} error={error}
+    <Dialog isOpen={open} onClose={onClose} kind="form" title={m.avatarTitle} busy={busy} closeLabel={m.close} {...dialogFailure(error)}
             cancel={{ label: m.cancel }}
             secondary={!img && me.avatar ? { label: m.avatarRemove, onPress: () => void remove(), busyLabel: m.removing, running: removing } : undefined}
             primary={{ label: m.avatarSave, onPress: () => void save(), disabled: !img, busyLabel: m.saving }}>

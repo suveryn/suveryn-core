@@ -17,14 +17,15 @@ import { dayLabel } from "../lib/conversations";
 import { Button, ComboBoxField, Dialog, InlineNotice, SelectField, TextButton } from "../ui";
 import { keepPeriodOptions, SettingsConsequences } from "./AdminSettings";
 import { isDue, onDay } from "./CaseState";
+import { type Failure, FailureNotice, dialogFailure, said } from "./FailureNotice";
 
 export function AdminCases() {
   const m = useT();
   const [cases, setCases] = useState<AdminCase[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const [handing, setHanding] = useState<AdminCase | null>(null);
   const refresh = useCallback(async () => {
-    try { setCases(await listAdminCases()); setError(null); } catch (e) { setError(m.casesLoadFailed({ why: (e as Error).message })); }
+    try { setCases(await listAdminCases()); setError(null); } catch (e) { setError(said(e, m.casesLoadFailed({ why: (e as Error).message }))); }
   }, [m]);
   useEffect(() => { refresh(); }, [refresh]);
   const due = (cases ?? []).filter((c) => isDue(c));
@@ -38,7 +39,7 @@ export function AdminCases() {
         </InlineNotice>
       )}
       <h2 className="label">{m.adminCases}</h2>
-      {error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{error}</InlineNotice>}
+      {error != null && <FailureNotice failure={error} onRetry={refresh} />}
       {cases && cases.length === 0 && <p className="caption">{m.noCasesYet}</p>}
       {cases && cases.length > 0 && (
         <div className="table-wrap cases-table-wrap">
@@ -90,7 +91,7 @@ function CaseSettingsEditor({ onSaved }: { onSaved: () => void }) {
   const [confirming, setConfirming] = useState<SettingsPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const take = (s: CaseSettings) => { setSettings(s); setAccess(s.default_access); setKeep(s.keep); setConversations(s.conversations_keep); setApplyTo("new"); };
   useEffect(() => { getCaseSettings().then(take).catch(() => setSettings(null)); }, []);
   if (!settings) return null;
@@ -104,7 +105,7 @@ function CaseSettingsEditor({ onSaved }: { onSaved: () => void }) {
     setBusy(true);
     setError(null);
     try { take(await setCaseSettings(body)); setConfirming(null); setSaved(true); onSaved(); }
-    catch (e) { setConfirming(null); setError(m.settingsFailed({ why: (e as Error).message })); }
+    catch (e) { setConfirming(null); setError(said(e, m.settingsFailed({ why: (e as Error).message }))); }
     finally { setBusy(false); }
   };
   const save = async () => {
@@ -114,7 +115,7 @@ function CaseSettingsEditor({ onSaved }: { onSaved: () => void }) {
       setBusy(false);
       if (p.cases_opened || p.cases_closed || p.conversations_deleted) setConfirming(p);
       else await write();
-    } catch (e) { setBusy(false); setError(m.settingsFailed({ why: (e as Error).message })); }
+    } catch (e) { setBusy(false); setError(said(e, m.settingsFailed({ why: (e as Error).message }))); }
   };
   const periods = keepPeriodOptions(m);
   return (
@@ -131,7 +132,7 @@ function CaseSettingsEditor({ onSaved }: { onSaved: () => void }) {
         <SelectField name="conversations_keep" label={m.keepConversations} size="small" value={conversations}
                      onChange={edited((v: string) => setConversations(v as KeepPeriod))} options={periods} />
       </div>
-      {error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{error}</InlineNotice>}
+      {error != null && <FailureNotice failure={error} />}
       <div className="admin-settings-save">
         <Button variant="primary" size="small" onPress={() => void save()} isDisabled={busy || !changed}>{busy ? m.saving : m.save}</Button>
         <p className="caption">
@@ -153,7 +154,7 @@ function HandOverDialog({ kase, onClose, onDone }: { kase: AdminCase | null; onC
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Person[]>([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const open = kase !== null;
   useEffect(() => { if (open) { setQuery(""); setFound([]); setError(null); } }, [open]);
@@ -173,10 +174,10 @@ function HandOverDialog({ kase, onClose, onDone }: { kase: AdminCase | null; onC
     if (!kase || !chosen) return;
     setBusy(true);
     setError(null);
-    try { await handOver(kase.id, chosen.sub); onDone(); } catch (e) { setError(m.handOverFailed({ why: (e as Error).message })); } finally { setBusy(false); }
+    try { await handOver(kase.id, chosen.sub); onDone(); } catch (e) { setError(said(e, m.handOverFailed({ why: (e as Error).message }))); } finally { setBusy(false); }
   };
   return (
-    <Dialog isOpen={open} onClose={onClose} busy={busy} kind="confirmation" title={m.handOverTo({ reference: kase?.reference ?? "" })} error={error}
+    <Dialog isOpen={open} onClose={onClose} busy={busy} kind="confirmation" title={m.handOverTo({ reference: kase?.reference ?? "" })} {...dialogFailure(error)}
             cancel={{ label: m.cancel }} primary={{ label: m.handOver, onPress: () => void confirm(), disabled: !chosen, busyLabel: m.handingOver }}>
       <p>{m.handOverHint}</p>
       <ComboBoxField name="colleague" label={m.newManager} value={query} onChange={setQuery}

@@ -41,7 +41,8 @@ type DialogAction = {
 /** A helper that doesn't close the dialog (Copy, Print): quiet, with its icon, at the left. */
 type DialogHelper = { label: string; icon: ReactNode; onPress: () => void };
 
-export function Dialog({ isOpen, onClose, kind, title, children, primary, secondary, cancel, helpers, risky, busy, error, closeLabel }: {
+export function Dialog({ isOpen, onClose, kind, title, children, primary, secondary, cancel, helpers, risky, busy, error, errorTone = "error",
+                        errorIcon, closeLabel }: {
   isOpen: boolean;
   /** Escape, a click outside, the × or the way out (unless `cancel.onPress` says otherwise). */
   onClose: () => void;
@@ -62,6 +63,10 @@ export function Dialog({ isOpen, onClose, kind, title, children, primary, second
   busy?: boolean;
   /** Why it failed, in the reader's language. */
   error?: ReactNode;
+  /** How the failure reads, as the screen decides it by what the person can do (suveryn-tracker#156): full ink, or the
+   *  calm note for a part that is down; and its icon (an alert circle unless given). */
+  errorTone?: "error" | "note";
+  errorIcon?: ReactNode;
   /** The ×'s name ("Close"); forms and information dialogs. */
   closeLabel?: string;
 }) {
@@ -109,7 +114,8 @@ export function Dialog({ isOpen, onClose, kind, title, children, primary, second
         <AriaDialog className="ui-dialog" role={decides ? "alertdialog" : "dialog"} data-kind={kind}>
           <Heading slot="title" className="ui-dialog-title">{title}</Heading>
           {children}
-          {error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert className="ui-dialog-error">{error}</InlineNotice>}
+          {error && <InlineNotice icon={errorIcon ?? <CircleAlert size={14} />} tone={errorTone} alert={errorTone === "error"} status={errorTone === "note"}
+                                  className="ui-dialog-error">{error}</InlineNotice>}
           {closeLabel && (kind === "form" || kind === "information") && (
             <IconButton label={closeLabel} onPress={onClose} isDisabled={busy} autoFocus={focusClose} className="ui-dialog-close"><X size={18} aria-hidden /></IconButton>
           )}

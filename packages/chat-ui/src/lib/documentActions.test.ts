@@ -20,7 +20,7 @@ describe("deleting a document (App.tsx remove and deleteNow, now lib/documentAct
   });
 
   it("says why it couldn't ask: the database gone (a 503, checked at once) or the error as it came", () => {
-    expect(deleteRefusal(new HttpError("Service Unavailable", 503), en)).toEqual({ why: en.conversationsUnreachable, unreachable: true });
+    expect(deleteRefusal(new HttpError("Service Unavailable", 503, { kind: "unavailable", code: "conversation.unavailable" }), en)).toEqual({ why: en.conversationsUnreachable, unreachable: true });
     expect(deleteRefusal(new Error("Forbidden"), en)).toEqual({ why: "Forbidden", unreachable: false });
   });
 

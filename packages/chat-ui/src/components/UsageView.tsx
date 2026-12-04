@@ -7,7 +7,7 @@
  * chart of input and output tokens (src/ui/charts.tsx, suveryn-tracker#46). Counts only: the server
  * never stores or returns text. Informational: nothing limits anyone.
  */
-import { ArrowLeft, ChartColumn, CircleAlert } from "lucide-react";
+import { ArrowLeft, ChartColumn } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { getMyUsage, getOfficeUsage, type OfficeUsageReport, type UsageReport, type UsageTotals } from "../api";
 import { useT } from "../i18n";
@@ -15,20 +15,21 @@ import { amount, compact, date, list, time, whole } from "../i18n/format";
 import type { AdminPage } from "./Admin";
 import { bucketLabel, PRESETS, rangeFor, type Preset } from "../lib/usage";
 import {
-  ColumnChart, DateField, InlineNotice, Segmented, TextButton,
+  ColumnChart, DateField, Segmented, TextButton,
   type ChartText, type Datum, type Series,
 } from "../ui";
+import { type Failure, FailureNotice, failureText } from "./FailureNotice";
 
 function useReport<R>(load: (start: Date, end?: Date) => Promise<R>) {
   const [preset, setPreset] = useState<Preset>("day");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [report, setReport] = useState<R | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const refresh = useCallback(async () => {
     const r = rangeFor(preset, new Date(), from, to);
     if (!r) return;
-    try { setReport(await load(r.start, r.end)); setError(null); } catch (e) { setError((e as Error).message); }
+    try { setReport(await load(r.start, r.end)); setError(null); } catch (e) { setError(e); }
   }, [preset, from, to, load]);
   useEffect(() => { refresh(); }, [refresh]);
   return { preset, setPreset, from, setFrom, to, setTo, report, error, refresh };
@@ -160,7 +161,7 @@ export function UsageView({ onBack }: { onBack: () => void }) {
       <ViewHeader icon={<ChartColumn size={18} aria-hidden />} title={m.yourUsage} onBack={onBack} />
       <p className="view-intro">{m.usageIntro}</p>
       <RangePicker {...r} />
-      {r.error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{m.usageUnavailable({ why: r.error })}</InlineNotice>}
+      {r.error != null && <FailureNotice failure={r.error} onRetry={r.refresh}>{m.usageUnavailable({ why: failureText(r.error) })}</FailureNotice>}
       {r.report && (r.report.totals.requests === 0 ? <p className="caption">{m.noUsage}</p> : (
         <>
           <Totals totals={r.report.totals} />
@@ -182,7 +183,7 @@ export function AdminUsage({ onOpen }: { onOpen: (page: AdminPage) => void }) {
   return (
     <>
       <RangePicker {...r} />
-      {r.error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{m.usageUnavailable({ why: r.error })}</InlineNotice>}
+      {r.error != null && <FailureNotice failure={r.error} onRetry={r.refresh}>{m.usageUnavailable({ why: failureText(r.error) })}</FailureNotice>}
       {report && (
         <>
           <h2 className="label">{m.officeUsage}</h2>

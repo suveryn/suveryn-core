@@ -15,12 +15,12 @@ const card = (jobId: string, status: Attachment["status"] = "queued"): Attachmen
 
 describe("an upload the server no longer knows (audit of 4 November 2026, finding 2)", () => {
   it("a job the server no longer knows is lost, not asked about for ever", async () => {
-    const gone = async (): Promise<Job> => { throw new HttpError("Not found", 404); };
+    const gone = async (): Promise<Job> => { throw new HttpError("Not found", 404, { kind: "refused", code: "request.not_found" }); };
     expect(await checkJob("a", gone)).toBe("lost");
   });
 
   it("any other failure is asked again next round, not taken for lost", async () => {
-    const starting = async (): Promise<Job> => { throw new HttpError("Starting", 503); };
+    const starting = async (): Promise<Job> => { throw new HttpError("Starting", 503, { kind: "unavailable", code: "document.unavailable" }); };
     await expect(checkJob("a", starting)).rejects.toThrow("Starting");
     const offline = async (): Promise<Job> => { throw new TypeError("Failed to fetch"); };
     expect((await checkJobs(["a"], offline)).size).toBe(0);
@@ -30,7 +30,7 @@ describe("an upload the server no longer knows (audit of 4 November 2026, findin
     const answers: Record<string, () => Promise<Job>> = {
       read: async () => job("read", "ready"),
       waiting: async () => job("waiting", "queued"),
-      lost: async () => { throw new HttpError("Not found", 404); },
+      lost: async () => { throw new HttpError("Not found", 404, { kind: "refused", code: "request.not_found" }); },
       flaky: async () => { throw new TypeError("Failed to fetch"); },
     };
     const checked = await checkJobs(Object.keys(answers), (id) => answers[id]());

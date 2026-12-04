@@ -72,11 +72,11 @@ describe("an answer", () => {
     expect(failureKind(new DOMException("aborted"), { ...base, stopped: true })).toBe("stopped");
     expect(failureKind(new TypeError("Failed to fetch"), { ...base, streamed: "De prijs" })).toBe("cutOff");
     expect(failureKind(new Error("cut off"), { ...base, streamed: "De prijs" })).toBe("cutOff");
-    expect(failureKind(new HttpError("unknown document", 404), base)).toBe("maybeDeleted");
-    expect(failureKind(new HttpError("unknown document", 404), { ...base, retried: true })).toBe("error");   // asked again once only
-    expect(failureKind(new HttpError("unknown document", 404), { ...base, inCase: false })).toBe("error");
+    expect(failureKind(new HttpError("unknown document", 404, { kind: "refused", code: "answer.document_not_found" }), base)).toBe("maybeDeleted");
+    expect(failureKind(new HttpError("unknown document", 404, { kind: "refused", code: "answer.document_not_found" }), { ...base, retried: true })).toBe("error");   // asked again once only
+    expect(failureKind(new HttpError("unknown document", 404, { kind: "refused", code: "answer.document_not_found" }), { ...base, inCase: false })).toBe("error");
     expect(failureKind(new TypeError("Failed to fetch"), base)).toBe("error");  // nothing arrived: nothing to keep
-    expect(failureKind(new HttpError("busy", 503), base)).toBe("error");
+    expect(failureKind(new HttpError("busy", 503, { kind: "unavailable", code: "model.unavailable" }), base)).toBe("error");
   });
 
   it("Regenerate: any finished, stopped or failed answer to a question the server stored, nothing being written (board 81)", () => {

@@ -492,6 +492,12 @@
    "status": 403,
    "since": "0.2.0"
   },
+  "case.not_closed": {
+   "kind": "refused",
+   "title": "The case is still open: how long it is kept is set once it is closed.",
+   "status": 409,
+   "since": "0.2.0"
+  },
   "case.manager_or_administrator_only": {
    "kind": "refused",
    "title": "Only the case's manager or an administrator does this.",

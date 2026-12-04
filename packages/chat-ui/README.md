@@ -199,6 +199,10 @@ From the [brand guidelines](https://github.com/suveryn/suveryn-brand/blob/main/g
 - IBM Plex Mono is used only for the wordmark. Headings use Space Grotesk, everything else Inter.
 - Icons come from Lucide. The model tag in the composer is neutral, a name with no vendor logo.
 - UI copy is in UK English.
+- A failure is ink, never a colour of its own (the brand has no red and no yellow): its icon, and full or dimmed ink,
+  say what the person can do, as its message's kind decides (`components/FailureNotice.tsx`, `lib/messages.ts`
+  `noticeOf`; [docs/design/messages.md](../../docs/design/messages.md), *On the screen*; suveryn-tracker#156). A
+  dialog takes the same through `Dialog`'s `errorTone` and `errorIcon`.
 
 ## Licences
 

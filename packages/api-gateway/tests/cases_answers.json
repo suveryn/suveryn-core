@@ -515,16 +515,16 @@
  },
  "still_open": {
   "body": {
-   "code": "request.forbidden",
-   "detail": "This case is open; close it first.",
+   "code": "case.not_closed",
+   "detail": "This case is open; its keep period is set once it is closed.",
    "kind": "refused",
    "params": {},
-   "status": 403,
-   "title": "The caller may not do this.",
-   "type": "urn:suveryn:problem:request.forbidden"
+   "status": 409,
+   "title": "The case is still open: how long it is kept is set once it is closed.",
+   "type": "urn:suveryn:problem:case.not_closed"
   },
   "media_type": "application/problem+json",
-  "status": 403
+  "status": 409
  },
  "types": {
   "body": [
