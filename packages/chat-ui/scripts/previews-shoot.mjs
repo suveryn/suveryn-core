@@ -109,7 +109,7 @@ async function doubleRings(page, origin, s, c) {
 
 /** A button's tooltip (suveryn-tracker#308; docs/design/chat-ui.md §1, "Tooltips"): in this preview, Tab moves to
  *  the first icon-only button, which must then show a tooltip saying its own name; Escape closes it and still
- *  reaches the screen; on hover it stays while the pointer is on it. In every preview (shoot), no button or link
+ *  reaches the screen; on hover it stays while the pointer is on it, and never takes a click. In every preview (shoot), no button or link
  *  carries the browser's `title`, which the keyboard never sees. */
 const TOOLTIP = "g01-start";
 
@@ -151,6 +151,19 @@ async function tooltipFaults(page, origin, s) {
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
   await page.waitForTimeout(900);
   if (!(await tip.count())) found.push("the tooltip goes away when the pointer moves onto it");
+  // and it never takes a click: what it covers is still pressed, and the press closes it
+  const covered = await page.evaluate(({ x, y }) => {
+    const tip = document.querySelector("[role=tooltip]");
+    const below = document.elementsFromPoint(x, y).find((el) => !tip?.contains(el)) ?? document.body;
+    window.__pressed = 0;
+    below.addEventListener("pointerdown", () => { window.__pressed++; });
+    return document.elementFromPoint(x, y) === below;
+  }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  if (!covered || await page.evaluate(() => window.__pressed) !== 1) found.push("the tooltip takes the click meant for what it covers");
+  if (await tip.count()) found.push("a press doesn't close the tooltip");
   return found;
 }
 
