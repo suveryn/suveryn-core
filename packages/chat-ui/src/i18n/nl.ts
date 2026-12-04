@@ -31,6 +31,7 @@ const nl: Messages = {
   documentsCantBeAdded: "Documenten toevoegen kan nu niet.",
   historyFailed: "Gesprekken kunnen nu niet worden bewaard.",
   historyUnavailable: "Gesprekken worden hier niet bewaard.",
+  historyUnknown: "De gesprekken zijn in een toestand die deze versie niet kan tonen.",
 
   openFailed: m("Dat gesprek kon niet worden geopend. {why}"),
   deleteConversationFailed: m("Dat gesprek kon niet worden verwijderd. {why}"),
@@ -198,6 +199,7 @@ const nl: Messages = {
   casesEmpty: "Nog geen dossiers.",
   casesUnavailable: "Dossiers zijn niet beschikbaar op deze server.",
   casesFailed: "Dossiers kunnen nu niet worden geopend.",
+  casesUnknown: "De dossiers zijn in een toestand die deze versie niet kan tonen.",
   caseLabel: m("Dossier {reference}"),
   newCaseTitle: "Een nieuw dossier openen",
   caseReference: "Referentie",
@@ -605,6 +607,7 @@ const nl: Messages = {
   runAlreadyUnknown: m("{facts} staat al als nog niet bekend."),
   runTurnUnknown: "Een stap van het playbook die deze versie niet kan tonen.",
   messageUnreadable: "Een bericht dat deze versie niet kan tonen.",
+  messagePartUnreadable: "Een deel van dit bericht kan deze versie niet tonen.",
   runReadInPart: m("{documents}: langer dan sūveryn in één keer leest. Gelezen zijn de passages die het best bij de gegevens passen, niet elke pagina: een gegeven dat niet gevonden is, kan er nog in staan."),
   runLateDocuments: m("{again, select, true {{count, plural, other {{documents}: toegevoegd aan {step}. Sūveryn leest ze opnieuw voor de gegevens die erin staan.} one {{documents}: toegevoegd aan {step}. Sūveryn leest het opnieuw voor de gegevens die erin staan.}}} other {{count, plural, other {{documents}: toegevoegd aan {step}. Sūveryn leest ze met de andere.} one {{documents}: toegevoegd aan {step}. Sūveryn leest het met de andere.}}}}"),
   factCheckThis: "Staat zo niet in de aangehaalde passage. Kijk na.",

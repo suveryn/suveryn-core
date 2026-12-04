@@ -31,6 +31,7 @@ const fr: Messages = {
   documentsCantBeAdded: "Impossible d'ajouter des documents pour le moment.",
   historyFailed: "Les conversations ne peuvent pas être enregistrées pour le moment.",
   historyUnavailable: "Les conversations ne sont pas conservées ici.",
+  historyUnknown: "Les conversations sont dans un état que cette version ne peut pas afficher.",
 
   openFailed: m("Impossible d''ouvrir cette conversation. {why}"),
   deleteConversationFailed: m("Impossible de supprimer cette conversation. {why}"),
@@ -198,6 +199,7 @@ const fr: Messages = {
   casesEmpty: "Pas encore de dossiers.",
   casesUnavailable: "Les dossiers ne sont pas disponibles sur ce serveur.",
   casesFailed: "Les dossiers ne peuvent pas être ouverts pour le moment.",
+  casesUnknown: "Les dossiers sont dans un état que cette version ne peut pas afficher.",
   caseLabel: m("Dossier {reference}"),
   newCaseTitle: "Ouvrir un nouveau dossier",
   caseReference: "Référence",
@@ -605,6 +607,7 @@ const fr: Messages = {
   runAlreadyUnknown: m("{facts} : déjà indiqué comme pas encore connu."),
   runTurnUnknown: "Une étape du playbook que cette version ne peut pas afficher.",
   messageUnreadable: "Un message que cette version ne peut pas afficher.",
+  messagePartUnreadable: "Cette version ne peut pas afficher une partie de ce message.",
   runReadInPart: m("{documents} : plus long que ce que sūveryn lit en une fois. Il a lu les passages qui correspondent le mieux aux données, pas chaque page : une donnée non trouvée peut encore s''y trouver."),
   runLateDocuments: m("{again, select, true {{count, plural, one {{documents} : ajouté à {step}. Sūveryn le relit pour les données qu''il contient.} other {{documents} : ajoutés à {step}. Sūveryn les relit pour les données qu''ils contiennent.}}} other {{count, plural, one {{documents} : ajouté à {step}. Sūveryn le lira avec les autres.} other {{documents} : ajoutés à {step}. Sūveryn les lira avec les autres.}}}}"),
   factCheckThis: "Ne figure pas ainsi dans le passage cité. Vérifiez.",

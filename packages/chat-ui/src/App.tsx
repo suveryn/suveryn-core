@@ -85,6 +85,7 @@ import { Unreachable } from "./lib/gateway";
 import { afterRefresh } from "./lib/messages";
 import { type Failure, FailureBanner, FailureNotice, failureText, said } from "./components/FailureNotice";
 import { worded } from "./lib/listed";
+import type { StoreStatus } from "./generated/gateway";
 
 const TAGLINE = "AI for work that can't leave the premises"; // English in every language, as on the website
 const SIDEBAR_KEY = "suveryn.sidebar";  // "collapsed" when the rail is chosen (this browser only)
@@ -756,8 +757,10 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       <Sidebar user={self} view={view} onClose={inDrawer ? () => setDrawer(false) : undefined} admin={(me.admin ?? false) && !adminGone} collapsed={inDrawer ? false : railed} onCollapse={onCollapse}
                conversations={allConversations} caseConversations={conversations} documents={allDocuments} cases={cases}
                currentCase={currentCase} currentConversation={openRunId ? current?.id ?? "" : conversationId}
-               casesNote={health === null || casesReady ? null : health.cases?.status === "failed" ? m.casesFailed : m.casesUnavailable}
-               historyNote={health === null || historyReady ? null : health.history?.status === "failed" ? m.historyFailed : m.historyUnavailable}
+               casesNote={health === null || casesReady ? null : worded({ ready: null, failed: m.casesFailed, unavailable: m.casesUnavailable
+                 } satisfies Record<StoreStatus["status"], string | null>, health.cases?.status ?? "unavailable", m.casesUnknown)}
+               historyNote={health === null || historyReady ? null : worded({ ready: null, failed: m.historyFailed, unavailable: m.historyUnavailable
+                 } satisfies Record<StoreStatus["status"], string | null>, health.history?.status ?? "unavailable", m.historyUnknown)}
                documentsNote={health === null || documentsReady ? null :
                  worded({ ready: null, starting: m.documentsStarting, unavailable: m.documentsUnavailable, failed: m.documentsFailed
                         } satisfies Record<Health["documents"]["status"], string | null>, health.documents.status, m.documentsUnknown)}

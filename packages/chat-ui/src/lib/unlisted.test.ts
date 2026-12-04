@@ -111,13 +111,13 @@ describe("a conversation's turn this version can't read (the founder's \"Grey li
     const read = readTurns([question(1, null), unreadable(2, "assistant", 1), question(3, 2), answer(4, 3)], "c");
     expect(read.map((t) => [t.role, t.text, t.follows])).toEqual([["user", "q1", null], ["assistant", "", "c/1"], ["user", "q3", "c/2"],
                                                                   ["assistant", "a4", "c/3"]]);
-    expect(read[1]).toMatchObject({ status: "error", error: "A message this version can't show." });
+    expect(read[1]).toMatchObject({ status: "unreadable", text: "" });
   });
 
   it("keeps a question's words; an answer's unchecked words are never shown, nor an answer that ended in a way it doesn't know", () => {
     const [q] = readTurns([unreadable(1, "user", null)], "c");
-    expect(q).toMatchObject({ role: "user", text: "q1" });
+    expect(q).toMatchObject({ role: "user", text: "q1", unreadable: true });
     const [, a] = readTurns([question(1, null), answer(2, 1, { outcome: newer<AnswerTurn["outcome"]>("expired") })], "c");
-    expect(a).toMatchObject({ status: "error", text: "", error: "A message this version can't show." });
+    expect(a).toMatchObject({ status: "unreadable", text: "" });
   });
 });

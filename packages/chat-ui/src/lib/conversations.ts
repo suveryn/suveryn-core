@@ -72,8 +72,8 @@ function fromServer(turn: Stored, question: QuestionTurn | undefined, conversati
   if (turn.kind === "unreadable") {
     // kept in its place, so what follows it still shows (the founder's "Grey line", #159): a question keeps the words the
     // person typed, an answer is said as a message this version can't show, never its unchecked words
-    return turn.role === "user" ? { id, seq: turn.seq, role: "user", text: turn.text, attachments: [] }
-      : { id, seq: turn.seq, role: "assistant", text: "", citations: [], grounded: false, status: "error", error: t().messageUnreadable };
+    return turn.role === "user" ? { id, seq: turn.seq, role: "user", text: turn.text, attachments: [], unreadable: true }
+      : { id, seq: turn.seq, role: "assistant", text: "", citations: [], grounded: false, status: "unreadable" };
   }
   if (turn.kind === "question") {
     const about = turn.about.map(named);
@@ -103,7 +103,7 @@ function fromServer(turn: Stored, question: QuestionTurn | undefined, conversati
       return { ...answer, text: "", status: "error", ...(failure ? { failure, error: messageText(failure, t()) } : {}) };
     }
     // an ending a newer server names: never shown as a finished answer, its words unchecked (#159)
-    default: return unlisted(turn.outcome, { ...answer, text: "", status: "error", error: t().messageUnreadable });
+    default: return unlisted(turn.outcome, { id, seq: turn.seq, role: "assistant", text: "", citations: [], grounded: false, status: "unreadable" });
   }
 }
 

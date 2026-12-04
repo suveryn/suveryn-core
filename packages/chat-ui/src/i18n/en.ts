@@ -40,6 +40,7 @@ const en = {
   documentsCantBeAdded: "Documents can't be added right now.",
   historyFailed: "Conversations can't be saved right now.",
   historyUnavailable: "Conversations aren't kept here.",
+  historyUnknown: "Conversations are in a state this version can't show.",
 
   // problems (the server's reason follows)
   openFailed: m("Couldn''t open that conversation. {why}", "why"),
@@ -214,6 +215,7 @@ const en = {
   casesEmpty: "No cases yet.",
   casesUnavailable: "Cases aren't available on this server.",
   casesFailed: "Cases can't be opened right now.",
+  casesUnknown: "Cases are in a state this version can't show.",
   caseLabel: m("Case {reference}", "reference"),
   newCaseTitle: "Open a new case",
   caseReference: "Reference",
@@ -639,6 +641,7 @@ const en = {
   runAlreadyUnknown: m("{facts}: already not known yet.", "facts"),
   runTurnUnknown: "A step of the playbook that this version can't show.",
   messageUnreadable: "A message this version can't show.",
+  messagePartUnreadable: "Part of this message this version can't show.",
   runReadInPart: m("{documents}: longer than sūveryn reads at once. It read the passages that best match the facts, not every page: a fact not found may still be in them.", "documents"),
   runLateDocuments: m("{again, select, true {{count, plural, other {{documents}: added to {step}. Reading them again for their facts.} one {{documents}: added to {step}. Reading it again for its facts.}}} other {{count, plural, other {{documents}: added to {step}. They will be read with the others.} one {{documents}: added to {step}. It will be read with the others.}}}}", "documents", "step", "count", "again"),
   factCheckThis: "Not in the cited passage as written. Check it.",
