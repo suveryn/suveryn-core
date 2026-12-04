@@ -57,7 +57,7 @@ from suveryn_playbooks import LANGUAGES, Playbook, StepKind, covered, from_recor
 
 from .cases import DocumentLanguageChoice
 from .conversations import SCHEMA as CONVERSATIONS_SCHEMA
-from .conversations import Attached, Turn, TurnKind, TurnMeta, TurnStore  # noqa: F401 - Attached, TurnKind: named here before #159
+from .conversations import Turn, TurnMeta, TurnStore
 from .description import Answer
 from .problems import Message
 

@@ -84,6 +84,7 @@ import { thinkingDefault } from "./lib/thinking";
 import { Unreachable } from "./lib/gateway";
 import { afterRefresh } from "./lib/messages";
 import { type Failure, FailureBanner, FailureNotice, failureText, said } from "./components/FailureNotice";
+import { worded } from "./lib/listed";
 
 const TAGLINE = "AI for work that can't leave the premises"; // English in every language, as on the website
 const SIDEBAR_KEY = "suveryn.sidebar";  // "collapsed" when the rail is chosen (this browser only)
@@ -758,9 +759,8 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
                casesNote={health === null || casesReady ? null : health.cases?.status === "failed" ? m.casesFailed : m.casesUnavailable}
                historyNote={health === null || historyReady ? null : health.history?.status === "failed" ? m.historyFailed : m.historyUnavailable}
                documentsNote={health === null || documentsReady ? null :
-                 health.documents.status === "starting" ? m.documentsStarting :
-                 health.documents.status === "unavailable" ? m.documentsUnavailable :
-                 health.documents.status === "failed" ? m.documentsFailed : m.documentsUnavailable}
+                 worded({ ready: null, starting: m.documentsStarting, unavailable: m.documentsUnavailable, failed: m.documentsFailed
+                        } satisfies Record<Health["documents"]["status"], string | null>, health.documents.status, m.documentsUnknown)}
                onNewConversation={closing((outside) => { if (outside && caseId) goTo(null); newChat(); })} onNewCase={closing(() => setNewCase(true))}
                onOpenView={closing((v: SideView) => { setOverviewFilter("all"); setView(v); })} onOpenConversation={closing(openListed)} onOpenDocument={closing(openDocument)} onOpenCase={closing(openCase)}
                onCaseAction={closing(caseAction)} onConversationAction={conversationAction}

@@ -5,11 +5,12 @@
 import { lang, t } from "../i18n";
 import { day, dayInYear, sameYear } from "../i18n/format";
 import type { ChatResponse, StoredTurn } from "../api";
-import type { AnswerTurn, QuestionTurn } from "../generated/gateway";
+import type { AnswerTurn, QuestionTurn, UnreadableTurn } from "../generated/gateway";
 import type { AssistantTurn, Turn } from "../types";
 import { answerPatch } from "./ask";
 import { messageText, type Message } from "./messages";
 import { opened, type Conversation } from "./versions";
+import { unlisted } from "./listed";
 
 /** A random UUID (v4). Not crypto.randomUUID: that needs a secure context, and an appliance may be reached over plain http. */
 export function newConversationId(): string {
@@ -28,9 +29,11 @@ export function conversationTitle(turns: Turn[]): string {
 }
 
 /** A question or an answer as the gateway gives it back (suveryn-tracker#251; ``parent``: the turn it follows), with its
- *  number (``seq``): the turns a conversation of questions holds. A run's turns are read by the run's own view. */
-type Stored = QuestionTurn | AnswerTurn;
-const asked = (turn: StoredTurn): turn is Stored => turn.kind === "question" || turn.kind === "answer";
+ *  number (``seq``): the turns a conversation of questions holds, and one of them this version can't read, kept in its
+ *  place (suveryn-tracker#159). A run's turns are read by the run's own view. */
+type Stored = QuestionTurn | AnswerTurn | UnreadableTurn;
+const asked = (turn: StoredTurn): turn is Stored =>
+  turn.kind === "question" || turn.kind === "answer" || (turn.kind === "unreadable" && turn.role !== "playbook");
 
 /** The newest stored answer to the question numbered ``question``: one that follows it (``parent``). ``known``: answers
  *  this page already had, none of which is the one sought (a version asked for just now, not stored yet, is not an
@@ -66,6 +69,12 @@ function fromServer(turn: Stored, question: QuestionTurn | undefined, conversati
     const filename = nameOf(documentId);
     return filename === undefined ? { documentId, filename: "", removed: true } : { documentId, filename };
   };
+  if (turn.kind === "unreadable") {
+    // kept in its place, so what follows it still shows (the founder's "Grey line", #159): a question keeps the words the
+    // person typed, an answer is said as a message this version can't show, never its unchecked words
+    return turn.role === "user" ? { id, seq: turn.seq, role: "user", text: turn.text, attachments: [] }
+      : { id, seq: turn.seq, role: "assistant", text: "", citations: [], grounded: false, status: "error", error: t().messageUnreadable };
+  }
   if (turn.kind === "question") {
     const about = turn.about.map(named);
     return { id, seq: turn.seq, role: "user", text: turn.text,
@@ -86,12 +95,16 @@ function fromServer(turn: Stored, question: QuestionTurn | undefined, conversati
   const narrowed = turn.narrowed_to !== null ? nameOf(turn.narrowed_to) : undefined;
   if (narrowed) answer.narrowedTo = narrowed;
   else delete answer.narrowedTo;
-  if (turn.outcome === "stopped") return { ...answer, status: "stopped", supportSpans: undefined };
-  if (turn.outcome === "failed") {
-    const failure: Message | null = turn.failure;
-    return { ...answer, text: "", status: "error", ...(failure ? { failure, error: messageText(failure, t()) } : {}) };
+  switch (turn.outcome) {
+    case "done": return answer;
+    case "stopped": return { ...answer, status: "stopped", supportSpans: undefined };
+    case "failed": {
+      const failure: Message | null = turn.failure;
+      return { ...answer, text: "", status: "error", ...(failure ? { failure, error: messageText(failure, t()) } : {}) };
+    }
+    // an ending a newer server names: never shown as a finished answer, its words unchecked (#159)
+    default: return unlisted(turn.outcome, { ...answer, text: "", status: "error", error: t().messageUnreadable });
   }
-  return answer;
 }
 
 /** Every turn of a conversation read back from the server, as the screen keeps it, each naming the turn it follows by

@@ -7,7 +7,6 @@ import { createSSEParser } from "./lib/sse";
 import { RateLimited } from "./lib/turns";
 import { lang, t } from "./i18n";
 import { messageText, problemOf, type Message } from "./lib/messages";
-import type { SavedAnswer } from "./lib/saved";
 import * as gateway from "./generated/gateway";
 import { reach, unreachable, type Answer } from "./lib/gateway";
 
@@ -654,6 +653,5 @@ export const saveTurnAsDocument = (conversationId: string, seq: number) =>
   answered(gateway.saveTurnAsDocument(encodeURIComponent(conversationId), seq));
 /** What rebuilds a document sūveryn made (a saved answer's Word file). */
 export const documentContent = (documentId: string, caseId?: string | null) =>
-  answered(gateway.getDocumentContent(encodeURIComponent(documentId), inCase(caseId))) as
-    Promise<Omit<gateway.DocumentContent, "content"> & { content: SavedAnswer }>;
+  answered(gateway.getDocumentContent(encodeURIComponent(documentId), inCase(caseId)));
 

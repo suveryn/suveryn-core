@@ -2454,6 +2454,9 @@
         },
         {
          "$ref": "#/components/schemas/ThreadTurn"
+        },
+        {
+         "$ref": "#/components/schemas/UnreadableTurn"
         }
        ]
       },
@@ -7512,6 +7515,65 @@
      }
     },
     "title": "TurnMeta",
+    "type": "object"
+   },
+   "UnreadableTurn": {
+    "description": "A turn this version can't read as what it says it is (stored by another version, or damaged), kept in its place\nso the conversation keeps its shape and the page says a message is missing (the founder's choice on #159, \"Grey\nline\"): its row, and the turn it follows when that can be read. Logged by its number only.",
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "by": {
+      "title": "By",
+      "type": "string"
+     },
+     "kind": {
+      "const": "unreadable",
+      "default": "unreadable",
+      "title": "Kind",
+      "type": "string"
+     },
+     "parent": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parent"
+     },
+     "role": {
+      "enum": [
+       "user",
+       "assistant",
+       "playbook"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "seq": {
+      "title": "Seq",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "seq",
+     "by",
+     "at",
+     "text",
+     "role",
+     "kind",
+     "parent"
+    ],
+    "title": "UnreadableTurn",
     "type": "object"
    },
    "Upload": {

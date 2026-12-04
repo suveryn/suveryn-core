@@ -7,6 +7,7 @@
  * again from that on download: the same file, mark included. The server takes a deleted
  * document's passages out of a saved answer as it does from conversations (``without`` in the store).
  */
+import type * as gateway from "../generated/gateway";
 import type { Watermark } from "./watermark";
 import type { Citation } from "../api";
 import type { Messages } from "../i18n";
@@ -16,20 +17,12 @@ import { citedNumbers, figuresToCheck, instructionLikeWarning, toBlocks } from "
 import { checkLines, type AnswerExport } from "./export";
 import { exportRef } from "./marks";
 
-/** What a saved answer keeps: everything its Word file is made of. */
-export type SavedAnswer = {
-  question: string;
-  answer: string;
-  answeredOn: string;            // ISO date: when it was saved
-  model?: string;
-  citations: Citation[];
-  calculations: AssistantTurn["calculations"];
-  supportSpans?: AssistantTurn["supportSpans"];
-  warnings: AssistantTurn["warnings"];   // the server reads one saved before #157 as this too
-  filenames: Record<string, string>;  // the sources' file names, as they were
-  turnId: string;                      // the answer's id: the mark's reference stays the same
-  caseRef: string | null;
-};
+/** What a saved answer keeps: everything its Word file is made of, as the gateway describes it (its ``SavedAnswer``,
+ *  suveryn-tracker#159): the question, the answer as written, when it was saved (``answeredOn``), its passages (a
+ *  deleted document's marked ``removed``), calculations, marks and warnings (one saved before #157 is read as this
+ *  too), the sources' file names as they were, the answer's id (``turnId``: the mark's reference stays the same) and the
+ *  case's reference. */
+export type SavedAnswer = gateway.SavedAnswer;
 
 /** The texts the Word and Excel files use, in the interface's language. */
 export function officeText(m: Messages) {
@@ -63,7 +56,7 @@ export function savedTurn(s: SavedAnswer): AssistantTurn {
   return {
     id: s.turnId, role: "assistant", text: s.answer, citations: s.citations ?? [], calculations: s.calculations ?? [],
     ...(s.supportSpans ? { supportSpans: s.supportSpans } : {}),
-    warnings: s.warnings ?? [], status: "done", grounded: true, model: s.model,
+    warnings: s.warnings ?? [], status: "done", grounded: true, ...(s.model !== null ? { model: s.model } : {}),
   };
 }
 

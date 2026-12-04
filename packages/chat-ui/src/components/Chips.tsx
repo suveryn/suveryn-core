@@ -12,7 +12,9 @@ import { Button, Dialog, FileButton, IconButton, Progress, TextButton } from "..
 import { ACCEPTED_FILES } from "../lib/formats";
 import { failureText, pageList, reviewHint } from "../lib/review";
 import type { Attachment } from "../types";
-import { worded } from "../lib/listed";
+import { unlisted, worded } from "../lib/listed";
+import { noticedTitleOf } from "../lib/origin";
+import type { Progress as Reading } from "../generated/gateway";
 
 /**
  * An attachment in the composer, as a card (docs/design/chat-ui.md §5, artboard 13): one shape for every
@@ -21,6 +23,19 @@ import { worded } from "../lib/listed";
  * *Another file*. sūveryn's own output: §6. A question can be sent while one is still read: it counts
  * for the next question once it is ready.
  */
+/** Where the server is in reading a document, in words (board G13): page by page during text recognition (the pages
+ *  done, not the one being worked on; none done yet: no count), then the layout, then storing. A step a newer server
+ *  names: reading, in general (#159). */
+function readingStep(r: Reading, m: ReturnType<typeof useT>): string {
+  switch (r.step) {
+    case "ocr": return r.done !== null && r.total ? (r.done > 0 ? m.cardRecognising({ done: Math.min(r.done, r.total), total: r.total }) : m.cardRecognisingStart) : m.cardReading;
+    case "layout": return r.total ? m.cardLayoutPages({ n: r.total }) : m.cardLayout;
+    case "store": return m.cardStoring;
+    case "read": return m.cardReading;
+    default: return unlisted(r.step, m.cardReading);
+  }
+}
+
 export function AttachmentCard({ a, onRemove, onUseAsSource, onDelete, onReplace, inCase }: {
   a: Attachment; onRemove: () => void;
   onUseAsSource?: () => void; onDelete?: () => void;
@@ -37,9 +52,7 @@ export function AttachmentCard({ a, onRemove, onUseAsSource, onDelete, onReplace
   const r = a.status === "processing" ? a.reading : null;
   const state = a.status === "uploading" ? m.cardUploading({ pct: Math.floor((a.progress ?? 0) * 100) })
     : a.status === "queued" ? m.cardWaiting
-    // the pages done, not the one being worked on (board G13); none done yet: no count
-    : r?.step === "ocr" && r.done !== null && r.total ? (r.done > 0 ? m.cardRecognising({ done: Math.min(r.done, r.total), total: r.total }) : m.cardRecognisingStart)
-    : r?.step === "layout" ? (r.total ? m.cardLayoutPages({ n: r.total }) : m.cardLayout) : r?.step === "store" ? m.cardStoring
+    : r ? readingStep(r, m)
     : a.status === "processing" ? m.cardReading : null;
   const value = a.status === "uploading" && a.progress !== undefined ? a.progress * 100
     : r?.step === "ocr" && r.done !== null && r.total ? (r.done / r.total) * 100 : undefined;
@@ -86,7 +99,7 @@ export function AttachmentCard({ a, onRemove, onUseAsSource, onDelete, onReplace
       {a.status === "noticed" && a.noticed && <>
         {/* board G13: where it came from, and that it isn't a source; one button. The × only takes it out of the question
             (it never deletes, 9 November); deleting is the worded link, after a confirmation. */}
-        <span className="card-attachment-state" data-tone="warn">{m.noticedTitle({ kind: a.noticed.kind })}{noticedFrom(a.noticed.line, m)}. {m.cardNoticedNotSource}</span>
+        <span className="card-attachment-state" data-tone="warn">{noticedTitleOf(a.noticed.kind, m)}{noticedFrom(a.noticed.line, m)}. {m.cardNoticedNotSource}</span>
         {(onUseAsSource || onDelete) && (
           <span className="card-attachment-actions">
             {onUseAsSource && <Button size="small" onPress={onUseAsSource}>{m.useAsSource}</Button>}
@@ -129,7 +142,7 @@ export function AttachmentChip({ a, onRemove, onUseAsSource, onDelete }: {
   if (a.status === "noticed" && a.noticed) {
     // Read and stored, but not a source until the person says so; never blocked (cases.md decision 7).
     return (
-      <span className="chip-attachment chip-noticed" role="group" aria-label={`${a.filename}: ${m.noticedTitle({ kind: a.noticed.kind })}`}>
+      <span className="chip-attachment chip-noticed" role="group" aria-label={`${a.filename}: ${noticedTitleOf(a.noticed.kind, m)}`}>
         <span className="chip-noticed-head">
           <TriangleAlert size={13} aria-hidden />
           <span className="chip-name">{a.filename}</span>
@@ -139,7 +152,7 @@ export function AttachmentChip({ a, onRemove, onUseAsSource, onDelete }: {
             </Button>
           )}
         </span>
-        <span className="chip-noticed-title">{m.noticedTitle({ kind: a.noticed.kind })}</span>
+        <span className="chip-noticed-title">{noticedTitleOf(a.noticed.kind, m)}</span>
         <span className="chip-noticed-line" title={a.noticed.line}>{m.noticedFound({ line: a.noticed.line })}</span>
         <span className="chip-noticed-hint">{m.noticedHint}</span>
         {(onUseAsSource || onDelete) && (

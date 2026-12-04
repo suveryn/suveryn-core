@@ -669,9 +669,10 @@ def test_a_deleted_documents_passages_and_name_are_taken_out_of_what_the_server_
 
 def test_a_conversations_turns_are_read_back_as_the_description_says_them(caplog):
     """suveryn-tracker#159: each turn is a question, an answer or a run's turn, in the description's shapes, so the chat
-    UI reads them through generated types. One that can't be read as what it says it is is left out, logged by its
-    number only, and the conversation still opens; an answer stored before #157 is read as one stored today."""
-    from suveryn_api_gateway.conversations import AnswerTurn, QuestionTurn, ThreadTurn, readable_turns
+    UI reads them through generated types. One that can't be read as what it says it is stays in its place, as one this
+    version can't show (the founder's "Grey line"), logged by its number only; a run's turn keeps what can be read of
+    it; an answer stored before #157 is read as one stored today."""
+    from suveryn_api_gateway.conversations import AnswerTurn, QuestionTurn, ThreadTurn, UnreadableTurn, readable_turns
 
     at = "2026-12-04T10:00:00+00:00"
     read = readable_turns([
@@ -680,13 +681,15 @@ def test_a_conversations_turns_are_read_back_as_the_description_says_them(caplog
          "outcome": "done", "unverified_figures": ["345.000"],  # stored before #157
          "citations": [{"text": "", "source": {"document_id": DOC, "page": 3}, "removed": True}]},
         {"seq": 3, "role": "assistant", "by": "assistant", "at": at, "text": "", "kind": "answer", "parent": 1,
-         "outcome": "Echtscheiding Peeters"},  # not an outcome: left out
-        {"seq": 4, "role": "playbook", "by": "playbook/x", "at": at, "text": "", "kind": "paused", "step_id": "agreement"},
+         "outcome": "Echtscheiding Peeters"},  # not an outcome
+        {"seq": 4, "role": "playbook", "by": "playbook/x", "at": at, "text": "", "kind": "paused", "step_id": "agreement",
+         "found": "many"},  # a member kept in another shape: left out, never the turn
     ])
-    assert [type(t) for t in read] == [QuestionTurn, AnswerTurn, ThreadTurn]
-    question, answer, paused = read
+    assert [type(t) for t in read] == [QuestionTurn, AnswerTurn, UnreadableTurn, ThreadTurn]
+    question, answer, unreadable, paused = read
+    assert (unreadable.seq, unreadable.role, unreadable.parent, unreadable.kind) == (3, "assistant", 1, "unreadable")
     assert (question.document_ids, question.thinking) == ([], False)  # what it wasn't asked with
     assert answer.citations[0].removed and [w.code for w in answer.warnings] == ["answer.figure_unverified"]
     assert paused.model_dump(mode="json") == {"seq": 4, "by": "playbook/x", "at": "2026-12-04T10:00:00Z", "text": "", "kind": "paused",
                                               "role": "playbook", "step_id": "agreement"}  # only what the turn says
-    assert "turn 3 isn't readable as answer" in caplog.text and "Peeters" not in caplog.text
+    assert "turn 3 isn't readable as answer" in caplog.text and "Peeters" not in caplog.text and "many" not in caplog.text

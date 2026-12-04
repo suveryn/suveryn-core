@@ -46,7 +46,7 @@ import { SourcePanel } from "./Messages";
 import type { AssistantTurn } from "../types";
 import { type Failure, FailureNotice, failureText, lookIcon, said } from "./FailureNotice";
 import { unlisted, worded } from "../lib/listed";
-import type { TermComputed } from "../generated/gateway";
+import type { CheckOut, TermComputed } from "../generated/gateway";
 
 const POLL_MS = 1500;
 const LIVE: RunStatus[] = ["reading", "waiting", "paused"];
@@ -144,6 +144,17 @@ export function runStatusWord(run: Pick<RunSummary, "status" | "step" | "step_ki
   return kind === "checkpoint" ? m.pbStatusReview : kind === "request" ? m.pbStatusWaitsDocs : kind === "ask" ? m.pbStatusWaitsAnswers : "";
 }
 
+/** A check's result in words: it holds, it fails (both sides as computed), or it is open (what it still needs). A
+ *  result a newer server names: neutral words (#159). */
+export function checkNote(c: CheckOut, words: PlaybookWords, m: Words): string {
+  switch (c.status) {
+    case "holds": return m.pbCheckHolds;
+    case "fails": return m.pbCheckFails({ left: c.left, right: c.right });
+    case "open": return m.pbCheckOpen({ needs: fmt.list(c.missing.map((p) => factLabel(words, p))), count: c.missing.length });
+    default: return unlisted(c.status, m.unknownValue);
+  }
+}
+
 /** Why a fact is under *Check*, in words: a value that gives no date or amount as such, or what the passage doesn't say. */
 function checkReason(f: RunFact, m: Words): string {
   if (!f.needs) return m.pbNotInPassage({ items: f.issues.join(", ") });
@@ -186,10 +197,12 @@ export function computedHow(c: Computed, m: Words): string {
   }
   const base = fmt.date(`${c.base}T12:00:00`);
   const calendar = c.calendar ? (c.calendar[lang()] ?? c.calendar.en ?? "") : "";
-  // the units the term's words choose between; one a newer server sends: neutral words, never "working days" (#159)
+  // the units the term's words choose between (its last branch is working days); a unit or a direction a newer server
+  // sends: neutral words for the whole of how it was worked out, never a wrong sentence (#159)
   const units = { day: true, week: true, month: true, year: true, workday: true } satisfies Record<TermComputed["unit"], true>;
-  const how = { base, term: worded(units, c.unit, false) ? m.pbTerm({ n: c.amount, unit: c.unit }) : m.unknownValue,
-                before: c.direction === "before" };
+  const directions = { before: true, after: true } satisfies Record<TermComputed["direction"], true>;
+  if (!worded(units, c.unit, false) || !worded(directions, c.direction, false)) return m.unknownValue;
+  const how = { base, term: m.pbTerm({ n: c.amount, unit: c.unit }), before: c.direction === "before" };
   return calendar ? m.pbComputedHowCalendar({ ...how, calendar }) : m.pbComputedHow(how);
 }
 
@@ -430,8 +443,7 @@ function Review({ run, kase, words, lists, steps, canAnswer, me, panel, onPanel,
                 {c.status === "holds" ? <Check size={14} aria-hidden /> : <TriangleAlert size={14} aria-hidden />}
                 <span>
                   <span className="run-check-text">{words.checks?.[c.id] ?? c.rule}</span>
-                  <span className="run-check-note">{c.status === "holds" ? m.pbCheckHolds : c.status === "fails" ? m.pbCheckFails({ left: c.left, right: c.right })
-                    : m.pbCheckOpen({ needs: fmt.list(c.missing.map((p) => factLabel(words, p))), count: c.missing.length })}</span>
+                  <span className="run-check-note">{checkNote(c, words, m)}</span>
                 </span>
               </li>
             ))}
@@ -894,8 +906,7 @@ export function RunPanel({ run, words, view, lists = run.playbook?.lists ?? {}, 
                   {c.status === "holds" ? <Check size={14} aria-hidden /> : <TriangleAlert size={14} aria-hidden />}
                   <span>
                     <span className="run-check-text">{words.checks?.[c.id] ?? c.rule}</span>
-                    <span className="run-check-note">{c.status === "holds" ? m.pbCheckHolds : c.status === "fails" ? m.pbCheckFails({ left: c.left, right: c.right })
-                      : m.pbCheckOpen({ needs: fmt.list(c.missing.map((x) => factLabel(words, x))), count: c.missing.length })}</span>
+                    <span className="run-check-note">{checkNote(c, words, m)}</span>
                   </span>
                 </li>
               ))}

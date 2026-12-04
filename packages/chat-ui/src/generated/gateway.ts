@@ -1981,6 +1981,30 @@ export interface ThreadTurn {
   when?: string | null;
 }
 
+export type UnreadableTurnRole = typeof UnreadableTurnRole[keyof typeof UnreadableTurnRole];
+
+
+export const UnreadableTurnRole = {
+  user: 'user',
+  assistant: 'assistant',
+  playbook: 'playbook',
+} as const;
+
+/**
+ * A turn this version can't read as what it says it is (stored by another version, or damaged), kept in its place
+ * so the conversation keeps its shape and the page says a message is missing (the founder's choice on #159, "Grey
+ * line"): its row, and the turn it follows when that can be read. Logged by its number only.
+ */
+export interface UnreadableTurn {
+  at: string;
+  by: string;
+  kind: 'unreadable';
+  parent: number | null;
+  role: UnreadableTurnRole;
+  seq: number;
+  text: string;
+}
+
 /**
  * Body of ``GET /v1/conversations/{id}``: each turn as the server keeps it (what it wrote beside it, ``meta``),
  * with ``seq``, ``by`` and ``at`` (and a playbook's ``step_id``) from its row: a question, an answer, or a run's
@@ -1999,7 +2023,7 @@ export interface Conversation {
   shielded: boolean;
   title: string | null;
   titles: ConversationTitles;
-  turns: (QuestionTurn | AnswerTurn | ThreadTurn)[];
+  turns: (QuestionTurn | AnswerTurn | ThreadTurn | UnreadableTurn)[];
   updated_at: string;
 }
 

@@ -549,27 +549,52 @@ class ThreadTurn(TurnMeta, _Row):
     step_id: str | None = None
 
 
+class UnreadableTurn(_Row):
+    """A turn this version can't read as what it says it is (stored by another version, or damaged), kept in its place
+    so the conversation keeps its shape and the page says a message is missing (the founder's choice on #159, "Grey
+    line"): its row, and the turn it follows when that can be read. Logged by its number only."""
+
+    role: Literal["user", "assistant", "playbook"]
+    kind: Literal["unreadable"] = "unreadable"
+    parent: int | None = None
+
+
 def _turn_shape(turn: object) -> str:
     kind = turn.get("kind") if isinstance(turn, dict) else getattr(turn, "kind", None)
-    return kind if kind in ("question", "answer") else "thread"
+    return kind if kind in ("question", "answer", "unreadable") else "thread"
 
 
-# A turn of a conversation, by what it is (suveryn-tracker#159): a question, an answer, or a run's turn.
+# A turn of a conversation, by what it is (suveryn-tracker#159): a question, an answer, a run's turn, or one this version
+# can't read.
 ConversationTurn = Annotated[Annotated[QuestionTurn, Tag("question")] | Annotated[AnswerTurn, Tag("answer")]
-                             | Annotated[ThreadTurn, Tag("thread")], Discriminator(_turn_shape)]
+                             | Annotated[ThreadTurn, Tag("thread")] | Annotated[UnreadableTurn, Tag("unreadable")],
+                             Discriminator(_turn_shape)]
 _TURN = TypeAdapter(ConversationTurn)
+ROW = ("seq", "role", "by", "at", "text", "step_id")
 
 
-def readable_turns(stored: list[dict]) -> list[QuestionTurn | AnswerTurn | ThreadTurn]:
-    """The turns as the description says them; one that can't be read as what it says it is is left out, logged by its
-    number only, so the conversation still opens."""
+def readable_turns(stored: list[dict]) -> list[QuestionTurn | AnswerTurn | ThreadTurn | UnreadableTurn]:
+    """The turns as the description says them. A run's turn keeps what it says that can be read (``TurnMeta.kept``, as
+    the run's own route reads it); a question or an answer that can't be read as one stays in its place as an
+    ``UnreadableTurn``, logged by its number and the members that failed, never their values."""
     read = []
     for turn in stored:
+        shape = _turn_shape(turn)
+        if shape == "thread":
+            meaning = TurnMeta.kept({k: v for k, v in turn.items() if k not in ROW}).model_dump(exclude_unset=True)
+            turn = {**{k: turn[k] for k in ROW if k in turn}, **meaning}
         try:
             read.append(_TURN.validate_python(turn))
+            continue
         except ValidationError as e:
-            log.warning("conversations: turn %s isn't readable as %s; left out (%s)", turn.get("seq"), _turn_shape(turn),
-                        ", ".join(sorted({".".join(map(str, err["loc"][:2])) for err in e.errors()})))
+            log.warning("conversations: turn %s isn't readable as %s; shown as a message this version can't show (%s)",
+                        turn.get("seq"), shape, ", ".join(sorted({".".join(map(str, err["loc"][:2])) for err in e.errors()})))
+        parent = turn.get("parent")
+        try:
+            read.append(UnreadableTurn(**{k: turn[k] for k in ("seq", "role", "by", "at", "text") if k in turn},
+                                       parent=parent if isinstance(parent, int) and not isinstance(parent, bool) else None))
+        except ValidationError:
+            log.warning("conversations: turn %s has no readable row; left out", turn.get("seq"))
     return read
 
 

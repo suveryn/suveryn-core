@@ -207,7 +207,9 @@ export function accountEventText(e: AccountEvent, m: ReturnType<typeof useT>) {
   if (e.kind === "sign_in_failed") {
     return <span className="status-warn"><TriangleAlert size={13} aria-hidden /> {worded(m.signInFailed, e.reason ?? "other", m.signInFailed.other)}</span>;
   }
-  const what = worded(m.accountEvent, e.kind, m.unknownValue);  // a newer server's kind: neutral words (#159)
+  const what = worded(m.accountEvent, e.kind, null);
+  // a newer server's kind: a whole neutral sentence, never "Not known to this version by Ines" (#159)
+  if (what === null) return e.by ? m.eventUnknown({ who: e.by }) : m.unknownValue;
   return e.by ? m.byWhom({ what, who: e.by }) : what;
 }
 
