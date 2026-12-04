@@ -10,7 +10,7 @@ import * as fmt from "../i18n/format";
 import { markOrigin } from "../lib/marks";
 import { Button, Dialog, FileButton, IconButton, Progress, TextButton } from "../ui";
 import { ACCEPTED_FILES } from "../lib/formats";
-import { failureText, pageList } from "../lib/review";
+import { failureText, pageList, reviewHint } from "../lib/review";
 import type { Attachment } from "../types";
 
 /**
@@ -85,7 +85,7 @@ export function AttachmentCard({ a, onRemove, onUseAsSource, onDelete, onReplace
       {a.status === "noticed" && a.noticed && <>
         {/* board G13: where it came from, and that it isn't a source; one button. The × only takes it out of the question
             (it never deletes, 9 November); deleting is the worded link, after a confirmation. */}
-        <span className="card-attachment-state" data-tone="warn" title={a.noticed.line}>{m.noticedTitle({ kind: a.noticed.kind })}{noticedFrom(a.noticed.line, m)}. {m.cardNoticedNotSource}</span>
+        <span className="card-attachment-state" data-tone="warn">{m.noticedTitle({ kind: a.noticed.kind })}{noticedFrom(a.noticed.line, m)}. {m.cardNoticedNotSource}</span>
         {(onUseAsSource || onDelete) && (
           <span className="card-attachment-actions">
             {onUseAsSource && <Button size="small" onPress={onUseAsSource}>{m.useAsSource}</Button>}
@@ -152,11 +152,14 @@ export function AttachmentChip({ a, onRemove, onUseAsSource, onDelete }: {
   }
   const busy = a.status === "uploading" || a.status === "queued" || a.status === "processing";
   const label = a.status === "needs_review" && a.reviewPages?.length ? m.readyCheckPages({ pages: pageList(a.reviewPages) }) : STATUS_LABEL[a.status];
+  // the reason behind a chip that failed or needs a check has no place on the chip yet (suveryn-tracker#309, not repaired)
+  const title = a.status === "needs_review" ? m.labelValue({ label: a.filename, value: reviewHint(a.reviewPages) })
+    : a.status === "failed" ? m.labelValue({ label: a.filename, value: a.lost ? m.uploadLost : failureText(m, a.failure, a.error) }) : a.filename;
   if (a.removed) {  // the document was deleted and its name taken out (suveryn-tracker#12)
     return <span className="chip-attachment chip-removed"><CircleX size={12} aria-hidden /><span className="chip-name">{m.documentRemoved}</span></span>;
   }
   return (
-    <span className="chip-attachment" title={a.filename}>
+    <span className="chip-attachment" title={title}>
       {busy ? <LoaderCircle size={12} className="spin" aria-hidden /> :
         a.status === "failed" ? <CircleX size={12} aria-hidden /> :
         a.status === "needs_review" || a.status === "noticed" ? <TriangleAlert size={12} aria-hidden /> :

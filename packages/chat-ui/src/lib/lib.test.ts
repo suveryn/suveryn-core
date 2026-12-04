@@ -6,7 +6,7 @@ import {
   formatSource, formatSourceMarkdown, formatSources, safeFileName, sourceFileName,
 } from "./copy";
 import { modelName } from "./model";
-import { pageList } from "./review";
+import { pageList, reviewHint } from "./review";
 import { statusText } from "./status";
 import { conversationTitle, dayLabel, newConversationId, usesDocument } from "./conversations";
 import { rangeFor, today } from "./usage";
@@ -131,6 +131,9 @@ describe("documents that need review", () => {
   it("says the document is usable and where to check", () => {
     expect(pageList([1])).toBe("p. 1");
     expect(pageList([1, 3])).toBe("pp. 1 and 3");
+    expect(reviewHint([1])).toContain("Ready to use. Some text on page 1 may not");
+    expect(reviewHint([1, 3])).toContain("on pages 1 and 3");
+    expect(reviewHint([])).toContain("on some pages");
   });
 });
 
