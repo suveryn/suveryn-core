@@ -331,7 +331,10 @@
 .ui-combobox[data-invalid] .ui-input { border-color: var(--text); border-width: 1.5px; }
 .ui-search { display: flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-2) 0 var(--space-2); border: 1px solid var(--line);
              border-radius: var(--radius-sm); background: var(--bg); color: var(--text-dim); }
-.ui-search[data-focus-within] { border-color: var(--focus-border); box-shadow: 0 0 0 3px var(--focus-glow); }
+/* The field's focus look on the whole field (React Aria's SearchField sets no data-focus-within), and none on the
+   box inside it, which the page-wide :focus-visible would ring a second time (suveryn-tracker#305) */
+.ui-search:focus-within { border-color: var(--focus-border); box-shadow: 0 0 0 3px var(--focus-glow); }
+.ui-search-input:focus-visible { box-shadow: none; }
 .ui-search-icon { flex: none; }
 .ui-search-input { flex: 1; min-width: 0; border: none; background: transparent; font: inherit; font-size: var(--text-ui-sm); color: var(--text);
                    outline: none; padding: var(--space-2) 0; }
