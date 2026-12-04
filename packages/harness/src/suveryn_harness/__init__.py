@@ -8,7 +8,7 @@ facts read from its table). No storage, rights or screens: those are the gateway
 from .config import LLMSettings
 from .grounding import GROUNDED_INSTRUCTIONS, cited_numbers, grounded_messages
 from .history import conversation_history
-from .llm import BackendError, BackendHealth, BackendState, LlamaServerClient, StreamChunk
+from .llm import BackendError, BackendHealth, BackendState, EmptyAnswer, LlamaServerClient, StreamChunk
 from .schemas import (
     Calculation,
     ChatMessage,
@@ -56,6 +56,7 @@ __all__ = [
     "CitationIssue",
     "Delta",
     "DocumentsUnavailable",
+    "EmptyAnswer",
     "Done",
     "Kind",
     "LLMSettings",

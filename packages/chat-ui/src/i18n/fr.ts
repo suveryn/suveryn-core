@@ -126,6 +126,7 @@ const fr: Messages = {
     "calc.unreadable": "Le calcul n'a pas pu être lu.",
     "calc.figure_unverified": m("{count, plural, one {Vérifiez {figures} : ce montant n''apparaît pas dans les sources.} other {Vérifiez {figures} : ces montants n''apparaissent pas dans les sources.}}"),
     "answer.document_not_found": "Un document visé par cette question est introuvable. Vérifiez les documents choisis.",
+    "answer.empty": "Le modèle n'a pas donné de réponse. Posez votre question à nouveau.",
     "answer.figure_unverified": m("{count, plural, one {Vérifiez {figures} : ce montant ne figure pas dans les documents et n''a pas été calculé par sūveryn. Le modèle l''a peut-être calculé lui-même, ce qui peut être faux.} other {Vérifiez {figures} : ces montants ne figurent pas dans les documents et n''ont pas été calculés par sūveryn. Le modèle les a peut-être calculés lui-même, ce qui peut être faux.}}"),
     "answer.citation_mismatch": m("Vérifiez la source {source} : « {item} » n''y figure pas."),
     "answer.source_instruction_like": m("{count, plural, one {La source {sources} contient un texte adressé à une IA. Il n''a pas été suivi ; vérifiez cette réponse avec soin.} other {Les sources {sources} contiennent un texte adressé à une IA. Il n''a pas été suivi ; vérifiez cette réponse avec soin.}}"),
