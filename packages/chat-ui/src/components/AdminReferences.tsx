@@ -5,7 +5,7 @@
  * appliance's time zone. Found by typing it, in any case, with or without its dash; a whole reference that isn't
  * among those listed (the server lists the newest 500) is asked of the server. Nothing else about a failure is shown.
  */
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { CircleAlert, CloudOff, CircleCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listReferences, type FailureReference } from "../api";
 import { useT } from "../i18n";
@@ -56,7 +56,7 @@ export function AdminReferences({ reload }: { reload: number }) {
     return failed ? (
       <section aria-labelledby="references" className="references">
         {heading}
-        <InlineNotice tone="error" icon={<CircleAlert size={14} />}>{m.referencesUnavailable} {m.tryingInAMinute}</InlineNotice>
+        <InlineNotice status icon={<CloudOff size={14} />}>{m.referencesUnavailable} {m.tryingInAMinute}</InlineNotice>
       </section>
     ) : null;  // still being read
   }
@@ -83,7 +83,7 @@ export function AdminReferences({ reload }: { reload: number }) {
   return (
     <section aria-labelledby="references" className="references">
       {heading}
-      {failed && <InlineNotice tone="error" icon={<CircleAlert size={14} />}>{m.referencesUnavailable} {m.tryingInAMinute}</InlineNotice>}
+      {failed && <InlineNotice status icon={<CloudOff size={14} />}>{m.referencesUnavailable} {m.tryingInAMinute}</InlineNotice>}
       {copyFailed && <InlineNotice tone="error" alert icon={<CircleAlert size={14} />}>{m.copyFailed}</InlineNotice>}
       {total === 0 && asked.length === 0 ? (
         <p className="references-none"><CircleCheck size={16} aria-hidden className="ui-icon-ok" /> {m.referencesNone}</p>

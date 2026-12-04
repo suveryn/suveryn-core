@@ -20,8 +20,14 @@ const TRANSPORT = new Set(["api.ts", "setup/api.ts"]);
 const NOT_READ = /^(generated|preview|test)\/|\.test\.tsx?$/;
 const NAMED = [/^lib\/messages\.ts:\d+: const code = general\.statuses\[String\(status\)\]/,
                /^lib\/clock\.ts:\d+: if \(answer\.status < 200 \|\| answer\.status >= 300\) return null;/];
-const withoutComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
-const BY_STATUS = /\bstatus\s*(?:===?|!==?|>=?|<=?)\s*[1-5]\d\d\b|\b[1-5]\d\d\s*(?:===?|!==?)\s*[\w.]*status\b/;
+// comments blanked, their lines kept, so a finding names its true line
+const withoutComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, "$1");
+const BY_STATUS = new RegExp([
+  /\bstatus\s*(?:===?|!==?|>=?|<=?)\s*[1-5]\d\d\b/,           // e.status === 409
+  /\b[1-5]\d\d\s*(?:===?|!==?)\s*[\w.]*status\b/,              // 409 === e.status
+  /\[[\d\s,]*[1-5]\d\d[\d\s,]*\]\.includes\([\w.]*status\)/,  // [404, 409].includes(e.status)
+  /\bcase\s+[1-5]\d\d\s*:/,                                     // switch (e.status) { case 409: }
+].map((r) => r.source).join("|"));
 
 describe("a screen acts on the code and its kind, never on the status", () => {
   it("no screen or library compares a status with a number, but the transport", () => {
@@ -37,6 +43,9 @@ describe("a screen acts on the code and its kind, never on the status", () => {
   it("which the test itself finds", () => {
     expect(BY_STATUS.test("if (e instanceof HttpError && e.status === 409) {")).toBe(true);
     expect(BY_STATUS.test("const unreachable = e.status >= 500;")).toBe(true);
+    expect(BY_STATUS.test("if ([404, 409].includes(e.status)) return;")).toBe(true);
+    expect(BY_STATUS.test("  case 409: return m.taken;")).toBe(true);
+    expect(withoutComments("/* one\n two */\nx").split("\n")).toHaveLength(3);  // lines kept
     expect(BY_STATUS.test("if (failureOf(e).code === \"case.reference_exists\") {")).toBe(false);
   });
 });

@@ -22,7 +22,7 @@ import { useText } from "../setup/i18n";
 import {
   Button, Checkbox, Dialog, InlineNotice, PasswordField, RadioCards, Segmented, SelectField, TextButton, TextField,
 } from "../ui";
-import { type Failure, FailureNotice, dialogFailure } from "./FailureNotice";
+import { type Failure, FailureNotice, dialogFailure, failureAs } from "./FailureNotice";
 
 const RETENTIONS: BackupRetention[] = [14, 30, 90, 365];
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -65,7 +65,7 @@ export function BackUpNow({ status, onStarted }: { status: BackupStatus; onStart
     setProblem(null);
     try {
       const a = await askBackupService({ kind: "run" }, 30);
-      if (a.ok) { setStarted(true); onStarted(); } else setProblem(m.backupServiceSilent);
+      if (a.ok) { setStarted(true); onStarted(); } else setProblem(failureAs("unavailable", m.backupServiceSilent));
     } catch (e) { setProblem(e); } finally { setBusy(false); }
   };
   return (
@@ -330,7 +330,7 @@ export function RecoverySheet({ status, onSaved }: { status: BackupStatus; onSav
         ...(s.target === "usb" ? { disk: s.disk ?? "" } : { protocol: s.protocol ?? "smb", address: s.address ?? "", user: s.user,
                                                          keep_password: s.has_password }),
       });
-      if (a.ok) { setFresh(newKey.key); setNewKey(null); onSaved(); } else setProblem(t.errUnexpected);
+      if (a.ok) { setFresh(newKey.key); setNewKey(null); onSaved(); } else setProblem(failureAs("internal", t.errUnexpected));
     } catch (e) { setProblem(e); } finally { setBusy(false); }
   };
   const where = s.target === "usb" ? t.labelValue({ label: t.usbDisk, value: s.disk ?? "" }) : t.labelValue({ label: t.networkShare, value: s.address ?? "" });

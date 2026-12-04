@@ -20,7 +20,7 @@
  *   contract) and the turn shows an error instead.
  */
 import {
-  ChevronDown, CircleAlert, Ellipsis, Eye, FileText, Folder, FolderKey, FolderPlus, Lock, LogIn, Menu, MessageSquare,
+  ChevronDown, CircleAlert, CloudOff, Ellipsis, Eye, FileText, Folder, FolderKey, FolderPlus, Lock, LogIn, Menu, MessageSquare,
   RotateCw, ScrollText, Share2, SlidersHorizontal, Trash, UsersRound
 } from "lucide-react";
 import icon from "./brand/suveryn-icon.svg";
@@ -156,7 +156,8 @@ function SignIn({ ended, unavailable, stuck }: { ended: boolean; unavailable: st
       {stuck && !ended && <InlineNotice icon={<CircleAlert size={14} />}>{m.signInIncomplete}</InlineNotice>}
       {unavailable
         ? <>
-            <InlineNotice icon={<CircleAlert size={14} />} tone="error">{m.signInUnavailable({ why: unavailable })}</InlineNotice>
+            {/* sign-in is down: calm, it isn't the person's doing (suveryn-tracker#156) */}
+            <InlineNotice icon={<CloudOff size={14} />} status>{m.signInUnavailable({ why: unavailable })}</InlineNotice>
             <p className="caption">{m.signInWhenDown}</p>
             <Button variant="primary" onPress={() => window.location.reload()}><RotateCw size={16} aria-hidden /> {m.signInTryAgain}</Button>
           </>
@@ -211,7 +212,9 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
     const shown = problemNow.current == null ? null : failureText(problemNow.current);
     const line = afterRefresh({ shown, ...refreshLine.current }, name, failure, t());
     refreshLine.current = { own: line.own, failing: line.failing };
-    if (line.shown !== shown) { problemNow.current = line.shown; setProblem(line.shown); }
+    // a refresh's own line keeps what failed behind its words, so it reads by what the person can do (#156)
+    const next = line.shown !== null && failure !== null && line.shown === line.own ? said(failure, line.shown) : line.shown;
+    if (line.shown !== shown) { problemNow.current = next; setProblem(next); }
   };
   /** Read `name` again and use what comes back; a failure is said, and the line goes when it works again. */
   const refresh = <T,>(name: string, read: Promise<T>, use: (value: T) => void): Promise<void> =>

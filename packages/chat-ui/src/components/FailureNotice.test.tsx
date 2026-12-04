@@ -44,3 +44,14 @@ describe("a failure's notice", () => {
     expect(dialogFailure(null).error).toBeUndefined();
   });
 });
+
+describe("a failed answer reads by its message too", () => {
+  it("a model that is down is calm; something nobody planned for is in full ink", async () => {
+    const { AssistantMessage } = await import("./Messages");
+    const turn = (failure: { kind: string; code: string }) => renderToStaticMarkup(
+      <AssistantMessage turn={{ id: "c/2", role: "assistant", text: "", citations: [], grounded: false, status: "error",
+                                failure: { ...failure, params: {} } }} question="Wat kost het?" filenames={new Map()} onSource={() => undefined} />);
+    expect(turn({ kind: "unavailable", code: "model.unavailable" })).toMatch(/class="answer-failed" data-tone="note"/);
+    expect(turn({ kind: "internal", code: "system.internal" })).toMatch(/class="answer-failed" data-tone="error"/);
+  });
+});
