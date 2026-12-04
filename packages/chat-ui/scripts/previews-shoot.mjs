@@ -4,7 +4,8 @@
  * compares each with its baseline in src/preview/baseline/, so a screen that drifts from its design board
  * is seen in the pull request that moves it (the handbook's decision of 6 November 2026).
  *
- *   npm run previews:check     every preview against its baseline; exits 1 and writes .previews/ on a difference
+ *   npm run previews:check     every preview against its baseline, and the focus rings of FOCUS (below); exits 1 and
+ *                              writes .previews/ on a difference
  *   npm run previews:update    takes new baselines (after a change to a screen that its board agrees with)
  *   node scripts/previews-shoot.mjs --only g01-start,b08-settings     a few
  *
@@ -63,6 +64,46 @@ async function shoot(page, origin, s) {
   return page.screenshot({ animations: "disabled", caret: "hide" });
 }
 
+/** One focus ring, in its place (suveryn-tracker#305; docs/design/chat-ui.md, one focus look): in each of these
+ *  previews the field is given the focus and Tab then moves it on. A field with a `frame` (the text box inside the
+ *  search field or the composer) rings on that frame, never on itself; and at every stop, the focused control and a
+ *  frame around it never both ring. A ring is a change in box-shadow or outline from the look before anything had
+ *  the focus, so an elevation shadow never counts. */
+const FOCUS = [
+  { id: "b03-users", field: ".users-search input", frame: ".ui-search", tabs: 2 },  // the kit's search field
+  { id: "g01-start", field: ".composer textarea", frame: ".composer", tabs: 4 },     // the composer, then its buttons
+  { id: "g14-new-case", field: ".ui-input", tabs: 2 },                               // a kit text field
+];
+
+async function doubleRings(page, origin, s, c) {
+  await page.setViewportSize({ width: s.width, height: 900 });
+  await page.clock.setFixedTime(FIXED_TIME);
+  await page.goto(`${origin}/${s.url}`);
+  await page.mouse.click(s.width - 4, 896);  // as shoot(): a person's first click
+  await page.waitForSelector("html[data-preview-ready]", { timeout: 30_000 });
+  const ring = (frame) => page.evaluate((frame) => {
+    const look = (el) => { const cs = getComputedStyle(el); return `${cs.boxShadow}|${cs.outlineStyle}|${cs.outlineColor}`; };
+    window.__before ??= new Map([...document.querySelectorAll("body *")].map((el) => [el, look(el)]));
+    const at = document.activeElement;
+    if (!at || at === document.body) return null;
+    const changed = (el) => window.__before.has(el) && window.__before.get(el) !== look(el);
+    if (frame) return !changed(at) && changed(at.closest(frame)) ? null : `${at.className || at.tagName} rings instead of ${frame}`;
+    const frames = [];
+    for (let up = at.parentElement; up && up !== document.body; up = up.parentElement) if (changed(up)) frames.push(up.className || up.tagName);
+    return changed(at) && frames.length ? `${at.className || at.tagName} inside ${frames[0]}` : null;
+  }, frame);
+  await ring();  // the look before anything has the focus
+  const found = [];
+  await page.locator(c.field).first().focus();
+  for (let i = 0; i <= c.tabs; i++) {
+    await page.waitForTimeout(150);
+    const r = await ring(i === 0 ? c.frame : undefined);
+    if (r) found.push(r);
+    await page.keyboard.press("Tab");
+  }
+  return found;
+}
+
 /** Pixels that differ between two PNG buffers, and the diff image; null when sizes differ. */
 function compare(a, b) {
   const pa = PNG.sync.read(a), pb = PNG.sync.read(b);
@@ -80,7 +121,8 @@ try {
   const index = await browser.newPage(settings);
   await index.goto(`${origin}/preview.html`);
   await index.waitForSelector("html[data-shots]");
-  const shots = JSON.parse(await index.getAttribute("html", "data-shots")).filter((s) => !only.length || only.includes(s.id));
+  const every = JSON.parse(await index.getAttribute("html", "data-shots"));
+  const shots = every.filter((s) => !only.length || only.includes(s.id));
   await index.close();
   mkdirSync(BASELINE, { recursive: true });
   rmSync(OUT, { recursive: true, force: true });
@@ -109,6 +151,14 @@ try {
     console.log(`${same.length} unchanged`);
     for (const [id, d, t] of changed) console.log(`changed  ${id}: ${d === Infinity ? "another size" : `${((d / t) * 100).toFixed(2)} % of the pixels`} (.previews/${id}.png, .previews/diff/${id}.png)`);
     for (const id of missing) console.log(`missing  ${id}: no baseline (.previews/${id}.png); npm run previews:update takes it`);
+    const doubled = [];
+    for (const c of FOCUS.filter((c) => !only.length || only.includes(c.id))) {
+      const context = await browser.newContext(settings);
+      for (const r of await doubleRings(await context.newPage(), origin, every.find((s) => s.id === c.id), c)) doubled.push([c.id, r]);
+      await context.close();
+    }
+    for (const [id, r] of doubled) console.log(`focus ring  ${id}: ${r}`);
+    if (doubled.length) process.exitCode = 1;
     if (changed.length || missing.length) {
       console.log("\nA changed screen is checked against its design board before the baseline moves: npm run previews:update, then commit src/preview/baseline/.");
       process.exitCode = 1;
