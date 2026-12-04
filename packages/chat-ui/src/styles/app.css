@@ -576,7 +576,10 @@ span.chip-run { cursor: default; }
             border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .composer-tools { display: flex; align-items: center; gap: var(--space-2); margin-left: calc(-1 * var(--space-2)); }
 .composer-space { flex: 1; }
-.composer:focus-within { border-color: var(--text-dimmer); }
+/* the field's focus look on the composer's own border, none on the question box inside it (chat-ui.md: one focus
+   look; suveryn-tracker#305) */
+.composer:focus-within { border-color: var(--focus-border); box-shadow: 0 0 0 3px var(--focus-glow); }
+.composer textarea:focus-visible { box-shadow: none; }
 .composer-field { flex: 1; min-width: 0; display: flex; }
 .composer textarea { flex: 1; min-width: 0; resize: none; border: none; outline: none; background: transparent;
                      font: inherit; font-size: var(--text-body); line-height: 1.5; padding: 2px 0; max-height: 160px;
