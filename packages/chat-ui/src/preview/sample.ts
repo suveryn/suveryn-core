@@ -529,6 +529,19 @@ const SAVED_STOPPED_FAILED = versionsOf(
 export const CONVERSATIONS_DOWN: Route[] = [["GET", /^\/health$/, () => ({ ...HEALTH, history: { status: "failed", detail: null } })]];
 export const VERSIONS: Route[] = [["GET", /^\/v1\/conversations\/conv-erf$/, () => SAVED_VERSIONS]];
 export const VERSIONS_STOPPED_FAILED: Route[] = [["GET", /^\/v1\/conversations\/conv-erf$/, () => SAVED_STOPPED_FAILED]];
+/** A conversation with a turn this version can't read, kept in its place (the founder's "Grey line", suveryn-tracker#159):
+ *  an answer said as a message this version can't show, and a question with its words and a note that part of it can't
+ *  be shown; what comes before and after them shows as usual. No board yet: for the design chat to check. */
+const SAVED_UNREADABLE = versionsOf(
+  { ...ERF_QUESTION, seq: 1, parent: null },
+  { seq: 2, role: "assistant", by: "assistant", at: ERF_ANSWER.at, text: "", kind: "unreadable", parent: 1 },
+  { seq: 3, role: "user", by: ERF_QUESTION.by, at: ERF_QUESTION.at, text: "Moet die erfdienstbaarheid van doorgang in de akte worden overgenomen?",
+    kind: "unreadable", parent: 2 },
+  { ...ERF_ANSWER, seq: 4, parent: 3, support_spans: [],
+    text: "Ja. Het compromis bepaalt dat de erfdienstbaarheid van doorgang in de authentieke akte wordt overgenomen [1].",
+    citations: [passage("De partijen verbinden zich ertoe de erfdienstbaarheid van doorgang over te nemen in de authentieke akte.", 5)] },
+);
+export const UNREADABLE: Route[] = [["GET", /^\/v1\/conversations\/conv-erf$/, () => SAVED_UNREADABLE]];
 
 /** Case 123 as a reader (board G19, 6): sees what each question read, asks nothing. */
 /** Case 109 (a marriage contract: no playbook fits it) or 118 (strictly confidential) as their manager (board 80). */
