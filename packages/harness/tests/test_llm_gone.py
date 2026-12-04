@@ -11,7 +11,7 @@ import socket
 import struct
 
 import pytest
-from suveryn_harness import BackendError, ChatMessage, ChatRequest, LlamaServerClient, LLMSettings
+from suveryn_harness import BackendError, ChatMessage, ChatRequest, LlamaServerClient, LLMSettings, UsageRecord
 
 REQ = ChatRequest(messages=[ChatMessage(role="user", content="What is the price?")])
 HEAD = b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n"
@@ -45,9 +45,13 @@ WAYS = {
 }
 
 
-async def asked(way: str, whole: bool = False) -> list:
-    """Ask once per step of ``way``; what each gave: the text received, then ``BackendError`` or ``None``."""
+async def asked(way: str, whole: bool = False, used: list | None = None) -> list:
+    """Ask once per step of ``way``; what each gave: the text received, then ``BackendError`` or ``None``. With
+    ``used``, the token counts recorded for the person who asked are added to it."""
     steps = list(WAYS[way])
+
+    async def record(r: UsageRecord) -> None:
+        used.append(r)
 
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
@@ -72,7 +76,8 @@ async def asked(way: str, whole: bool = False) -> list:
             pass
 
     server = await asyncio.start_server(handle, "127.0.0.1", 0)
-    llm = LlamaServerClient(LLMSettings(base_url=f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"))
+    llm = LlamaServerClient(LLMSettings(base_url=f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"),
+                            on_usage=record if used is not None else None)
     out = []
     try:
         for step in WAYS[way]:
@@ -85,7 +90,7 @@ async def asked(way: str, whole: bool = False) -> list:
                 if whole:
                     text = (await llm.complete(REQ)).answer
                 else:
-                    async for chunk in llm.stream(REQ):
+                    async for chunk in llm.stream(REQ, user="user-a" if used is not None else None):
                         text += chunk.text
             except BackendError as e:
                 failed = e
@@ -115,3 +120,11 @@ def test_a_whole_answer_is_never_half_an_answer(way):
 def test_either_sign_that_the_model_finished_makes_an_answer(ending, monkeypatch):
     monkeypatch.setitem(WAYS, "finished", [(HEAD + WORD + ending + END, "keep")])
     assert asyncio.run(asyncio.wait_for(asked("finished"), 20)) == [("The price ", None)]
+
+
+def test_what_the_model_wrote_before_it_went_is_still_counted():
+    """The words were generated for this person, whether or not an answer came of them."""
+    used: list[UsageRecord] = []
+    [(_, failed)] = asyncio.run(asyncio.wait_for(asked("ended early", used=used), 20))
+    assert isinstance(failed, BackendError)
+    assert [(r.user, r.completion_tokens) for r in used] == [("user-a", 1)]  # one piece received; the prompt isn't known

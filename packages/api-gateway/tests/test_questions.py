@@ -327,6 +327,23 @@ def test_an_answer_the_model_never_finished_is_stored_as_failed_not_as_an_answer
 
 
 @needs_db
+def test_an_answer_whose_events_run_out_is_stored_as_failed(store, monkeypatch):
+    """suveryn-tracker#92: the stream that ends with ``error`` because nothing more came is stored like any failure."""
+    from suveryn_harness import service
+
+    async def a_step_then_nothing(self, req, owner):
+        yield service.Status("writing")
+
+    monkeypatch.setattr(service.ChatService, "_answer_stream", a_step_then_nothing)
+    c, kc = app(store, llm_transport([]))
+    cid = str(uuid.uuid4())
+    with c, c.stream("POST", f"/v1/conversations/{cid}/questions", json={"text": "Wat is de koopprijs?"}, headers=as_user(kc, ALICE)) as r:
+        assert [name for name, _ in events(r)][-1] == "error"
+    (_, _, _), (role, text, meta) = stored(store, cid)
+    assert (role, text, meta["outcome"], meta["failure"]["code"]) == ("assistant", "", "failed", "model.unavailable")
+
+
+@needs_db
 def test_a_failed_answer_is_stored_as_failed_without_its_words(store):
     def down(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v1/models":
