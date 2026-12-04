@@ -70,7 +70,8 @@ These apply to every screen below.
   shortcut) or shows text that was cut off. It never carries something a person needs: touch has no hover, so what
   matters is on the screen as text. A control's tooltip is the control's own label, the same words a screen reader
   says, so each is written and translated once. The kit's buttons draw it (`ui/tooltip.tsx`, React Aria's): on
-  hover and on keyboard focus; it stays while the pointer is on it but never takes a click, and Escape closes it
+  hover and on keyboard focus; it stays while the pointer is on it (unless it covers a control with a tooltip of its own, as a row in a list:
+  that one then takes its place) but never takes a click, and Escape closes it
   and still does what it does on the screen; ink reversed in the caption style. Text that is cut off isn't a
   control and keeps the browser's `title`.
 - **As few colours as possible.** Each colour does only what the brand guidelines' table says
