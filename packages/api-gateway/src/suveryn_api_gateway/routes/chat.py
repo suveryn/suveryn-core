@@ -212,6 +212,9 @@ async def _stream(chat_service: ChatService, req: ChatRequest, owner: str, heard
                     yield _sse("delta", StreamDelta(text=event.text))
                 elif isinstance(event, Done):
                     yield _sse("done", event.response)
+        if heard.done is None:
+            # The events ran out without the answer: the stream still ends with its one last event (#92).
+            raise BackendError("the answer ended without its last event")
     except BackendError as e:
         # What failed, without what the model server said back (it may quote the prompt): round 4, finding 3.
         # An answer that can't be read isn't the model being down: it falls to the unplanned failure below (#164).

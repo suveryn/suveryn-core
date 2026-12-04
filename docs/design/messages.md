@@ -177,7 +177,9 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
   for a reading a restart or the sweep ended: one that fails while it starts, reads or goes on fails at once, with
   the code of the part that is down, else as `system.internal` (#259, #275).
 - **One code for one situation.** The model that can't be reached is `model.unavailable` wherever it is met:
-  asking, a stream, a playbook's reading, an answer given in words. It answers 503 everywhere. A model that answers
+  asking, a stream, a playbook's reading, an answer given in words. It answers 503 everywhere. So is a model that
+  goes while it answers, however the connection ends, and one whose answer ends before it said it had finished (no
+  finish reason and no `[DONE]`): half an answer is never handed on as a whole one (#92). A model that answers
   with something that can't be read isn't down: that is an unplanned failure, `system.internal` with a reference.
   Its sentence is the one the playbook's board shows (P04) and the banner uses: "The model isn't available right now."
 - **An unplanned failure is logged alike everywhere**: `suveryn_harness.messages.unplanned` gives the reference and

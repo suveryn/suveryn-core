@@ -19,3 +19,10 @@ def streamed(text: str, usage: dict | None = None) -> httpx.Response:
 def garbled() -> httpx.Response:
     """Answered, and not what an answer looks like."""
     return httpx.Response(200, text="data: {not json\n\n", headers=STREAM)
+
+
+def cut_short(text: str = "") -> httpx.Response:
+    """``text``, then the stream ends properly without the model saying it had finished: no finish reason and no
+    ``[DONE]``, as when the model's process goes behind a server that stays up (suveryn-tracker#92)."""
+    events = [{"choices": [{"delta": {"content": text}, "finish_reason": None}]}] if text else []
+    return httpx.Response(200, text="".join(f"data: {json.dumps(e)}\n\n" for e in events), headers=STREAM)
