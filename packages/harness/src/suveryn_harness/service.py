@@ -330,8 +330,9 @@ class ChatService:
                         yield Delta(text)
                     finish_reason = chunk.finish_reason or finish_reason
                     usage = chunk.usage or usage
-            # thought to the end of its length with no word of answer: the same
-            if not cut and thought and not "".join(parts).strip() and finish_reason == "length" and attempt is prepared:
+            # thought, and finished with no word of answer (at the end of its length, or of its own accord): the same,
+            # as an answer asked for whole does (``_answer``)
+            if not cut and thought and not "".join(parts).strip() and attempt is prepared:
                 cut = True
             if not cut or attempt is not prepared:
                 break
@@ -343,13 +344,14 @@ class ChatService:
             parts.append(rest)
             yield Delta(rest)
         answer = "".join(parts)
+        answer, calculations, unverified, issues = _finish(calc, answer, citations, req) if calc else (answer, [], [], [])
         if not answer.strip():
-            # Finished, and nothing to show (after the second try, when it thought past its allowance): said as its
-            # own message, never as an answer with nothing in it (suveryn-tracker#234). Counts only.
+            # Finished, and nothing to show (after the second try, when it thought first; also when all it wrote was a
+            # marker that is taken out): said as its own message, never as an answer with nothing in it
+            # (suveryn-tracker#234). Counts only.
             log.info("the model finished without a word of answer: thinking=%s reasoning_chars=%d finish_reason=%s",
                      bool(thought), sum(len(x) for x in thought), finish_reason)
             raise EmptyAnswer("the model finished without a word of answer")
-        answer, calculations, unverified, issues = _finish(calc, answer, citations, req) if calc else (answer, [], [], [])
         model = await self.llm.model_name(req.model)
         if calc and citations and not cited_numbers(answer, len(citations)):
             _log_uncited(req, citations, complete, answer, bool(thought))

@@ -33,7 +33,8 @@ of its own, and a partner gets it with the API. A line:
 - **`kind`** is chosen by what the person can do, never by how the message travels: `refused` (nothing was done),
   `unavailable` (a known part is down), `internal` (nobody planned for it), `warning` (done, check something).
   It fixes the status range when the code takes an answer's place: `refused` 4xx, `unavailable` 5xx, `internal`
-  500. A refusal or a part that is down can also be an upload's or a run's stored error: such a code has no status
+  500. A refusal or a part that is down can also be an upload's or a run's stored error, or an answer's (the stream's
+  `error` event and the stored turn, as `answer.empty`): such a code has no status
   and keeps its kind (`document.password_protected` is refused). A warning never has a status.
 - **`title`:** English, for a developer reading the registry or an answer. Never shown to a person.
 - **`params`:** each with a type (`number`, `string`, `id`). Raw values only: the reader's locale formats a number or
