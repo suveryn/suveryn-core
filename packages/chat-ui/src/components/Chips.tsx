@@ -12,6 +12,7 @@ import { Button, Dialog, FileButton, IconButton, Progress, TextButton } from "..
 import { ACCEPTED_FILES } from "../lib/formats";
 import { failureText, pageList, reviewHint } from "../lib/review";
 import type { Attachment } from "../types";
+import { worded } from "../lib/listed";
 
 /**
  * An attachment in the composer, as a card (docs/design/chat-ui.md §5, artboard 13): one shape for every
@@ -151,7 +152,7 @@ export function AttachmentChip({ a, onRemove, onUseAsSource, onDelete }: {
     );
   }
   const busy = a.status === "uploading" || a.status === "queued" || a.status === "processing";
-  const label = a.status === "needs_review" && a.reviewPages?.length ? m.readyCheckPages({ pages: pageList(a.reviewPages) }) : STATUS_LABEL[a.status];
+  const label = a.status === "needs_review" && a.reviewPages?.length ? m.readyCheckPages({ pages: pageList(a.reviewPages) }) : worded(STATUS_LABEL, a.status, m.unknownValue);
   // the reason behind a chip that failed or needs a check has no place on the chip yet (suveryn-tracker#309, not repaired)
   const title = a.status === "needs_review" ? m.labelValue({ label: a.filename, value: reviewHint(a.reviewPages) })
     : a.status === "failed" ? m.labelValue({ label: a.filename, value: a.lost ? m.uploadLost : failureText(m, a.failure, a.error) }) : a.filename;

@@ -5,6 +5,7 @@
 import type { StreamStatus } from "../api";
 import { t } from "../i18n";
 import { modelName } from "./model";
+import { unlisted } from "./listed";
 
 export function statusText(status: StreamStatus | undefined): string | null {
   if (!status) return null;
@@ -23,6 +24,6 @@ export function statusText(status: StreamStatus | undefined): string | null {
     case "thinking":
       return m.statusThinking;
     default:
-      return null;
+      return unlisted(status.step, m.statusUnknownStep);  // a newer server's step: still waiting, in neutral words (#159)
   }
 }

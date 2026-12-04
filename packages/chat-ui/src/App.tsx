@@ -760,7 +760,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
                documentsNote={health === null || documentsReady ? null :
                  health.documents.status === "starting" ? m.documentsStarting :
                  health.documents.status === "unavailable" ? m.documentsUnavailable :
-                 health.documents.status === "failed" ? m.documentsFailed : null}
+                 health.documents.status === "failed" ? m.documentsFailed : m.documentsUnavailable}
                onNewConversation={closing((outside) => { if (outside && caseId) goTo(null); newChat(); })} onNewCase={closing(() => setNewCase(true))}
                onOpenView={closing((v: SideView) => { setOverviewFilter("all"); setView(v); })} onOpenConversation={closing(openListed)} onOpenDocument={closing(openDocument)} onOpenCase={closing(openCase)}
                onCaseAction={closing(caseAction)} onConversationAction={conversationAction}

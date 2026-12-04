@@ -19,6 +19,7 @@ import { caseTypeLabel, loadCaseTypes, useCaseTypes, useCaseTypesFailure } from 
 import { Dialog, Form, RadioCards, SelectField, TextButton, TextField } from "../ui";
 import { type Failure, dialogFailure, said } from "./FailureNotice";
 import { failureOf, messageText } from "../lib/messages";
+import { unlisted } from "../lib/listed";
 
 export function NewCaseDialog({ open, officeWide, cases, onCreated, onOpenExisting, onCancel }: {
   open: boolean;
@@ -104,7 +105,13 @@ export function NewCaseDialog({ open, officeWide, cases, onCreated, onOpenExisti
 
 /** The office's keep period in words, for the close dialog; null when a closed case is kept until deleted by hand. */
 export function keepPeriodLabel(period: KeepPeriod | undefined, m: ReturnType<typeof useT>): string | null {
-  return period === "6m" ? m.keepSixMonths : period === "1y" ? m.keepOneYear : period === "5y" ? m.keepFiveYears : null;
+  switch (period) {
+    case "6m": return m.keepSixMonths;
+    case "1y": return m.keepOneYear;
+    case "5y": return m.keepFiveYears;
+    case "manual": case undefined: return null;
+    default: return unlisted(period, m.unknownValue);  // a newer server's period: neutral words (#159)
+  }
 }
 
 export function CloseCaseDialog({ open, kase, period, onCloseCase, onCancel }: {

@@ -6,10 +6,11 @@
 import type {
   CaseTypeInfo,
   Account, AccountEvent, Case, CaseEvent, CaseOverview, ConversationSummary, Health, Me, Member, ModelInfo, PlaybookInfo, PlaybookStep,
-  Job, Run, RunFact, RunSummary, SavedConversation, StoredDocument, UsersList,
+  Job, Run, RunFact, RunSummary, SavedConversation, StoredDocument, StoredTurn, UsersList,
 } from "../api";
 import { aCitation, aFact, aPlaybook, aStep, someWords } from "../test/run";
 import type { AssistantTurn, Turn } from "../types";
+import type { AnswerTurn, Message as GatewayMessage, QuestionTurn } from "../generated/gateway";
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -161,23 +162,30 @@ const around = (before: string, text: string, after: string) =>
   ({ text: `${before} ${text} ${after}`, start: before.length + 1, end: before.length + 1 + text.length });
 
 /** A sample conversation as the gateway gives it back: each turn as the server stored it as it answered
- *  (suveryn-tracker#251), numbered, each following the one before, so the previews read it as the screen does
- *  (lib/conversations.ts, ``savedConversation``). Written here in the screen's own shape, for reading. */
-const served = (c: SavedConversation): SavedConversation => ({
+ *  (suveryn-tracker#251), numbered, each following the one before, in the description's shapes (suveryn-tracker#159), so
+ *  the previews read it as the screen does (lib/conversations.ts, ``savedConversation``). Written here in the screen's own
+ *  shape, for reading. */
+const AT = "2026-10-08T09:30:00Z";
+const served = (c: Omit<SavedConversation, "turns"> & { turns: Turn[] }): SavedConversation => ({
   ...c,
-  turns: c.turns.map((t, i) => {
+  turns: c.turns.map((t, i): StoredTurn => {
     const seq = i + 1, parent = i === 0 ? null : i;
     if (t.role === "user") {
-      const next = c.turns[i + 1] as AssistantTurn | undefined;
+      const next = c.turns[i + 1]?.role === "assistant" ? c.turns[i + 1] as AssistantTurn : undefined;
       const read = next?.grounded ? [...new Set(next.citations.map((x) => x.source?.document_id).filter((d): d is string => !!d))] : [];
-      return { seq, role: "user", text: t.text, kind: "question", parent, document_ids: read, about: (t.about ?? []).map((a) => a.documentId),
-               attached: t.attachments.flatMap((a) => (a.documentId ? [a.documentId] : [])), model: null, thinking: !!next?.thinking };
+      return { seq, role: "user", by: c.owner, at: AT, text: t.text, kind: "question", parent, document_ids: read,
+               about: (t.about ?? []).map((a) => a.documentId), attached: t.attachments.flatMap((a) => (a.documentId ? [a.documentId] : [])),
+               model: null, thinking: !!next?.thinking };
     }
-    return { seq, role: "assistant", text: t.text, kind: "answer", parent, outcome: t.status === "done" ? "done" : t.status === "stopped" ? "stopped" : "failed",
-             model: t.model ?? null, citations: t.citations, calculations: t.calculations ?? [], warnings: t.warnings ?? [], support_spans: t.supportSpans ?? [],
+    return { seq, role: "assistant", by: "assistant", at: AT, text: t.text, kind: "answer", parent,
+             outcome: t.status === "done" ? "done" : t.status === "stopped" ? "stopped" : "failed", model: t.model ?? null,
+             citations: t.citations.map((x) => ({ text: x.text, context: x.context ?? null, removed: !!x.removed,
+                                                  source: x.source ? { ...x.source, page: x.source.page ?? null, location: x.source.location ?? null, decimals: x.source.decimals ?? null } : null })),
+             calculations: (t.calculations ?? []).map((x) => ({ read_as: [], read_with: null, ...x })),
+             support_spans: (t.supportSpans ?? []).map((x) => ({ how: "words" as const, ...x })), warnings: t.warnings ?? [],
              reasoning: t.reasoning ?? "", thought_seconds: t.thoughtSeconds ?? null, thinking_cut: !!t.thinkingCut, narrowed_to: null,
-             complete: t.partial ? false : null, asked_again: false, finish_reason: t.truncated ? "length" : "stop", failure: t.failure ?? null };
-  }) as unknown as Turn[],
+             complete: t.partial ? false : null, asked_again: false, finish_reason: t.truncated ? "length" : "stop", failure: (t.failure as GatewayMessage | undefined) ?? null };
+  }),
 });
 
 /** The open conversation: a question about the case's documents, answered with two sources (board G02). */
@@ -494,10 +502,10 @@ const SAVED_MIXED: SavedConversation = served({
 });
 /** Versions of an answer (board 81, suveryn-tracker#251), as the server keeps them: a tree, each turn naming the one it
  *  follows. The servitudes question answered twice (Regenerate), the second answer with a follow-up. */
-const [ERF_QUESTION, ERF_ANSWER] = SAVED_MIXED.turns as unknown as Record<string, unknown>[];
-const ERF_DEED = { text: "Het goed is bezwaard met een erfdienstbaarheid van doorgang over een strook van drie meter langs de oostelijke perceelsgrens.",
-                   source: { document_id: "d-compromis", page: 4, location: null } };
-const versionsOf = (...turns: Record<string, unknown>[]): SavedConversation => ({ ...SAVED_MIXED, turns: turns as unknown as Turn[] });
+const [ERF_QUESTION, ERF_ANSWER] = SAVED_MIXED.turns as [QuestionTurn, AnswerTurn];
+const passage = (text: string, page: number) => ({ text, context: null, removed: false, source: { document_id: "d-compromis", page, location: null, decimals: null } });
+const ERF_DEED = passage("Het goed is bezwaard met een erfdienstbaarheid van doorgang over een strook van drie meter langs de oostelijke perceelsgrens.", 4);
+const versionsOf = (...turns: StoredTurn[]): SavedConversation => ({ ...SAVED_MIXED, turns });
 const SAVED_VERSIONS = versionsOf(
   { ...ERF_QUESTION, seq: 1, parent: null },
   { ...ERF_ANSWER, seq: 2, parent: 1, citations: [ERF_DEED], support_spans: [],
@@ -506,17 +514,16 @@ const SAVED_VERSIONS = versionsOf(
   { ...ERF_QUESTION, seq: 4, parent: 3, text: "Moet die erfdienstbaarheid van doorgang in de akte worden overgenomen?", document_ids: ["d-compromis"] },
   { ...ERF_ANSWER, seq: 5, parent: 4, support_spans: [],
     text: "Ja. Het compromis bepaalt dat de erfdienstbaarheid van doorgang in de authentieke akte wordt overgenomen [1].",
-    citations: [{ text: "De partijen verbinden zich ertoe de erfdienstbaarheid van doorgang over te nemen in de authentieke akte.",
-                  source: { document_id: "d-compromis", page: 5, location: null } }] },
+    citations: [passage("De partijen verbinden zich ertoe de erfdienstbaarheid van doorgang over te nemen in de authentieke akte.", 5)] },
 );
 /** The same question with a stopped and a failed version beside the first (board 81, 4). */
 const SAVED_STOPPED_FAILED = versionsOf(
   { ...ERF_QUESTION, seq: 1, parent: null },
   { ...ERF_ANSWER, seq: 2, parent: 1 },
-  { ...ERF_ANSWER, seq: 3, parent: 1, outcome: "stopped", support_spans: [], citations: [ERF_DEED],
+  { ...ERF_ANSWER, seq: 3, parent: 1, outcome: "stopped" as const, support_spans: [], citations: [ERF_DEED],
     text: "Op het goed rust een erfdienstbaarheid van doorgang over een strook van drie meter [1]. Het kadaster" },
-  { ...ERF_ANSWER, seq: 4, parent: 1, outcome: "failed", text: "", citations: [], support_spans: [],
-    failure: { kind: "unavailable", code: "model.unavailable", params: {} } },
+  { ...ERF_ANSWER, seq: 4, parent: 1, outcome: "failed" as const, text: "", citations: [], support_spans: [],
+    failure: { kind: "unavailable" as const, code: "model.unavailable", params: {} } },
 );
 /** The conversation store down (suveryn-tracker#251): nothing is asked until it is back. */
 export const CONVERSATIONS_DOWN: Route[] = [["GET", /^\/health$/, () => ({ ...HEALTH, history: { status: "failed", detail: null } })]];

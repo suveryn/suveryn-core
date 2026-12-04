@@ -2,7 +2,9 @@
  *  keeps it as a tree, as Claude and ChatGPT do (each turn names the turn it follows); the screen shows one branch. */
 import { describe, expect, it } from "vitest";
 import { setLang } from "../i18n";
+import type { StoredTurn } from "../api";
 import type { Turn } from "../types";
+import type { AnswerTurn, Message, QuestionTurn } from "../generated/gateway";
 import { answerStored, answerTo, savedConversation, readTurns } from "./conversations";
 import { shownOf } from "./versions";
 /** The branch a conversation read back shows. */
@@ -13,14 +15,17 @@ import type { StoredDocument } from "../api";
 
 const CID = "00000000-0000-4000-8000-0000000000a1";
 const DEED = "11111111-1111-4111-8111-111111111111";
-const FIGURE = { kind: "warning", code: "answer.figure_unverified", params: { figure: "€ 9" } };  // suveryn-tracker#157
-const question = (seq: number, text: string, parent: number | null, more: object = {}) =>
-  ({ seq, role: "user", text, kind: "question", parent, document_ids: [], about: [], attached: [], model: null, thinking: false, ...more });
-const answer = (seq: number, text: string, parent: number, more: object = {}) =>
-  ({ seq, role: "assistant", text, kind: "answer", parent, outcome: "done", model: "Qwen3.8-27B", citations: [], calculations: [],
-     warnings: [], support_spans: [], reasoning: "", thought_seconds: null,
+const FIGURE: Message = { kind: "warning", code: "answer.figure_unverified", params: { figure: "€ 9" } };  // suveryn-tracker#157
+const AT = "2026-12-04T10:00:00Z";
+// turns as the gateway gives them back (its QuestionTurn and AnswerTurn, suveryn-tracker#159)
+const question = (seq: number, text: string, parent: number | null, more: Partial<QuestionTurn> = {}): QuestionTurn =>
+  ({ seq, role: "user", by: "u-alice", at: AT, text, kind: "question", parent, document_ids: [], about: [], attached: [], model: null,
+     thinking: false, ...more });
+const answer = (seq: number, text: string, parent: number, more: Partial<AnswerTurn> = {}): AnswerTurn =>
+  ({ seq, role: "assistant", by: "assistant", at: AT, text, kind: "answer", parent, outcome: "done", model: "Qwen3.8-27B", citations: [],
+     calculations: [], warnings: [], support_spans: [], reasoning: "", thought_seconds: null,
      thinking_cut: false, narrowed_to: null, complete: null, asked_again: false, finish_reason: "stop", failure: null, ...more });
-const stored = (...turns: object[]) => turns as unknown as Turn[];
+const stored = (...turns: StoredTurn[]) => turns;
 
 describe("a conversation the server keeps as a tree", () => {
   it("shows the newest answer of each question, and what followed that one", () => {

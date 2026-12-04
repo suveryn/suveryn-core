@@ -1769,11 +1769,222 @@ export interface ConversationSummary {
 
 export type ConversationTitles = {[key: string]: string} | null;
 
-export type ConversationTurnsItem = { [key: string]: unknown };
+/**
+ * A question as ``GET /v1/conversations/{id}`` gives it back: what it was asked with, and its row.
+ */
+export interface QuestionTurn {
+  about: string[];
+  at: string;
+  attached: string[];
+  by: string;
+  document_ids: string[];
+  kind: 'question';
+  model: string | null;
+  parent: number | null;
+  role: 'user';
+  seq: number;
+  text: string;
+  thinking: boolean;
+}
+
+export type CalculationReadWith = typeof CalculationReadWith[keyof typeof CalculationReadWith] | null;
+
+
+export const CalculationReadWith = {
+  ',': ',',
+  '.': '.',
+} as const;
+
+/**
+ * A calculation in a grounded answer, computed exactly by the server (``suveryn_harness.calc``).
+ *
+ * The model only chooses the figures; the result is never the model's own arithmetic. ``result`` is None (and
+ * ``error`` says why, for developers) if it couldn't be computed. What the reader should check about it, a figure in
+ * no passage the answer cites or why it couldn't be computed, is in the answer's ``warnings`` (``calc.*``).
+ */
+export interface Calculation {
+  error: string | null;
+  expression: string;
+  read_as: string[];
+  read_with: CalculationReadWith;
+  result: string | null;
+}
+
+export type SourceRefDecimals = typeof SourceRefDecimals[keyof typeof SourceRefDecimals] | null;
+
+
+export const SourceRefDecimals = {
+  comma: 'comma',
+  point: 'point',
+  mixed: 'mixed',
+} as const;
+
+/**
+ * Where a cited passage comes from: a stored document, and a position inside it.
+ */
+export interface SourceRef {
+  decimals: SourceRefDecimals;
+  document_id: string;
+  /** Finer position, e.g. 'p. 3-4 · Article 2 - Price', 'Article 2 › Price' or 'Prices!A2:D31' */
+  location: string | null;
+  /** 1-based page number in the source document */
+  page: number | null;
+}
+
+/**
+ * A passage as a stored answer or a saved one keeps it: ``removed`` once its document was deleted, the passage
+ * taken out and its page kept (``redact``; the rag's ``store.without``).
+ */
+export interface KeptCitation {
+  /** The passage with the sentences around it on its page; null on a short page, a spreadsheet or a scan without text around it */
+  context: PassageContext | null;
+  removed: boolean;
+  /** null means unsourced; show as unverified */
+  source: SourceRef | null;
+  /** The passage or claim that is being cited */
+  text: string;
+}
+
+export type AnswerTurnOutcome = typeof AnswerTurnOutcome[keyof typeof AnswerTurnOutcome];
+
+
+export const AnswerTurnOutcome = {
+  done: 'done',
+  stopped: 'stopped',
+  failed: 'failed',
+} as const;
+
+export type SupportSpanHow = typeof SupportSpanHow[keyof typeof SupportSpanHow];
+
+
+export const SupportSpanHow = {
+  words: 'words',
+  meaning: 'meaning',
+} as const;
+
+/**
+ * What the source card marks for one citation marker (suveryn-tracker#25; ``marking.support_spans``).
+ *
+ * ``marker`` is the marker's 0-based occurrence among the answer's valid markers, as ``CitationIssue``
+ * counts them; ``n`` its number. ``ranges`` are the sentences of ``citations[n - 1].text`` the claim
+ * rests on, and ``facts`` what to mark strongly: the claim's facts and names, however the passage writes
+ * them. Both are [start, end) offsets in UTF-16 code units, as the browser counts a string.
+ */
+export interface SupportSpan {
+  /**
+     * @items.minItems 2
+     * @items.maxItems 2
+     */
+  facts: [number, number][];
+  how: SupportSpanHow;
+  /** @minimum 0 */
+  marker: number;
+  /** @minimum 1 */
+  n: number;
+  /**
+     * @items.minItems 2
+     * @items.maxItems 2
+     */
+  ranges: [number, number][];
+}
+
+/**
+ * An answer as ``GET /v1/conversations/{id}`` gives it back: everything it said beside its words, and its row. One
+ * stored before it carried ``warnings`` is read as one stored today (``current_answer``).
+ */
+export interface AnswerTurn {
+  asked_again: boolean;
+  at: string;
+  by: string;
+  calculations: Calculation[];
+  citations: KeptCitation[];
+  complete: boolean | null;
+  failure: Message | null;
+  finish_reason: string | null;
+  kind: 'answer';
+  model: string | null;
+  narrowed_to: string | null;
+  outcome: AnswerTurnOutcome;
+  parent: number | null;
+  reasoning: string;
+  role: 'assistant';
+  seq: number;
+  support_spans: SupportSpan[];
+  text: string;
+  thinking_cut: boolean;
+  thought_seconds: number | null;
+  warnings: Message[];
+}
+
+export type ThreadTurnKind = typeof ThreadTurnKind[keyof typeof ThreadTurnKind] | null;
+
+
+export const ThreadTurnKind = {
+  request: 'request',
+  skipped_step: 'skipped_step',
+  ask: 'ask',
+  read_in_part: 'read_in_part',
+  checkpoint: 'checkpoint',
+  late_documents: 'late_documents',
+  unplaced: 'unplaced',
+  already_unknown: 'already_unknown',
+  changed: 'changed',
+  confirmed: 'confirmed',
+  paused: 'paused',
+  resumed: 'resumed',
+  stopped: 'stopped',
+  cancelled: 'cancelled',
+} as const;
+
+export type ThreadTurnRole = typeof ThreadTurnRole[keyof typeof ThreadTurnRole];
+
+
+export const ThreadTurnRole = {
+  user: 'user',
+  assistant: 'assistant',
+  playbook: 'playbook',
+} as const;
+
+export type ThreadTurnAnswers = {[key: string]: string} | null;
+
+/**
+ * A turn of a playbook run's thread, which a run's conversation holds (the page reads a run through its own route,
+ * ``GET /v1/cases/{case}/playbooks/runs/{run}``; this route gives the same turn, its meaning beside its row).
+ */
+export interface ThreadTurn {
+  answers?: ThreadTurnAnswers;
+  at: string;
+  attachments?: Attached[] | null;
+  by: string;
+  case_documents?: boolean | null;
+  differ?: number | null;
+  documents?: string[] | null;
+  fact?: string | null;
+  facts?: string[] | null;
+  failing?: number | null;
+  found?: number | null;
+  issues?: number | null;
+  kind?: ThreadTurnKind;
+  late?: boolean | null;
+  none?: boolean | null;
+  reads?: string[] | null;
+  reason?: string | null;
+  reopened?: boolean | null;
+  role: ThreadTurnRole;
+  seq: number;
+  step?: string | null;
+  step_id?: string | null;
+  text: string;
+  total?: number | null;
+  unknown?: boolean | null;
+  value?: string | null;
+  when?: string | null;
+}
 
 /**
  * Body of ``GET /v1/conversations/{id}``: each turn as the server keeps it (what it wrote beside it, ``meta``),
- * with ``seq``, ``by`` and ``at`` (and a playbook's ``step_id``) from its row.
+ * with ``seq``, ``by`` and ``at`` (and a playbook's ``step_id``) from its row: a question, an answer, or a run's
+ * turn (suveryn-tracker#159).
  */
 export interface Conversation {
   case_id: string | null;
@@ -1788,7 +1999,7 @@ export interface Conversation {
   shielded: boolean;
   title: string | null;
   titles: ConversationTitles;
-  turns: ConversationTurnsItem[];
+  turns: (QuestionTurn | AnswerTurn | ThreadTurn)[];
   updated_at: string;
 }
 
@@ -1888,27 +2099,6 @@ export interface StreamStatus {
   step: StreamStatusStep;
 }
 
-export type SourceRefDecimals = typeof SourceRefDecimals[keyof typeof SourceRefDecimals] | null;
-
-
-export const SourceRefDecimals = {
-  comma: 'comma',
-  point: 'point',
-  mixed: 'mixed',
-} as const;
-
-/**
- * Where a cited passage comes from: a stored document, and a position inside it.
- */
-export interface SourceRef {
-  decimals: SourceRefDecimals;
-  document_id: string;
-  /** Finer position, e.g. 'p. 3-4 · Article 2 - Price', 'Article 2 › Price' or 'Prices!A2:D31' */
-  location: string | null;
-  /** 1-based page number in the source document */
-  page: number | null;
-}
-
 /**
  * A passage the answer relies on. ``source`` is null when the passage can't be traced to a document.
  */
@@ -1943,63 +2133,6 @@ export interface StreamThinking {
  */
 export interface StreamDelta {
   text: string;
-}
-
-export type CalculationReadWith = typeof CalculationReadWith[keyof typeof CalculationReadWith] | null;
-
-
-export const CalculationReadWith = {
-  ',': ',',
-  '.': '.',
-} as const;
-
-/**
- * A calculation in a grounded answer, computed exactly by the server (``suveryn_harness.calc``).
- *
- * The model only chooses the figures; the result is never the model's own arithmetic. ``result`` is None (and
- * ``error`` says why, for developers) if it couldn't be computed. What the reader should check about it, a figure in
- * no passage the answer cites or why it couldn't be computed, is in the answer's ``warnings`` (``calc.*``).
- */
-export interface Calculation {
-  error: string | null;
-  expression: string;
-  read_as: string[];
-  read_with: CalculationReadWith;
-  result: string | null;
-}
-
-export type SupportSpanHow = typeof SupportSpanHow[keyof typeof SupportSpanHow];
-
-
-export const SupportSpanHow = {
-  words: 'words',
-  meaning: 'meaning',
-} as const;
-
-/**
- * What the source card marks for one citation marker (suveryn-tracker#25; ``marking.support_spans``).
- *
- * ``marker`` is the marker's 0-based occurrence among the answer's valid markers, as ``CitationIssue``
- * counts them; ``n`` its number. ``ranges`` are the sentences of ``citations[n - 1].text`` the claim
- * rests on, and ``facts`` what to mark strongly: the claim's facts and names, however the passage writes
- * them. Both are [start, end) offsets in UTF-16 code units, as the browser counts a string.
- */
-export interface SupportSpan {
-  /**
-     * @items.minItems 2
-     * @items.maxItems 2
-     */
-  facts: [number, number][];
-  how: SupportSpanHow;
-  /** @minimum 0 */
-  marker: number;
-  /** @minimum 1 */
-  n: number;
-  /**
-     * @items.minItems 2
-     * @items.maxItems 2
-     */
-  ranges: [number, number][];
 }
 
 /**
@@ -2307,8 +2440,6 @@ export interface AllDocuments {
   documents: PlacedDocument[];
 }
 
-export type DocumentContentContent = { [key: string]: unknown };
-
 export type DocumentContentOrigin = typeof DocumentContentOrigin[keyof typeof DocumentContentOrigin];
 
 
@@ -2319,12 +2450,35 @@ export const DocumentContentOrigin = {
   answer: 'answer',
 } as const;
 
+export type SavedAnswerFilenames = {[key: string]: string};
+
+/**
+ * What an answer saved to its case keeps as its document's ``content`` (what rebuilds its Word file), when the
+ * server copies it from the answer it stored (suveryn-tracker#251, step 2): in the shape the chat UI has always
+ * saved and reads (its ``SavedAnswer``, ``lib/saved.ts``), so every saved answer is read one way. The passages are
+ * copied as stored, with ``removed`` where a deleted document was taken out; ``citations`` and ``filenames`` are
+ * where a later deletion takes them out (the rag's ``store.without``).
+ */
+export interface SavedAnswer {
+  answer: string;
+  answeredOn: string;
+  calculations: Calculation[];
+  caseRef: string | null;
+  citations: KeptCitation[];
+  filenames: SavedAnswerFilenames;
+  model: string | null;
+  question: string;
+  supportSpans: SupportSpan[];
+  turnId: string;
+  warnings: Message[];
+}
+
 /**
  * What rebuilds an answer saved to its case: the answer as the server copied it from the one it stored
  * (``conversations.SavedAnswer``, #251).
  */
 export interface DocumentContent {
-  content: DocumentContentContent;
+  content: SavedAnswer;
   filename: string;
   id: string;
   origin: DocumentContentOrigin;

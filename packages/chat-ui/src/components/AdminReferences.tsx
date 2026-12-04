@@ -13,6 +13,7 @@ import * as fmt from "../i18n/format";
 import { dayLabel } from "../lib/conversations";
 import { asWritten, clipboardText, found, toAsk } from "../lib/references";
 import { CopyButton, DataTable, InlineNotice, NARROW, Pager, SearchField, useMedia, type TableColumn } from "../ui";
+import { worded } from "../lib/listed";
 
 const PAGE = 10;
 
@@ -67,7 +68,7 @@ export function AdminReferences({ reload }: { reload: number }) {
   );
   const columns: TableColumn<FailureReference & { id: string }>[] = [
     { id: "when", label: m.referencesColumns.when, render: (r) => when(r.at) },
-    { id: "part", label: m.referencesColumns.part, render: (r) => m.referencePart[r.part] },
+    { id: "part", label: m.referencesColumns.part, render: (r) => worded(m.referencePart, r.part, m.unknownValue) },
     { id: "ref", label: m.referencesColumns.reference, rowHeader: true, render: (r) => <span className="reference-ref">{r.ref}</span> },
     { id: "copy", label: m.copy, hideLabel: true, render: copy },
   ];
@@ -104,7 +105,7 @@ export function AdminReferences({ reload }: { reload: number }) {
                   {rows.map((r) => (
                     <li key={r.ref}>
                       <span className="reference-row-ref"><span className="reference-ref">{r.ref}</span>{copy(r)}</span>
-                      <span className="caption">{m.referencePart[r.part]} · {when(r.at)}</span>
+                      <span className="caption">{worded(m.referencePart, r.part, m.unknownValue)} · {when(r.at)}</span>
                     </li>
                   ))}
                 </ul>

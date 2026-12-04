@@ -3,9 +3,9 @@
  * they can be tested (audit of 4 November 2026, App.tsx in slices; lib/ask.ts, lib/documentActions.ts and the
  * composer's cards in lib/uploads.ts came first). What stays in App.tsx is the state these decisions set.
  */
-import type { ConversationSummary, Member, PlaybookInfo, Run } from "../api";
+import type { ConversationSummary, Member, PlaybookInfo, Run, StoredTurn } from "../api";
 import type { CaseAction } from "../components/Sidebar";
-import type { Turn } from "../types";
+
 import { restoreAbout } from "./askAbout";
 import type { Message } from "./messages";
 import { savedConversation } from "./conversations";
@@ -53,7 +53,7 @@ export function pinHintDue(all: ConversationSummary[], id: string, pinned: boole
 
 /** A saved conversation opened: every turn and the branch shown (lib/versions.ts; the documents named as ``nameOf``
  *  knows them), what it was asking about (§10), and Fast or Thorough (§5). */
-export function reopened(saved: Turn[], thinkingByDefault: boolean, conversationId = "", nameOf?: (id: string) => string | undefined) {
+export function reopened(saved: StoredTurn[], thinkingByDefault: boolean, conversationId = "", nameOf?: (id: string) => string | undefined) {
   const conversation = savedConversation(saved, conversationId, nameOf);
   const turns = shownOf(conversation);
   return { conversation, turns, about: restoreAbout(turns), thinking: restoreThinking(turns, thinkingByDefault) };

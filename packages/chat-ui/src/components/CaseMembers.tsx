@@ -27,6 +27,7 @@ import { playbookWords } from "../lib/playbooks";
 import { dayLabel } from "../lib/conversations";
 import { Avatar, Button, ComboBoxField, Dialog, IconBadge, InlineNotice, Segmented, Select, SelectField, Switch, TextButton } from "../ui";
 import { type Failure, FailureNotice, dialogFailure, failureText, said } from "./FailureNotice";
+import { unlisted, worded } from "../lib/listed";
 
 type Props = {
   open: boolean;
@@ -59,7 +60,8 @@ export function documentLanguageOptions(m: ReturnType<typeof useT>) {
 }
 
 export function roleLabel(role: string | null, m: ReturnType<typeof useT>): string {
-  return role === "manager" ? m.roleManager : role === "contributor" ? m.roleContributor : role === "reader" ? m.roleReader : "";
+  const words = { manager: m.roleManager, contributor: m.roleContributor, reader: m.roleReader } satisfies Record<Member["role"], string>;
+  return role === null ? "" : worded(words, role, m.unknownValue);
 }
 
 export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, onChanged, onClose, sharedCount = 0, focus = null }: Props) {
@@ -310,7 +312,7 @@ export function eventParts<T extends object>(e: CaseEvent, m: ReturnType<typeof 
     case "playbook_resumed": return m.eventPlaybookResumed.parts({ who });
     case "playbook_stopped": return m.eventPlaybookStopped.parts({ who });
     case "playbook_cancelled": return m.eventPlaybookCancelled.parts({ who });
-    default: return [who, ` ${e.action}`];
+    default: return unlisted(e.action, m.eventUnknown.parts({ who }));  // a newer server's: neutral words (#159)
   }
 }
 

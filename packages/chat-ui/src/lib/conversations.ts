@@ -4,7 +4,8 @@
  */
 import { lang, t } from "../i18n";
 import { day, dayInYear, sameYear } from "../i18n/format";
-import type { ChatResponse } from "../api";
+import type { ChatResponse, StoredTurn } from "../api";
+import type { AnswerTurn, QuestionTurn } from "../generated/gateway";
 import type { AssistantTurn, Turn } from "../types";
 import { answerPatch } from "./ask";
 import { messageText, type Message } from "./messages";
@@ -26,16 +27,16 @@ export function conversationTitle(turns: Turn[]): string {
   return first.length > 80 ? `${first.slice(0, 79).trimEnd()}…` : first;
 }
 
-/** A turn as the gateway gives it back: one the server stored as it answered (suveryn-tracker#251; ``kind``: question
- *  or answer, ``parent``: the turn it follows; the gateway's ``AskedTurn``, ``AnsweredTurn``), with its number
- *  (``seq``). */
-type Stored = Record<string, unknown> & { role: string; text?: string; seq?: number };
+/** A question or an answer as the gateway gives it back (suveryn-tracker#251; ``parent``: the turn it follows), with its
+ *  number (``seq``): the turns a conversation of questions holds. A run's turns are read by the run's own view. */
+type Stored = QuestionTurn | AnswerTurn;
+const asked = (turn: StoredTurn): turn is Stored => turn.kind === "question" || turn.kind === "answer";
 
 /** The newest stored answer to the question numbered ``question``: one that follows it (``parent``). ``known``: answers
  *  this page already had, none of which is the one sought (a version asked for just now, not stored yet, is not an
  *  earlier one). */
-export function answerTo(turns: unknown[], question: number, known: Set<number | undefined> = new Set()): number | undefined {
-  const answers = (turns as Stored[]).filter((t) => t.role === "assistant" && !known.has(t.seq) && t.parent === question);
+export function answerTo(turns: StoredTurn[], question: number, known: Set<number | undefined> = new Set()): number | undefined {
+  const answers = turns.filter((t): t is AnswerTurn => t.kind === "answer" && !known.has(t.seq) && t.parent === question);
   return answers.at(-1)?.seq;
 }
 
@@ -43,14 +44,14 @@ export function answerTo(turns: unknown[], question: number, known: Set<number |
  *  said it: it is stored as the connection closes, so the conversation is read again (``read``) a few times until it
  *  is there. With the turns read, to know it whether shown or not. ``known``: as for ``answerTo``. Undefined if it
  *  never comes, or the conversation can't be read. */
-export async function answerStored(read: () => Promise<unknown[]>, question: number, known: Set<number | undefined> = new Set(),
-                                   tries = 5, wait = 300): Promise<{ answer: number; turns: Turn[] } | undefined> {
+export async function answerStored(read: () => Promise<StoredTurn[]>, question: number, known: Set<number | undefined> = new Set(),
+                                   tries = 5, wait = 300): Promise<{ answer: number; turns: StoredTurn[] } | undefined> {
   for (let i = 0; i < tries; i++) {
     if (i > 0) await new Promise((r) => setTimeout(r, wait));
     try {
       const turns = await read();
       const answer = answerTo(turns, question, known);
-      if (answer !== undefined) return { answer, turns: turns as Turn[] };
+      if (answer !== undefined) return { answer, turns };
     } catch { /* not readable now: try again */ }
   }
   return undefined;
@@ -59,32 +60,35 @@ export async function answerStored(read: () => Promise<unknown[]>, question: num
 /** A turn the server stored, as the screen shows it: a question with the documents it showed (by id: their names
  *  as the documents here know them, or taken out when deleted), an answer as it ended. ``conversationId``/``seq`` is
  *  its id: the mark of its Word file, and what a document saved from it names (its provenance's ``message``). */
-function fromServer(turn: Stored, question: Stored | undefined, conversationId: string, nameOf: (id: string) => string | undefined): Turn {
+function fromServer(turn: Stored, question: QuestionTurn | undefined, conversationId: string, nameOf: (id: string) => string | undefined): Turn {
   const id = `${conversationId}/${turn.seq}`;
-  const ids = (key: string, of: Stored = turn) => (Array.isArray(of[key]) ? (of[key] as string[]) : []);
   const named = (documentId: string) => {
     const filename = nameOf(documentId);
     return filename === undefined ? { documentId, filename: "", removed: true } : { documentId, filename };
   };
-  if (turn.role === "user") {
-    const about = ids("about").map(named);
-    return { id, seq: turn.seq, role: "user", text: turn.text ?? "",
-             attachments: ids("attached").map((d) => ({ key: d, status: "ready" as const, ...named(d) })),
+  if (turn.kind === "question") {
+    const about = turn.about.map(named);
+    return { id, seq: turn.seq, role: "user", text: turn.text,
+             attachments: turn.attached.map((d) => ({ key: d, status: "ready" as const, ...named(d) })),
              ...(about.length ? { about } : {}) };
   }
-  const done = { answer: turn.text ?? "", ...(turn as object) } as unknown as ChatResponse;
-  const asked: Stored = question ?? { role: "user" };
+  // the answer as the stream's last event says one, which the page reads one way (lib/ask.ts, answerPatch)
+  const done: ChatResponse = { id, answer: turn.text, model: turn.model ?? "", citations: turn.citations, calculations: turn.calculations,
+                               support_spans: turn.support_spans, warnings: turn.warnings, reasoning: turn.reasoning,
+                               thought_seconds: turn.thought_seconds, thinking_cut: turn.thinking_cut, finish_reason: turn.finish_reason,
+                               narrowed_to: turn.narrowed_to, complete: turn.complete, asked_again: turn.asked_again,
+                               usage: { prompt_tokens: 0, completion_tokens: 0 } };
   const answer: AssistantTurn = {
-    id, seq: turn.seq, role: "assistant", citations: [], grounded: ids("document_ids", asked).length > 0,
-    ...answerPatch(done, { thought: "", partial: ids("about", asked).length > 0 && turn.complete === false }),
-    ...(asked.thinking ? { thinking: true } : {}),
+    id, seq: turn.seq, role: "assistant", citations: [], grounded: (question?.document_ids.length ?? 0) > 0,
+    ...answerPatch(done, { thought: "", partial: (question?.about.length ?? 0) > 0 && turn.complete === false }),
+    ...(question?.thinking ? { thinking: true } : {}),
   } as AssistantTurn;
-  const narrowed = typeof turn.narrowed_to === "string" ? nameOf(turn.narrowed_to) : undefined;
+  const narrowed = turn.narrowed_to !== null ? nameOf(turn.narrowed_to) : undefined;
   if (narrowed) answer.narrowedTo = narrowed;
   else delete answer.narrowedTo;
   if (turn.outcome === "stopped") return { ...answer, status: "stopped", supportSpans: undefined };
   if (turn.outcome === "failed") {
-    const failure = turn.failure as Message | undefined;
+    const failure: Message | null = turn.failure;
     return { ...answer, text: "", status: "error", ...(failure ? { failure, error: messageText(failure, t()) } : {}) };
   }
   return answer;
@@ -93,17 +97,18 @@ function fromServer(turn: Stored, question: Stored | undefined, conversationId: 
 /** Every turn of a conversation read back from the server, as the screen keeps it, each naming the turn it follows by
  *  its id (``follows``). The screen shows one branch of them (``savedConversation``), and switches between an answer's
  *  versions within them (lib/versions.ts). */
-export function readTurns(stored: Turn[], conversationId = "", nameOf: (id: string) => string | undefined = () => undefined): Turn[] {
-  const raw = stored as unknown as Stored[];
-  const bySeq = new Map(raw.map((s) => [s.seq, s]));
-  const read = raw.map((saved) => fromServer(saved, saved.kind === "answer" ? bySeq.get(saved.parent as number) : undefined, conversationId, nameOf));
+export function readTurns(stored: StoredTurn[], conversationId = "", nameOf: (id: string) => string | undefined = () => undefined): Turn[] {
+  const raw = stored.filter(asked);
+  const questions = new Map(raw.flatMap((s) => (s.kind === "question" ? [[s.seq, s] as const] : [])));
+  const read = raw.map((saved) => fromServer(saved, saved.kind === "answer" && saved.parent !== null ? questions.get(saved.parent) : undefined,
+                                             conversationId, nameOf));
   const idOf = new Map(raw.map((s, i) => [s.seq, read[i].id]));
-  return read.map((turn, i) => ({ ...turn, follows: idOf.get(raw[i].parent as number) ?? null }) as Turn);
+  return read.map((turn, i) => ({ ...turn, follows: (raw[i].parent !== null ? idOf.get(raw[i].parent) : undefined) ?? null }) as Turn);
 }
 
 /** A conversation read back from the server: every turn as the screen keeps it, and the newest answer of each
  *  question shown, with what followed it (lib/versions.ts). */
-export const savedConversation = (stored: Turn[], conversationId = "", nameOf: (id: string) => string | undefined = () => undefined): Conversation =>
+export const savedConversation = (stored: StoredTurn[], conversationId = "", nameOf: (id: string) => string | undefined = () => undefined): Conversation =>
   opened(readTurns(stored, conversationId, nameOf));
 
 /** "Today", "Yesterday", "8 Oct" or "8 Oct 2025" (in the current language): when a conversation last changed. */

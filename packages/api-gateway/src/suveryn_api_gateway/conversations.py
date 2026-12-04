@@ -72,9 +72,10 @@ import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, TypeAdapter, ValidationError, model_serializer, model_validator
 
 from suveryn_harness.grounding import MARKER
 from suveryn_harness.messages import CODES
@@ -208,17 +209,24 @@ class StoredTurns(Answer):
     answer: int | None
 
 
+class KeptCitation(Citation):
+    """A passage as a stored answer or a saved one keeps it: ``removed`` once its document was deleted, the passage
+    taken out and its page kept (``redact``; the rag's ``store.without``)."""
+
+    removed: bool = False
+
+
 class AskedTurn(Answer):
     """What a question's row keeps beside its text (``meta``), as the server writes it: the turn it follows, the
     documents it was about, by id only, so a deleted one leaves no name behind; how it was asked."""
 
     kind: Literal["question"] = "question"
-    parent: int | None  # the answer it follows (``seq``); None: the first question
-    document_ids: list[str]
-    about: list[str]
-    attached: list[str]
-    model: str | None
-    thinking: bool
+    parent: int | None = None  # the answer it follows (``seq``); None: the first question
+    document_ids: list[str] = Field(default_factory=list)
+    about: list[str] = Field(default_factory=list)
+    attached: list[str] = Field(default_factory=list)
+    model: str | None = None
+    thinking: bool = False
 
 
 class AnsweredTurn(Answer):
@@ -262,9 +270,9 @@ class SavedAnswer(Answer):
     answer: str
     answered_on: datetime = Field(alias="answeredOn")  # when it was saved, as the chat UI keeps it
     model: str | None
-    citations: list[dict]
-    calculations: list[dict]
-    support_spans: list[dict] = Field(alias="supportSpans")
+    citations: list[KeptCitation]
+    calculations: list[Calculation]
+    support_spans: list[SupportSpan] = Field(alias="supportSpans")
     warnings: list[Message]                        # what to check, as the answer carried it (suveryn-tracker#157)
     filenames: dict[str, str]                      # a cited document's id: its file name when the answer was saved
     turn_id: str = Field(alias="turnId")           # "<conversation>/<seq>": the file's mark refers to it
@@ -440,11 +448,137 @@ class ShareIn(BaseModel):
     shared: bool
 
 
+# The kinds of a playbook's own turn (turn_kinds.json; the server writes no other, ``RunStore.say``).
+TurnKind = Literal[tuple(json.loads((Path(__file__).parent / "turn_kinds.json").read_text(encoding="utf-8"))["kinds"])]
+
+
+class Attached(Answer):
+    """A document that came with a person's turn: its id in the case, and its name."""
+
+    documentId: str  # noqa: N815 - the chat UI's own name for it, as a saved conversation's attachments have it
+    filename: str
+
+
+class TurnMeta(BaseModel):
+    """What a turn of a run's thread means. A playbook's turn is its meaning only (``kind`` and its facts, never a
+    sentence: the screen words it in each reader's language; the decision of 12 November 2026). A person's turn says
+    what came with their words. Only what the turn says is kept and sent, so no member is always there (the
+    description's test names them, ``SOMETIMES``).
+
+    A playbook's: ``request``, ``ask`` (``facts`` asked, ``found`` of ``total``), ``checkpoint`` (``found``, ``total``,
+    ``issues``, ``failing``, ``differ``), ``skipped_step`` (``step``, ``fact``, ``value``, ``when``), ``read_in_part``
+    (``step``, ``documents``), ``late_documents`` (``step``, ``documents``, ``reads``, ``reopened``), ``unplaced`` and
+    ``already_unknown`` (``facts``), ``changed`` (``fact``, ``value``), ``confirmed``, ``paused``, ``resumed``,
+    ``stopped``, ``cancelled`` (``reason``). A person's: ``answers`` (a value per fact), ``attachments``, ``none``,
+    ``unknown``, ``case_documents``, ``late``."""
+
+    kind: TurnKind | None = None
+    facts: list[str] | None = None
+    found: int | None = None
+    total: int | None = None
+    issues: int | None = None
+    failing: int | None = None
+    differ: int | None = None
+    step: str | None = None
+    fact: str | None = None
+    value: str | None = None
+    when: str | None = None
+    documents: list[str] | None = None
+    reads: list[str] | None = None
+    reopened: bool | None = None
+    reason: str | None = None
+    answers: dict[str, str] | None = None
+    attachments: list[Attached] | None = None
+    none: bool | None = None
+    unknown: bool | None = None
+    case_documents: bool | None = None
+    late: bool | None = None
+
+    @model_serializer(mode="wrap")
+    def _what_was_said(self, handler):
+        return {k: v for k, v in handler(self).items() if k in self.model_fields_set}
+
+    @classmethod
+    def kept(cls, meta: object) -> "TurnMeta":
+        """A turn's meaning as it was kept: each member that is what this says it is, and nothing else (a member kept in
+        another shape, as a thread from before the decision of 12 November 2026 may have, is left out, never the turn)."""
+        kept = meta if isinstance(meta, dict) else {}
+        try:
+            return cls.model_validate(kept)
+        except ValidationError:
+            good = {}
+            for k, v in kept.items():
+                try:
+                    cls.model_validate({k: v})
+                except ValidationError:
+                    continue
+                good[k] = v
+            return cls.model_validate(good)
+
+
+class _Row(Answer):
+    """What every turn of a conversation has from its row (``Turn.as_saved``): its number, who, when and its words."""
+
+    seq: int
+    by: str
+    at: datetime
+    text: str
+
+
+class QuestionTurn(AskedTurn, _Row):
+    """A question as ``GET /v1/conversations/{id}`` gives it back: what it was asked with, and its row."""
+
+    role: Literal["user"]
+
+
+class AnswerTurn(AnsweredTurn, _Row):
+    """An answer as ``GET /v1/conversations/{id}`` gives it back: everything it said beside its words, and its row. One
+    stored before it carried ``warnings`` is read as one stored today (``current_answer``)."""
+
+    role: Literal["assistant"]
+    citations: list[KeptCitation] = Field(default_factory=list)  # as read back: a deleted document's marked ``removed``
+
+
+class ThreadTurn(TurnMeta, _Row):
+    """A turn of a playbook run's thread, which a run's conversation holds (the page reads a run through its own route,
+    ``GET /v1/cases/{case}/playbooks/runs/{run}``; this route gives the same turn, its meaning beside its row)."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=False)  # only what the turn says is sent
+
+    role: Literal["user", "assistant", "playbook"]
+    step_id: str | None = None
+
+
+def _turn_shape(turn: object) -> str:
+    kind = turn.get("kind") if isinstance(turn, dict) else getattr(turn, "kind", None)
+    return kind if kind in ("question", "answer") else "thread"
+
+
+# A turn of a conversation, by what it is (suveryn-tracker#159): a question, an answer, or a run's turn.
+ConversationTurn = Annotated[Annotated[QuestionTurn, Tag("question")] | Annotated[AnswerTurn, Tag("answer")]
+                             | Annotated[ThreadTurn, Tag("thread")], Discriminator(_turn_shape)]
+_TURN = TypeAdapter(ConversationTurn)
+
+
+def readable_turns(stored: list[dict]) -> list[QuestionTurn | AnswerTurn | ThreadTurn]:
+    """The turns as the description says them; one that can't be read as what it says it is is left out, logged by its
+    number only, so the conversation still opens."""
+    read = []
+    for turn in stored:
+        try:
+            read.append(_TURN.validate_python(turn))
+        except ValidationError as e:
+            log.warning("conversations: turn %s isn't readable as %s; left out (%s)", turn.get("seq"), _turn_shape(turn),
+                        ", ".join(sorted({".".join(map(str, err["loc"][:2])) for err in e.errors()})))
+    return read
+
+
 class Conversation(ConversationSummary):
     """Body of ``GET /v1/conversations/{id}``: each turn as the server keeps it (what it wrote beside it, ``meta``),
-    with ``seq``, ``by`` and ``at`` (and a playbook's ``step_id``) from its row."""
+    with ``seq``, ``by`` and ``at`` (and a playbook's ``step_id``) from its row: a question, an answer, or a run's
+    turn (suveryn-tracker#159)."""
 
-    turns: list[dict]
+    turns: list[ConversationTurn]
 
 
 def cited_documents(turns: list[dict]) -> set[str]:
@@ -629,7 +763,7 @@ class ConversationStore(TurnStore):
     def _whole(self, r) -> Conversation | None:
         if r is None:
             return None
-        return Conversation(**self._summary(r).model_dump(), turns=[t.as_saved() for t in self.turns_of(r[0])])
+        return Conversation(**self._summary(r).model_dump(), turns=readable_turns([t.as_saved() for t in self.turns_of(r[0])]))
 
     def get_shared(self, conversation_id: uuid.UUID) -> Conversation | None:
         """A conversation its owner shared with its case, whoever asks: the gateway checks the

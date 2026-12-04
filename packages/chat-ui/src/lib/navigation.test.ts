@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConversationSummary, PlaybookInfo, Run } from "../api";
-import type { Turn } from "../types";
+import type { StoredTurn } from "../api";
 import { PIN_HINT_AFTER } from "./conversationActions";
 import { asksBeforeSignOut, inAnotherPlace, liveRunInstead, memberName, needsCaseOpen, pinHintDue, reopened, runIsLive,
          runPlaybook } from "./navigation";
@@ -67,10 +67,14 @@ describe("conversations", () => {
 
   it("reopened: with its Ask about choice, and Fast or Thorough", () => {
     // as the server stored them (suveryn-tracker#251): the documents by id, named as this page knows them
-    const stored = [{ seq: 1, role: "user", text: "Wat is de prijs?", kind: "question", parent: null, document_ids: ["d1"], about: ["d1"],
-                      attached: [], model: null, thinking: true },
-                    { seq: 2, role: "assistant", text: "EUR 1.275.000,00", kind: "answer", parent: 1, outcome: "done", citations: [] }];
-    const r = reopened(stored as unknown as Turn[], false, "c", (id) => (id === "d1" ? "akte.pdf" : undefined));
+    const at = "2026-12-04T10:00:00Z";
+    const stored: StoredTurn[] = [
+      { seq: 1, role: "user", by: "u-alice", at, text: "Wat is de prijs?", kind: "question", parent: null, document_ids: ["d1"], about: ["d1"],
+        attached: [], model: null, thinking: true },
+      { seq: 2, role: "assistant", by: "assistant", at, text: "EUR 1.275.000,00", kind: "answer", parent: 1, outcome: "done", model: null,
+        citations: [], calculations: [], warnings: [], support_spans: [], reasoning: "", thought_seconds: null, thinking_cut: false,
+        narrowed_to: null, complete: null, asked_again: false, finish_reason: "stop", failure: null }];
+    const r = reopened(stored, false, "c", (id) => (id === "d1" ? "akte.pdf" : undefined));
     expect(r.about).toEqual([{ documentId: "d1", filename: "akte.pdf" }]);
     expect(r.thinking).toBe(true);
     expect(r.turns.map((t) => t.id)).toEqual(["c/1", "c/2"]);

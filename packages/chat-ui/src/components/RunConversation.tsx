@@ -22,7 +22,7 @@ import { useId } from "react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   answerRun, confirmRun, getRun, isArchiveUpload, runAction, sayInRun, setRunFact, uploadDocument,
-  type Case, type Job, type PlaybookInfo, type Run, type RunFact, type RunStatus, type RunSummary, type RunTurn,
+  type Case, type Job, type PlaybookInfo, type PlaybookStep, type Run, type RunFact, type RunStatus, type RunSummary, type RunTurn,
   type Computed,
 } from "../api";
 import { useWatermark } from "../lib/watermark";
@@ -45,6 +45,8 @@ import { AssistantMark } from "./Brand";
 import { SourcePanel } from "./Messages";
 import type { AssistantTurn } from "../types";
 import { type Failure, FailureNotice, failureText, lookIcon, said } from "./FailureNotice";
+import { unlisted, worded } from "../lib/listed";
+import type { TermComputed } from "../generated/gateway";
 
 const POLL_MS = 1500;
 const LIVE: RunStatus[] = ["reading", "waiting", "paused"];
@@ -53,8 +55,8 @@ type Words = ReturnType<typeof useT>;
 // ------------------------------------------------------------------ words shared with the case lists
 
 export function statusLabel(status: RunStatus, m: Words): string {
-  return { reading: m.runReading, waiting: m.runWaiting, paused: m.runPaused, done: m.runDone, stopped: m.runStopped,
-           cancelled: m.runCancelled, failed: m.runFailed }[status] ?? status;
+  return worded({ reading: m.runReading, waiting: m.runWaiting, paused: m.runPaused, done: m.runDone, stopped: m.runStopped,
+                  cancelled: m.runCancelled, failed: m.runFailed } satisfies Record<RunStatus, string>, status, m.unknownValue);
 }
 
 /** The step's kind, from the playbook's routine (the server also sends it as ``step_kind``). */
@@ -66,8 +68,10 @@ function stepKind(run: Pick<RunSummary, "step" | "step_kind">, playbook: Pick<Pl
 export function stepLabel(run: Pick<RunSummary, "step" | "status" | "step_kind">, playbook: Pick<PlaybookInfo, "steps"> | null | undefined, m: Words): string {
   const kind = stepKind(run, playbook);
   if (run.status === "reading" || kind === "read") return m.stepReading;
-  const names: Record<string, string> = { request: m.stepRequest, ask: m.stepAsk, checkpoint: m.stepCheckpoint, produce: m.stepProduce };
-  return names[kind ?? ""] ?? "";
+  // a check step runs by itself in a moment: the chip names no step for it, as before
+  const names = { request: m.stepRequest, ask: m.stepAsk, checkpoint: m.stepCheckpoint, produce: m.stepProduce, check: "", read: m.stepReading
+  } satisfies Record<PlaybookStep["kind"], string>;
+  return kind === null ? "" : worded(names, kind, m.unknownValue);
 }
 
 /** Who a waiting run waits for (board P04, 7): the case's members at the checkpoint, else the person who started it,
@@ -142,13 +146,16 @@ export function runStatusWord(run: Pick<RunSummary, "status" | "step" | "step_ki
 
 /** Why a fact is under *Check*, in words: a value that gives no date or amount as such, or what the passage doesn't say. */
 function checkReason(f: RunFact, m: Words): string {
-  if (f.needs === "computed") return m.pbComputedCheck;
-  if (f.needs === "not_a_date") return m.pbNotADate;
-  if (f.needs === "not_an_amount") return m.pbNotAnAmount;
-  if (f.needs === "not_a_number") return m.pbNotANumber;
-  if (f.needs === "approximate") return m.pbApproximate;
-  if (f.needs === "invalid_number") return m.pbInvalidNumber;
-  return m.pbNotInPassage({ items: f.issues.join(", ") });
+  if (!f.needs) return m.pbNotInPassage({ items: f.issues.join(", ") });
+  switch (f.needs) {
+    case "computed": return m.pbComputedCheck;
+    case "not_a_date": return m.pbNotADate;
+    case "not_an_amount": return m.pbNotAnAmount;
+    case "not_a_number": return m.pbNotANumber;
+    case "approximate": return m.pbApproximate;
+    case "invalid_number": return m.pbInvalidNumber;
+    default: return unlisted(f.needs, m.unknownValue);  // a newer server's reason: neutral words (#159)
+  }
 }
 
 /** A fact's first source as SourceRef shows it. */
@@ -179,7 +186,10 @@ export function computedHow(c: Computed, m: Words): string {
   }
   const base = fmt.date(`${c.base}T12:00:00`);
   const calendar = c.calendar ? (c.calendar[lang()] ?? c.calendar.en ?? "") : "";
-  const how = { base, term: m.pbTerm({ n: c.amount, unit: c.unit }), before: c.direction === "before" };
+  // the units the term's words choose between; one a newer server sends: neutral words, never "working days" (#159)
+  const units = { day: true, week: true, month: true, year: true, workday: true } satisfies Record<TermComputed["unit"], true>;
+  const how = { base, term: worded(units, c.unit, false) ? m.pbTerm({ n: c.amount, unit: c.unit }) : m.unknownValue,
+                before: c.direction === "before" };
   return calendar ? m.pbComputedHowCalendar({ ...how, calendar }) : m.pbComputedHow(how);
 }
 

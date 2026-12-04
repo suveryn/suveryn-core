@@ -32,9 +32,10 @@ TURNS = [
 ]
 
 
-def said(turns: list[dict]) -> list[tuple[str, str]]:
-    """Who said what, in order: the turns as kept, without what the server adds."""
-    return [(t["role"], t["text"]) for t in turns]
+def said(turns: list) -> list[tuple[str, str]]:
+    """Who said what, in order: the turns as kept (as given, as answered, or as the store reads them), without what the
+    server adds."""
+    return [(t["role"], t["text"]) if isinstance(t, dict) else (t.role, t.text) for t in turns]
 
 
 @pytest.fixture
@@ -60,7 +61,8 @@ def test_list_open_and_delete(setup):
     assert [(x["id"], x["title"]) for x in listed] == [(cid, "Wat is de koopprijs?")]
     assert "turns" not in listed[0]  # the list carries no content
     opened = c.get(f"/v1/conversations/{cid}", headers=alice).json()
-    assert said(opened["turns"]) == said(TURNS) and opened["turns"][1]["citations"] == TURNS[1]["citations"]
+    assert said(opened["turns"]) == said(TURNS)
+    assert [c["text"] for c in opened["turns"][1]["citations"]] == [c["text"] for c in TURNS[1]["citations"]]
     assert c.delete(f"/v1/conversations/{cid}", headers=alice).status_code == 204
     assert c.get(f"/v1/conversations/{cid}", headers=alice).status_code == 404
 
@@ -375,10 +377,10 @@ def test_store_cleans_or_deletes_conversations_of_a_deleted_document(store):
     before = store.get(used, ALICE).updated_at
     assert store.remove_document(ALICE, uuid.UUID(DOC)) == 1
     after = store.get(used, ALICE)
-    assert after.turns[1]["citations"][0] == {"text": "", "source": {"document_id": DOC, "page": 3, "location": None},
-                                              "removed": True}
+    gone = after.turns[1].citations[0]
+    assert (gone.text, gone.source.document_id, gone.source.page, gone.source.location, gone.removed) == ("", DOC, 3, None, True)
     assert after.updated_at == before  # cleaned, not "changed by the user": the sidebar order stays
-    assert store.get(bobs, BOB).turns[1]["citations"][0]["text"]  # another owner's conversation is untouched
+    assert store.get(bobs, BOB).turns[1].citations[0].text  # another owner's conversation is untouched
     assert store.remove_document(ALICE, uuid.UUID(OTHER), delete_conversations=True) == 1
     assert [s.id for s in store.summaries(ALICE)] == [str(unused)]
 
@@ -447,7 +449,7 @@ def test_store_shares_a_conversation_with_its_case_and_cleans_every_members(stor
     assert sorted(s.owner for s in store.using_document(ALICE, uuid.UUID(doc), case)) == [ALICE, BOB]
     assert [s.owner for s in store.using_document(ALICE, uuid.UUID(doc))] == [ALICE]  # personal: own only
     assert store.remove_document(ALICE, uuid.UUID(doc), case_id=case) == 2
-    assert store.get(bobs, BOB).turns[1]["citations"][0]["text"] == ""
+    assert store.get(bobs, BOB).turns[1].citations[0].text == ""
     assert store.remove_document(ALICE, uuid.UUID(doc), delete_conversations=True, case_id=case) == 2  # both, whoever's
     assert store.delete_case(case) == 2  # the first two, which didn't cite it
 
@@ -463,7 +465,7 @@ def test_store_finishes_a_cleaning_a_deletion_left_unfinished(store):
     assert store._execute("SELECT delete_conversations FROM conversation_cleanups WHERE owner = %s", (ALICE,)).fetchall() == [(True,)]
     store._execute("UPDATE conversation_cleanups SET delete_conversations = false WHERE owner = %s", (ALICE,))
     assert store.finish_cleanups() >= 1
-    assert store.get(cid, ALICE).turns[1]["citations"][0]["removed"] is True
+    assert store.get(cid, ALICE).turns[1].citations[0].removed is True
     assert store._execute("SELECT count(*) FROM conversation_cleanups WHERE owner = %s", (ALICE,)).fetchone()[0] == 0
 
 
@@ -550,7 +552,7 @@ def test_a_playbook_runs_conversation_goes_with_its_case(store):
         store.append(conv, "playbook", "playbook/notarial-be/deed-intake", "Laad de compromis op.", "agreement")
         listed = store.summaries(BOB, case)
         assert [(s.id, s.run_id, s.shared, s.title, s.messages) for s in listed] == [(str(conv), str(rid), True, "Akte-intake", 1)]
-        assert store.get_shared(conv).turns[0]["step_id"] == "agreement"
+        assert store.get_shared(conv).turns[0].step_id == "agreement"
         assert not kept(store, conv, ALICE, TURNS)
         assert not store.delete(conv, ALICE) and store.set_shared(conv, ALICE, False) is None
         assert store.unshare_case(case) == 0 and store.delete_all(ALICE) == 0
@@ -663,3 +665,28 @@ def test_a_deleted_documents_passages_and_name_are_taken_out_of_what_the_server_
     assert all(s in everything for s in ("De koopprijs is € 345.000 [1]", "Bodemattest.pdf", "Het bodemattest is blanco.", '"page": 3'))
     assert turns[0]["attachments"][0] == {"documentId": DELETED, "filename": "", "removed": True}
     assert redact(turns, lambda d: d == DELETED) is False  # once is enough
+
+
+def test_a_conversations_turns_are_read_back_as_the_description_says_them(caplog):
+    """suveryn-tracker#159: each turn is a question, an answer or a run's turn, in the description's shapes, so the chat
+    UI reads them through generated types. One that can't be read as what it says it is is left out, logged by its
+    number only, and the conversation still opens; an answer stored before #157 is read as one stored today."""
+    from suveryn_api_gateway.conversations import AnswerTurn, QuestionTurn, ThreadTurn, readable_turns
+
+    at = "2026-12-04T10:00:00+00:00"
+    read = readable_turns([
+        {"seq": 1, "role": "user", "by": ALICE, "at": at, "text": "Wat is de koopprijs?", "kind": "question", "parent": None},
+        {"seq": 2, "role": "assistant", "by": "assistant", "at": at, "text": "€ 345.000 [1]", "kind": "answer", "parent": 1,
+         "outcome": "done", "unverified_figures": ["345.000"],  # stored before #157
+         "citations": [{"text": "", "source": {"document_id": DOC, "page": 3}, "removed": True}]},
+        {"seq": 3, "role": "assistant", "by": "assistant", "at": at, "text": "", "kind": "answer", "parent": 1,
+         "outcome": "Echtscheiding Peeters"},  # not an outcome: left out
+        {"seq": 4, "role": "playbook", "by": "playbook/x", "at": at, "text": "", "kind": "paused", "step_id": "agreement"},
+    ])
+    assert [type(t) for t in read] == [QuestionTurn, AnswerTurn, ThreadTurn]
+    question, answer, paused = read
+    assert (question.document_ids, question.thinking) == ([], False)  # what it wasn't asked with
+    assert answer.citations[0].removed and [w.code for w in answer.warnings] == ["answer.figure_unverified"]
+    assert paused.model_dump(mode="json") == {"seq": 4, "by": "playbook/x", "at": "2026-12-04T10:00:00Z", "text": "", "kind": "paused",
+                                              "role": "playbook", "step_id": "agreement"}  # only what the turn says
+    assert "turn 3 isn't readable as answer" in caplog.text and "Peeters" not in caplog.text

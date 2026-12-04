@@ -244,19 +244,41 @@
    "titles": null,
    "turns": [
     {
+     "about": [],
+     "at": "2026-11-23T09:00:00Z",
+     "attached": [],
      "by": "alice-sub",
+     "document_ids": [],
      "kind": "question",
+     "model": null,
      "parent": null,
      "role": "user",
-     "text": "Wat is de koopprijs?"
+     "seq": 1,
+     "text": "Wat is de koopprijs?",
+     "thinking": false
     },
     {
+     "asked_again": false,
+     "at": "2026-11-23T09:00:00Z",
      "by": "assistant",
+     "calculations": [],
+     "citations": [],
+     "complete": null,
+     "failure": null,
+     "finish_reason": null,
      "kind": "answer",
+     "model": null,
+     "narrowed_to": null,
      "outcome": "done",
      "parent": 1,
+     "reasoning": "",
      "role": "assistant",
-     "text": "€ 345.000 [1]"
+     "seq": 2,
+     "support_spans": [],
+     "text": "€ 345.000 [1]",
+     "thinking_cut": false,
+     "thought_seconds": null,
+     "warnings": []
     }
    ],
    "updated_at": "2026-11-23T09:00:00Z"
