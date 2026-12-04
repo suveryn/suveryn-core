@@ -66,6 +66,12 @@ These apply to every screen below.
   marker, a running playbook's chip) and on `surface-alt` chips, a 2 px gap in `bg` comes first
   (`--focus-ring-gap`), so the teal never touches orange or teal and the lighter line of tokens
   v3.7 keeps its 3:1.
+- **Tooltips name, they don't tell.** A tooltip only names an icon-only control (it may add the control's keyboard
+  shortcut) or shows text that was cut off. It never carries something a person needs: touch has no hover, so what
+  matters is on the screen as text. A control's tooltip is the control's own label, the same words a screen reader
+  says, so each is written and translated once. The kit's buttons draw it (`ui/tooltip.tsx`, React Aria's): on
+  hover and on keyboard focus, closed by Escape, ink reversed in the caption style. Text that is cut off isn't a
+  control and keeps the browser's `title`.
 - **As few colours as possible.** Each colour does only what the brand guidelines' table says
   (suveryn-brand, "What each colour means", tokens v3.6); a new use fits that table or the table
   changes first. There is no danger colour (section 12).

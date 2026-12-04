@@ -42,4 +42,11 @@ describe("component library (suveryn-tracker#44)", () => {
   it("TextButton has no danger variant (the brand has no danger colour)", () => {
     expect(readFileSync(join(SRC, "ui/Button.tsx"), "utf8")).not.toMatch(/danger\??:|data-danger/);
   });
+
+  it("no kit control sets the browser's title: a button's tooltip is the kit's (tooltip.tsx, suveryn-tracker#308)", () => {
+    const offenders = sources(join(SRC, "ui"))
+      .filter((f) => /\stitle=\{|\.title\s*=[^=]|setAttribute\("title"/.test(readFileSync(f, "utf8")))
+      .map((f) => relative(SRC, f));
+    expect(offenders).toEqual([]);
+  });
 });

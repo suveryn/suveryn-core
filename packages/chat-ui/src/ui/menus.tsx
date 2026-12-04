@@ -42,6 +42,7 @@ import {
 } from "react-aria-components";
 import { cx } from "./Button";
 import { NARROW, useMedia } from "./media";
+import { Tip } from "./tooltip";
 
 /** The chosen option of a choice of one (a select, a combobox, a menu with a selection): an ink dot,
  *  never a check. A check on its own is the system confirming something; a choice of several is a
@@ -206,10 +207,11 @@ export function SplitButton({ children, label, onPress, isDisabled, moreLabel, m
                               placement = "bottom end", className }: SplitButtonProps) {
   return (
     <div role="group" className="ui-split-button">
-      <AriaButton className={cx("ui-split-main", className)} aria-label={label} onPress={onPress} isDisabled={isDisabled}
-                  {...(label ? { title: label } : {})}>
-        {children}
-      </AriaButton>
+      <Tip text={label}>
+        <AriaButton className={cx("ui-split-main", className)} aria-label={label} onPress={onPress} isDisabled={isDisabled}>
+          {children}
+        </AriaButton>
+      </Tip>
       <MenuTrigger>
         <AriaButton className={cx("ui-split-more", className)} aria-label={moreLabel}>
           <ChevronDown size={12} aria-hidden />

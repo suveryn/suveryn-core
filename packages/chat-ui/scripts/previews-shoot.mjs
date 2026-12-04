@@ -4,7 +4,7 @@
  * compares each with its baseline in src/preview/baseline/, so a screen that drifts from its design board
  * is seen in the pull request that moves it (the handbook's decision of 6 November 2026).
  *
- *   npm run previews:check     every preview against its baseline, and the focus rings of FOCUS (below); exits 1 and
+ *   npm run previews:check     every preview against its baseline, the focus rings of FOCUS and the tooltip of TOOLTIP (below); exits 1 and
  *                              writes .previews/ on a difference
  *   npm run previews:update    takes new baselines (after a change to a screen that its board agrees with)
  *   node scripts/previews-shoot.mjs --only g01-start,b08-settings     a few
@@ -104,6 +104,39 @@ async function doubleRings(page, origin, s, c) {
   return found;
 }
 
+/** A button's tooltip (suveryn-tracker#308; docs/design/chat-ui.md §1, "Tooltips"): in this preview, Tab moves to
+ *  the first icon-only button, which must then show a tooltip saying its own name, closed by Escape; and no button
+ *  on the screen carries the browser's `title`, which the keyboard never sees. */
+const TOOLTIP = "g01-start";
+
+async function tooltipFaults(page, origin, s) {
+  await page.setViewportSize({ width: s.width, height: 900 });
+  await page.clock.setFixedTime(FIXED_TIME);
+  await page.goto(`${origin}/${s.url}`);
+  await page.mouse.click(s.width - 4, 896);  // as shoot(): a person's first click
+  await page.waitForSelector("html[data-preview-ready]", { timeout: 30_000 });
+  const found = await page.evaluate(() => [...document.querySelectorAll("button[title]")].map((b) => `a button has a title attribute: ${b.className}`));
+  let reached = false;
+  for (let i = 0; i < 40 && !reached; i++) {
+    await page.keyboard.press("Tab");
+    await page.waitForTimeout(80);
+    reached = await page.evaluate(() => !!document.activeElement?.classList.contains("ui-icon-button"));
+  }
+  if (!reached) return [...found, "no icon-only button reached with Tab"];
+  await page.waitForTimeout(300);
+  const shown = await page.evaluate(() => {
+    const at = document.activeElement, tip = document.querySelector("[role=tooltip]");
+    return { name: at.getAttribute("aria-label"), tip: tip?.textContent ?? null, tied: !!tip && at.getAttribute("aria-describedby") === tip.id };
+  });
+  if (shown.tip === null) found.push(`no tooltip on the focused icon button "${shown.name}"`);
+  else if (shown.tip !== shown.name) found.push(`the tooltip says "${shown.tip}", the button is named "${shown.name}"`);
+  else if (!shown.tied) found.push("the tooltip isn't tied to its button (aria-describedby)");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+  if (await page.evaluate(() => !!document.querySelector("[role=tooltip]"))) found.push("Escape doesn't close the tooltip");
+  return found;
+}
+
 /** Pixels that differ between two PNG buffers, and the diff image; null when sizes differ. */
 function compare(a, b) {
   const pa = PNG.sync.read(a), pb = PNG.sync.read(b);
@@ -159,6 +192,13 @@ try {
     }
     for (const [id, r] of doubled) console.log(`focus ring  ${id}: ${r}`);
     if (doubled.length) process.exitCode = 1;
+    if (!only.length || only.includes(TOOLTIP)) {
+      const context = await browser.newContext(settings);
+      const faults = await tooltipFaults(await context.newPage(), origin, every.find((s) => s.id === TOOLTIP));
+      await context.close();
+      for (const f of faults) console.log(`tooltip  ${TOOLTIP}: ${f}`);
+      if (faults.length) process.exitCode = 1;
+    }
     if (changed.length || missing.length) {
       console.log("\nA changed screen is checked against its design board before the baseline moves: npm run previews:update, then commit src/preview/baseline/.");
       process.exitCode = 1;
