@@ -70,7 +70,8 @@ These apply to every screen below.
   shortcut) or shows text that was cut off. It never carries something a person needs: touch has no hover, so what
   matters is on the screen as text. A control's tooltip is the control's own label, the same words a screen reader
   says, so each is written and translated once. The kit's buttons draw it (`ui/tooltip.tsx`, React Aria's): on
-  hover and on keyboard focus, closed by Escape, ink reversed in the caption style. Text that is cut off isn't a
+  hover and on keyboard focus; it stays while the pointer is on it, and Escape closes it and still does what it does
+  on the screen; ink reversed in the caption style. Text that is cut off isn't a
   control and keeps the browser's `title`.
 - **As few colours as possible.** Each colour does only what the brand guidelines' table says
   (suveryn-brand, "What each colour means", tokens v3.6); a new use fits that table or the table
@@ -115,7 +116,7 @@ These apply to every screen below.
 4. One icon per navigation row.
 5. The avatar.
 
-Every icon-only button has an `aria-label` and a title.
+Every icon-only button has an `aria-label`, which is also its tooltip.
 
 ***New*** is one orange button with a downward chevron. It opens a `Menu` with two items (three in an open case):
 
