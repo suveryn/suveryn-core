@@ -131,6 +131,12 @@
                     font: inherit; font-size: var(--text-ui-sm); line-height: 16px; color: var(--text-dim); background: transparent;
                     border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 7px var(--space-2); cursor: pointer; }
 .ui-select-button[data-hovered] { border-color: var(--text-dim); }
+/* tooltip (tooltip.tsx; chat-ui.md §1, "Tooltips"): a control's name on hover or keyboard focus, ink on the page's
+   own colours reversed, in the caption style; never more than a name */
+.ui-tooltip { max-width: 240px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--text);
+              color: var(--bg); font-size: var(--text-caption); line-height: var(--leading-caption);
+              pointer-events: none; /* it never takes a click; tooltip.tsx keeps it while the pointer is on it */ }
+@media (forced-colors: active) { .ui-tooltip { border: 1px solid CanvasText; } }
 .ui-popover { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-2);
               min-width: var(--trigger-width); box-shadow: 0 8px 24px oklch(from var(--ink) l c h / 0.08); outline: none; }
 .ui-popover[data-entering] { animation: ui-pop 120ms ease-out; }
