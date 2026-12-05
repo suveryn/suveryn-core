@@ -157,7 +157,8 @@ function SignIn({ ended, unavailable, stuck, failed }: { ended: boolean; unavail
       <h1>{TAGLINE}</h1>
       {ended && <InlineNotice icon={<CircleAlert size={14} />}>{m.sessionEnded}</InlineNotice>}
       {stuck && !ended && <InlineNotice icon={<CircleAlert size={14} />}>{m.signInIncomplete}</InlineNotice>}
-      {failed && !ended && !unavailable && <InlineNotice icon={<CircleAlert size={14} />}>{m.signInWayBackFailed}</InlineNotice>}
+      {/* a failure the page words itself: the notices' rule draws it, as a refusal (suveryn-tracker#94, #156) */}
+      {failed && !ended && !unavailable && <FailureNotice failure={m.signInWayBackFailed} />}
       {unavailable
         ? <>
             {/* sign-in is down: calm, it isn't the person's doing (suveryn-tracker#156) */}
