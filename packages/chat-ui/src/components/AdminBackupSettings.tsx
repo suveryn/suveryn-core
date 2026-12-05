@@ -22,6 +22,7 @@ import { useText } from "../setup/i18n";
 import {
   Button, Checkbox, Dialog, InlineNotice, PasswordField, RadioCards, Segmented, SelectField, TextButton, TextField,
 } from "../ui";
+import { type Failure, FailureNotice, dialogFailure, failureAs } from "./FailureNotice";
 
 const RETENTIONS: BackupRetention[] = [14, 30, 90, 365];
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -56,7 +57,7 @@ function formFrom(s: BackupSettings | null | undefined): Form {
 export function BackUpNow({ status, onStarted }: { status: BackupStatus; onStarted: () => void }) {
   const m = useT();
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Failure>(null);
   const [started, setStarted] = useState(false);
   const running = status.running_since;
   const start = async () => {
@@ -64,8 +65,8 @@ export function BackUpNow({ status, onStarted }: { status: BackupStatus; onStart
     setProblem(null);
     try {
       const a = await askBackupService({ kind: "run" }, 30);
-      if (a.ok) { setStarted(true); onStarted(); } else setProblem(m.backupServiceSilent);
-    } catch (e) { setProblem((e as Error).message); } finally { setBusy(false); }
+      if (a.ok) { setStarted(true); onStarted(); } else setProblem(failureAs("unavailable", m.backupServiceSilent));
+    } catch (e) { setProblem(e); } finally { setBusy(false); }
   };
   return (
     <div className="backup-now">
@@ -75,7 +76,7 @@ export function BackUpNow({ status, onStarted }: { status: BackupStatus; onStart
           : started ? m.backupStarted
           : status.settings?.next_run ? nextRunText(status.settings.next_run, m) : ""}
       </span>
-      {problem && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{problem}</InlineNotice>}
+      {problem != null && <FailureNotice failure={problem} />}
     </div>
   );
 }
@@ -301,7 +302,7 @@ export function RecoverySheet({ status, onSaved }: { status: BackupStatus; onSav
   const [newKey, setNewKey] = useState<{ key: RecoveryKey | null; downloaded: boolean; stored: boolean } | null>(null);
   const [fresh, setFresh] = useState<RecoveryKey | null>(null);  // the key just put in use: on the sheet, once
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Failure>(null);
   const begin = async () => {
     setProblem(null);
     setNewKey({ key: null, downloaded: false, stored: false });
@@ -329,8 +330,8 @@ export function RecoverySheet({ status, onSaved }: { status: BackupStatus; onSav
         ...(s.target === "usb" ? { disk: s.disk ?? "" } : { protocol: s.protocol ?? "smb", address: s.address ?? "", user: s.user,
                                                          keep_password: s.has_password }),
       });
-      if (a.ok) { setFresh(newKey.key); setNewKey(null); onSaved(); } else setProblem(t.errUnexpected);
-    } catch (e) { setProblem((e as Error).message); } finally { setBusy(false); }
+      if (a.ok) { setFresh(newKey.key); setNewKey(null); onSaved(); } else setProblem(failureAs("internal", t.errUnexpected));
+    } catch (e) { setProblem(e); } finally { setBusy(false); }
   };
   const where = s.target === "usb" ? t.labelValue({ label: t.usbDisk, value: s.disk ?? "" }) : t.labelValue({ label: t.networkShare, value: s.address ?? "" });
   return (
@@ -361,7 +362,7 @@ export function RecoverySheet({ status, onSaved }: { status: BackupStatus; onSav
         </div>
       </Dialog>
       <Dialog isOpen={newKey !== null} onClose={() => setNewKey(null)} busy={busy} kind="confirmation" risky title={m.newRecoveryKeyTitle}
-              error={problem} cancel={{ label: m.cancel }}
+              {...dialogFailure(problem)} cancel={{ label: m.cancel }}
               primary={{ label: m.newRecoveryKeySave, onPress: () => void use(), disabled: !newKey?.downloaded || !newKey?.stored, busyLabel: m.saving }}>
         <p>{m.newRecoveryKeyText}</p>
         <KeyDownload ready={!!newKey?.key} downloaded={!!newKey?.downloaded} onDownload={download} />

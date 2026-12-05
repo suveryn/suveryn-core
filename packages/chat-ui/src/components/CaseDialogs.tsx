@@ -13,10 +13,13 @@
  * with it, and the focus starts on Cancel.
  */
 import { useEffect, useRef, useState } from "react";
-import { createCase, HttpError, type Case, type KeepPeriod, type NewCase } from "../api";
+import { createCase, type Case, type KeepPeriod, type NewCase } from "../api";
 import { useT } from "../i18n";
 import { caseTypeLabel, loadCaseTypes, useCaseTypes, useCaseTypesFailure } from "../lib/caseTypes";
 import { Dialog, Form, RadioCards, SelectField, TextButton, TextField } from "../ui";
+import { type Failure, dialogFailure, said } from "./FailureNotice";
+import { failureOf, messageText } from "../lib/messages";
+import { unlisted } from "../lib/listed";
 
 export function NewCaseDialog({ open, officeWide, cases, onCreated, onOpenExisting, onCancel }: {
   open: boolean;
@@ -38,7 +41,7 @@ export function NewCaseDialog({ open, officeWide, cases, onCreated, onOpenExisti
   const [access, setAccess] = useState<"default" | "restricted">("default");
   const [taken, setTaken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   useEffect(() => {
     if (open) { setReference(""); setName(""); setType(""); setAccess("default"); setTaken(null); setError(null); setBusy(false); }
     if (open && !types.length) void loadCaseTypes();  // a list that couldn't be read is asked for again
@@ -63,25 +66,27 @@ export function NewCaseDialog({ open, officeWide, cases, onCreated, onOpenExisti
       return {};
     } catch (e) {
       setBusy(false);
-      if (e instanceof HttpError && e.status === 409) {
+      if (failureOf(e).code === "case.reference_exists") {
         const existing = cases.find((c) => c.reference === body.reference);
         setTaken(existing ? existing.id : null);
-        return { reference: existing ? m.caseExistsOr({ ref: body.reference }) : m.caseExists({ ref: body.reference }) };
+        // the code's own sentence (one per situation, suveryn-tracker#156); the case, when it is one the person sees, is an
+        // action of its own under it
+        return { reference: messageText(failureOf(e), m) };
       }
-      setError(m.createCaseFailed({ why: (e as Error).message }));
+      setError(said(e, m.createCaseFailed({ why: (e as Error).message })));
       return { _: "" };
     }
   };
   const existing = taken ? cases.find((c) => c.id === taken) ?? null : null;
 
   return (
-    <Dialog isOpen={open} onClose={onCancel} busy={busy} kind="form" title={m.newCaseTitle} closeLabel={m.close} error={error}
+    <Dialog isOpen={open} onClose={onCancel} busy={busy} kind="form" title={m.newCaseTitle} closeLabel={m.close} {...dialogFailure(error)}
             primary={{ label: m.createCase, form: "new-case", busyLabel: m.creating }} cancel={{ label: m.cancel }}>
       <p>{m.newCaseIntro}</p>
       <Form id="new-case" check={check} onValid={() => { if (created.current) onCreated(created.current); }} className="case-form">
         <TextField name="reference" label={m.caseReference} description={m.caseReferenceHint} value={reference}
                    onChange={(v) => { setReference(v); setTaken(null); }} autoFocus maxLength={100}
-                   errorAction={existing && <><TextButton link onPress={() => onOpenExisting(existing)}>{m.openCaseRef({ ref: existing.reference })}</TextButton>.</>} />
+                   errorAction={existing && <TextButton link onPress={() => onOpenExisting(existing)}>{m.openCaseRef({ ref: existing.reference })}</TextButton>} />
         <TextField name="name" label={m.caseName} description={m.caseNameHint} value={name} onChange={setName} maxLength={200} />
         <SelectField name="type" label={m.caseType} description={m.caseTypeHint} value={typeId} onChange={setType}
                      placeholder={typesFailure ?? m.loading} options={types.map((t) => ({ id: t.id, label: caseTypeLabel(t.id, types) }))} />
@@ -100,7 +105,13 @@ export function NewCaseDialog({ open, officeWide, cases, onCreated, onOpenExisti
 
 /** The office's keep period in words, for the close dialog; null when a closed case is kept until deleted by hand. */
 export function keepPeriodLabel(period: KeepPeriod | undefined, m: ReturnType<typeof useT>): string | null {
-  return period === "6m" ? m.keepSixMonths : period === "1y" ? m.keepOneYear : period === "5y" ? m.keepFiveYears : null;
+  switch (period) {
+    case "6m": return m.keepSixMonths;
+    case "1y": return m.keepOneYear;
+    case "5y": return m.keepFiveYears;
+    case "manual": case undefined: return null;
+    default: return unlisted(period, m.unknownValue);  // a newer server's period: neutral words (#159)
+  }
 }
 
 export function CloseCaseDialog({ open, kase, period, onCloseCase, onCancel }: {
@@ -108,7 +119,7 @@ export function CloseCaseDialog({ open, kase, period, onCloseCase, onCancel }: {
 }) {
   const m = useT();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   useEffect(() => { if (open) { setError(null); setBusy(false); } }, [open]);
   const close = async () => {
     setBusy(true);
@@ -116,13 +127,13 @@ export function CloseCaseDialog({ open, kase, period, onCloseCase, onCancel }: {
     try {
       await onCloseCase();
     } catch (e) {
-      setError(m.closeCaseFailed({ why: (e as Error).message }));
+      setError(said(e, m.closeCaseFailed({ why: (e as Error).message })));
       setBusy(false);
     }
   };
   const kept = keepPeriodLabel(period, m);
   return (
-    <Dialog isOpen={open} onClose={onCancel} busy={busy} kind="confirmation" title={m.closeCaseTitle({ reference: kase?.reference ?? "" })} error={error}
+    <Dialog isOpen={open} onClose={onCancel} busy={busy} kind="confirmation" title={m.closeCaseTitle({ reference: kase?.reference ?? "" })} {...dialogFailure(error)}
             primary={{ label: m.closeCase, onPress: close, busyLabel: m.closing }} cancel={{ label: m.cancel }}>
       <p>{m.closeCaseBody}</p>
       <p>{kept ? m.closeCaseKept({ period: period === "6m" ? "six_months" : period === "1y" ? "one_year" : "five_years" }) : m.closeCaseKeptManual}</p>
@@ -135,7 +146,7 @@ export function DeleteCaseDialog({ open, kase, onDelete, onCancel }: {
 }) {
   const m = useT();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   useEffect(() => { if (open) { setError(null); setBusy(false); } }, [open]);
   const remove = async () => {
     setBusy(true);
@@ -143,13 +154,13 @@ export function DeleteCaseDialog({ open, kase, onDelete, onCancel }: {
     try {
       await onDelete();
     } catch (e) {
-      setError(m.deleteCaseFailed({ why: (e as Error).message }));
+      setError(said(e, m.deleteCaseFailed({ why: (e as Error).message })));
       setBusy(false);
     }
   };
   return (
     <Dialog isOpen={open} onClose={onCancel} busy={busy} kind="confirmation" risky title={m.deleteCaseTitle({ reference: kase?.reference ?? "" })}
-            error={error} primary={{ label: m.deleteCase, onPress: remove, busyLabel: m.deleting }} cancel={{ label: m.cancel }}>
+            {...dialogFailure(error)} primary={{ label: m.deleteCase, onPress: remove, busyLabel: m.deleting }} cancel={{ label: m.cancel }}>
       <p>{m.deleteCaseBody}</p>
     </Dialog>
   );

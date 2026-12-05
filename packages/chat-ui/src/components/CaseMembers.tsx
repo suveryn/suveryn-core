@@ -13,7 +13,7 @@
  * AccessLogDialog: who did what in the case, newest first (decision 15), for the manager and the
  * administrators. Names come from the member list; a user no longer a member is shown by id.
  */
-import { ArrowRightLeft, CircleAlert, Folder, Info, ScrollText, Trash, UserPlus } from "lucide-react";
+import { ArrowRightLeft, Folder, Info, ScrollText, Trash, UserPlus } from "lucide-react";
 import { caseTypeLabel, useCaseTypes } from "../lib/caseTypes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -26,6 +26,8 @@ import { time } from "../i18n/format";
 import { playbookWords } from "../lib/playbooks";
 import { dayLabel } from "../lib/conversations";
 import { Avatar, Button, ComboBoxField, Dialog, IconBadge, InlineNotice, Segmented, Select, SelectField, Switch, TextButton } from "../ui";
+import { type Failure, FailureNotice, dialogFailure, failureText, said } from "./FailureNotice";
+import { unlisted, worded } from "../lib/listed";
 
 type Props = {
   open: boolean;
@@ -57,15 +59,24 @@ export function documentLanguageOptions(m: ReturnType<typeof useT>) {
   return [{ id: "auto", label: m.documentLanguageAutomaticLong }, ...LANGS.map((l) => ({ id: l, label: LANGUAGE_NAMES[l] }))];
 }
 
+/** A role the sentences of the access log choose by (its words are each sentence's own). */
+const isRole = (role: unknown): role is Member["role"] =>
+  worded({ manager: true, contributor: true, reader: true } satisfies Record<Member["role"], true>, typeof role === "string" ? role : null, false);
+/** Who sees a case, in words, and its hint: by the case's access (a value a newer server names: neutral words, #159). */
+const accessWords = (m: ReturnType<typeof useT>) => ({ restricted: m.accessMembers, default: m.accessOffice }) satisfies Record<Case["access"], string>;
+// members only needs no hint: the setting says it (suveryn-tracker#311, said once)
+const accessHints = (m: ReturnType<typeof useT>) => ({ restricted: null, default: m.accessOfficeHint }) satisfies Record<Case["access"], string | null>;
+
 export function roleLabel(role: string | null, m: ReturnType<typeof useT>): string {
-  return role === "manager" ? m.roleManager : role === "contributor" ? m.roleContributor : role === "reader" ? m.roleReader : "";
+  const words = { manager: m.roleManager, contributor: m.roleContributor, reader: m.roleReader } satisfies Record<Member["role"], string>;
+  return role === null ? "" : worded(words, role, m.unknownValue);
 }
 
 export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, onChanged, onClose, sharedCount = 0, focus = null }: Props) {
   const m = useT();
   const types = useCaseTypes();
   const [members, setMembers] = useState<Member[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Person[]>([]);
@@ -81,7 +92,7 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refresh = useCallback(async () => {
-    try { setMembers(await listMembers(kase.id)); } catch (e) { setError((e as Error).message); }
+    try { setMembers(await listMembers(kase.id)); } catch (e) { setError(e); }
   }, [kase.id]);
   useEffect(() => {
     if (open) { setError(null); setQuery(""); setFound([]); setHandingOver(null); setConfidential(null); setAccess(null); setType(null); setDocLang(null); refresh(); }
@@ -128,7 +139,7 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
   const act = async (what: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
-    try { await what(); await refresh(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { await what(); await refresh(); } catch (e) { setError(e); } finally { setBusy(false); }
   };
   const add = () => chosen && act(async () => { await setMember(kase.id, chosen.sub, newRole); setQuery(""); });
   const changeRole = (member: Member, role: string) => {
@@ -153,7 +164,7 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
       <section className="case-settings-section" ref={typeAt}>
         <h3 className="ui-label">{m.caseType}</h3>
         {canManage
-          ? <SelectField name="type" label={m.caseType} hideLabel description={m.caseTypeDecides} options={typeOptions} value={typeNow} onChange={setType} />
+          ? <SelectField name="type" label={m.caseType} hideLabel description={typeNow !== kase.type ? undefined : m.caseTypeDecides} options={typeOptions} value={typeNow} onChange={setType} />
           : <>
             <p className="case-settings-value">{caseTypeLabel(kase.type, types)}</p>
             <p className="ui-hint">{m.caseTypeDecides}</p>
@@ -166,7 +177,7 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
       <section className="case-settings-section">
         <h3 className="ui-label">{m.documentLanguage}</h3>
         {canManage
-          ? <SelectField name="document_language" label={m.documentLanguage} hideLabel description={m.documentLanguageHint}
+          ? <SelectField name="document_language" label={m.documentLanguage} hideLabel description={docLangNow !== (kase.document_language ?? "auto") ? undefined : m.documentLanguageHint}
                          options={documentLanguageOptions(m)} value={docLangNow} onChange={setDocLang}
                          describedBy={docLangNow !== (kase.document_language ?? "auto") ? "document-language-notice" : undefined} />
           : <>
@@ -200,12 +211,12 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
               <span className="ui-label">{m.caseAccess}</span>
               <Segmented label={m.caseAccess} value={accessNow} onChange={(v) => setAccess(v as Case["access"])} isDisabled={confidentialNow}
                          options={[{ value: "default", label: m.accessOffice }, { value: "restricted", label: m.accessMembers }]} />
-              <p className="ui-hint">{accessNow === "restricted" ? m.accessMembersHint : m.accessOfficeHint}</p>
+              {accessNow !== "restricted" && <p className="ui-hint">{m.accessOfficeHint}</p>}
             </div>
           )}
         </> : <>
-          <p className="case-settings-value">{kase.confidential ? m.strictlyConfidential : kase.access === "restricted" ? m.accessMembers : m.accessOffice}</p>
-          <p className="ui-hint">{kase.confidential ? m.confidentialHint : kase.access === "restricted" ? m.accessMembersHint : m.accessOfficeHint}</p>
+          <p className="case-settings-value">{kase.confidential ? m.strictlyConfidential : worded(accessWords(m), kase.access, m.unknownValue)}</p>
+          {(kase.confidential || worded(accessHints(m), kase.access, null)) && <p className="ui-hint">{kase.confidential ? m.confidentialHint : worded(accessHints(m), kase.access, null)}</p>}
         </>}
       </section>
       <h3 className="ui-label case-settings-members">{m.members}</h3>
@@ -255,7 +266,7 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
           </div>
         </div>
       )}
-      {error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{error}</InlineNotice>}
+      {error != null && <FailureNotice failure={error} />}
     </>
   );
   // the manager changes the type and the access, applied by Save (boards 80, G21); everyone else reads them
@@ -291,9 +302,16 @@ export function eventParts<T extends object>(e: CaseEvent, m: ReturnType<typeof 
     case "answer_saved": return m.eventAnswerSaved.parts({ who });
     case "conversation_moved_in": return m.eventConversationMovedIn.parts({ who });
     case "changed": return m.eventChanged.parts({ who });
-    case "access_changed": return d.access === "restricted" ? m.eventRestricted.parts({ who }) : m.eventOpenedToOffice.parts({ who });
-    case "member_added": return m.eventMemberAdded.parts({ who, role: String(d.role ?? "") });
-    case "role_changed": return m.eventRoleChanged.parts({ who, role: String(d.role ?? "") });
+    case "access_changed":
+      switch (d.access) {
+        case "restricted": return m.eventRestricted.parts({ who });
+        case "default": return m.eventOpenedToOffice.parts({ who });
+        case null: case undefined: return m.eventUnknown.parts({ who });
+        default: return unlisted(d.access, m.eventUnknown.parts({ who }));
+      }
+    // the sentence chooses by the role; a role it doesn't name would read as "reader" (its last branch): neutral words (#159)
+    case "member_added": return isRole(d.role) ? m.eventMemberAdded.parts({ who, role: d.role }) : m.eventUnknown.parts({ who });
+    case "role_changed": return isRole(d.role) ? m.eventRoleChanged.parts({ who, role: d.role }) : m.eventUnknown.parts({ who });
     case "member_removed": return m.eventMemberRemoved.parts({ who });
     // to whom, and which playbook (VM regression e0f2e26, finding 12)
     case "handed_over": return nameOf(String(d.manager ?? "")) ? m.eventHandedOverTo.parts({ who, name: nameOf(String(d.manager)) }) : m.eventHandedOver.parts({ who });
@@ -309,7 +327,7 @@ export function eventParts<T extends object>(e: CaseEvent, m: ReturnType<typeof 
     case "playbook_resumed": return m.eventPlaybookResumed.parts({ who });
     case "playbook_stopped": return m.eventPlaybookStopped.parts({ who });
     case "playbook_cancelled": return m.eventPlaybookCancelled.parts({ who });
-    default: return [who, ` ${e.action}`];
+    default: return unlisted(e.action, m.eventUnknown.parts({ who }));  // a newer server's: neutral words (#159)
   }
 }
 
@@ -318,19 +336,19 @@ export function AccessLogDialog({ open, kase, onClose }: { open: boolean; kase: 
   const [events, setEvents] = useState<CaseEvent[] | null>(null);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [titles, setTitles] = useState<Map<string, string>>(new Map());
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   useEffect(() => {
     if (!open) return;
     setError(null);
     setEvents(null);
     // the names in the log, read beside it: a failure is said in the dialog, once (suveryn-tracker#272)
-    const namesFailed = (e: Error) => setError((shown) => shown ?? m.refreshFailed({ why: e.message }));
-    listCaseEvents(kase.id).then(setEvents).catch((e: Error) => setError(e.message));
+    const namesFailed = (e: unknown) => setError((shown: Failure) => shown ?? said(e, m.refreshFailed({ why: failureText(e) })));
+    listCaseEvents(kase.id).then(setEvents).catch((e: unknown) => setError(e));
     listMembers(kase.id).then((ms) => setNames(new Map(ms.map((x) => [x.user, x.name || x.username])))).catch(namesFailed);
     casePlaybooks(kase.id).then((ps) => setTitles(new Map(ps.map((p) => [p.id, playbookWords(p, lang()).title])))).catch(namesFailed);
   }, [open, kase.id]);
   return (
-    <Dialog isOpen={open} onClose={onClose} kind="information" title={m.accessLogTitle({ reference: kase.reference })} closeLabel={m.close} error={error}>
+    <Dialog isOpen={open} onClose={onClose} kind="information" title={m.accessLogTitle({ reference: kase.reference })} closeLabel={m.close} {...dialogFailure(error)}>
       <p>{m.accessLogIntro}</p>
       {events === null && !error && <p className="caption">{m.loading}</p>}
       {events && events.length === 0 && <p className="caption">{m.accessLogEmpty}</p>}

@@ -201,7 +201,7 @@ class DocumentContent(Answer):
     id: str
     filename: str
     origin: Origin
-    content: dict
+    content: SavedAnswer  # only a saved answer has content (suveryn-tracker#159)
 
 
 def _document_id(document_id: str) -> uuid.UUID:

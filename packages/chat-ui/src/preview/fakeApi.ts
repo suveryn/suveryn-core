@@ -51,7 +51,10 @@ export function useSampleData(): void {
     try { body = typeof init?.body === "string" ? JSON.parse(init.body) : null; } catch { /* not JSON */ }
     for (const [m, pattern, answer] of [...first, ...routes]) {
       const match = m === method ? path.match(pattern) : null;
-      if (match) return Response.json(typeof answer === "function" ? answer(match, body) : answer);
+      if (match) {
+        const out = typeof answer === "function" ? answer(match, body) : answer;
+        return out instanceof Response ? out : Response.json(out);  // a refusal is a whole answer, with its status
+      }
     }
     if (method === "DELETE") return new Response(null, { status: 204 });  // removed, as the gateway says it: nothing to read
     if (method !== "GET") return Response.json(body ?? {});

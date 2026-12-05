@@ -6,7 +6,7 @@
  * panel beside the conversation (``SourcePanel``, docs/design/chat-ui.md §5, artboard 11).
  */
 import {
-  Brain, Calculator, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Download, ExternalLink, FileSpreadsheet, FileText, Files,
+  Brain, Calculator, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Download, EyeOff, ExternalLink, FileSpreadsheet, FileText, Files,
   FolderInput, RotateCcw, Square, TriangleAlert, X
 } from "lucide-react";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
@@ -28,13 +28,21 @@ import {
 } from "../lib/copy";
 import type { AssistantTurn, UserTurn } from "../types";
 import { AssistantMark } from "./Brand";
-import { messageText } from "../lib/messages";
+import { besideRetry, messageText, noticeOf } from "../lib/messages";
 import { AttachmentChip } from "./Chips";
+import { lookIcon } from "./FailureNotice";
 
 /** Why an answer failed, in the reader's language now: from its code when it has one, else the words kept. */
 export function failureWords(turn: Pick<AssistantTurn, "failure" | "error">, m: ReturnType<typeof useT>): string {
   // a turn saved before failures were messages kept a bare word: it has the words of the day it failed
   return turn.failure && typeof turn.failure === "object" ? messageText(turn.failure, m) : turn.error || "";
+}
+
+/** The same beside *Regenerate*, which is the way to try again: the sentence leaves that to the button (#312). */
+export function failureWordsBesideRetry(turn: Pick<AssistantTurn, "failure" | "error">, m: ReturnType<typeof useT>): string {
+  const words = failureWords(turn, m);
+  // a turn that kept only its sentence still gives way where that is a kind's own
+  return besideRetry(words, turn.failure && typeof turn.failure === "object" ? turn.failure : {}, m);
 }
 
 /** The user's turn: attachment chips above a bubble (the only bubble in the conversation). */
@@ -48,6 +56,8 @@ export function UserMessage({ turn }: { turn: UserTurn }) {
         <div className="attachments">{turn.attachments.map((a) => <AttachmentChip key={a.key} a={a} />)}</div>
       )}
       {turn.text && <div className="bubble">{turn.text}</div>}
+      {/* stored in a shape this version can't read: its words, and a quiet note that the rest can't be shown (#159) */}
+      {turn.unreadable && <InlineNotice icon={<EyeOff size={14} />}>{m.messagePartUnreadable}</InlineNotice>}
       {about.length > 0 && (
         <p className="asked-about"><Files size={12} aria-hidden /><span>{m.askAbout} <b>{about.join(", ")}</b></span></p>
       )}
@@ -305,11 +315,16 @@ function RegenerateButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+/** How a failed answer reads: by the message it carries; cut off by a dropped connection, a part that is down. */
+const failedLook = (turn: AssistantTurn) =>
+  noticeOf(turn.cutOff ? { kind: "unavailable", code: "system.unavailable" } : turn.failure ?? { kind: "internal", code: "system.internal" });
+
 export function AssistantMessage({ turn, question, filenames, caseRef = null, save = null, source = null, onSource, onRegenerate = null,
-                                  aboutChosen = false, versions = null }: {
+                                  askedAbout = null, versions = null }: {
   turn: AssistantTurn; question: string; filenames: Map<string, string>;
-  /** The question was asked about chosen documents (§10): the answer names the documents it rests on (board G18). */
-  aboutChosen?: boolean;
+  /** The documents the question was asked about (§10), by id; null when it was asked about everything. The answer names
+   *  the documents it rests on (board G18) when that isn't what the line under the question already says (#311). */
+  askedAbout?: string[] | null;
   /** The case the conversation is in (null: personal), named in the export mark. */
   caseRef?: string | null;
   save?: SaveToCase | null;
@@ -333,7 +348,10 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
     .map((n) => ({ n, citation: turn.citations[n - 1], filename: nameOf(turn.citations[n - 1]) }));
   const allSources = formatSources(citedItems);
   // The documents cited, each once, in the order the answer first cites them.
-  const basis = [...new Map(citedItems.map((i) => [i.citation.source?.document_id ?? i.filename, i.filename])).values()];
+  const basisById = new Map(citedItems.map((i) => [i.citation.source?.document_id ?? i.filename, i.filename]));
+  const basis = [...basisById.values()];
+  // Asked about chosen documents and resting on exactly those: the line under the question has said it.
+  const basisIsAsked = !!askedAbout && askedAbout.length === basisById.size && askedAbout.every((id) => basisById.has(id));
   // What the checks found, one list (suveryn-tracker#157): the lines under the answer and the marks in it.
   const flagged = figuresToCheck(turn.warnings);
   // A stopped answer keeps its markers and the passages they point to, but was never checked.
@@ -356,6 +374,23 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
             aria-label={m.sourceLabel({ n: s.n, file: nameOf(turn.citations[s.n - 1]) })
                         + (flaggedMarkers.has(s.occ) ? `. ${m.citationIssueTitle}` : "")}>{s.n}</Button>);
 
+  if (turn.status === "unreadable") {
+    // Stored in a shape this version can't read: kept in its place, quietly, so the conversation keeps its shape and the
+    // reader knows something is missing; never its unchecked words, nothing to act on but its versions (the founder's
+    // "Grey line", #159).
+    return (
+      <div className="turn-assistant">
+        <AssistantMark />
+        <div className="answer">
+          <InlineNotice icon={<EyeOff size={14} />}>{m.messageUnreadable}</InlineNotice>
+          {versions && (
+            <Toolbar label={m.answerActions} className="answer-actions"><VersionSwitch versions={versions} /></Toolbar>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (turn.status === "error") {
     // A cut-off answer keeps what arrived, unchecked, and says so under its last word (§5, artboard 09);
     // any other failure shows nothing of the attempt (the gateway's contract).
@@ -366,9 +401,11 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
           {turn.cutOff && blocks.map((b, i) => (b.kind === "table"
             ? <AnswerTable key={i} table={b} render={render} done={false} exported={exported} />
             : b.kind === "li" ? <li key={i}>{render(b.segments)}</li> : <p key={i}>{render(b.segments)}</p>))}
-          <p className="answer-failed">
-            <CircleAlert size={14} aria-hidden />
-            <span>{turn.cutOff ? m.answerCutOff : failureWords(turn, m) ? m.answerFailed({ why: failureWords(turn, m) }) : m.answerFailedPlain}</span>
+          {/* how it reads follows its message (suveryn-tracker#156): a model that is down, or a connection that dropped, is
+              calm; a refusal or something nobody planned for is in full ink */}
+          <p className="answer-failed" data-tone={failedLook(turn).tone}>
+            <span className="answer-failed-icon" aria-hidden>{lookIcon(failedLook(turn))}</span>
+            <span>{turn.cutOff ? m.answerCutOff : failureWords(turn, m) ? m.answerFailed({ why: onRegenerate ? failureWordsBesideRetry(turn, m) : failureWords(turn, m) }) : m.answerFailedPlain}</span>
           </p>
           {/* a failed version offers only Regenerate, with its arrows (board 81) */}
           {(versions || onRegenerate) && (
@@ -394,7 +431,7 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
             about chosen documents (§10, board G18): a fact from the wrong deed shows at a glance (Pod check of 470b9da).
             Asked about the whole case, the sources line under the answer says it when they are from one document (board
             G02), and the line shows too when the answer draws on several (board G19, state 4). */}
-        {settled && (aboutChosen ? basis.length > 0 : basis.length > 1) && (
+        {settled && (askedAbout ? basis.length > 0 && !basisIsAsked : basis.length > 1) && (
           <p className="answer-basis"><FileText size={13} aria-hidden /><span>{m.basedOn({ count: basis.length, names: basis.join(", ") })}</span></p>
         )}
         {settled && turn.partial && <InlineNotice icon={<CircleAlert size={14} />}>{m.partialRead}</InlineNotice>}

@@ -20,14 +20,14 @@
  *   contract) and the turn shows an error instead.
  */
 import {
-  ChevronDown, CircleAlert, Ellipsis, Eye, FileText, Folder, FolderKey, FolderPlus, Lock, LogIn, Menu, MessageSquare,
+  ChevronDown, CircleAlert, CloudOff, Ellipsis, Eye, FileText, Folder, FolderKey, FolderPlus, Lock, LogIn, Menu, MessageSquare,
   RotateCw, ScrollText, Share2, SlidersHorizontal, Trash, UsersRound
 } from "lucide-react";
 import icon from "./brand/suveryn-icon.svg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   cancelJob, deleteDocument, documentConversations, getHealth, isArchiveUpload, listDocuments, askInConversation, uploadDocument,
-  getMe, ME_CHANGED, StreamFailure, listModels, onSignedOut, signIn, signOut, type Health, type Job, type Me, type ModelInfo, type StoredDocument,
+  getMe, ME_CHANGED, listModels, onSignedOut, signIn, signOut, type Health, type Job, type Me, type ModelInfo, type StoredDocument,
   type AnswerHandlers, type Citation, type ConversationSummary, listConversations, getConversation, deleteConversation,
   deleteAllConversations, getMyUsage, listCases, listCasesOverview, deleteCase, getCase, closeCase, type Case, type CaseOverview, type DocumentLanguageChoice, type Member,
   listMembers, departedNames, shareConversation, confirmAsSource, saveTurnAsDocument, documentContent, listAllConversations, listAllDocuments, pinCase, pinConversation, casePlaybooks, startRun, type PlaybookInfo, type Run, type RunSummary, activeRuns as activeRuns_, caseRuns, listAdminPlaybooks, getBackups,
@@ -70,7 +70,7 @@ import { answeredAgain, asked as asked_, NO_CONVERSATION, readAgain, regeneratin
 import { originKind } from "./lib/origin";
 import { afterDeletion } from "./lib/questionDocuments";
 import { answerPatch, canRegenerate, conversationDocuments, failureKind, questionFor, toFollow, withStored } from "./lib/ask";
-import { claimRedirect, clearRedirect } from "./lib/signin";
+import { cameBackFailed, clearRedirect, signedOutStep } from "./lib/signin";
 import { REPORT_EVERY_MS, reportClock } from "./lib/clock";
 import { lang, locale, t, useLang, useT } from "./i18n";
 import { playbookWords } from "./lib/playbooks";
@@ -82,7 +82,10 @@ import type { ConversationAction } from "./lib/conversationActions";
 import { watermark, WatermarkContext } from "./lib/watermark";
 import { thinkingDefault } from "./lib/thinking";
 import { Unreachable } from "./lib/gateway";
-import { afterRefresh } from "./lib/messages";
+import { afterRefresh, besideRetry, failureOf, messageKept } from "./lib/messages";
+import { type Failure, FailureBanner, FailureNotice, failureText, said } from "./components/FailureNotice";
+import { worded } from "./lib/listed";
+import type { StoreStatus } from "./generated/gateway";
 
 const TAGLINE = "AI for work that can't leave the premises"; // English in every language, as on the website
 const SIDEBAR_KEY = "suveryn.sidebar";  // "collapsed" when the rail is chosen (this browser only)
@@ -115,18 +118,22 @@ export default function App() {
   const [ended, setEnded] = useState(false);
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const [stuck, setStuck] = useState(false); // came back signed out right after a redirect
+  const [failed, setFailed] = useState(false); // sent back by the gateway: signing in didn't work (lib/signin.ts)
 
   useEffect(() => {
     onSignedOut(() => { setEnded(true); setMe(null); });
+    const cameBack = cameBackFailed();
     getMe().then(async (user) => {
       if (user) { clearRedirect(); setMe(user); return; }
       // The sign-in service keeps its accounts in the same PostgreSQL: with that down, its login page
       // only shows an error of its own. Said here instead, in the person's language (Pod check of cbccd38).
-      if (databaseDown(await getHealth())) { setUnavailable(t().messages["system.database_unavailable"]); setMe(null); return; }
-      const step = claimRedirect();
+      // The words beside the screen's own Try again button, which says that part (suveryn-tracker#312).
+      if (databaseDown(await getHealth())) { setUnavailable(besideRetry(t().messages["system.database_unavailable"], { code: "system.database_unavailable" }, t())); setMe(null); return; }
+      const step = signedOutStep(cameBack);
       if (step === "go") signIn();
+      else if (step === "failed") { setFailed(true); setMe(null); }  // say so and wait for the person
       else if (step === "stuck") { setStuck(true); setMe(null); } // "started": already leaving, render nothing
-    }).catch((e: Error) => { setUnavailable(e.message); setMe(null); });
+    }).catch((e: Error) => { setUnavailable(besideRetry(e.message, failureOf(e), t())); setMe(null); });
   }, []);
   // The appliance's clock against this PC's, while someone is signed in (lib/clock.ts): once, then every hour.
   const signedIn = !!me;
@@ -140,12 +147,12 @@ export default function App() {
   if (me === undefined) return null; // checking, or on the way to the login page
   return (
     <I18nProvider locale={locale()}>
-      {me === null ? <SignIn ended={ended} unavailable={unavailable} stuck={stuck} /> : <Chat me={me} onMe={setMe} />}
+      {me === null ? <SignIn ended={ended} unavailable={unavailable} stuck={stuck} failed={failed} /> : <Chat me={me} onMe={setMe} />}
     </I18nProvider>
   );
 }
 
-function SignIn({ ended, unavailable, stuck }: { ended: boolean; unavailable: string | null; stuck: boolean }) {
+function SignIn({ ended, unavailable, stuck, failed }: { ended: boolean; unavailable: string | null; stuck: boolean; failed: boolean }) {
   const m = useT();
   return (
     <main className="signin">
@@ -153,9 +160,12 @@ function SignIn({ ended, unavailable, stuck }: { ended: boolean; unavailable: st
       <h1>{TAGLINE}</h1>
       {ended && <InlineNotice icon={<CircleAlert size={14} />}>{m.sessionEnded}</InlineNotice>}
       {stuck && !ended && <InlineNotice icon={<CircleAlert size={14} />}>{m.signInIncomplete}</InlineNotice>}
+      {/* a failure the page words itself: the notices' rule draws it, as a refusal (suveryn-tracker#94, #156) */}
+      {failed && !ended && !unavailable && <FailureNotice failure={m.signInWayBackFailed} />}
       {unavailable
         ? <>
-            <InlineNotice icon={<CircleAlert size={14} />} tone="error">{m.signInUnavailable({ why: unavailable })}</InlineNotice>
+            {/* sign-in is down: calm, it isn't the person's doing (suveryn-tracker#156) */}
+            <InlineNotice icon={<CloudOff size={14} />} status>{m.signInUnavailable({ why: unavailable })}</InlineNotice>
             <p className="caption">{m.signInWhenDown}</p>
             <Button variant="primary" onPress={() => window.location.reload()}><RotateCw size={16} aria-hidden /> {m.signInTryAgain}</Button>
           </>
@@ -196,7 +206,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
   const [pending, setPending] = useState<Attachment[]>([]); // attachments for the next message
   const uploads = useRef(new Map<string, AbortController>());  // uploads still being sent, by card
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Failure>(null);
   // A refresh the screen makes by itself (a list read again, the running playbooks every 15 s) that failed
   // (suveryn-tracker#272): the connection check when the gateway can't be reached, else its words in the line
   // above the conversation, said once; what the screen shows stays. The line goes once every refresh that failed
@@ -206,9 +216,13 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
   const refreshLine = useRef<{ own: string | null; failing: string[] }>({ own: null, failing: [] });
   const refreshed = (name: string, failure: Error | null) => {
     if (failure instanceof Unreachable) setChecks((c) => c + 1);
-    const line = afterRefresh({ shown: problemNow.current, ...refreshLine.current }, name, failure, t());
+    // the line above the conversation is compared by its words: a refresh's own line is a sentence
+    const shown = problemNow.current == null ? null : failureText(problemNow.current);
+    const line = afterRefresh({ shown, ...refreshLine.current }, name, failure, t());
     refreshLine.current = { own: line.own, failing: line.failing };
-    if (line.shown !== problemNow.current) { problemNow.current = line.shown; setProblem(line.shown); }
+    // a refresh's own line keeps what failed behind its words, so it reads by what the person can do (#156)
+    const next = line.shown !== null && failure !== null && line.shown === line.own ? said(failure, line.shown) : line.shown;
+    if (line.shown !== shown) { problemNow.current = next; setProblem(next); }
   };
   /** Read `name` again and use what comes back; a failure is said, and the line goes when it works again. */
   const refresh = <T,>(name: string, read: Promise<T>, use: (value: T) => void): Promise<void> =>
@@ -527,7 +541,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
     const { stop, unchoose } = removal(a);
     if (unchoose) setAbout((c) => c.filter((x) => x.documentId !== unchoose));  // out of this question
     if (stop === "upload") uploads.current.get(key)?.abort();
-    else if (stop === "job") cancelJob(a.jobId!).then(refreshDocuments).catch((e: Error) => setProblem(e.message));
+    else if (stop === "job") cancelJob(a.jobId!).then(refreshDocuments).catch((e: unknown) => setProblem(e));
   };
 
   const addDocument = (d: StoredDocument) => {
@@ -563,7 +577,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       await confirmAsSource(a.documentId, caseId);
       setPending((p) => p.map((x) => (x.key === key ? usedAsSource(x) : x)));
       refreshDocuments();
-    } catch (e) { setProblem(m.useAsSourceFailed({ why: (e as Error).message })); }
+    } catch (e) { setProblem(said(e, m.useAsSourceFailed({ why: (e as Error).message }))); }
   };
   const deleteNoticed = async (key: string) => {
     const a = pending.find((x) => x.key === key);
@@ -574,7 +588,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       await deleteDocument(a.documentId, "clean", caseId);
       setPending((p) => p.filter((x) => x.key !== key));
       refreshDocuments();
-    } catch (e) { setProblem(m.deleteDocumentFailed({ file: a.filename, why: (e as Error).message })); }
+    } catch (e) { setProblem(said(e, m.deleteDocumentFailed({ file: a.filename, why: failureText(e) }))); }
   };
 
   // ``again``: Regenerate asks the last question once more, with the documents it had.
@@ -685,7 +699,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       } else {
         // Gateway contract: after an error, discard any partial answer.
         update({ text: "", status: "error", error: (e as Error).message,
-                 ...(e instanceof StreamFailure ? { failure: e.failure } : {}) });
+                 ...(messageKept(e) ? { failure: messageKept(e) } : {}) });  // mid-stream, or refused before it started (#312)
         if (e instanceof TypeError) checkNow();
       }
     } finally {
@@ -744,12 +758,13 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       <Sidebar user={self} view={view} onClose={inDrawer ? () => setDrawer(false) : undefined} admin={(me.admin ?? false) && !adminGone} collapsed={inDrawer ? false : railed} onCollapse={onCollapse}
                conversations={allConversations} caseConversations={conversations} documents={allDocuments} cases={cases}
                currentCase={currentCase} currentConversation={openRunId ? current?.id ?? "" : conversationId}
-               casesNote={health === null || casesReady ? null : health.cases?.status === "failed" ? m.casesFailed : m.casesUnavailable}
-               historyNote={health === null || historyReady ? null : health.history?.status === "failed" ? m.historyFailed : m.historyUnavailable}
+               casesNote={health === null || casesReady ? null : worded({ ready: null, failed: m.casesFailed, unavailable: m.casesUnavailable
+                 } satisfies Record<StoreStatus["status"], string | null>, health.cases?.status ?? "unavailable", m.casesUnknown)}
+               historyNote={health === null || historyReady ? null : worded({ ready: null, failed: m.historyFailed, unavailable: m.historyUnavailable
+                 } satisfies Record<StoreStatus["status"], string | null>, health.history?.status ?? "unavailable", m.historyUnknown)}
                documentsNote={health === null || documentsReady ? null :
-                 health.documents.status === "starting" ? m.documentsStarting :
-                 health.documents.status === "unavailable" ? m.documentsUnavailable :
-                 health.documents.status === "failed" ? m.documentsFailed : null}
+                 worded({ ready: null, starting: m.documentsStarting, unavailable: m.documentsUnavailable, failed: m.documentsFailed
+                        } satisfies Record<Health["documents"]["status"], string | null>, health.documents.status, m.documentsUnknown)}
                onNewConversation={closing((outside) => { if (outside && caseId) goTo(null); newChat(); })} onNewCase={closing(() => setNewCase(true))}
                onOpenView={closing((v: SideView) => { setOverviewFilter("all"); setView(v); })} onOpenConversation={closing(openListed)} onOpenDocument={closing(openDocument)} onOpenCase={closing(openCase)}
                onCaseAction={closing(caseAction)} onConversationAction={conversationAction}
@@ -802,7 +817,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
           setTurn(t.id, { saved: { documentId: r.id, filename: r.filename } });
           setSavedHere((s) => new Set(s).add(t.id));
           refreshDocuments();
-        } catch (e) { setProblem(m.saveToCaseFailed({ why: (e as Error).message })); }
+        } catch (e) { setProblem(said(e, m.saveToCaseFailed({ why: (e as Error).message }))); }
       },
       onOpen: () => showOverview("documents", currentCase.id),
       onUndo: async () => {
@@ -812,7 +827,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
           setTurn(t.id, { saved: undefined });
           setSavedHere((s) => { const n = new Set(s); n.delete(t.id); return n; });
           refreshDocuments();
-        } catch (e) { setProblem(m.undoSaveFailed({ why: (e as Error).message })); }
+        } catch (e) { setProblem(said(e, m.undoSaveFailed({ why: (e as Error).message }))); }
       },
     };
   };
@@ -822,7 +837,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       const { content } = await documentContent(d.id, d.case_id);
       const { saveBlob } = await import("./lib/office");
       saveBlob(d.filename, await savedWord(content, m, lang(), watermark(caseById(d.case_id), me.name || me.username, m, locale())));
-    } catch (e) { setProblem(m.downloadFailedWhy({ why: (e as Error).message })); }
+    } catch (e) { setProblem(said(e, m.downloadFailedWhy({ why: (e as Error).message }))); }
   };
 
   // Stop: the request is aborted, which closes the connection; the gateway then stops the model.
@@ -961,7 +976,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       return true;
     } catch (e) {
       const live = e instanceof HttpError ? liveRunInstead(e.problem) : null;
-      if (live) openPlaybookRun(live); else setProblem((e as Error).message);
+      if (live) openPlaybookRun(live); else setProblem(e);
       return !!live;  // nothing started: the menu keeps its language choice (#288)
     }
   };
@@ -995,7 +1010,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
     return [[p.slug, lastRunLine(r, p, m, me.sub, starterName(r))]];
   }));
   const pin = async (c: Case, pinned: boolean) => {
-    try { await pinCase(c.id, pinned); refreshCases(); } catch (e) { setProblem(m.pinFailed({ why: (e as Error).message })); }
+    try { await pinCase(c.id, pinned); refreshCases(); } catch (e) { setProblem(said(e, m.pinFailed({ why: (e as Error).message }))); }
   };
   const caseAction = (c: Case, action: CaseAction) => {
     if (action === "open") openCase(c);
@@ -1008,7 +1023,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
     }
   };
   const share = async (shared: boolean) => {
-    try { await shareConversation(conversationId, shared); refreshConversations(); } catch (e) { setProblem(m.shareFailed({ why: (e as Error).message })); }
+    try { await shareConversation(conversationId, shared); refreshConversations(); } catch (e) { setProblem(said(e, m.shareFailed({ why: (e as Error).message }))); }
   };
   const removeCase = async () => {
     if (!currentCase) return;
@@ -1047,7 +1062,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       setPending([]);
       setProblem(null);
     } catch (e) {
-      setProblem(m.openFailed({ why: (e as Error).message }));
+      setProblem(said(e, m.openFailed({ why: (e as Error).message })));
       refreshConversations();
     }
   };
@@ -1063,7 +1078,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       }
       refreshConversations();
     } catch (e) {
-      setProblem(m.pinConversationFailed({ why: (e as Error).message }));
+      setProblem(said(e, m.pinConversationFailed({ why: (e as Error).message })));
     }
   };
   const conversationAction = (c: ConversationSummary, action: ConversationAction) => {
@@ -1089,7 +1104,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       if (id === conversationId) newChat();
       refreshConversations();
     } catch (e) {
-      setProblem(m.deleteConversationFailed({ why: (e as Error).message }));
+      setProblem(said(e, m.deleteConversationFailed({ why: (e as Error).message })));
     }
   };
 
@@ -1122,7 +1137,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       }
     }
     if (using.length > 0) setDeleting({ doc: d, conversations: using, where });
-    else await deleteNow(d, "clean", [], where).catch((e: Error) => setProblem(m.deleteDocumentFailed({ file: d.filename, why: e.message })));
+    else await deleteNow(d, "clean", [], where).catch((e: unknown) => setProblem(said(e, m.deleteDocumentFailed({ file: d.filename, why: failureText(e) }))));
   };
   // A document deleted from the list of everything (docs/design/chat-ui.md): asked in its own place.
   const removeListed = (d: AllDocument) => {
@@ -1143,7 +1158,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
     }).catch((e) => {
       if (id !== conversationIdNow.current) return;
       newChat();
-      setProblem(m.openFailed({ why: (e as Error).message }));
+      setProblem(said(e, m.openFailed({ why: (e as Error).message })));
     });
   };
   const deleteNow = async (d: StoredDocument, conversations: "clean" | "delete", using: string[], where: string | null = caseId) => {
@@ -1222,7 +1237,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
           <BackupBar reason={backupReason} onDismiss={() => setBackupBarDismissed(true)}
                      onOpen={() => { backupsReadAt.current = 0; setAdminPage("backups"); setView("admin"); }} />
         )}
-        {problem && <p className="banner" role="alert"><CircleAlert size={14} aria-hidden /> {problem}</p>}
+        {problem != null && <FailureBanner failure={problem} />}
         {view === "usage" && <div className="conversation"><UsageView onBack={() => setView("chat")} /></div>}
         {view === "admin" && <AdminView me={me.sub ?? ""} consoleUrl={me.admin_console_url} onBack={() => setView("chat")} initialPage={adminPage}
                                          onLostAdministration={() => { setAdminGone(true); setView("chat"); }} />}
@@ -1236,7 +1251,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
                              onUpload={(files) => { setView("chat"); if (documentsReady) attachFiles(files); else setProblem(m.documentsCantBeAdded); }}
                              onUseAsSource={async (d) => {
                                try { await confirmAsSource(d.id, d.case_id); refresh("allDocuments", listAllDocuments(), setAllDocuments); refreshDocuments(); }
-                               catch (e) { setProblem(m.useAsSourceFailed({ why: (e as Error).message })); }
+                               catch (e) { setProblem(said(e, m.useAsSourceFailed({ why: (e as Error).message }))); }
                              }} />
         </div>}
         {view === "cases" && <div className="conversation conversation-wide">
@@ -1320,7 +1335,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
                        onChanged={runChanged} onPanel={showRunPanel} onDocumentsChanged={refreshDocuments}
                        onRestart={runPlaybook ? () => void startPlaybook(runPlaybook.slug) : undefined} />
           ) : (
-            <div className="conversation">{runError && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{runError}</InlineNotice>}</div>
+            <div className="conversation">{runError != null && <FailureNotice failure={runError} />}</div>
           )
         ) : <>
         <div className="conversation">
@@ -1341,11 +1356,8 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
           ) : turns.length === 0 ? (
             <div className="empty">
               <h1>{currentCase ? currentCase.name : TAGLINE}</h1>
-              {!closed && <p>{currentCase ? m.caseEmptyIntro : m.emptyIntro}</p>}
-              {/* §10, artboard 17: a case of several documents, nothing chosen yet */}
-              {!locked && currentCase && about.length === 0 && choosable(documents).length > 1 && (
-                <p>{m.caseChooseHint({ n: choosable(documents).length })}</p>
-              )}
+              {/* in a case the question box says both things already: what to ask about, and where answers come from (#311) */}
+              {!closed && !currentCase && <p>{m.emptyIntro}</p>}
             </div>
           ) : (
             turns.map((t, i) => (t.role === "user" ? <UserMessage key={t.id} turn={t} /> :
@@ -1355,7 +1367,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
                                 source={source?.turnId === t.id ? source : null} onSource={openSource(t.id)}
                                 onRegenerate={regenerable(i) ? () => regenerate(i) : null} versions={versionsAt(i)}
                                 question={turns[i - 1]?.role === "user" ? turns[i - 1].text : ""}
-                                aboutChosen={(() => { const q = turns[i - 1]; return q?.role === "user" && !!q.about?.length; })()}
+                                askedAbout={(() => { const q = turns[i - 1]; return q?.role === "user" && q.about?.length ? q.about.map((c) => c.documentId) : null; })()}
                                 save={saveControls(t)} />))
           )}
           <p className="visually-hidden" aria-live="polite">{versionSaid}</p>
@@ -1377,7 +1389,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
                       return { documentId: id, filename: d.filename };
                     })); },
                   } : null}
-                  caseNote={aboutGone ? m.chosenGone : about.length ? m.answersUseOnly({ n: about.length, name: about[0].filename }) : null}
+                  caseNote={aboutGone ? m.chosenGone : null /* what was chosen is on the Ask about chip, once (#311) */}
                   onAttach={(files) => (documentsReady ? attachFiles(files) :
                     setProblem(m.documentsCantBeAdded))}
                   onRemoveAttachment={removeAttachment}

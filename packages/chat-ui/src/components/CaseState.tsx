@@ -7,12 +7,13 @@
  * can extend the period by one more, mark the case kept (never deleted by the period) or let the
  * period run again.
  */
-import { CalendarPlus, CircleAlert, LockOpen, Star, StarOff, TriangleAlert } from "lucide-react";
+import { CalendarPlus, LockOpen, Star, StarOff, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { keepCase, reopenCase, type Case } from "../api";
 import { useT } from "../i18n";
 import { dayInYear } from "../i18n/format";
-import { InlineNotice, TextButton } from "../ui";
+import { TextButton } from "../ui";
+import { type Failure, FailureNotice, said } from "./FailureNotice";
 
 const DUE_WARNING_DAYS = 30;  // the warning before a closed case's deletion (docs/design/cases.md, stage 3)
 
@@ -36,11 +37,11 @@ export function CaseState({ kase, canReopen, canKeep, onChanged }: {
 }) {
   const m = useT();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const act = async (what: () => Promise<Case>) => {
     setBusy(true);
     setError(null);
-    try { onChanged(await what()); } catch (e) { setError(m.caseChangeFailed({ why: (e as Error).message })); } finally { setBusy(false); }
+    try { onChanged(await what()); } catch (e) { setError(said(e, m.caseChangeFailed({ why: (e as Error).message }))); } finally { setBusy(false); }
   };
   const due = isDue(kase);
   return (
@@ -68,7 +69,7 @@ export function CaseState({ kase, canReopen, canKeep, onChanged }: {
           <Star size={14} aria-hidden /> {m.keepCase}
         </TextButton>
       ))}
-      {error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert className="case-state-error">{error}</InlineNotice>}
+      {error != null && <FailureNotice failure={error} className="case-state-error" />}
     </div>
   );
 }

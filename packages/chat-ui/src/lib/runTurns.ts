@@ -8,12 +8,13 @@
 import type { Messages } from "../i18n";
 import type { RunTurn } from "../api";
 import { factLabel, optionLabel, type PlaybookWords } from "./playbooks";
+import { unlisted } from "./listed";
 
 /** A playbook turn's meaning (`meta`), as the server writes it. */
 export type TurnMeta = RunTurn["meta"];
 
 /** The kinds a run's line in the middle shows (who did what, when), not the playbook speaking. */
-export const EVENTS = new Set(["paused", "resumed", "stopped", "cancelled", "confirmed"]);
+export const EVENTS = new Set<string>(["paused", "resumed", "stopped", "cancelled", "confirmed"] satisfies NonNullable<TurnMeta["kind"]>[]);
 
 /** What the playbook says in a turn, in the reader's language; the checkpoint's line when no review shows under it. */
 export function playbookTurnText(meta: TurnMeta, m: Messages, words: PlaybookWords): string {
@@ -31,7 +32,9 @@ export function playbookTurnText(meta: TurnMeta, m: Messages, words: PlaybookWor
     case "already_unknown": return m.runAlreadyUnknown({ facts: (meta.facts ?? []).map(label).join(", ") });
     case "read_in_part": return m.runReadInPart({ documents: (meta.documents ?? []).join(", ") });
     case "late_documents": return m.runLateDocuments({ documents: (meta.documents ?? []).join(", "), step: step(meta.step), count: (meta.documents ?? []).length, again: (meta.reads ?? []).length > 0 });
-    default: return "";
+    // an event's line, said by ``eventText``; a person's turn has no kind
+    case "paused": case "resumed": case "stopped": case "cancelled": case "confirmed": case null: case undefined: return "";
+    default: return unlisted(meta.kind, m.runTurnUnknown);  // a newer server's kind: neutral words (#159)
   }
 }
 
@@ -42,7 +45,8 @@ export function eventText(meta: TurnMeta, who: string, at: string, m: Messages):
     case "paused": return m.runPausedLine({ name: who, time: at });
     case "resumed": return m.runResumedLine({ name: who, time: at });
     case "stopped": return m.runStoppedLine({ name: who, time: at });
-    default: return meta.reason ? m.runCancelledLineReason({ name: who, time: at, reason: meta.reason }) : m.runCancelledLine({ name: who, time: at });
+    case "cancelled": return meta.reason ? m.runCancelledLineReason({ name: who, time: at, reason: meta.reason }) : m.runCancelledLine({ name: who, time: at });
+    default: return m.runEventUnknownLine({ name: who, time: at });  // never another event's words (#159)
   }
 }
 

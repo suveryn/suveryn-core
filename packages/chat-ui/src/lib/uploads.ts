@@ -13,6 +13,8 @@ import { getJob, HttpError, type ArchiveUpload, type Job, type StoredDocument } 
 import type { Messages } from "../i18n";
 import { isReady, type Attachment, type Chosen, type Turn } from "../types";
 import { cardNote, checkPages, readingNotes, reviewKind, toCheck } from "./readingNotes";
+import { failureOf } from "./messages";
+import { unlisted } from "./listed";
 
 
 /** The server's answer for a job: the job, or ``lost`` when it no longer knows it (404). */
@@ -21,12 +23,13 @@ export type Checked = Job | "lost";
 /** Whether an attachment is still with the server: waiting, or being read. */
 export const stillReading = (a: Attachment): boolean => !!a.jobId && (a.status === "queued" || a.status === "processing");
 
-/** One job's state, or ``lost`` (404); throws on anything else, which is worth asking again. */
+/** One job's state, or ``lost`` (the server doesn't know it: ``request.not_found``); throws on anything else, which is
+ *  worth asking again. */
 export async function checkJob(id: string, get: (id: string) => Promise<Job> = getJob): Promise<Checked> {
   try {
     return await get(id);
   } catch (e) {
-    if (e instanceof HttpError && e.status === 404) return "lost";
+    if (e instanceof HttpError && failureOf(e).code === "request.not_found") return "lost";
     throw e;
   }
 }
@@ -86,7 +89,18 @@ export function archiveCards(m: Messages, upload: ArchiveUpload, key: () => stri
 /** A stored document attached again: read already, put on "To check" if its reading noticed anything. */
 export function cardForStored(d: StoredDocument, key: string): Attachment {
   return { key, filename: d.filename, documentId: d.id, reviewPages: checkPages(d.warnings), reviewKind: reviewKind(d.warnings), pages: d.pages || undefined,
-           status: d.status === "needs_review" || toCheck(readingNotes(d.warnings)) ? "needs_review" : "ready" };
+           status: needsReview(d) ? "needs_review" : "ready" };
+}
+
+/** Whether a stored document is put on "To check": its reading noticed something, or the server says so. A state a newer
+ *  server names is put there too: the person looks, rather than taking it as read (#159). */
+function needsReview(d: StoredDocument): boolean {
+  if (toCheck(readingNotes(d.warnings))) return true;
+  switch (d.status) {
+    case "ok": return false;
+    case "needs_review": return true;
+    default: return unlisted(d.status, true);
+  }
 }
 
 /** The card's ×: what else it does. A document still on its way stops its upload; one waiting or being read

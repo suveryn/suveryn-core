@@ -12,6 +12,7 @@
  */
 import registry from "../../../harness/src/suveryn_harness/messages.json";
 import { Unreachable } from "./gateway";
+import type * as gateway from "../generated/gateway";
 
 export type MessageCode = keyof typeof registry.codes;
 export type MessageArea = (typeof registry.areas)[number];
@@ -25,7 +26,8 @@ export type ConsoleArea = "network" | "bundle";
 export type ConsoleCode = Extract<MessageCode, `${ConsoleArea}.${string}`>;
 export type ChatCode = Exclude<MessageCode, SetupCode | ConsoleCode>;
 export type ChatArea = Exclude<MessageArea, "setup" | ConsoleArea>;
-export type MessageKind = "refused" | "unavailable" | "internal" | "warning";
+/** The four kinds, as the gateway's description lists them (suveryn-tracker#159): their words are typed against it. */
+export type MessageKind = gateway.Message["kind"];
 /** A code's parameters: raw numbers and ids, formatted and named here. */
 export type Params = Record<string, string | number | null | undefined>;
 /** A code's words: a sentence, or a message that takes the code's parameters by name (i18n/message.ts). */
@@ -37,6 +39,8 @@ export type Message = { kind?: string; code?: string; params?: Params | null };
  *  wasn't given, each area's, each kind's, and an unplanned failure's with its reference. All whole sentences. */
 export type MessageWords = {
   messages: object; messagesBare: object; messageAreas: object;
+  /** Some codes' words beside a control that tries again; the web setup has none. */
+  messagesBesideRetry?: object; messagesBesideRetryBare?: object; messageKindsBesideRetry?: object;
   messageKinds: Record<MessageKind, string>; messageInternalRef: WordingMessage;
 };
 
@@ -65,6 +69,29 @@ export function messageText(msg: Message, m: MessageWords): string {
   if (area && kind === "refused") return area;
   if (kind === "internal") return worded(m.messageInternalRef, params) ?? m.messageKinds.internal;
   return m.messageKinds[kind] ?? m.messageKinds.refused;
+}
+
+/** A failure's sentence beside a control that tries again (*Try again*, *Regenerate*): the code's own words in
+ *  `text` give way to its words without "try again", which the control says (a thing is said once: chat-ui.md §1,
+ *  suveryn-tracker#312). `text` may be the code's sentence or a screen's sentence around it ("Usage can't be shown
+ *  right now. …"). A code with no such words, or a sentence that doesn't hold the code's own, is left as it is. */
+export function besideRetry(text: string, msg: Message, m: MessageWords): string {
+  const params = msg.params ?? {};
+  const code = msg.code ?? "";
+  const beside = (m.messagesBesideRetry ?? {}) as Record<string, Wording>;
+  const besideBare = (m.messagesBesideRetryBare ?? {}) as Record<string, string>;
+  const besideKind = (m.messageKindsBesideRetry ?? {}) as Partial<Record<MessageKind, string>>;
+  // each way `messageText` may have said it, with its words for this place: the code's own, the code's without a value
+  // it needs, an unplanned failure's with its reference, and a kind's own sentence
+  const ways: [string | null | undefined, string | null | undefined][] = [
+    [worded((m.messages as Record<string, Wording>)[code], params), worded(beside[code], params)],
+    [(m.messagesBare as Record<string, string>)[code], besideBare[code]],
+    [worded(m.messageInternalRef, params), worded(beside["system.internal"], params)],
+    [m.messageKinds.unavailable, besideKind.unavailable],
+    [m.messageKinds.internal, besideKind.internal],
+  ];
+  for (const [full, short] of ways) if (full && short && text.includes(full)) return text.replace(full, short);
+  return text;
 }
 
 /** The general code a status stands for, for an answer that isn't the gateway's own (a proxy's 502, a page of HTML):
@@ -107,4 +134,42 @@ export function afterRefresh(line: RefreshLine, name: string, failure: Error | n
   if (line.shown !== null) return { ...line, failing };
   const said = words.refreshFailed({ why: failure.message });
   return { shown: said, own: said, failing };
+}
+
+/** The message a failure carries (suveryn-tracker#156): the gateway's (an `HttpError`'s problem, a stream's failure),
+ *  through a failure a screen said in its own words (`new Error(words, { cause })`); a broken connection is a part
+ *  that is down (`system.unavailable`); a sentence of the screen's own is a refusal; anything else is one nobody
+ *  planned for. Duck-typed, so this module needs nothing of the code that calls the gateway. */
+export function failureOf(failure: unknown): Message {
+  for (let f = failure, depth = 0; f != null && depth < 5; f = (f as { cause?: unknown }).cause, depth++) {
+    const carried = (f as { problem?: Message; failure?: Message }).problem ?? (f as { failure?: Message }).failure;
+    if (carried && typeof carried.code === "string") return carried;
+    if (f instanceof Unreachable) return { kind: "unavailable", code: "system.unavailable", params: {} };
+  }
+  if (typeof failure === "string") return { kind: "refused", code: "request.invalid", params: {} };
+  return { kind: "internal", code: "system.internal", params: {} };
+}
+
+/** The message a failed answer keeps on its turn (`failure`), so the screen can word it again later, beside
+ *  *Regenerate* too: the gateway's own, whether the answer failed mid-stream (a `StreamFailure`'s `failure`) or was
+ *  refused before it started (an `HttpError`'s `problem`); none for a failure that carries no message
+ *  (suveryn-tracker#312). */
+export function messageKept(failure: unknown): Message | undefined {
+  const carried = (failure as { failure?: Message; problem?: Message } | null)?.failure ?? (failure as { problem?: Message } | null)?.problem;
+  return carried && typeof carried.code === "string" ? carried : undefined;
+}
+
+/** How a notice says a message, by what the person can do (the founder's choice on #156, "Icon + ink, calm when
+ *  down"; the brand has no red and no yellow: the icon and the ink carry the meaning). `tone`: full ink, or the calm
+ *  note for a part that is down. `retry`: the registry says trying again can help, so Try again is offered where the
+ *  screen has something to try again. A kind this version doesn't know reads as a refusal. */
+export type NoticeLook = { tone: "error" | "note"; icon: "alert" | "down" | "warning"; retry: boolean };
+export function noticeOf(msg: Message): NoticeLook {
+  const retry = (registry.codes as Record<string, { retry?: boolean }>)[msg.code ?? ""]?.retry === true;
+  switch (msg.kind) {
+    case "unavailable": return { tone: "note", icon: "down", retry };
+    case "warning": return { tone: "error", icon: "warning", retry: false };
+    case "internal": return { tone: "error", icon: "alert", retry };
+    default: return { tone: "error", icon: "alert", retry };
+  }
 }

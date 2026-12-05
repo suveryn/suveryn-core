@@ -20,6 +20,8 @@ import { measureClock, sendClock, type Measured } from "../lib/clock";
 import { Button, Dialog, InlineNotice, Notice } from "../ui";
 import type { AdminPage } from "./Admin";
 import { AdminReferences } from "./AdminReferences";
+import { type Failure, canRetry, failureIcon } from "./FailureNotice";
+import { worded } from "../lib/listed";
 
 const ICON: Record<StatusCheck["id"], ReactNode> = {
   answering: <Brain size={16} aria-hidden />, reading: <FileText size={16} aria-hidden />, signin: <Lock size={16} aria-hidden />,
@@ -34,15 +36,15 @@ export function AdminStatus({ onOpen }: { onOpen: (page: AdminPage) => void }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [backups, setBackups] = useState<BackupStatus | null>(null);
   const [users, setUsers] = useState<UsersList | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Failure>(null);
   const [loaded, setLoaded] = useState(0);  // the references are read again with the checks
   const load = useCallback(async () => {
     setLoaded((n) => n + 1);
     try {
       setStatus(await getAdminStatus());
-      setFailed(false);
-    } catch {
-      setFailed(true);
+      setFailed(null);
+    } catch (e) {
+      setFailed(e);
     }
     getBackups().then(setBackups).catch(() => setBackups(null));
     listAccounts().then(setUsers).catch(() => setUsers(null));
@@ -99,10 +101,11 @@ export function AdminStatus({ onOpen }: { onOpen: (page: AdminPage) => void }) {
 
       <section aria-labelledby="is-it-working">
         <h2 id="is-it-working" className="label">{m.isEverythingWorking}</h2>
-        {failed && !status ? (
+        {failed != null && !status ? (
           <>
-            <Notice icon={<CircleAlert size={16} />} title={m.statusUnavailable}>{m.tryingInAMinute}</Notice>
-            <Button size="small" onPress={load}><RefreshCw size={14} aria-hidden /> {m.tryAgain}</Button>
+            <Notice icon={failureIcon(failed)} title={m.statusUnavailable}>{m.tryingInAMinute}</Notice>
+            {/* Try again where trying again can help (the registry's retry, suveryn-tracker#156) */}
+            {canRetry(failed) && <Button size="small" onPress={load}><RefreshCw size={14} aria-hidden /> {m.tryAgain}</Button>}
           </>
         ) : !status ? (
           <ul className="admin-checks" aria-busy="true">
@@ -115,25 +118,25 @@ export function AdminStatus({ onOpen }: { onOpen: (page: AdminPage) => void }) {
                 <li key={c.id} className="admin-check">
                   <span className="admin-check-icon">{ICON[c.id]}</span>
                   <span className="admin-check-name">
-                    {m.checkName[c.id]}
+                    {worded(m.checkName, c.id, m.unknownValue)}
                     {detail(c, m) && <span className="admin-check-detail">{detail(c, m)}</span>}
                   </span>
                   {c.id === "clock" && pcOff !== null
-                    ? <span className="status-warn"><TriangleAlert size={14} aria-hidden /> {offLabel(pcOff, m)}</span>
+                    ? <span className="status-warn"><TriangleAlert size={14} aria-hidden /> {offLabel(clockRowOff(c, thisPc)!, m)}</span>
                     : c.ok
                     ? <span className="status-ok"><Check size={14} aria-hidden />{" "}
                         {c.id === "disk" ? m.statusEnough : c.id === "clock" ? m.statusOnTime : m.statusWorking}</span>
                     : <span className="status-warn">{c.id === "disk"
                         ? <><TriangleAlert size={14} aria-hidden /> {m.statusAlmostFull}</>
                         : c.id === "clock" && c.offset_ms != null
-                        ? <><TriangleAlert size={14} aria-hidden /> {offLabel(c.offset_ms, m)}</>
+                        ? <><TriangleAlert size={14} aria-hidden /> {offLabel(clockRowOff(c, thisPc)!, m)}</>
                         : <><CircleX size={14} aria-hidden /> {m.notWorkingSince({ time: clock(c.since ?? status.checked_at) })}</>}</span>}
                 </li>
               ))}
             </ul>
             {reading && !reading.ok && <p className="caption">{m.readStillWorks}</p>}
             {clockCheck && !clockSynced && thisPc && Math.abs(thisPc.offset_ms) >= CLOCK_WARN_MS && (
-              <SetClock offset={thisPc.offset_ms} onDone={load} onOutcome={setClockOutcome} />
+              <SetClock offset={thisPc.offset_ms} rowOff={clockRowOff(clockCheck, thisPc)} onDone={load} onOutcome={setClockOutcome} />
             )}
             {clockOutcome && <InlineNotice tone={clockOutcome.ok ? "ok" : "error"} alert={!clockOutcome.ok} status={clockOutcome.ok}
                                            icon={clockOutcome.ok ? <Check size={14} /> : <CircleAlert size={14} />}>{clockOutcome.text}</InlineNotice>}
@@ -183,6 +186,18 @@ export function thisPcOff(c: StatusCheck, thisPc: Measured | null): number | nul
   return c.ok && !c.synced && thisPc !== null && Math.abs(thisPc.offset_ms) >= CLOCK_WARN_MS ? thisPc.offset_ms : null;
 }
 
+/** The difference the clock's row shows, in ms: this PC's when the row would otherwise say "on time", else the
+ *  browsers' when the check fails on it; null when the row shows none. The one place that decides it. */
+export function clockRowOff(c: StatusCheck, thisPc: Measured | null): number | null {
+  return thisPcOff(c, thisPc) ?? (!c.ok && c.offset_ms != null ? c.offset_ms : null);
+}
+
+/** Whether the line under the checks gives this PC's own figure: only when the row gives another, as worded
+ *  (the browsers' measure). The same figure isn't said twice (suveryn-tracker#311). */
+export function saysOwnFigure(offset: number, rowOff: number | null, label: (offset: number) => string): boolean {
+  return rowOff === null || label(offset) !== label(rowOff);
+}
+
 function offLabel(offset: number, m: ReturnType<typeof useT>): string {
   const s = Math.round(Math.abs(offset) / 1000);
   return offset > 0 ? m.clockAhead({ s }) : m.clockBehind({ s });
@@ -190,7 +205,7 @@ function offLabel(offset: number, m: ReturnType<typeof useT>): string {
 
 /** "Set to this PC's time", for a difference too large to be nudged: a confirmation with both times, then the
  *  appliance's answer (it sets nothing while a time server keeps the clock, or for more than a year). */
-function SetClock({ offset, onDone, onOutcome }: { offset: number; onDone: () => void; onOutcome: (o: { ok: boolean; text: string } | null) => void }) {
+function SetClock({ offset, rowOff, onDone, onOutcome }: { offset: number; rowOff: number | null; onDone: () => void; onOutcome: (o: { ok: boolean; text: string } | null) => void }) {
   const m = useT();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -219,7 +234,8 @@ function SetClock({ offset, onDone, onOutcome }: { offset: number; onDone: () =>
   return (
     <>
       <p className="caption">
-        {m.clockThisPc({ difference: offLabel(offset, m) })}{" "}
+        {/* only when the row above gives another figure (the browsers' measure): the same one isn't said twice (#311) */}
+        {saysOwnFigure(offset, rowOff, (o) => offLabel(o, m)) && <>{m.clockThisPc({ difference: offLabel(offset, m) })}{" "}</>}
         <Button size="small" onPress={() => { onOutcome(null); setOpen(true); }}><Clock size={14} aria-hidden /> {m.clockSet}</Button>
       </p>
       <Dialog isOpen={open} onClose={() => setOpen(false)} busy={busy} kind="confirmation" risky title={m.clockSetTitle}

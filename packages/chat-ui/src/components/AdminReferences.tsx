@@ -5,7 +5,7 @@
  * appliance's time zone. Found by typing it, in any case, with or without its dash; a whole reference that isn't
  * among those listed (the server lists the newest 500) is asked of the server. Nothing else about a failure is shown.
  */
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { CircleAlert, CloudOff, CircleCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listReferences, type FailureReference } from "../api";
 import { useT } from "../i18n";
@@ -13,6 +13,7 @@ import * as fmt from "../i18n/format";
 import { dayLabel } from "../lib/conversations";
 import { asWritten, clipboardText, found, toAsk } from "../lib/references";
 import { CopyButton, DataTable, InlineNotice, NARROW, Pager, SearchField, useMedia, type TableColumn } from "../ui";
+import { worded } from "../lib/listed";
 
 const PAGE = 10;
 
@@ -56,7 +57,7 @@ export function AdminReferences({ reload }: { reload: number }) {
     return failed ? (
       <section aria-labelledby="references" className="references">
         {heading}
-        <InlineNotice tone="error" icon={<CircleAlert size={14} />}>{m.referencesUnavailable} {m.tryingInAMinute}</InlineNotice>
+        <InlineNotice status icon={<CloudOff size={14} />}>{m.referencesUnavailable} {m.tryingInAMinute}</InlineNotice>
       </section>
     ) : null;  // still being read
   }
@@ -67,14 +68,15 @@ export function AdminReferences({ reload }: { reload: number }) {
   );
   const columns: TableColumn<FailureReference & { id: string }>[] = [
     { id: "when", label: m.referencesColumns.when, render: (r) => when(r.at) },
-    { id: "part", label: m.referencesColumns.part, render: (r) => m.referencePart[r.part] },
+    { id: "part", label: m.referencesColumns.part, render: (r) => worded(m.referencePart, r.part, m.unknownValue) },
     { id: "ref", label: m.referencesColumns.reference, rowHeader: true, render: (r) => <span className="reference-ref">{r.ref}</span> },
     { id: "copy", label: m.copy, hideLabel: true, render: copy },
   ];
   const rows = shown.slice(page * PAGE, page * PAGE + PAGE).map((r) => ({ ...r, id: r.ref }));
   const nothing = (
     <div className="reference-none-found">
-      <p>{m.referenceNotFound({ ref: asWritten(typed) })}</p>
+      {/* announced: the count line above doesn't change when nothing is found */}
+      <p role="status">{m.referenceNotFound({ ref: asWritten(typed) })}</p>
       <p className="caption">{m.referenceShape}</p>
     </div>
   );
@@ -83,7 +85,7 @@ export function AdminReferences({ reload }: { reload: number }) {
   return (
     <section aria-labelledby="references" className="references">
       {heading}
-      {failed && <InlineNotice tone="error" icon={<CircleAlert size={14} />}>{m.referencesUnavailable} {m.tryingInAMinute}</InlineNotice>}
+      {failed && <InlineNotice status icon={<CloudOff size={14} />}>{m.referencesUnavailable} {m.tryingInAMinute}</InlineNotice>}
       {copyFailed && <InlineNotice tone="error" alert icon={<CircleAlert size={14} />}>{m.copyFailed}</InlineNotice>}
       {total === 0 && asked.length === 0 ? (
         <p className="references-none"><CircleCheck size={16} aria-hidden className="ui-icon-ok" /> {m.referencesNone}</p>
@@ -91,8 +93,7 @@ export function AdminReferences({ reload }: { reload: number }) {
         <>
           <div className="references-head" data-narrow={narrow || undefined}>
             <p className="caption">
-              <span aria-live="polite">{typed ? m.referencesShown({ shown: shown.length, total })
-                                              : m.referencesIntro({ n: total })}</span>{" "}
+              <span aria-live="polite">{referencesLine(typed.length > 0, shown.length, total, m)}</span>{" "}
               {m.referencesExplained}
             </p>
             <SearchField label={m.referenceSearch} value={typed} onChange={setTyped} className="references-search" />
@@ -104,7 +105,7 @@ export function AdminReferences({ reload }: { reload: number }) {
                   {rows.map((r) => (
                     <li key={r.ref}>
                       <span className="reference-row-ref"><span className="reference-ref">{r.ref}</span>{copy(r)}</span>
-                      <span className="caption">{m.referencePart[r.part]} · {when(r.at)}</span>
+                      <span className="caption">{worded(m.referencePart, r.part, m.unknownValue)} · {when(r.at)}</span>
                     </li>
                   ))}
                 </ul>
@@ -120,4 +121,11 @@ export function AdminReferences({ reload }: { reload: number }) {
       )}
     </section>
   );
+}
+
+/** The count line over the list: how many of the list the search shows, or how many there are. With nothing found
+ *  it stays the list's count, and the table says which reference isn't in it: "none" isn't said twice
+ *  (suveryn-tracker#311). */
+export function referencesLine(searching: boolean, shown: number, total: number, m: ReturnType<typeof useT>): string {
+  return searching && shown > 0 ? m.referencesShown({ shown, total }) : m.referencesIntro({ n: total });
 }

@@ -2,6 +2,8 @@
  *  (suveryn-tracker#241): what each call sends, and what the gateway's real answers become for the screen. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import users from "../../api-gateway/tests/users_answers.json";
+import { getMe } from "./api";
+import { besideRetry, failureOf } from "./lib/messages";
 import { accountDeletion, addAccount, deleteAccount, departedNames, HttpError, listAccountEvents, listAccounts, removeMyAvatar,
   resetAccountPassword, resetAccountTwoStep, searchUsers, setAccountAdmin, setAccountEnabled, setMyAvatar, signAccountOut } from "./api";
 import { messageText } from "./lib/messages";
@@ -97,5 +99,15 @@ describe("the caller's own picture", () => {
   it("each refusal is thrown with the code's words", async () => {
     await refused(users.picture_too_large, () => setMyAvatar(new Blob(["x"])), 413, "user.picture_too_large");
     await refused(users.no_picture_sent, () => setMyAvatar(new Blob([])), 415, "request.unsupported");
+  });
+});
+
+describe("who is signed in, when sign-in is down", () => {
+  it("fails with the gateway's code, so the sign-in screen can say it beside its Try again button (suveryn-tracker#312)", async () => {
+    gatewayAnswers({ status: 503, media_type: "application/problem+json", body: { kind: "unavailable", code: "auth.unavailable", params: {} } });
+    const e = await failure(getMe());
+    expect(e.problem.code).toBe("auth.unavailable");
+    expect(e.message).toBe(t().messages["auth.unavailable"]);
+    expect(besideRetry(e.message, failureOf(e), t())).toBe(t().messagesBesideRetry["auth.unavailable"]);
   });
 });

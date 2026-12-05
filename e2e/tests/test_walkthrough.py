@@ -138,8 +138,9 @@ def test_a_case_with_a_colleague_and_deed_intake_to_its_summary(page, deed):
     page.get_by_label("Reference").fill(CASE)
     page.get_by_label("Name", exact=True).fill("Twice")
     page.get_by_role("button", name="Open case").click()
-    expect(dialog(page).get_by_text(f"Case {CASE} already exists. Choose another number, or")).to_be_visible()
-    dialog(page).get_by_role("button", name=f"open case {CASE}").click()
+    # the code's own sentence, and the case as an action of its own (suveryn-tracker#156)
+    expect(dialog(page).get_by_text("A case with this number already exists. Choose another number.")).to_be_visible()
+    dialog(page).get_by_role("button", name=f"Open case {CASE}").click()
     page.get_by_role("button", name=f"Case {CASE}: actions").wait_for()
     # a colleague joins as a contributor
     page.get_by_role("button", name=re.compile("^Members: ")).click()
@@ -428,6 +429,16 @@ def test_a_new_account_signs_in_with_a_temporary_password(page, browser):
     new.wait_for_url(f"{PUBLIC_URL}/**")
     new.get_by_role("button", name="Account: Pieter Proef").wait_for()
     other.close()
+
+
+def test_a_sign_in_that_fails_on_the_way_back_lands_on_the_sign_in_screen(page):
+    """suveryn-tracker#94: the browser showed the gateway's problem as JSON, in English, with no way on. Here a way
+    back nobody started (no login cookie): the sign-in screen says so, waits, and its button signs in."""
+    page.goto("/auth/callback?code=not-a-code&state=not-a-state")
+    page.get_by_text("Signing in didn't work. Sign in again.").wait_for()
+    assert page.url.rstrip("/") == PUBLIC_URL  # the mark is off the address: a reload is an ordinary visit
+    page.get_by_role("button", name="Sign in", exact=True).click()
+    page.wait_for_url(re.compile(r"localhost:8180/realms/suveryn/"))
 
 
 def test_sign_out_ends_the_session(page):

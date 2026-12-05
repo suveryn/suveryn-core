@@ -9,6 +9,7 @@ import { useT } from "../i18n";
 import { listedTitle } from "../lib/conversations";
 import { conversationActions, moveTargets, type ConversationAction } from "../lib/conversationActions";
 import { Dialog, Form, SelectField, TextField, type MenuEntry } from "../ui";
+import { type Failure, dialogFailure, said } from "./FailureNotice";
 
 const MAX_TITLE = 200;
 
@@ -37,7 +38,7 @@ export function RenameConversationDialog({ conversation, onDone, onCancel }: {
   const m = useT();
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   useEffect(() => {
     if (conversation) { setTitle(conversation.title ?? ""); setError(null); setBusy(false); }
   }, [conversation]);
@@ -49,12 +50,12 @@ export function RenameConversationDialog({ conversation, onDone, onCancel }: {
     try {
       onDone(await renameConversation(conversation.id, title.trim()));
     } catch (e) {
-      setError(m.renameFailed({ why: (e as Error).message }));
+      setError(said(e, m.renameFailed({ why: (e as Error).message })));
       setBusy(false);
     }
   };
   return (
-    <Dialog isOpen={!!conversation} onClose={onCancel} busy={busy} kind="form" title={m.renameTitle} closeLabel={m.close} error={error}
+    <Dialog isOpen={!!conversation} onClose={onCancel} busy={busy} kind="form" title={m.renameTitle} closeLabel={m.close} {...dialogFailure(error)}
             primary={{ label: m.save, form: "rename-conversation", busyLabel: m.saving }} cancel={{ label: m.cancel }}>
       <Form id="rename-conversation" check={check} onValid={save} className="case-form">
         <TextField name="title" label={m.renameLabel} value={title} onChange={setTitle} autoFocus maxLength={MAX_TITLE} />
@@ -70,7 +71,7 @@ export function MoveConversationDialog({ conversation, cases, onDone, onCancel }
   const targets = moveTargets(cases);
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   useEffect(() => {
     if (conversation) { setTarget(""); setError(null); setBusy(false); }
   }, [conversation]);
@@ -82,12 +83,12 @@ export function MoveConversationDialog({ conversation, cases, onDone, onCancel }
     try {
       onDone(await moveConversation(conversation.id, chosen));
     } catch (e) {
-      setError(m.moveFailed({ why: (e as Error).message }));
+      setError(said(e, m.moveFailed({ why: (e as Error).message })));
       setBusy(false);
     }
   };
   return (
-    <Dialog isOpen={!!conversation} onClose={onCancel} busy={busy} kind="form" closeLabel={m.close} error={error}
+    <Dialog isOpen={!!conversation} onClose={onCancel} busy={busy} kind="form" closeLabel={m.close} {...dialogFailure(error)}
             title={conversation ? m.moveTitle({ title: listedTitle(conversation) }) : m.moveToCase} cancel={{ label: m.cancel }}
             primary={targets.length > 0 ? { label: m.moveButton, onPress: move, busyLabel: m.moving } : undefined}>
       {targets.length > 0

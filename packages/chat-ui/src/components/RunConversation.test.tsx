@@ -381,3 +381,27 @@ describe("the summary's Word file", () => {
     expect(content.confirmedOn).toContain("novembre");
   });
 });
+
+describe("a failed run reads by its message (suveryn-tracker#156, the founder's \"Icon + ink, calm when down\")", () => {
+  const failed = (failure: Run["failure"]) => renderToStaticMarkup(
+    <RunThread run={{ ...RUN, status: "failed", failure, turns: [] }} kase={KASE} playbook={PLAYBOOK} words={words} me="u-ines" canAnswer
+               nameOf={names} panel={null} onChanged={noop} onPanel={noop} onDocumentsChanged={noop} />);
+
+  it("a model that is down is calm; something nobody planned for is in full ink", () => {
+    expect(failed({ kind: "unavailable", code: "model.unavailable", params: {} })).toMatch(/class="answer-failed" data-tone="note"/);
+    expect(failed({ kind: "internal", code: "system.internal", params: { ref: "7F3K-92QD" } })).toMatch(/class="answer-failed" data-tone="error"/);
+  });
+
+  it("beside its Try again link the sentence leaves trying again to the link (suveryn-tracker#312)", () => {
+    const withLink = (failure: Run["failure"], canAnswer = true) => renderToStaticMarkup(
+      <RunThread run={{ ...RUN, status: "failed", failure, turns: [] }} kase={KASE} playbook={PLAYBOOK} words={words} me="u-ines" canAnswer={canAnswer}
+                 nameOf={names} panel={null} onChanged={noop} onPanel={noop} onRestart={noop} onDocumentsChanged={noop} />);
+    const down = withLink({ kind: "unavailable", code: "model.unavailable", params: {} });
+    expect(down).toContain("The model isn&#x27;t available right now.");
+    expect(down).not.toContain("Try again in a moment");
+    expect(down).toContain(en.retryRun);
+    expect(withLink(null)).not.toContain("Try again, and");   // no failure recorded: the kind's sentence, the same way
+    // no link for someone who only reads: the sentence says it
+    expect(withLink({ kind: "unavailable", code: "model.unavailable", params: {} }, false)).toContain("Try again in a moment");
+  });
+});

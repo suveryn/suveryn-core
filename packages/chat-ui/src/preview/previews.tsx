@@ -14,7 +14,7 @@ import { HttpError } from "../api";
 import { CASE_118, CASE_124, CONVERSATION, MANAGES_109, MANAGES_118 } from "./sample";
 import { Steps, type Step } from "./steps";
 import { hold, offline, replace } from "./fakeApi";
-import { AS_READER_123, CONVERSATIONS_DOWN, VERSIONS, VERSIONS_STOPPED_FAILED } from "./sample";
+import { AS_READER_123, CASE_TAKEN, CONVERSATIONS_DOWN, UNREADABLE, USAGE_DOWN, VERSIONS, VERSIONS_STOPPED_FAILED } from "./sample";
 import { AS_READER, EMPTY_OFFICE, KEY_TEST_DUE, NO_REFERENCES, NO_RUN, RUN_DONE, RUN_CANCELLED, RUN_FAILED, RUN_PAUSED, RUN_READING, RUN_STOPPED } from "./sample";
 import type { Lang } from "../i18n";
 
@@ -30,7 +30,10 @@ type Preview = {
 
 const nothing = () => {};
 const never = () => new Promise<void>(() => {});
-const fails = () => Promise.reject(new HttpError("the server didn't answer in time", 504));
+// as the transport says them: with their message (a 504 is a part that is down, the status's general code)
+const fails = () => Promise.reject(new HttpError("The server didn't answer in time.", 504, { kind: "unavailable", code: "system.unavailable", params: {} }));
+const refuses = () => Promise.reject(new HttpError("Only the case's manager or an administrator can do this.", 403,
+                                                   { kind: "refused", code: "case.manager_or_administrator_only", params: {} }));
 
 /** Presses the dialog's main action once it is open: the busy and failed states are reached the
  *  way a person reaches them. */
@@ -80,6 +83,11 @@ export const PREVIEWS: Preview[] = [
     render: app({ click: "124" }, { drop: ["Compromis_DeSmet.pdf", "Eigendomstitel_1998.pdf", "Bodemattest_scan.pdf", "Volmacht_koper.pdf", "Termijnen_aangepast.docx"] }) },
   { id: "g14-new-case", board: "G14", lang: "nl", title: "Nieuw dossier",
     render: app({ click: "Nieuw" }, { click: "Nieuw dossier" }) },
+  // the code's own sentence, and the case as an action of its own (suveryn-tracker#156)
+  { id: "g14-new-case-taken", board: "G14", lang: "nl", title: "Nieuw dossier: het nummer bestaat al",
+    setup: () => replace(CASE_TAKEN),
+    render: app({ click: "Nieuw" }, { click: "Nieuw dossier" }, { type: "123", into: "Referentie" }, { type: "Verkoop Kerkstraat", into: "Naam" },
+                { click: "Dossier openen" }) },
   { id: "g16-table-saved", board: "G16", lang: "nl", title: "Een antwoord met een tabel, bewaard in het dossier",
     render: app({ click: "Betalingen en termijnen" }, { click: "Als Word-document in dossier" }) },
   { id: "g16-save-answer", board: "G16", lang: "nl", title: "Antwoord bewaren: Word of Markdown",
@@ -106,6 +114,9 @@ export const PREVIEWS: Preview[] = [
     setup: () => replace(VERSIONS_STOPPED_FAILED), render: app({ click: "Erfdienstbaarheden" }) },
   { id: "81-stopped", board: "81", lang: "nl", title: "Een gestopte versie: Kopiëren en Opnieuw genereren",
     setup: () => replace(VERSIONS_STOPPED_FAILED), render: app({ click: "Erfdienstbaarheden" }, { click: "Vorig antwoord" }) },
+  // A turn this version can't read, kept in its place (the founder's "Grey line", suveryn-tracker#159; no board yet)
+  { id: "g02-unreadable", board: "G02", lang: "nl", title: "Een bericht dat deze versie niet kan tonen, op zijn plaats",
+    setup: () => replace(UNREADABLE), render: app({ click: "Erfdienstbaarheden" }) },
   { id: "81-reader", board: "81", lang: "nl", title: "Een lezer: schakelt tussen versies, genereert niets",
     setup: () => replace([...AS_READER_123, ...VERSIONS]), render: app({ click: "Erfdienstbaarheden" }) },
   { id: "81-narrow", board: "81", lang: "nl", title: "Smal (390 px): de pijlen eerst, de acties als iconen", width: 390,
@@ -193,6 +204,9 @@ export const PREVIEWS: Preview[] = [
   { id: "b05-cases", board: "B05", lang: "nl", title: "Dossiers", render: admin("Dossiers") },
   { id: "b06-playbooks", board: "B06", lang: "nl", title: "Playbooks", render: admin("Playbooks") },
   { id: "b07-usage", board: "B07", lang: "nl", title: "Verbruik", render: admin("Verbruik") },
+  // a part that is down: calm, with Try again (suveryn-tracker#156)
+  { id: "b07-usage-unavailable", board: "B07", lang: "nl", title: "Verbruik: niet te lezen, de database is even weg",
+    setup: () => replace(USAGE_DOWN), render: admin("Verbruik") },
   { id: "b08-settings", board: "B08", lang: "nl", title: "Instellingen van het kantoor", render: admin("Instellingen") },
   { id: "b11-backups", board: "B11", lang: "nl", title: "Back-ups", render: admin("Back-ups") },
   // D01: the pattern, the four kinds
@@ -212,6 +226,9 @@ export const PREVIEWS: Preview[] = [
     render: () => <PressMain><DeleteCaseDialog open kase={CASE_124} onDelete={never} onCancel={nothing} /></PressMain> },
   { id: "d04-failed", board: "D04", title: "Failed: the reason under the text, the buttons back",
     render: () => <PressMain><DeleteCaseDialog open kase={CASE_124} onDelete={fails} onCancel={nothing} /></PressMain> },
+  // a failure reads by what the person can do (suveryn-tracker#156): a part that is down is calm (above), a refusal full ink
+  { id: "d04-refused", board: "D04", title: "Refused: full ink, the reason under the text, the buttons back",
+    render: () => <PressMain><DeleteCaseDialog open kase={CASE_124} onDelete={refuses} onCancel={nothing} /></PressMain> },
   // D06: the manager's view of the members
   { id: "d06-members-manager", board: "D06", title: "Members of a case, as its manager",
     render: () => <MembersDialog open kase={CASE_124} canManage canHandOver officeWide onChanged={nothing} onClose={nothing} /> },

@@ -147,6 +147,12 @@ def sign_in(c: TestClient, kc: FakeKeycloak, return_to: str = "/", **token_overr
     return c.get("/auth/callback", params={"code": code, "state": q["state"]}, follow_redirects=False)
 
 
+def refused(r: httpx.Response) -> bool:
+    """A sign-in that failed on the way back: sent on to the sign-in screen, which says so, with no session and no
+    problem for the browser to show (suveryn-tracker#94)."""
+    return (r.status_code, r.headers.get("location")) == (303, "/?sign_in=failed") and "suveryn_session" not in r.headers.get("set-cookie", "")
+
+
 CHAT = {"text": "Vraag"}
 
 
@@ -221,7 +227,116 @@ def test_callback_without_the_login_cookie_is_refused(client, kc):
     r = client.get("/auth/login", follow_redirects=False)
     state = parse_qs(urlsplit(r.headers["location"]).query)["state"][0]
     client.cookies.clear()  # e.g. a link to a callback crafted by someone else (login CSRF)
-    assert client.get("/auth/callback", params={"code": "x", "state": state}).status_code == 400
+    assert refused(client.get("/auth/callback", params={"code": "x", "state": state}, follow_redirects=False))
+    assert client.get("/v1/documents").status_code == 401
+
+
+def start(client, minutes_ago: int = 0) -> dict:
+    """Go to sign in, now or ``minutes_ago``; what the sign-in service was asked (state, nonce, code_challenge)."""
+    now = time.time
+    with pytest.MonkeyPatch.context() as then:
+        then.setattr(time, "time", lambda: now() - minutes_ago * 60)
+        r = client.get("/auth/login", params={"return_to": "/cases/42"}, follow_redirects=False)
+    return {k: v[0] for k, v in parse_qs(urlsplit(r.headers["location"]).query).items()}
+
+
+def come_back(client, kc, asked: dict) -> httpx.Response:
+    code = uuid.uuid4().hex
+    kc.codes[code] = {"nonce": asked["nonce"], "challenge": asked["code_challenge"]}
+    return client.get("/auth/callback", params={"code": code, "state": asked["state"]}, follow_redirects=False)
+
+
+def test_the_login_cookie_outlives_the_ten_minutes_a_sign_in_has(client):
+    """suveryn-tracker#94: it lived exactly as long, so a browser had dropped it when a person came back late, and
+    the gateway took that for a sign-in started in another browser."""
+    r = client.get("/auth/login", follow_redirects=False)
+    [cookie] = [c for c in r.headers.get_list("set-cookie") if c.startswith(f"{LOGIN_COOKIE}=")]
+    assert "Max-Age=43200" in cookie and "HttpOnly" in cookie
+
+
+def test_a_person_who_comes_back_late_is_signed_in_without_a_word(client, kc, caplog):
+    """suveryn-tracker#94: the two-step code typed after ten minutes. The sign-in is started again by itself, to
+    where the person was going; the sign-in service, which has just seen them, sends them straight back."""
+    asked = start(client, minutes_ago=11)
+    with caplog.at_level("INFO", logger="suveryn.gateway"):
+        r = come_back(client, kc, asked)
+    assert (r.status_code, r.headers["location"]) == (303, "/auth/login?return_to=%2Fcases%2F42")
+    assert kc.token_calls == []  # the late code was never exchanged: the ten minutes still hold
+    assert "started again" in caplog.text and asked["state"] not in caplog.text
+    again = client.get(r.headers["location"], follow_redirects=False)  # the browser follows
+    asked_again = {k: v[0] for k, v in parse_qs(urlsplit(again.headers["location"]).query).items()}
+    assert again.status_code == 303 and asked_again["state"] != asked["state"]
+    r = come_back(client, kc, asked_again)
+    assert (r.status_code, r.headers["location"]) == (303, "/cases/42")
+    assert client.get("/v1/documents").status_code == 200
+
+
+def test_a_sign_in_that_comes_back_late_twice_in_a_row_stops_at_the_sign_in_screen(client, kc, monkeypatch, caplog):
+    """Started again once, never in a loop: here every sign-in is too late the moment it comes back, as with a
+    clock that jumps. (A person who is late again ten minutes on is started again: the mark lasts two minutes.)"""
+    from suveryn_api_gateway import auth
+
+    asked = start(client, minutes_ago=11)
+    again = client.get(come_back(client, kc, asked).headers["location"], follow_redirects=False)
+    asked_again = {k: v[0] for k, v in parse_qs(urlsplit(again.headers["location"]).query).items()}
+    with monkeypatch.context() as jumping, caplog.at_level("WARNING", logger="suveryn.gateway"):
+        jumping.setattr(auth, "LOGIN_TTL_S", -1)
+        assert refused(come_back(client, kc, asked_again))
+    assert "twice in a row" in caplog.text and kc.token_calls == []
+    # and from the sign-in screen an ordinary sign-in works: the mark of the second try is gone
+    assert come_back(client, kc, start(client)).headers["location"] == "/cases/42"
+
+
+@pytest.mark.parametrize("sent, logged", [
+    ({"error": "access_denied", "state": "s"}, "with an error (access_denied)"),
+    ({"error": "<script>alert(1)</script> SECRET"}, "with an error"),
+    ({"code": "SECRET-CODE"}, "without a code or a state"),
+    ({"state": "SECRET-STATE"}, "without a code or a state"),
+    ({}, "without a code or a state"),
+], ids=["cancelled at the sign-in service", "an error that isn't one of OAuth's names", "no state", "no code", "nothing"])
+def test_a_way_back_without_what_it_needs_lands_on_the_sign_in_screen(client, caplog, sent, logged):
+    start(client)
+    with caplog.at_level("WARNING", logger="suveryn.gateway"):
+        assert refused(client.get("/auth/callback", params=sent, follow_redirects=False))
+    assert logged in caplog.text and "SECRET" not in caplog.text and "script" not in caplog.text
+
+
+def test_a_late_login_cookie_with_a_state_that_isnt_its_own_starts_nothing_again(client, kc):
+    """Only this browser's own login is started again: a crafted way back, sent to a browser that holds an old
+    login cookie, lands on the sign-in screen like any other and asks the sign-in service nothing."""
+    start(client, minutes_ago=11)
+    assert refused(client.get("/auth/callback", params={"code": "x", "state": "not-this-logins-state"}, follow_redirects=False))
+    assert kc.token_calls == []
+
+
+def gone(r: httpx.Response, name: str) -> bool:
+    """Whether the answer tells the browser to drop the cookie ``name``."""
+    return any(c.startswith(f'{name}="";') or c.startswith(f"{name}=;") for c in r.headers.get_list("set-cookie")) and any(
+        c.startswith(name) and "Max-Age=0" in c for c in r.headers.get_list("set-cookie"))
+
+
+def test_the_cookies_of_a_sign_in_are_dropped_when_it_ends(client, kc):
+    asked = start(client, minutes_ago=11)
+    again = come_back(client, kc, asked)  # late: started again, with the once-only mark
+    assert any(c.startswith("suveryn_sign_in_again=1") and "Max-Age=120" in c and "HttpOnly" in c for c in again.headers.get_list("set-cookie"))
+    following = client.get(again.headers["location"], follow_redirects=False)
+    asked_again = {k: v[0] for k, v in parse_qs(urlsplit(following.headers["location"]).query).items()}
+    signed_in = come_back(client, kc, asked_again)
+    assert signed_in.headers["location"] == "/cases/42" and gone(signed_in, LOGIN_COOKIE) and gone(signed_in, "suveryn_sign_in_again")
+    # a way back that fails drops the mark, and leaves a sign-in under way in this browser alone
+    under_way = start(client)
+    failed = client.get("/auth/callback", params={"error": "access_denied"}, follow_redirects=False)
+    assert refused(failed) and gone(failed, "suveryn_sign_in_again") and not gone(failed, LOGIN_COOKIE)
+    assert come_back(client, kc, under_way).headers["location"] == "/cases/42"
+
+
+def test_the_log_says_why_a_sign_in_failed_without_the_code_or_the_state(client, kc, caplog):
+    asked = start(client)
+    client.cookies.clear()
+    with caplog.at_level("WARNING", logger="suveryn.gateway"):
+        assert refused(client.get("/auth/callback", params={"code": "SECRET-CODE", "state": asked["state"]}, follow_redirects=False))
+    assert "sign-in failed on the way back: this sign-in was started in another browser or tab" in caplog.text
+    assert "SECRET-CODE" not in caplog.text and asked["state"] not in caplog.text
 
 
 def test_state_can_be_used_only_once(client, kc):
@@ -229,13 +344,13 @@ def test_state_can_be_used_only_once(client, kc):
     q = {k: v[0] for k, v in parse_qs(urlsplit(r.headers["location"]).query).items()}
     kc.codes["c1"] = {"nonce": q["nonce"], "challenge": q["code_challenge"]}
     assert client.get("/auth/callback", params={"code": "c1", "state": q["state"]}, follow_redirects=False).status_code == 303
-    assert client.get("/auth/callback", params={"code": "c1", "state": q["state"]}).status_code == 400
+    assert refused(client.get("/auth/callback", params={"code": "c1", "state": q["state"]}, follow_redirects=False))
 
 
 @pytest.mark.parametrize("override", [{"nonce": "other"}, {"aud": "another-client"}, {"iss": "http://evil/realms/x"},
                                       {"exp": int(time.time()) - 3600}])
 def test_bad_id_token_is_refused(client, kc, override):
-    assert sign_in(client, kc, **override).status_code == 400
+    assert refused(sign_in(client, kc, **override))
     assert client.get("/v1/documents").status_code == 401
 
 
@@ -438,7 +553,7 @@ def test_the_login_cookie_is_encrypted_and_cant_be_altered(client, kc):
     raw[20] ^= 1  # one bit changed
     client.cookies.set(LOGIN_COOKIE, base64.urlsafe_b64encode(bytes(raw)).rstrip(b"=").decode())
     kc.codes["c"] = {"nonce": q["nonce"], "challenge": q["code_challenge"]}
-    assert client.get("/auth/callback", params={"code": "c", "state": q["state"]}).status_code == 400
+    assert refused(client.get("/auth/callback", params={"code": "c", "state": q["state"]}, follow_redirects=False))
     assert kc.token_calls == []  # refused before the code was even exchanged
 
 

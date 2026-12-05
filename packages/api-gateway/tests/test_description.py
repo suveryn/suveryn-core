@@ -192,13 +192,6 @@ def test_a_strict_operation_describes_the_status_of_every_code_its_own_code_rais
         assert own == expected, f"{method} {path}: describes {sorted(own)}, raises {sorted(expected)}"
 
 
-# What the gateway gives back as it keeps it: a conversation's turns, each its row and what the server wrote beside it
-# (``AskedTurn``, ``AnsweredTurn``, a playbook's own turns), and what rebuilds a saved answer's file
-# (``conversations.SavedAnswer``).
-CHAT_UIS_OWN = {"Conversation.turns": "a conversation's turns, as the server keeps them",
-         "DocumentContent.content": "what rebuilds a saved answer's file, as it is read back"}
-
-
 # What is "any object" by its nature, and stays so.
 ANY = {"ChatRequest.json_schema": "a JSON Schema the answer must have the shape of (a playbook's read): any object is what a schema is"}
 
@@ -242,7 +235,7 @@ def test_a_strict_operation_leaves_nothing_undescribed():
         parts = [op.get("requestBody", {}), *op["responses"].values()]
         schemas_used = [shape(c) for part in parts for c in part.get("content", {}).values()]
         schemas_used += [p["schema"] for p in op.get("parameters", [])]
-        left = set(loose(schemas_used, frozenset(), f"{method} {path}")) - set(CHAT_UIS_OWN) - set(ANY)
+        left = set(loose(schemas_used, frozenset(), f"{method} {path}")) - set(ANY)
         assert not left, f"{method} {path}: {sorted(left)}"
         for status, r in op["responses"].items():
             # nothing to read: done (204), accepted and answered elsewhere later (202), or unchanged (304)
@@ -255,7 +248,9 @@ SOMETIMES = {("ProblemDetails", "errors"),  # with request.invalid only
              *(("Provenance", member) for member in ("playbook", "version", "run", "conversation", "message", "noticed", "confirmed", "withdrawn")),
              # what a line of the access log names, and what a turn of a run's thread means: only what each says
              # (cases.py ``EventDetail``, playbooks.py ``TurnMeta``)
-             *(("EventDetail", member) for member in EventDetail.model_fields), *(("TurnMeta", member) for member in TurnMeta.model_fields)}
+             *(("EventDetail", member) for member in EventDetail.model_fields), *(("TurnMeta", member) for member in TurnMeta.model_fields),
+             # the same turn read back with its conversation (conversations.py ``ThreadTurn``), and the step it was at
+             *(("ThreadTurn", member) for member in (*TurnMeta.model_fields, "step_id"))}
 
 
 def test_a_strict_operation_describes_every_member_of_an_answer_as_always_there():
