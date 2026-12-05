@@ -37,6 +37,8 @@ export type Message = { kind?: string; code?: string; params?: Params | null };
  *  wasn't given, each area's, each kind's, and an unplanned failure's with its reference. All whole sentences. */
 export type MessageWords = {
   messages: object; messagesBare: object; messageAreas: object;
+  /** Some codes' words beside a control that tries again; the web setup has none. */
+  messagesBesideRetry?: object;
   messageKinds: Record<MessageKind, string>; messageInternalRef: WordingMessage;
 };
 
@@ -65,6 +67,17 @@ export function messageText(msg: Message, m: MessageWords): string {
   if (area && kind === "refused") return area;
   if (kind === "internal") return worded(m.messageInternalRef, params) ?? m.messageKinds.internal;
   return m.messageKinds[kind] ?? m.messageKinds.refused;
+}
+
+/** A failure's sentence beside a control that tries again (*Try again*, *Regenerate*): the code's own words in
+ *  `text` give way to its words without "try again", which the control says (a thing is said once: chat-ui.md §1,
+ *  suveryn-tracker#312). `text` may be the code's sentence or a screen's sentence around it ("Usage can't be shown
+ *  right now. …"). A code with no such words, or a sentence that doesn't hold the code's own, is left as it is. */
+export function besideRetry(text: string, msg: Message, m: MessageWords): string {
+  const short = worded((m.messagesBesideRetry as Record<string, Wording> | undefined)?.[msg.code ?? ""], msg.params ?? {});
+  if (!short) return text;
+  const full = messageText(msg, m);
+  return text.includes(full) ? text.replace(full, short) : text;
 }
 
 /** The general code a status stands for, for an answer that isn't the gateway's own (a proxy's 502, a page of HTML):

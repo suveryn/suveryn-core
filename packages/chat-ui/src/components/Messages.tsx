@@ -28,7 +28,7 @@ import {
 } from "../lib/copy";
 import type { AssistantTurn, UserTurn } from "../types";
 import { AssistantMark } from "./Brand";
-import { messageText, noticeOf } from "../lib/messages";
+import { besideRetry, messageText, noticeOf } from "../lib/messages";
 import { AttachmentChip } from "./Chips";
 import { lookIcon } from "./FailureNotice";
 
@@ -36,6 +36,12 @@ import { lookIcon } from "./FailureNotice";
 export function failureWords(turn: Pick<AssistantTurn, "failure" | "error">, m: ReturnType<typeof useT>): string {
   // a turn saved before failures were messages kept a bare word: it has the words of the day it failed
   return turn.failure && typeof turn.failure === "object" ? messageText(turn.failure, m) : turn.error || "";
+}
+
+/** The same beside *Regenerate*, which is the way to try again: the sentence leaves that to the button (#312). */
+export function failureWordsBesideRetry(turn: Pick<AssistantTurn, "failure" | "error">, m: ReturnType<typeof useT>): string {
+  const words = failureWords(turn, m);
+  return turn.failure && typeof turn.failure === "object" ? besideRetry(words, turn.failure, m) : words;
 }
 
 /** The user's turn: attachment chips above a bubble (the only bubble in the conversation). */
@@ -379,7 +385,7 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
               calm; a refusal or something nobody planned for is in full ink */}
           <p className="answer-failed" data-tone={failedLook(turn).tone}>
             <span className="answer-failed-icon" aria-hidden>{lookIcon(failedLook(turn))}</span>
-            <span>{turn.cutOff ? m.answerCutOff : failureWords(turn, m) ? m.answerFailed({ why: failureWords(turn, m) }) : m.answerFailedPlain}</span>
+            <span>{turn.cutOff ? m.answerCutOff : failureWords(turn, m) ? m.answerFailed({ why: onRegenerate ? failureWordsBesideRetry(turn, m) : failureWords(turn, m) }) : m.answerFailedPlain}</span>
           </p>
           {/* a failed version offers only Regenerate, with its arrows (board 81) */}
           {(versions || onRegenerate) && (

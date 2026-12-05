@@ -128,6 +128,9 @@ const SAID_ONCE = [
   { id: "g12-first-use", absent: ["Persoonlijk, buiten een dossier"] },                        // the line under the question box
   { id: "p04-paused", absent: ["Gepauzeerd: hervat"] },                                         // the chip says paused
   { id: "d01-choice", absent: ["Keep or delete"] },                                             // the title and the buttons
+  { id: "p04-failed", absent: ["Probeer het"] },                                                // the Try again link (suveryn-tracker#312)
+  { id: "b07-usage-unavailable", absent: ["Probeer het"] },
+  { id: "81-failed", absent: ["Probeer het", "Stel uw vraag opnieuw"] },                        // Regenerate
   { id: "g06-conversations", empty: ".overview-foot > span:first-child" },                     // the head gives the number
   { id: "g07-cases", empty: ".overview-foot > span:first-child" },
   { id: "g08-documents", empty: ".overview-foot > span:first-child" },

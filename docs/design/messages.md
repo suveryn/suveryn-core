@@ -110,7 +110,10 @@ failed answer's or the sign-in page's, the same rule decides it. How it reads fo
 | `warning` | triangle | full | never |
 
 Try again is offered only where the screen has something to try again (a list it reads; a dialog's own button is
-its Try again). A screen's own sentence about a failure keeps that failure behind it (`said`), or says its kind
+its Try again). Beside that control, and beside *Regenerate* under a failed answer, the sentence leaves trying
+again to it: a code whose own words say "try again" has words without it for that place (`messagesBesideRetry` in
+each language file; `besideRetry`), and keeps what is more than that (a reference to pass on, the seconds to wait,
+"ask your administrator to look at Status"). A thing is said once ([chat-ui.md](chat-ui.md) §1). A screen's own sentence about a failure keeps that failure behind it (`said`), or says its kind
 (`failureAs`: a service that didn't answer is down); a sentence with nothing behind it reads as a refusal. One sentence per
 situation: a refusal is said in its code's words, never in a second sentence of the screen's own.
 `lib/codesNotStatus.test.ts` fails on a comparison of a status with a number outside the code that calls the gateway

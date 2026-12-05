@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import { CircleAlert, CloudOff, TriangleAlert } from "lucide-react";
 import { useT } from "../i18n";
-import { failureOf, noticeOf, type NoticeLook } from "../lib/messages";
+import { besideRetry, failureOf, noticeOf, type NoticeLook } from "../lib/messages";
 import { InlineNotice, TextButton } from "../ui";
 
 /** What a screen keeps of a failure: the failure itself, or a sentence of its own. */
@@ -36,8 +36,12 @@ export const failureAs = (kind: "unavailable" | "internal", words: string): Erro
 /** Whether Try again is offered for a failure: the registry says trying again can help. */
 export const canRetry = (failure: Failure): boolean => noticeOf(failureOf(failure)).retry;
 
+/** A failure's words beside a control that tries again: without "try again", which the control says (#312). */
+export const failureTextBesideRetry = (failure: Failure, m: Parameters<typeof besideRetry>[2], text = failureText(failure)): string =>
+  besideRetry(text, failureOf(failure), m);
+
 /** A failure under what it concerns; `onRetry`, where the screen has something to try again, is offered as Try again
- *  when the registry says it can help. */
+ *  when the registry says it can help, and the sentence then leaves trying again to it. */
 export function FailureNotice({ failure, onRetry, className, children }: {
   failure: Failure; onRetry?: () => void; className?: string; children?: ReactNode;
 }) {
@@ -46,7 +50,7 @@ export function FailureNotice({ failure, onRetry, className, children }: {
   return (
     <InlineNotice icon={lookIcon(look)} tone={look.tone} alert={look.tone === "error"} status={look.tone === "note"} className={className}>
       {look.retry && onRetry
-        ? <span className="failure-line"><span>{children ?? failureText(failure)}</span>
+        ? <span className="failure-line"><span>{typeof (children ?? "") === "string" ? failureTextBesideRetry(failure, m, (children as string | undefined) ?? failureText(failure)) : children}</span>
             <TextButton link onPress={onRetry}>{m.tryAgain}</TextButton></span>
         : children ?? failureText(failure)}
     </InlineNotice>

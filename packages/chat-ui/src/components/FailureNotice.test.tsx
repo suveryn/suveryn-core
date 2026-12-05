@@ -12,6 +12,19 @@ const failure = (kind: string, code: string, words: string) => Object.assign(new
 const shown = (f: unknown, onRetry?: () => void) => renderToStaticMarkup(<FailureNotice failure={f} onRetry={onRetry} />);
 
 describe("a failure's notice", () => {
+  it("beside Try again the sentence leaves trying again to the link; without one it says it (suveryn-tracker#312)", () => {
+    const down = failure("unavailable", "system.database_unavailable", en.messages["system.database_unavailable"]);
+    const withLink = shown(down, () => undefined);
+    expect(withLink).toContain("The database isn&#x27;t answering.");
+    expect(withLink).not.toContain("Try again in a minute");
+    expect(withLink).toContain(en.tryAgain);
+    expect(shown(down)).toContain("The database isn&#x27;t answering. Try again in a minute.");
+    // a screen's own sentence around the code's words
+    const around = renderToStaticMarkup(<FailureNotice failure={down} onRetry={() => undefined}>{en.usageUnavailable({ why: down.message })}</FailureNotice>);
+    expect(around).toContain("Usage can&#x27;t be shown right now. The database isn&#x27;t answering.");
+    expect(around).not.toContain("Try again in a minute");
+  });
+
   it("a part that is down is calm, says so, and offers Try again", () => {
     const html = shown(failure("unavailable", "conversation.unavailable", "Conversations can't be saved right now."), () => undefined);
     expect(html).toContain('data-tone="note"');
