@@ -70,7 +70,7 @@ import { answeredAgain, asked as asked_, NO_CONVERSATION, readAgain, regeneratin
 import { originKind } from "./lib/origin";
 import { afterDeletion } from "./lib/questionDocuments";
 import { answerPatch, canRegenerate, conversationDocuments, failureKind, questionFor, toFollow, withStored } from "./lib/ask";
-import { claimRedirect, clearRedirect } from "./lib/signin";
+import { cameBackFailed, clearRedirect, signedOutStep } from "./lib/signin";
 import { REPORT_EVERY_MS, reportClock } from "./lib/clock";
 import { lang, locale, t, useLang, useT } from "./i18n";
 import { playbookWords } from "./lib/playbooks";
@@ -115,16 +115,19 @@ export default function App() {
   const [ended, setEnded] = useState(false);
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const [stuck, setStuck] = useState(false); // came back signed out right after a redirect
+  const [failed, setFailed] = useState(false); // sent back by the gateway: signing in didn't work (lib/signin.ts)
 
   useEffect(() => {
     onSignedOut(() => { setEnded(true); setMe(null); });
+    const cameBack = cameBackFailed();
     getMe().then(async (user) => {
       if (user) { clearRedirect(); setMe(user); return; }
       // The sign-in service keeps its accounts in the same PostgreSQL: with that down, its login page
       // only shows an error of its own. Said here instead, in the person's language (Pod check of cbccd38).
       if (databaseDown(await getHealth())) { setUnavailable(t().messages["system.database_unavailable"]); setMe(null); return; }
-      const step = claimRedirect();
+      const step = signedOutStep(cameBack);
       if (step === "go") signIn();
+      else if (step === "failed") { setFailed(true); setMe(null); }  // say so and wait for the person
       else if (step === "stuck") { setStuck(true); setMe(null); } // "started": already leaving, render nothing
     }).catch((e: Error) => { setUnavailable(e.message); setMe(null); });
   }, []);
@@ -140,12 +143,12 @@ export default function App() {
   if (me === undefined) return null; // checking, or on the way to the login page
   return (
     <I18nProvider locale={locale()}>
-      {me === null ? <SignIn ended={ended} unavailable={unavailable} stuck={stuck} /> : <Chat me={me} onMe={setMe} />}
+      {me === null ? <SignIn ended={ended} unavailable={unavailable} stuck={stuck} failed={failed} /> : <Chat me={me} onMe={setMe} />}
     </I18nProvider>
   );
 }
 
-function SignIn({ ended, unavailable, stuck }: { ended: boolean; unavailable: string | null; stuck: boolean }) {
+function SignIn({ ended, unavailable, stuck, failed }: { ended: boolean; unavailable: string | null; stuck: boolean; failed: boolean }) {
   const m = useT();
   return (
     <main className="signin">
@@ -153,6 +156,7 @@ function SignIn({ ended, unavailable, stuck }: { ended: boolean; unavailable: st
       <h1>{TAGLINE}</h1>
       {ended && <InlineNotice icon={<CircleAlert size={14} />}>{m.sessionEnded}</InlineNotice>}
       {stuck && !ended && <InlineNotice icon={<CircleAlert size={14} />}>{m.signInIncomplete}</InlineNotice>}
+      {failed && !ended && !unavailable && <InlineNotice icon={<CircleAlert size={14} />}>{m.signInWayBackFailed}</InlineNotice>}
       {unavailable
         ? <>
             <InlineNotice icon={<CircleAlert size={14} />} tone="error">{m.signInUnavailable({ why: unavailable })}</InlineNotice>
