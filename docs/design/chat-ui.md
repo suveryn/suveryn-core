@@ -343,7 +343,8 @@ the same under its *Playbook* heading (board 80). Each item shows the name, one 
 from `covered()`: "Covered" (teal) or "Not covered" (ink triangle, never blocking). Under the playbooks, a
 divider and **Document language** (board 82, suveryn-tracker#288): the case's setting as its meta, and a submenu
 with Automatic and the three languages, the chosen one with the dot and the case's own marked "The case's
-setting". A choice is for the next run only: it shows on the row, goes with the start (`document_language`:
+setting". The option says "Automatic (from the documents)", as the case's settings do; the row's meta keeps
+the short "Automatic" (suveryn-tracker#310). A choice is for the next run only: it shows on the row, goes with the start (`document_language`:
 Automatic as `auto`, the documents' language whatever the case's), and the row goes back to the case's setting after
 a start or in another case. Not in the menu of a case no playbook fits. The run's summary card says, dimmed,
 "Written in {language}" after *Word (.docx)*. Choosing a playbook starts
