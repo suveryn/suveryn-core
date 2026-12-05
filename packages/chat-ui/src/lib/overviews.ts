@@ -20,6 +20,12 @@ export function documentStatus(d: AllDocument, kase: Pick<Case, "state"> | undef
   return d.status === "needs_review" || toCheck(readingNotes(d.warnings)) ? "review" : "ready";
 }
 
+/** How many of a case's documents are on "To check", for the Cases overview: counted by `documentStatus`, so the
+ *  count and the Documents overview can't say two things (suveryn-tracker#315: the count went by the server's
+ *  status alone and left out a document with text addressed to an AI). */
+export const toCheckCount = (documents: AllDocument[], kase: Pick<Case, "state">): number =>
+  documents.filter((d) => documentStatus(d, kase) === "review").length;
+
 /** The server's rule: anything in one's own space; in an open case, its manager; a contributor only
  *  their own upload still waiting for a choice, or an answer they saved there. Never in a closed case. */
 export function mayDeleteDocument(d: AllDocument, kase: Pick<Case, "state" | "my_role"> | null, me: string): boolean {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AllDocument } from "../components/Sidebar";
-import { documentStatus, mayDeleteDocument } from "./overviews";
+import { documentStatus, mayDeleteDocument, toCheckCount } from "./overviews";
 
 const doc = (over: Partial<AllDocument> = {}): AllDocument => ({
   id: "d1", filename: "deed.pdf", pages: 4, ocr_pages: 0, status: "ok", warnings: [], created_at: "2026-10-01T10:00:00Z",
@@ -17,6 +17,20 @@ describe("the Documents overview's rows (docs/design/chat-ui.md §4)", () => {
     expect(documentStatus(doc({ provenance: { noticed: { ref: "A-1", kind: "answer", line: "…" } } }), open)).toBe("notSource");
     expect(documentStatus(doc({ status: "needs_review" }), { state: "closed" })).toBe("closed");  // the case first
     expect(documentStatus(doc({ case_id: null }), null)).toBe("ready");
+  });
+
+  it("counts a case's documents to check by the same rule as a document's status (suveryn-tracker#315)", () => {
+    const w = (what: string, page: number) => ({ kind: "warning" as const, code: `document.${what}`, params: { page }, detail: "" });
+    const docs = [
+      doc({ id: "ok" }),
+      doc({ id: "missing", status: "needs_review", warnings: [w("page_coverage_low", 2)] }),  // the server's review
+      doc({ id: "ai", warnings: [w("instruction_like_text", 4)] }),                            // was left out of the count
+      doc({ id: "recovered", warnings: [w("text_recovered", 3)] }),                            // a note, not To check (#93)
+      doc({ id: "answer", status: "needs_review", origin: "answer", source: false }),          // sūveryn's own output: never a source
+    ];
+    expect(toCheckCount(docs, open)).toBe(2);
+    expect(toCheckCount(docs, open)).toBe(docs.filter((d) => documentStatus(d, open) === "review").length);  // one rule
+    expect(toCheckCount([], open)).toBe(0);
   });
 
   it("offers Delete only where the server allows it", () => {
