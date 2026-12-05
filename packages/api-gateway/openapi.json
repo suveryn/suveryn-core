@@ -375,6 +375,13 @@
       "additionalProperties": {
        "$ref": "#/components/schemas/UsageTotals"
       },
+      "propertyNames": {
+       "enum": [
+        "chat",
+        "summary",
+        "playbook-step"
+       ]
+      },
       "title": "By Kind",
       "type": "object"
      },
@@ -7809,6 +7816,13 @@
      "by_kind": {
       "additionalProperties": {
        "$ref": "#/components/schemas/UsageTotals"
+      },
+      "propertyNames": {
+       "enum": [
+        "chat",
+        "summary",
+        "playbook-step"
+       ]
       },
       "title": "By Kind",
       "type": "object"

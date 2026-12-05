@@ -707,15 +707,6 @@ export interface AdminStatus {
   version: string | null;
 }
 
-export interface UsageTotals {
-  completion_tokens: number;
-  prompt_tokens: number;
-  requests: number;
-  total_tokens: number;
-}
-
-export type AdminUsageReportByKind = {[key: string]: UsageTotals};
-
 export type AdminUsageReportStep = typeof AdminUsageReportStep[keyof typeof AdminUsageReportStep];
 
 
@@ -726,6 +717,13 @@ export const AdminUsageReportStep = {
   '7_days': '7 days',
   '30_days': '30 days',
 } as const;
+
+export interface UsageTotals {
+  completion_tokens: number;
+  prompt_tokens: number;
+  requests: number;
+  total_tokens: number;
+}
 
 export interface UserUsage {
   cost: string | null;
@@ -758,7 +756,7 @@ export interface UsageBucket {
 }
 
 export interface AdminUsageReport {
-  by_kind: AdminUsageReportByKind;
+  by_kind: Partial<Record<'chat' | 'summary' | 'playbook-step', UsageTotals>>;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   cost: string;
   end: string;
@@ -2530,8 +2528,6 @@ export interface ModelInfo {
   thinks: boolean;
 }
 
-export type UsageReportByKind = {[key: string]: UsageTotals};
-
 export type UsageReportStep = typeof UsageReportStep[keyof typeof UsageReportStep];
 
 
@@ -2547,7 +2543,7 @@ export const UsageReportStep = {
  * Usage between ``start`` and ``end``: totals, a series in ``step`` buckets (local time), per kind.
  */
 export interface UsageReport {
-  by_kind: UsageReportByKind;
+  by_kind: Partial<Record<'chat' | 'summary' | 'playbook-step', UsageTotals>>;
   end: string;
   series: UsageBucket[];
   start: string;

@@ -30,7 +30,7 @@ from decimal import Decimal
 from typing import Literal
 
 from pydantic import Field
-from suveryn_harness import UsageRecord
+from suveryn_harness import Kind, UsageRecord
 
 from .db import PgStore
 from .description import Answer
@@ -131,7 +131,7 @@ class UsageReport(Answer):
     step: Literal["5 minutes", "1 hour", "1 day", "7 days", "30 days"]  # ``step_for``
     totals: UsageTotals
     series: list[UsageBucket]
-    by_kind: dict[str, UsageTotals]
+    by_kind: dict[Kind, UsageTotals]  # the harness's kinds, a fixed list the screen words (suveryn-tracker#159)
     # The range reaches before the raw rows kept: before this moment there are only the office's
     # monthly totals (counted in the office's report, per month), and nobody's own usage.
     totals_only_before: datetime | None = None

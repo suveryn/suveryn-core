@@ -18,6 +18,7 @@ import { checkNote, computedHow, statusLabel, stepLabel } from "../components/Ru
 import { cardForStored } from "./uploads";
 import { readTurns } from "./conversations";
 import { noticedTitleOf } from "./origin";
+import { usageKindLabel } from "../components/UsageView";
 import type { AnswerTurn, CheckOut, EventDetail, QuestionTurn, TermComputed, UnreadableTurn } from "../generated/gateway";
 import type { AccountEvent, CaseEvent, FailureReference, RunSummary, StoredDocument, StreamStatus } from "../api";
 
@@ -58,6 +59,8 @@ describe("a value this version doesn't know", () => {
     expect(statusLabel(newer<RunSummary["status"]>("archived"), en)).toBe("Not known to this version");
     expect(stepLabel({ step: "x", status: "waiting", step_kind: newer<RunSummary["step_kind"]>("sign") }, null, en)).toBe("Not known to this version");
     expect(keepPeriodLabel(newer("10y"), en)).toBe("Not known to this version");
+    expect(usageKindLabel("embedding", en)).toBe("Not known to this version");
+    expect(usageKindLabel("playbook-step", en)).toBe("Playbook steps");
     expect(keepPeriodLabel("manual", en)).toBeNull();
     const made = { origin: newer<StoredDocument["origin"]>("imported"), source: false, provenance: null } as unknown as StoredDocument;
     expect(originText(made, en)).toEqual({ word: en.originMade, detail: "Not known to this version" });

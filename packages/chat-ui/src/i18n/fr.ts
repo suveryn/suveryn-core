@@ -472,7 +472,7 @@ const fr: Messages = {
   inputTokens: "Jetons d'entrée",
   outputTokens: "Jetons de sortie",
   totalTokens: "Jetons au total",
-  kind: { chat: "Chat", summary: "Résumés", "playbook-step": "Étapes de playbook" } as Record<string, string>,
+  kind: { chat: "Chat", summary: "Résumés", "playbook-step": "Étapes de playbook" },
   kindsLabel: "Tokens par type",
   chartLabel: m("Jetons dans le temps, {total} au total, par pas de {step}"),
   stepName: m("{step}"),

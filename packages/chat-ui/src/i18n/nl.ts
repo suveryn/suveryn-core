@@ -472,7 +472,7 @@ const nl: Messages = {
   inputTokens: "Invoertokens",
   outputTokens: "Uitvoertokens",
   totalTokens: "Tokens in totaal",
-  kind: { chat: "Chat", summary: "Samenvattingen", "playbook-step": "Playbookstappen" } as Record<string, string>,
+  kind: { chat: "Chat", summary: "Samenvattingen", "playbook-step": "Playbookstappen" },
   kindsLabel: "Tokens per soort",
   chartLabel: m("Tokens in de tijd, {total} in totaal, per {step}"),
   stepName: m("{step}"),

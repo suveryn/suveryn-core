@@ -6,7 +6,7 @@
  * start of a sentence or as the company. The tagline stays in English in every language, as on
  * the website. What the server says arrives as a code and is worded here (messages), never in its English.
  */
-import type { AccountEvent, Check, FailureReference } from "../generated/gateway";
+import type { AccountEvent, Check, FailureReference, UsageReport } from "../generated/gateway";
 import type { ChatArea, ChatCode, MessageKind, Wording } from "../lib/messages";
 import { backupMessages } from "./backups/en";
 import { LOCALES } from "./languages";
@@ -499,7 +499,7 @@ const en = {
   inputTokens: "Input tokens",
   outputTokens: "Output tokens",
   totalTokens: "Total tokens",
-  kind: { chat: "Chat", summary: "Summaries", "playbook-step": "Playbook steps" } as Record<string, string>,
+  kind: { chat: "Chat", summary: "Summaries", "playbook-step": "Playbook steps" } satisfies Record<keyof UsageReport["by_kind"], string>,
   kindsLabel: "Tokens per kind",
   chartLabel: m("Tokens over time, {total} in total, in steps of {step}", "total", "step"),
   stepName: m("{step}", "step"),
