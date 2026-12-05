@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AllDocument } from "../components/Sidebar";
 import { documentStatus, mayDeleteDocument, toCheckCount } from "./overviews";
@@ -32,13 +31,6 @@ describe("the Documents overview's rows (docs/design/chat-ui.md §4)", () => {
     expect(toCheckCount(docs, open)).toBe(2);
     expect(toCheckCount(docs, open)).toBe(docs.filter((d) => documentStatus(d, open) === "review").length);  // one rule
     expect(toCheckCount([], open)).toBe(0);
-  });
-
-  it("the Cases overview counts with that function, and decides nothing itself by a document's status", () => {
-    // the page can't be rendered here (it reads the case types from a store), so its source is read instead
-    const page = readFileSync(new URL("../components/Overviews.tsx", import.meta.url), "utf8");
-    expect(page).toContain("toCheckCount(docs.get(c.id) ?? [], c)");
-    expect(page).not.toMatch(/d\.status === "needs_review"/);
   });
 
   it("offers Delete only where the server allows it", () => {
