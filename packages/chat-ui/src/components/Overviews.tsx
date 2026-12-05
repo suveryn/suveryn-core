@@ -20,7 +20,7 @@ import { listAnd } from "../lib/lists";
 import { dayLabel, listedTitle } from "../lib/conversations";
 import { ACCEPTED_FILES } from "../lib/formats";
 import { originKind, originText } from "../lib/origin";
-import { documentStatus, mayDeleteDocument, type DocStatus } from "../lib/overviews";
+import { documentStatus, mayDeleteDocument, toCheckCount, type DocStatus } from "../lib/overviews";
 import { checkPages, hasNotes, noteDetails, rowNotes } from "../lib/readingNotes";
 import { caseTypeLabel, useCaseTypes } from "../lib/caseTypes";
 import { OriginIcon } from "./ListViews";
@@ -147,7 +147,7 @@ export function CasesOverview({ cases, documents, conversations, activeRuns = {}
       return <span className="overview-status overview-dim"><Lock size={14} aria-hidden />
         {c.keep || !c.keep_until ? m.statusClosedKept : m.statusClosedUntil({ date: longDate(c.keep_until) })}</span>;
     }
-    const check = (docs.get(c.id) ?? []).filter((d) => d.status === "needs_review").length;
+    const check = toCheckCount(docs.get(c.id) ?? [], c);
     return check
       ? <span className="overview-status" data-tone="warn"><TriangleAlert size={14} aria-hidden />{m.statusOpenReview({ n: check })}</span>
       : <span className="overview-status"><Clock size={14} aria-hidden />{m.statusOpen}</span>;
