@@ -153,7 +153,7 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
       <section className="case-settings-section" ref={typeAt}>
         <h3 className="ui-label">{m.caseType}</h3>
         {canManage
-          ? <SelectField name="type" label={m.caseType} hideLabel description={m.caseTypeDecides} options={typeOptions} value={typeNow} onChange={setType} />
+          ? <SelectField name="type" label={m.caseType} hideLabel description={typeNow !== kase.type ? undefined : m.caseTypeDecides} options={typeOptions} value={typeNow} onChange={setType} />
           : <>
             <p className="case-settings-value">{caseTypeLabel(kase.type, types)}</p>
             <p className="ui-hint">{m.caseTypeDecides}</p>
@@ -166,7 +166,7 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
       <section className="case-settings-section">
         <h3 className="ui-label">{m.documentLanguage}</h3>
         {canManage
-          ? <SelectField name="document_language" label={m.documentLanguage} hideLabel description={m.documentLanguageHint}
+          ? <SelectField name="document_language" label={m.documentLanguage} hideLabel description={docLangNow !== (kase.document_language ?? "auto") ? undefined : m.documentLanguageHint}
                          options={documentLanguageOptions(m)} value={docLangNow} onChange={setDocLang}
                          describedBy={docLangNow !== (kase.document_language ?? "auto") ? "document-language-notice" : undefined} />
           : <>
@@ -200,12 +200,12 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
               <span className="ui-label">{m.caseAccess}</span>
               <Segmented label={m.caseAccess} value={accessNow} onChange={(v) => setAccess(v as Case["access"])} isDisabled={confidentialNow}
                          options={[{ value: "default", label: m.accessOffice }, { value: "restricted", label: m.accessMembers }]} />
-              <p className="ui-hint">{accessNow === "restricted" ? m.accessMembersHint : m.accessOfficeHint}</p>
+              {accessNow !== "restricted" && <p className="ui-hint">{m.accessOfficeHint}</p>}
             </div>
           )}
         </> : <>
           <p className="case-settings-value">{kase.confidential ? m.strictlyConfidential : kase.access === "restricted" ? m.accessMembers : m.accessOffice}</p>
-          <p className="ui-hint">{kase.confidential ? m.confidentialHint : kase.access === "restricted" ? m.accessMembersHint : m.accessOfficeHint}</p>
+          {(kase.confidential || kase.access !== "restricted") && <p className="ui-hint">{kase.confidential ? m.confidentialHint : m.accessOfficeHint}</p>}
         </>}
       </section>
       <h3 className="ui-label case-settings-members">{m.members}</h3>

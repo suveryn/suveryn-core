@@ -133,7 +133,7 @@ export function AdminStatus({ onOpen }: { onOpen: (page: AdminPage) => void }) {
             </ul>
             {reading && !reading.ok && <p className="caption">{m.readStillWorks}</p>}
             {clockCheck && !clockSynced && thisPc && Math.abs(thisPc.offset_ms) >= CLOCK_WARN_MS && (
-              <SetClock offset={thisPc.offset_ms} onDone={load} onOutcome={setClockOutcome} />
+              <SetClock offset={thisPc.offset_ms} shown={pcOff !== null ? offLabel(pcOff, m) : clockCheck.offset_ms != null && !clockCheck.ok ? offLabel(clockCheck.offset_ms, m) : null} onDone={load} onOutcome={setClockOutcome} />
             )}
             {clockOutcome && <InlineNotice tone={clockOutcome.ok ? "ok" : "error"} alert={!clockOutcome.ok} status={clockOutcome.ok}
                                            icon={clockOutcome.ok ? <Check size={14} /> : <CircleAlert size={14} />}>{clockOutcome.text}</InlineNotice>}
@@ -190,7 +190,7 @@ function offLabel(offset: number, m: ReturnType<typeof useT>): string {
 
 /** "Set to this PC's time", for a difference too large to be nudged: a confirmation with both times, then the
  *  appliance's answer (it sets nothing while a time server keeps the clock, or for more than a year). */
-function SetClock({ offset, onDone, onOutcome }: { offset: number; onDone: () => void; onOutcome: (o: { ok: boolean; text: string } | null) => void }) {
+function SetClock({ offset, shown, onDone, onOutcome }: { offset: number; shown: string | null; onDone: () => void; onOutcome: (o: { ok: boolean; text: string } | null) => void }) {
   const m = useT();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -219,7 +219,8 @@ function SetClock({ offset, onDone, onOutcome }: { offset: number; onDone: () =>
   return (
     <>
       <p className="caption">
-        {m.clockThisPc({ difference: offLabel(offset, m) })}{" "}
+        {/* only when the row above gives another figure (the browsers' measure): the same one isn't said twice (#311) */}
+        {offLabel(offset, m) !== shown && <>{m.clockThisPc({ difference: offLabel(offset, m) })}{" "}</>}
         <Button size="small" onPress={() => { onOutcome(null); setOpen(true); }}><Clock size={14} aria-hidden /> {m.clockSet}</Button>
       </p>
       <Dialog isOpen={open} onClose={() => setOpen(false)} busy={busy} kind="confirmation" risky title={m.clockSetTitle}

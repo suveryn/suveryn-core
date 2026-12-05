@@ -187,7 +187,7 @@ export function AdminUsage({ onOpen }: { onOpen: (page: AdminPage) => void }) {
         <>
           <h2 className="label">{m.officeUsage}</h2>
           <Totals totals={report.totals} extra={{ label: m.costTile, value: amount(report.cost, report.rates.currency) }} />
-          <p className="caption">{m.costExplain({ cost: amount(report.cost, report.rates.currency) })}</p>
+          <p className="caption">{m.costExplain}</p>
           {report.totals.requests === 0 ? <p className="caption">{m.noUsage}</p> : (
             <>
               <Chart report={report} />

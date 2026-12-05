@@ -91,7 +91,7 @@ export function AdminReferences({ reload }: { reload: number }) {
         <>
           <div className="references-head" data-narrow={narrow || undefined}>
             <p className="caption">
-              <span aria-live="polite">{typed ? m.referencesShown({ shown: shown.length, total })
+              <span aria-live="polite">{typed && shown.length > 0 ? m.referencesShown({ shown: shown.length, total })
                                               : m.referencesIntro({ n: total })}</span>{" "}
               {m.referencesExplained}
             </p>

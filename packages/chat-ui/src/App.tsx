@@ -1345,11 +1345,8 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
           ) : turns.length === 0 ? (
             <div className="empty">
               <h1>{currentCase ? currentCase.name : TAGLINE}</h1>
-              {!closed && <p>{currentCase ? m.caseEmptyIntro : m.emptyIntro}</p>}
-              {/* §10, artboard 17: a case of several documents, nothing chosen yet */}
-              {!locked && currentCase && about.length === 0 && choosable(documents).length > 1 && (
-                <p>{m.caseChooseHint({ n: choosable(documents).length })}</p>
-              )}
+              {/* in a case the question box says both things already: what to ask about, and where answers come from (#311) */}
+              {!closed && !currentCase && <p>{m.emptyIntro}</p>}
             </div>
           ) : (
             turns.map((t, i) => (t.role === "user" ? <UserMessage key={t.id} turn={t} /> :
@@ -1359,7 +1356,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
                                 source={source?.turnId === t.id ? source : null} onSource={openSource(t.id)}
                                 onRegenerate={regenerable(i) ? () => regenerate(i) : null} versions={versionsAt(i)}
                                 question={turns[i - 1]?.role === "user" ? turns[i - 1].text : ""}
-                                aboutChosen={(() => { const q = turns[i - 1]; return q?.role === "user" && !!q.about?.length; })()}
+                                askedAbout={(() => { const q = turns[i - 1]; return q?.role === "user" && q.about?.length ? q.about.map((c) => c.documentId) : null; })()}
                                 save={saveControls(t)} />))
           )}
           <p className="visually-hidden" aria-live="polite">{versionSaid}</p>
@@ -1381,7 +1378,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
                       return { documentId: id, filename: d.filename };
                     })); },
                   } : null}
-                  caseNote={aboutGone ? m.chosenGone : about.length ? m.answersUseOnly({ n: about.length, name: about[0].filename }) : null}
+                  caseNote={aboutGone ? m.chosenGone : null /* what was chosen is on the Ask about chip, once (#311) */}
                   onAttach={(files) => (documentsReady ? attachFiles(files) :
                     setProblem(m.documentsCantBeAdded))}
                   onRemoveAttachment={removeAttachment}
