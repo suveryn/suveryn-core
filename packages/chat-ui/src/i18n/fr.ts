@@ -220,7 +220,6 @@ const fr: Messages = {
   officeNameHint: "Affiché après le nom de chaque personne dans la colonne et dans son menu de compte.",
   signInConsoleLead: "Avancé :",
   signInConsole: "Ouvrir l'administration des connexions (Keycloak)",
-  openCase: m("Ouvrir le dossier {reference}, {name}"),
   deleteCase: "Supprimer le dossier",
   deleteCaseTitle: m("Supprimer le dossier {reference} ?"),
   deleteCaseBody: "Ses documents et ses conversations sont supprimés aussi. Pour le garder, clôturez-le plutôt.",
@@ -383,7 +382,6 @@ const fr: Messages = {
   stopTitle: "Arrêter (Échap)",
   keepTyping: "Vous pouvez déjà continuer à écrire…",
 
-  modelTag: m("Les réponses proviennent de {model}, qui tourne sur ce serveur"),
   model: "Modèle",
   modelReady: "Prêt",
   modelLoadsWhenChosen: "Se charge quand vous le choisissez",
@@ -454,7 +452,6 @@ const fr: Messages = {
   calculatedBy: "Calculé par sūveryn, pas lu dans les documents :",
   calcAllSourced: "Chaque montant provient des sources.",
   calcReadAs: m("{comma, select, true {Lus comme les documents les écrivent, avec les décimales après une virgule : {figures}.} other {Lus comme les documents les écrivent, avec les décimales après un point : {figures}.}}"),
-  unverifiedTitle: "Absent des documents et non calculé. Vérifiez ce montant.",
 
 
   tokensToday: m("{n} jetons aujourd''hui"),
@@ -758,7 +755,6 @@ const fr: Messages = {
   documentsSummary: m("{n, plural, one {{cases, plural, one {{n, number} document dans # dossier et votre propre espace} other {{n, number} document dans # dossiers et votre propre espace}}} other {{cases, plural, one {{n, number} documents dans # dossier et votre propre espace} other {{n, number} documents dans # dossiers et votre propre espace}}}}"),
   documentSearchPlaceholder: "Chercher par nom ou dossier…",
   upload: "Importer",
-  uploadHint: "Importer à l'endroit ouvert, prêt pour une question",
   filterStatus: "Statut",
   statusReady: "Prêt",
   statusReview: "À vérifier",
@@ -834,7 +830,6 @@ const fr: Messages = {
   offlineSend: "Vous pourrez envoyer dès que le serveur sera de retour.",
   answerCutOff: "Réponse interrompue : la connexion a été perdue.",
   regenerate: "Régénérer",
-  regenerateWhat: "Poser à nouveau la même question ; cette réponse est conservée.",
   answerVersion: m("Réponse {n} sur {total}"),
   previousAnswer: "Réponse précédente",
   nextAnswer: "Réponse suivante",

@@ -225,6 +225,18 @@ try {
     }
     for (const [id, r] of doubled) console.log(`focus ring  ${id}: ${r}`);
     if (doubled.length) process.exitCode = 1;
+    // who can see a conversation is said in its sidebar row, for a screen reader, never only in a tooltip (suveryn-tracker#309)
+    if (!only.length || only.includes("g01-start")) {
+      const context = await browser.newContext(settings);
+      const page = await context.newPage();
+      await page.goto(`${origin}/${every.find((s) => s.id === "g01-start").url}`);
+      await page.waitForSelector("html[data-preview-ready]", { timeout: 30_000 });
+      const silent = await page.evaluate(() => [...document.querySelectorAll(".side-recent")]
+        .filter((row) => !row.querySelector(".visually-hidden")?.textContent?.trim()).length);
+      const rows = await page.evaluate(() => document.querySelectorAll(".side-recent").length);
+      await context.close();
+      if (!rows || silent) { console.log(`sidebar  g01-start: ${rows ? `${silent} of ${rows} rows don't say` : "no row says"} who can see the conversation`); process.exitCode = 1; }
+    }
     if (!only.length || only.includes(TOOLTIP)) {
       const context = await browser.newContext(settings);
       const faults = await tooltipFaults(await context.newPage(), origin, every.find((s) => s.id === TOOLTIP));

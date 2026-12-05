@@ -53,7 +53,7 @@ export function ModelPicker({ models, chosen, onChoose, thinking, onThinking, na
     </>
   );
   if (models.length < 2 && !thinks) {
-    return <span className="chip-model" title={m.modelTag({ model: name.full })}>{label}</span>;
+    return <span className="chip-model">{label}</span>;
   }
   return (
     <span className="model-picker">

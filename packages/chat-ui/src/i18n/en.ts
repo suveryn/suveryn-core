@@ -235,7 +235,6 @@ const en = {
   officeNameHint: "Shown after each person's name in the column and in their account menu.",
   signInConsoleLead: "Advanced:",
   signInConsole: "Open the sign-in administration (Keycloak)",
-  openCase: m("Open case {reference}, {name}", "reference", "name"),
   deleteCase: "Delete case",
   deleteCaseTitle: m("Delete case {reference}?", "reference"),
   deleteCaseBody: "Its documents and conversations are deleted too. To keep it, close it instead.",
@@ -402,7 +401,6 @@ const en = {
   keepTyping: "You can keep typing…",
 
   // model picker
-  modelTag: m("Answers come from {model}, running on this server", "model"),
   model: "Model",
   modelReady: "Ready",
   modelLoadsWhenChosen: "Loads when you choose it",
@@ -479,7 +477,6 @@ const en = {
   calculatedBy: "Calculated by sūveryn, not read from the documents:",
   calcAllSourced: "Every figure comes from the sources.",
   calcReadAs: m("{comma, select, true {Read as the documents write them, with decimals after a comma: {figures}.} other {Read as the documents write them, with decimals after a point: {figures}.}}", "figures", "comma"),
-  unverifiedTitle: "Not in the documents and not calculated. Check this amount.",
 
 
   // token usage (suveryn-tracker#7)
@@ -794,7 +791,6 @@ const en = {
   documentsSummary: m("{n, plural, one {{cases, plural, one {{n, number} document in # case and your own space} other {{n, number} document in # cases and your own space}}} other {{cases, plural, one {{n, number} documents in # case and your own space} other {{n, number} documents in # cases and your own space}}}}", "n", "cases"),
   documentSearchPlaceholder: "Find by name or case…",
   upload: "Upload",
-  uploadHint: "Upload into the place that is open, ready to ask about",
   filterStatus: "Status",
   statusReady: "Ready",
   statusReview: "To check",
@@ -873,7 +869,6 @@ const en = {
   offlineSend: "You can send once the server is back.",
   answerCutOff: "Answer interrupted: the connection dropped.",
   regenerate: "Regenerate",
-  regenerateWhat: "Ask the same question again; this answer is kept.",
   // An answer's versions (board 81, suveryn-tracker#251): the switcher at the start of its actions
   answerVersion: m("Answer {n} of {total}", "n", "total"),
   previousAnswer: "Previous answer",

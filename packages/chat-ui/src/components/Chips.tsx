@@ -63,7 +63,7 @@ export function AttachmentCard({ a, onRemove, onUseAsSource, onDelete, onReplace
         <span className="card-attachment-state" data-tone="ok"><Check size={14} aria-hidden />{[m.cardReady, a.pages ? m.pages({ n: a.pages }) : ""].filter(Boolean).join(" · ")}</span>
       )}
       {a.status === "needs_review" && (
-        <span className="card-attachment-state" data-tone="warn" role="status" title={a.note ? undefined : reviewHint(a.reviewPages)}>
+        <span className="card-attachment-state" data-tone="warn" role="status">
           <TriangleAlert size={14} aria-hidden />{a.note ?? (a.reviewPages?.length
             ? m.cardCheckWhy({ pages: pageList(a.reviewPages), why: a.reviewKind ?? "" })
             : m.cardCheckNeeded)}
@@ -85,7 +85,7 @@ export function AttachmentCard({ a, onRemove, onUseAsSource, onDelete, onReplace
       {a.status === "noticed" && a.noticed && <>
         {/* board G13: where it came from, and that it isn't a source; one button. The × only takes it out of the question
             (it never deletes, 9 November); deleting is the worded link, after a confirmation. */}
-        <span className="card-attachment-state" data-tone="warn" title={a.noticed.line}>{m.noticedTitle({ kind: a.noticed.kind })}{noticedFrom(a.noticed.line, m)}. {m.cardNoticedNotSource}</span>
+        <span className="card-attachment-state" data-tone="warn">{m.noticedTitle({ kind: a.noticed.kind })}{noticedFrom(a.noticed.line, m)}. {m.cardNoticedNotSource}</span>
         {(onUseAsSource || onDelete) && (
           <span className="card-attachment-actions">
             {onUseAsSource && <Button size="small" onPress={onUseAsSource}>{m.useAsSource}</Button>}
@@ -152,6 +152,7 @@ export function AttachmentChip({ a, onRemove, onUseAsSource, onDelete }: {
   }
   const busy = a.status === "uploading" || a.status === "queued" || a.status === "processing";
   const label = a.status === "needs_review" && a.reviewPages?.length ? m.readyCheckPages({ pages: pageList(a.reviewPages) }) : STATUS_LABEL[a.status];
+  // the reason behind a chip that failed or needs a check has no place on the chip yet (suveryn-tracker#309, not repaired)
   const title = a.status === "needs_review" ? m.labelValue({ label: a.filename, value: reviewHint(a.reviewPages) })
     : a.status === "failed" ? m.labelValue({ label: a.filename, value: a.lost ? m.uploadLost : failureText(m, a.failure, a.error) }) : a.filename;
   if (a.removed) {  // the document was deleted and its name taken out (suveryn-tracker#12)

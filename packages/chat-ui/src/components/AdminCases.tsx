@@ -55,7 +55,7 @@ export function AdminCases() {
                   <td><span className="overview-status-cell">{c.state === "closed" ? `${m.caseClosed} ${dayLabel(c.closed_at!)}` : m.stateOpen}
                     {/* §11: the violet outline label, as in Dossiers (board B05) */}
                     {c.confidential && <span className="overview-label"><FolderKey size={12} aria-hidden /> {m.strictlyConfidential}</span>}</span></td>
-                  <td title={c.manager_username}>{c.manager_name || c.manager_username || c.manager}</td>
+                  <td>{c.manager_name || c.manager_username || c.manager}</td>
                   <td className="cases-num">{c.members}</td>
                   <td className="cases-fate">{c.state !== "closed" ? "" : isDue(c) ? <b>{fateShort(c, m)}</b> : fateShort(c, m)}</td>
                   <td><TextButton link onPress={() => setHanding(c)}><ArrowRightLeft size={12} aria-hidden /> {m.handOver}</TextButton></td>

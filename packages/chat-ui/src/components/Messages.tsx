@@ -299,7 +299,7 @@ function VersionSwitch({ versions, alone = false }: { versions: AnswerVersions; 
 function RegenerateButton({ onPress }: { onPress: () => void }) {
   const m = useT();
   return (
-    <Button variant="plain" className="copy-button regenerate" onPress={onPress} title={m.regenerateWhat} aria-label={m.regenerate}>
+    <Button variant="plain" className="copy-button regenerate" onPress={onPress} title={m.regenerate} aria-label={m.regenerate}>
       <RotateCcw size={13} aria-hidden /><span>{m.regenerate}</span>
     </Button>
   );
@@ -348,12 +348,11 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
   const render = (segments: Segment[]) => segments.map((s, j) =>
     s.kind === "text" ? <Fragment key={j}>{s.text}</Fragment> :
     s.kind === "bold" ? <strong key={j}>{s.text}</strong> :
-    s.kind === "flag" ? <mark key={j} className="unverified" title={m.unverifiedTitle}>
+    s.kind === "flag" ? <mark key={j} className="unverified">
                           {s.bold ? <strong>{s.text}</strong> : s.text}</mark> :
     <Button key={j} variant="plain" className={`cite-marker${open === s.n && (openOcc === null || openOcc === s.occ) ? " active" : ""}${flaggedMarkers.has(s.occ) ? " flagged" : ""}`}
             aria-controls={open === s.n ? SOURCE_PANEL : undefined}
             onPress={() => toggle(s.n, s.occ)} aria-expanded={open === s.n && (openOcc === null || openOcc === s.occ)}
-            title={flaggedMarkers.has(s.occ) ? m.citationIssueTitle : undefined}
             aria-label={m.sourceLabel({ n: s.n, file: nameOf(turn.citations[s.n - 1]) })
                         + (flaggedMarkers.has(s.occ) ? `. ${m.citationIssueTitle}` : "")}>{s.n}</Button>);
 
