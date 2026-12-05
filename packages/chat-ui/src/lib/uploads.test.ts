@@ -102,15 +102,17 @@ describe("the composer's cards (App.tsx, now lib/uploads.ts)", () => {
     expect(ai.quietNote).toBeUndefined();
     // a stored document chosen again: the same rule
     const stored = { id: "d1", filename: "akte.pdf", status: "ok", pages: 12 } as unknown as StoredDocument;
-    expect(cardForStored({ ...stored, warnings: [w("text_recovered", 2)] } as StoredDocument, "k")).toMatchObject({ status: "ready", reviewPages: [] });
-    expect(cardForStored({ ...stored, warnings: [w("instruction_like_text", 4)] } as StoredDocument, "k")).toMatchObject({ status: "needs_review", reviewPages: [4] });
+    expect(cardForStored(en, { ...stored, warnings: [w("text_recovered", 2)] } as StoredDocument, "k"))
+      .toMatchObject({ status: "ready", reviewPages: [], quietNote: "Some text on page 2 was recovered without its layout." });
+    expect(cardForStored(en, { ...stored, warnings: [w("instruction_like_text", 4)] } as StoredDocument, "k"))
+      .toMatchObject({ status: "needs_review", reviewPages: [4], note: en.cardNoteAi });
   });
 
   it("attaches a stored document as read, on 'To check' when it needs review", () => {
     const doc = { id: "d1", filename: "akte.pdf", status: "ok", warnings: [], pages: 12 } as unknown as StoredDocument;
-    expect(cardForStored(doc, "k")).toMatchObject({ key: "k", filename: "akte.pdf", documentId: "d1", status: "ready", pages: 12 });
-    expect(cardForStored({ ...doc, status: "needs_review" }, "k").status).toBe("needs_review");
-    expect(cardForStored({ ...doc, pages: 0 }, "k").pages).toBeUndefined();
+    expect(cardForStored(en, doc, "k")).toMatchObject({ key: "k", filename: "akte.pdf", documentId: "d1", status: "ready", pages: 12 });
+    expect(cardForStored(en, { ...doc, status: "needs_review" }, "k").status).toBe("needs_review");
+    expect(cardForStored(en, { ...doc, pages: 0 }, "k").pages).toBeUndefined();
   });
 
   it("the ×: stops an upload on its way, cancels a job waiting or being read, and takes a read one out of the question", () => {

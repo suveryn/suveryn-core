@@ -86,9 +86,11 @@ export function archiveCards(m: Messages, upload: ArchiveUpload, key: () => stri
   ];
 }
 
-/** A stored document attached again: read already, put on "To check" if its reading noticed anything. */
-export function cardForStored(d: StoredDocument, key: string): Attachment {
+/** A stored document attached again: read already, on "To check" as a fresh upload's card would be, and with the
+ *  same lines for what its reading noticed. */
+export function cardForStored(m: Messages, d: StoredDocument, key: string): Attachment {
   return { key, filename: d.filename, documentId: d.id, reviewPages: checkPages(d.warnings), reviewKind: reviewKind(d.warnings), pages: d.pages || undefined,
+           note: cardNote(m, d.warnings) ?? undefined, quietNote: cardQuietNote(m, d.warnings) ?? undefined,
            status: needsReview(d) ? "needs_review" : "ready" };
 }
 
