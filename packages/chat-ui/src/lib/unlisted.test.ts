@@ -95,7 +95,7 @@ describe("a value this version doesn't know", () => {
 
   it("puts a stored document in a state it doesn't know on To check, rather than taking it as read", () => {
     const d = { id: "d1", filename: "akte.pdf", status: newer<StoredDocument["status"]>("quarantined"), warnings: [], pages: 1 } as unknown as StoredDocument;
-    expect(cardForStored(d, "k").status).toBe("needs_review");
+    expect(cardForStored(en, d, "k").status).toBe("needs_review");
   });
 });
 

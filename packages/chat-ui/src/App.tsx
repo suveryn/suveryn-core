@@ -548,7 +548,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
     // In a case a document is chosen under Ask about rather than attached (§10: choosing is one thing).
     if (caseId) { choose(d); return; }
     if (pending.some((a) => a.documentId === d.id)) return;
-    setPending((p) => [...p, cardForStored(d, nextId())]);
+    setPending((p) => [...p, cardForStored(m, d, nextId())]);
   };
 
   const choose = (d: { id: string; filename: string }) => {

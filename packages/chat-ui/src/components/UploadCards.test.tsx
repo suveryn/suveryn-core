@@ -19,6 +19,19 @@ describe("the cards of an upload (board G13)", () => {
     expect(card({ status: "needs_review", reviewPages: [2], reviewKind: "page_coverage_low" })).toContain("Usable · check p. 2 (hard to read)");
     expect(card({ status: "needs_review", reviewPages: [2] })).toContain("Usable · check p. 2<");  // a kind without words: no brackets
   });
+  it("says quietly which pages had text recovered, under Ready and under To check, and on no other card (suveryn-tracker#93)", () => {
+    const line = "Some text on page 4 was recovered without its layout.";
+    const ready = card({ status: "ready", pages: 9, quietNote: line });
+    expect(ready).toContain("Ready · 9 pages");
+    expect(ready).toContain(`${line}</span>`);
+    expect(ready).not.toContain('role="status"');  // a note, not a warning: Ready stays Ready
+    const toCheck = card({ status: "needs_review", reviewPages: [2], reviewKind: "page_coverage_low", quietNote: line });
+    expect(toCheck).toContain("Usable · check p. 2 (hard to read)");  // why it is To check, unchanged
+    expect(toCheck).toContain(line);
+    expect(card({ status: "failed", quietNote: line })).not.toContain(line);
+    expect(card({ status: "processing", quietNote: line })).not.toContain(line);
+    expect(card({ status: "ready", pages: 9 })).not.toContain("recovered");
+  });
   it("names a file left out of a .zip, the archive, and why in a sentence of its own (suveryn-tracker#158)", () => {
     const html = card({ status: "failed", notAdded: true, filename: "akte.pdf", archive: "dossier.zip",
                         failure: { kind: "refused", code: "document.password_protected", params: {} } });

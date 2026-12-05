@@ -790,7 +790,6 @@ const nl: Messages = {
   noteAiRowPages: m("{count, plural, one {Bevat tekst die zich tot een AI richt, op pagina {pages}.} other {Bevat tekst die zich tot een AI richt, op pagina''s {pages}.}}"),
   noteRecoveredRow: m("{count, plural, one {Sommige tekst op pagina {pages} is zonder opmaak hersteld.} other {Sommige tekst op pagina''s {pages} is zonder opmaak hersteld.}}"),
   cardNoteAi: "Gelezen. Kijk dit document na: het bevat tekst die zich tot een AI richt.",
-  cardNoteRecovered: "Gelezen. Sommige tekst is zonder opmaak hersteld.",
   statusProcessing: "Wordt gelezen",
   statusFailed: "Mislukt",
   statusCaseClosed: "Dossier afgesloten",

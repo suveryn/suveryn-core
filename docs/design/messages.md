@@ -190,7 +190,8 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
   They are stored with the document and sent as `{kind, code, params}` (and `detail`, English, for developers),
   as every message is. The page says each code once for all its pages, in the code's own sentence; the card and
   the overview have shorter forms of their own, and a warning newer than the page is still said, by its kind's
-  words. A document stored before this keeps its status and shows no notes until it is read again.
+  words. Only missing text (`page_coverage_low`, `layout_failed`) and text addressed to an AI put a document on
+  *To check*; recovered text is said and leaves it *Ready* (#93). A document stored before this keeps its status and shows no notes until it is read again.
 - **What only the page says isn't in the registry.** "This page lost track of the upload" is the page's own
   sentence (`uploadLost`), said when an upload's job is gone; the server never sends it.
 - **An answer that fails says why as a message** (#153). The stream's `error` event is `{kind, code, params}`

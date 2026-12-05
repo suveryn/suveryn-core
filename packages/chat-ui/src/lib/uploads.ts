@@ -12,7 +12,7 @@
 import { getJob, HttpError, type ArchiveUpload, type Job, type StoredDocument } from "../api";
 import type { Messages } from "../i18n";
 import { isReady, type Attachment, type Chosen, type Turn } from "../types";
-import { cardNote, checkPages, readingNotes, reviewKind, toCheck } from "./readingNotes";
+import { cardNote, cardQuietNote, checkPages, readingNotes, reviewKind, toCheck } from "./readingNotes";
 import { failureOf } from "./messages";
 import { unlisted } from "./listed";
 
@@ -47,11 +47,11 @@ export async function checkJobs(ids: string[], get: (id: string) => Promise<Job>
 /** The card for an attachment, from its job. */
 export function attachmentFromJob(m: Messages, a: Attachment, j: Job): Attachment {
   const noticed = j.noticed && (j.status === "ready" || j.status === "needs_review") ? j.noticed : undefined;
-  // What the reading noticed puts it on "To check" too, and says so once on the card (suveryn-tracker#26)
+  // Text addressed to an AI puts it on "To check" too, and says so once on the card (suveryn-tracker#26)
   const status = j.status === "ready" && toCheck(readingNotes(j.warnings)) ? "needs_review" : j.status;
   return { ...a, status: noticed ? "noticed" : status, noticed, documentId: j.document_id ?? undefined,
            error: j.error ?? undefined, reviewPages: checkPages(j.warnings), reviewKind: reviewKind(j.warnings), pages: j.pages ?? undefined,
-           note: cardNote(m, j.warnings) ?? undefined,
+           note: cardNote(m, j.warnings) ?? undefined, quietNote: cardQuietNote(m, j.warnings) ?? undefined,
            reading: j.status === "processing" ? j.progress ?? null : null, failure: j.failure ?? undefined };
 }
 
@@ -86,9 +86,11 @@ export function archiveCards(m: Messages, upload: ArchiveUpload, key: () => stri
   ];
 }
 
-/** A stored document attached again: read already, put on "To check" if its reading noticed anything. */
-export function cardForStored(d: StoredDocument, key: string): Attachment {
+/** A stored document attached again: read already, on "To check" as a fresh upload's card would be, and with the
+ *  same lines for what its reading noticed. */
+export function cardForStored(m: Messages, d: StoredDocument, key: string): Attachment {
   return { key, filename: d.filename, documentId: d.id, reviewPages: checkPages(d.warnings), reviewKind: reviewKind(d.warnings), pages: d.pages || undefined,
+           note: cardNote(m, d.warnings) ?? undefined, quietNote: cardQuietNote(m, d.warnings) ?? undefined,
            status: needsReview(d) ? "needs_review" : "ready" };
 }
 

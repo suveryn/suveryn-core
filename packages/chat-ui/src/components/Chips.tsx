@@ -3,7 +3,7 @@
  * user's turn, show upload and review state) and citation chips (teal, under an answer, open a
  * source). The model badge is in ModelPicker.tsx.
  */
-import { Check, CircleX, FileOutput, FileText, LoaderCircle, TriangleAlert, X } from "lucide-react";
+import { Check, CircleX, FileOutput, FileText, LoaderCircle, NotebookText, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../i18n";
 import * as fmt from "../i18n/format";
@@ -82,6 +82,10 @@ export function AttachmentCard({ a, onRemove, onUseAsSource, onDelete, onReplace
             ? m.cardCheckWhy({ pages: pageList(a.reviewPages), why: a.reviewKind ?? "" })
             : m.cardCheckNeeded)}
         </span>
+      )}
+      {a.quietNote && (a.status === "ready" || a.status === "needs_review") && (
+        // text recovered without its layout: said quietly under the status, never a warning (suveryn-tracker#93)
+        <span className="card-attachment-state"><NotebookText size={14} aria-hidden />{a.quietNote}</span>
       )}
       {a.status === "failed" && <>
         <span className="card-attachment-state" data-tone="warn">{[a.notAdded ? (a.archive ? m.cardNotAddedFrom({ file: a.filename, archive: a.archive }) : m.cardNotAdded) : m.cardFailed, why].filter(Boolean).join(" ")}</span>
