@@ -210,7 +210,7 @@ export function RestoreConfirm({ state, initial, onBack, onStart, headingId }: C
       <Facts facts={[
         { icon: <ArchiveRestore size={18} />, label: t.restoreMade, value: madeAt(b.created, locale) },
         { icon: <HardDrive size={18} />, label: t.restoreFrom, value: `${b.appliance}.local`,
-          detail: b.appliance === state.name ? undefined : t.restoreRenamed({ now: state.name, old: b.appliance }) },
+          detail: b.appliance === state.name ? undefined : t.restoreRenamed({ now: state.name }) },  /* the notice below says whose name it takes */
       ]} />
       <div className="setup-stack setup-section">
         <Notice icon={<TriangleAlert size={16} />} tone="warning" title={t.restoreReplacesTitle}>{t.restoreReplacesText}</Notice>

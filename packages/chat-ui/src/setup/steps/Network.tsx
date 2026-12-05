@@ -41,7 +41,6 @@ export function Network({ state, onBack, onDone, headingId }: Props) {
       </div>
 
       <h2 className="setup-subtitle" id={`${headingId}-access`}>{t.internetAccess}</h2>
-      <p className="setup-sublead">{t.internetAccessLead}</p>
       <RadioCards
         label={t.internetAccess}
         name="mode"
