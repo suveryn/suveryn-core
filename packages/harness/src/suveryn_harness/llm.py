@@ -45,6 +45,12 @@ class UnreadableAnswer(RuntimeError):
     (suveryn-tracker#164)."""
 
 
+class EmptyAnswer(RuntimeError):
+    """The model finished its answer and wrote no word of it. Not ``BackendError``: the model isn't down. Not
+    ``UnreadableAnswer``: nothing went wrong that a log would explain. The gateway says it as its own message,
+    ``answer.empty``: asking again can help (suveryn-tracker#234)."""
+
+
 # The model server's states, as a health probe finds them. Listed once, here: the gateway's description of
 # ``/health`` is made from this list.
 BackendState = Literal["ok", "loading", "error", "unreachable"]

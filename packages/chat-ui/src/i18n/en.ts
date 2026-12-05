@@ -137,6 +137,7 @@ const en = {
     "calc.unreadable": "The calculation couldn't be read.",
     "calc.figure_unverified": m("{count, plural, one {Check {figures}: it doesn''t appear in the sources.} other {Check {figures}: they don''t appear in the sources.}}", "figures", "count"),
     "answer.document_not_found": "A document this question was put to can't be found. Check the documents chosen for it.",
+    "answer.empty": "The model gave no answer. Ask again.",
     "answer.figure_unverified": m("{count, plural, one {Check {figures}: this figure isn''t in the documents and wasn''t calculated by sūveryn. The model may have worked it out itself, which can be wrong.} other {Check {figures}: these figures aren''t in the documents and weren''t calculated by sūveryn. The model may have worked them out itself, which can be wrong.}}", "figures", "count"),
     "answer.citation_mismatch": m("Check source {source}: \"{item}\" isn''t in it.", "source", "item"),
     "answer.source_instruction_like": m("{count, plural, one {Source {sources} contains text aimed at an AI. It wasn''t followed; check this answer carefully.} other {Sources {sources} contain text aimed at an AI. It wasn''t followed; check this answer carefully.}}", "sources", "count"),

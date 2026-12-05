@@ -4,7 +4,7 @@
  * compares each with its baseline in src/preview/baseline/, so a screen that drifts from its design board
  * is seen in the pull request that moves it (the handbook's decision of 6 November 2026).
  *
- *   npm run previews:check     every preview against its baseline, and the focus rings of FOCUS (below); exits 1 and
+ *   npm run previews:check     every preview against its baseline, the focus rings of FOCUS and the tooltip of TOOLTIP (below); exits 1 and
  *                              writes .previews/ on a difference
  *   npm run previews:update    takes new baselines (after a change to a screen that its board agrees with)
  *   node scripts/previews-shoot.mjs --only g01-start,b08-settings     a few
@@ -61,7 +61,10 @@ async function shoot(page, origin, s) {
   await page.mouse.click(width - 4, height - 4);  // a person's first click: keyboard focus rings stay off
   await page.waitForSelector("html[data-preview-ready]", { timeout: 30_000 });
   await page.waitForTimeout(300);
-  return page.screenshot({ animations: "disabled", caret: "hide" });
+  const png = await page.screenshot({ animations: "disabled", caret: "hide" });
+  // no button or link shows its tooltip through the browser's title, which the keyboard never sees (suveryn-tracker#308)
+  const titled = await page.evaluate(() => [...document.querySelectorAll("button[title], a[title], [role=button][title]")].map((b) => String(b.className)));
+  return { png, titled };
 }
 
 /** One focus ring, in its place (suveryn-tracker#305; docs/design/chat-ui.md, one focus look): in each of these
@@ -104,6 +107,66 @@ async function doubleRings(page, origin, s, c) {
   return found;
 }
 
+/** A button's tooltip (suveryn-tracker#308; docs/design/chat-ui.md §1, "Tooltips"): in this preview, Tab moves to
+ *  the first icon-only button, which must then show a tooltip saying its own name; Escape closes it and still
+ *  reaches the screen; on hover it stays while the pointer is on it, and never takes a click. In every preview (shoot), no button or link
+ *  carries the browser's `title`, which the keyboard never sees. */
+const TOOLTIP = "g01-start";
+
+async function tooltipFaults(page, origin, s) {
+  await page.setViewportSize({ width: s.width, height: 900 });
+  await page.clock.setFixedTime(FIXED_TIME);
+  await page.goto(`${origin}/${s.url}`);
+  await page.mouse.click(s.width - 4, 896);  // as shoot(): a person's first click
+  await page.waitForSelector("html[data-preview-ready]", { timeout: 30_000 });
+  const found = [];
+  let reached = false;
+  for (let i = 0; i < 40 && !reached; i++) {
+    await page.keyboard.press("Tab");
+    await page.waitForTimeout(80);
+    reached = await page.evaluate(() => !!document.activeElement?.classList.contains("ui-icon-button"));
+  }
+  if (!reached) return [...found, "no icon-only button reached with Tab"];
+  await page.waitForTimeout(300);
+  const shown = await page.evaluate(() => {
+    const at = document.activeElement, tip = document.querySelector("[role=tooltip]");
+    return { name: at.getAttribute("aria-label"), tip: tip?.textContent ?? null, tied: !!tip && at.getAttribute("aria-describedby") === tip.id };
+  });
+  if (shown.tip === null) found.push(`no tooltip on the focused icon button "${shown.name}"`);
+  else if (shown.tip !== shown.name) found.push(`the tooltip says "${shown.tip}", the button is named "${shown.name}"`);
+  else if (!shown.tied) found.push("the tooltip isn't tied to its button (aria-describedby)");
+  // Escape closes it, and the screen still gets the key (it stops an answer, closes a dialog)
+  await page.evaluate(() => { window.__escapes = 0; window.addEventListener("keydown", (e) => { if (e.key === "Escape") window.__escapes++; }); });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+  if (await page.evaluate(() => !!document.querySelector("[role=tooltip]"))) found.push("Escape doesn't close the tooltip");
+  if (await page.evaluate(() => window.__escapes) !== 1) found.push("the tooltip kept Escape from the screen");
+  // it stays while the pointer is on it (WCAG 2.2, 1.4.13)
+  const button = page.locator(".ui-icon-button").first();
+  await page.mouse.move(2, 2);
+  await button.hover();
+  const tip = page.locator("[role=tooltip]");
+  try { await tip.waitFor({ timeout: 3000 }); } catch { return [...found, "no tooltip on hover"]; }
+  const box = await tip.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+  await page.waitForTimeout(900);
+  if (!(await tip.count())) found.push("the tooltip goes away when the pointer moves onto it");
+  // and it never takes a click: what it covers is still pressed, and the press closes it
+  const covered = await page.evaluate(({ x, y }) => {
+    const tip = document.querySelector("[role=tooltip]");
+    const below = document.elementsFromPoint(x, y).find((el) => !tip?.contains(el)) ?? document.body;
+    window.__pressed = 0;
+    below.addEventListener("pointerdown", () => { window.__pressed++; });
+    return document.elementFromPoint(x, y) === below;
+  }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  if (!covered || await page.evaluate(() => window.__pressed) !== 1) found.push("the tooltip takes the click meant for what it covers");
+  if (await tip.count()) found.push("a press doesn't close the tooltip");
+  return found;
+}
+
 /** Pixels that differ between two PNG buffers, and the diff image; null when sizes differ. */
 function compare(a, b) {
   const pa = PNG.sync.read(a), pb = PNG.sync.read(b);
@@ -126,13 +189,14 @@ try {
   await index.close();
   mkdirSync(BASELINE, { recursive: true });
   rmSync(OUT, { recursive: true, force: true });
-  const changed = [], missing = [], same = [];
+  const changed = [], missing = [], same = [], withTitle = [];
   for (const s of shots) {
     // Each screen in a browser of its own: what one preview stores (a collapsed sidebar, say) must not
     // reach the next, whose steps would then find nothing to click.
     const context = await browser.newContext(settings);
-    const png = await shoot(await context.newPage(), origin, s);
+    const { png, titled } = await shoot(await context.newPage(), origin, s);
     await context.close();
+    for (const t of titled) withTitle.push([s.id, t]);
     const file = join(BASELINE, `${s.id}.png`);
     if (update) { writeFileSync(file, png); same.push(s.id); continue; }
     if (!existsSync(file)) { missing.push(s.id); mkdirSync(OUT, { recursive: true }); writeFileSync(join(OUT, `${s.id}.png`), png); continue; }
@@ -151,6 +215,8 @@ try {
     console.log(`${same.length} unchanged`);
     for (const [id, d, t] of changed) console.log(`changed  ${id}: ${d === Infinity ? "another size" : `${((d / t) * 100).toFixed(2)} % of the pixels`} (.previews/${id}.png, .previews/diff/${id}.png)`);
     for (const id of missing) console.log(`missing  ${id}: no baseline (.previews/${id}.png); npm run previews:update takes it`);
+    for (const [id, t] of withTitle) console.log(`tooltip  ${id}: a button or link has a title attribute: ${t}`);
+    if (withTitle.length) process.exitCode = 1;
     const doubled = [];
     for (const c of FOCUS.filter((c) => !only.length || only.includes(c.id))) {
       const context = await browser.newContext(settings);
@@ -170,6 +236,13 @@ try {
       const rows = await page.evaluate(() => document.querySelectorAll(".side-recent").length);
       await context.close();
       if (!rows || silent) { console.log(`sidebar  g01-start: ${rows ? `${silent} of ${rows} rows don't say` : "no row says"} who can see the conversation`); process.exitCode = 1; }
+    }
+    if (!only.length || only.includes(TOOLTIP)) {
+      const context = await browser.newContext(settings);
+      const faults = await tooltipFaults(await context.newPage(), origin, every.find((s) => s.id === TOOLTIP));
+      await context.close();
+      for (const f of faults) console.log(`tooltip  ${TOOLTIP}: ${f}`);
+      if (faults.length) process.exitCode = 1;
     }
     if (changed.length || missing.length) {
       console.log("\nA changed screen is checked against its design board before the baseline moves: npm run previews:update, then commit src/preview/baseline/.");

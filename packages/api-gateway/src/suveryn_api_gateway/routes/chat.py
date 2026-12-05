@@ -24,6 +24,7 @@ from suveryn_harness import (
     Delta,
     DocumentsUnavailable,
     Done,
+    EmptyAnswer,
     Sources,
     Status,
     StreamDelta,
@@ -194,7 +195,7 @@ async def _stream(chat_service: ChatService, req: ChatRequest, owner: str, heard
     loading_model, reading, writing, thinking), for a grounded answer one ``sources`` event (its passages, so a
     stopped answer keeps what its markers point to), in *Thorough* zero or more ``thinking`` events (the
     reasoning, never part of the answer), zero or more ``delta`` events, then exactly one of ``done`` (a complete
-    ``ChatResponse``, the whole answer with its citations) or ``error``. A client
+    ``ChatResponse``, the whole answer with its citations, never an empty one) or ``error``. A client
     that saw ``delta`` events followed by ``error`` must discard the partial answer.
     """
     try:
@@ -233,6 +234,12 @@ async def _stream(chat_service: ChatService, req: ChatRequest, owner: str, heard
         failed = message("answer.document_not_found")
         heard.failure = failed
         yield _sse("error", StreamError(**failed, detail="unknown document"))
+    except EmptyAnswer:
+        # The model finished and wrote nothing: its own message, so the person asks again (#234). The chat service
+        # has logged the counts.
+        failed = message("answer.empty")
+        heard.failure = failed
+        yield _sse("error", StreamError(**failed, detail="the model gave no answer"))
     except Exception as e:  # noqa: BLE001 - the stream must end with an event; the client discards the partial answer
         # Nobody planned for it: a reference for the person, and the log line under it. The exception's type and where
         # it was raised, never its message, which may hold document text (the decision of 12 November, rule 5).
