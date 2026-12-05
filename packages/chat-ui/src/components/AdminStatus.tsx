@@ -20,6 +20,7 @@ import { measureClock, sendClock, type Measured } from "../lib/clock";
 import { Button, Dialog, InlineNotice, Notice } from "../ui";
 import type { AdminPage } from "./Admin";
 import { AdminReferences } from "./AdminReferences";
+import { type Failure, canRetry, failureIcon } from "./FailureNotice";
 
 const ICON: Record<StatusCheck["id"], ReactNode> = {
   answering: <Brain size={16} aria-hidden />, reading: <FileText size={16} aria-hidden />, signin: <Lock size={16} aria-hidden />,
@@ -34,15 +35,15 @@ export function AdminStatus({ onOpen }: { onOpen: (page: AdminPage) => void }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [backups, setBackups] = useState<BackupStatus | null>(null);
   const [users, setUsers] = useState<UsersList | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Failure>(null);
   const [loaded, setLoaded] = useState(0);  // the references are read again with the checks
   const load = useCallback(async () => {
     setLoaded((n) => n + 1);
     try {
       setStatus(await getAdminStatus());
-      setFailed(false);
-    } catch {
-      setFailed(true);
+      setFailed(null);
+    } catch (e) {
+      setFailed(e);
     }
     getBackups().then(setBackups).catch(() => setBackups(null));
     listAccounts().then(setUsers).catch(() => setUsers(null));
@@ -99,10 +100,11 @@ export function AdminStatus({ onOpen }: { onOpen: (page: AdminPage) => void }) {
 
       <section aria-labelledby="is-it-working">
         <h2 id="is-it-working" className="label">{m.isEverythingWorking}</h2>
-        {failed && !status ? (
+        {failed != null && !status ? (
           <>
-            <Notice icon={<CircleAlert size={16} />} title={m.statusUnavailable}>{m.tryingInAMinute}</Notice>
-            <Button size="small" onPress={load}><RefreshCw size={14} aria-hidden /> {m.tryAgain}</Button>
+            <Notice icon={failureIcon(failed)} title={m.statusUnavailable}>{m.tryingInAMinute}</Notice>
+            {/* Try again where trying again can help (the registry's retry, suveryn-tracker#156) */}
+            {canRetry(failed) && <Button size="small" onPress={load}><RefreshCw size={14} aria-hidden /> {m.tryAgain}</Button>}
           </>
         ) : !status ? (
           <ul className="admin-checks" aria-busy="true">

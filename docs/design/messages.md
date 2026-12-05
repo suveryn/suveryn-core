@@ -93,6 +93,30 @@ refresh that failed works again, and a failure that goes on keeps it up without 
 `afterRefresh` in `lib/messages.ts`). A dialog says it in its own error line. `messages.test.ts` refuses
 `.catch(() => {})` and `.catch(() => undefined)`.
 
+**A screen acts on the code and its kind, never on the status** (suveryn-tracker#156). It keeps a failure itself (the
+gateway's error, or a sentence of its own; its own words around a failure as `new Error(words, { cause })`), reads
+what it means by its code (`failureOf` in `lib/messages.ts`: a conflict over a case's reference is
+`case.reference_exists`, not a 409), and shows it through `components/FailureNotice.tsx` (a dialog through
+`dialogFailure`, the line above the conversation through `FailureBanner`). Where a screen has a line of its own, a
+failed answer's or the sign-in page's, the same rule decides it. How it reads follows the kind, as the founder chose on
+4 December 2026 ("Icon + ink, calm when down"; the brand has no red and no yellow, so the icon and the ink carry it,
+`noticeOf`):
+
+| Kind | Icon | Ink | Try again |
+|---|---|---|---|
+| `refused` | alert circle | full | where the registry's `retry` says so |
+| `unavailable` | cloud off | dimmed: nothing the person did is wrong | where the registry's `retry` says so |
+| `internal` | alert circle | full, with its reference | where the registry's `retry` says so |
+| `warning` | triangle | full | never |
+
+Try again is offered only where the screen has something to try again (a list it reads; a dialog's own button is
+its Try again). A screen's own sentence about a failure keeps that failure behind it (`said`), or says its kind
+(`failureAs`: a service that didn't answer is down); a sentence with nothing behind it reads as a refusal. One sentence per
+situation: a refusal is said in its code's words, never in a second sentence of the screen's own.
+`lib/codesNotStatus.test.ts` fails on a comparison of a status with a number outside the code that calls the gateway
+(`api.ts`: 401 signs out, 429 slows down, 2xx is an answer), and names the two lines that stand for that code
+elsewhere.
+
 ## The appliance's web setup
 
 The setup's API is not the gateway: it is a small service in suveryn-appliance (`setup/suveryn-setup`) that runs

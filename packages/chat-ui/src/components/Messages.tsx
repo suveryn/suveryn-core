@@ -28,8 +28,9 @@ import {
 } from "../lib/copy";
 import type { AssistantTurn, UserTurn } from "../types";
 import { AssistantMark } from "./Brand";
-import { messageText } from "../lib/messages";
+import { messageText, noticeOf } from "../lib/messages";
 import { AttachmentChip } from "./Chips";
+import { lookIcon } from "./FailureNotice";
 
 /** Why an answer failed, in the reader's language now: from its code when it has one, else the words kept. */
 export function failureWords(turn: Pick<AssistantTurn, "failure" | "error">, m: ReturnType<typeof useT>): string {
@@ -305,6 +306,10 @@ function RegenerateButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+/** How a failed answer reads: by the message it carries; cut off by a dropped connection, a part that is down. */
+const failedLook = (turn: AssistantTurn) =>
+  noticeOf(turn.cutOff ? { kind: "unavailable", code: "system.unavailable" } : turn.failure ?? { kind: "internal", code: "system.internal" });
+
 export function AssistantMessage({ turn, question, filenames, caseRef = null, save = null, source = null, onSource, onRegenerate = null,
                                   askedAbout = null, versions = null }: {
   turn: AssistantTurn; question: string; filenames: Map<string, string>;
@@ -370,8 +375,10 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
           {turn.cutOff && blocks.map((b, i) => (b.kind === "table"
             ? <AnswerTable key={i} table={b} render={render} done={false} exported={exported} />
             : b.kind === "li" ? <li key={i}>{render(b.segments)}</li> : <p key={i}>{render(b.segments)}</p>))}
-          <p className="answer-failed">
-            <CircleAlert size={14} aria-hidden />
+          {/* how it reads follows its message (suveryn-tracker#156): a model that is down, or a connection that dropped, is
+              calm; a refusal or something nobody planned for is in full ink */}
+          <p className="answer-failed" data-tone={failedLook(turn).tone}>
+            <span className="answer-failed-icon" aria-hidden>{lookIcon(failedLook(turn))}</span>
             <span>{turn.cutOff ? m.answerCutOff : failureWords(turn, m) ? m.answerFailed({ why: failureWords(turn, m) }) : m.answerFailedPlain}</span>
           </p>
           {/* a failed version offers only Regenerate, with its arrows (board 81) */}

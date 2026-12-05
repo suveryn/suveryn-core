@@ -13,7 +13,7 @@
  * AccessLogDialog: who did what in the case, newest first (decision 15), for the manager and the
  * administrators. Names come from the member list; a user no longer a member is shown by id.
  */
-import { ArrowRightLeft, CircleAlert, Folder, Info, ScrollText, Trash, UserPlus } from "lucide-react";
+import { ArrowRightLeft, Folder, Info, ScrollText, Trash, UserPlus } from "lucide-react";
 import { caseTypeLabel, useCaseTypes } from "../lib/caseTypes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -26,6 +26,7 @@ import { time } from "../i18n/format";
 import { playbookWords } from "../lib/playbooks";
 import { dayLabel } from "../lib/conversations";
 import { Avatar, Button, ComboBoxField, Dialog, IconBadge, InlineNotice, Segmented, Select, SelectField, Switch, TextButton } from "../ui";
+import { type Failure, FailureNotice, dialogFailure, failureText, said } from "./FailureNotice";
 
 type Props = {
   open: boolean;
@@ -65,7 +66,7 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
   const m = useT();
   const types = useCaseTypes();
   const [members, setMembers] = useState<Member[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Person[]>([]);
@@ -81,7 +82,7 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refresh = useCallback(async () => {
-    try { setMembers(await listMembers(kase.id)); } catch (e) { setError((e as Error).message); }
+    try { setMembers(await listMembers(kase.id)); } catch (e) { setError(e); }
   }, [kase.id]);
   useEffect(() => {
     if (open) { setError(null); setQuery(""); setFound([]); setHandingOver(null); setConfidential(null); setAccess(null); setType(null); setDocLang(null); refresh(); }
@@ -128,7 +129,7 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
   const act = async (what: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
-    try { await what(); await refresh(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { await what(); await refresh(); } catch (e) { setError(e); } finally { setBusy(false); }
   };
   const add = () => chosen && act(async () => { await setMember(kase.id, chosen.sub, newRole); setQuery(""); });
   const changeRole = (member: Member, role: string) => {
@@ -255,7 +256,7 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
           </div>
         </div>
       )}
-      {error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{error}</InlineNotice>}
+      {error != null && <FailureNotice failure={error} />}
     </>
   );
   // the manager changes the type and the access, applied by Save (boards 80, G21); everyone else reads them
@@ -318,19 +319,19 @@ export function AccessLogDialog({ open, kase, onClose }: { open: boolean; kase: 
   const [events, setEvents] = useState<CaseEvent[] | null>(null);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [titles, setTitles] = useState<Map<string, string>>(new Map());
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   useEffect(() => {
     if (!open) return;
     setError(null);
     setEvents(null);
     // the names in the log, read beside it: a failure is said in the dialog, once (suveryn-tracker#272)
-    const namesFailed = (e: Error) => setError((shown) => shown ?? m.refreshFailed({ why: e.message }));
-    listCaseEvents(kase.id).then(setEvents).catch((e: Error) => setError(e.message));
+    const namesFailed = (e: unknown) => setError((shown: Failure) => shown ?? said(e, m.refreshFailed({ why: failureText(e) })));
+    listCaseEvents(kase.id).then(setEvents).catch((e: unknown) => setError(e));
     listMembers(kase.id).then((ms) => setNames(new Map(ms.map((x) => [x.user, x.name || x.username])))).catch(namesFailed);
     casePlaybooks(kase.id).then((ps) => setTitles(new Map(ps.map((p) => [p.id, playbookWords(p, lang()).title])))).catch(namesFailed);
   }, [open, kase.id]);
   return (
-    <Dialog isOpen={open} onClose={onClose} kind="information" title={m.accessLogTitle({ reference: kase.reference })} closeLabel={m.close} error={error}>
+    <Dialog isOpen={open} onClose={onClose} kind="information" title={m.accessLogTitle({ reference: kase.reference })} closeLabel={m.close} {...dialogFailure(error)}>
       <p>{m.accessLogIntro}</p>
       {events === null && !error && <p className="caption">{m.loading}</p>}
       {events && events.length === 0 && <p className="caption">{m.accessLogEmpty}</p>}

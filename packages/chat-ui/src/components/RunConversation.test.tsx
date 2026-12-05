@@ -381,3 +381,14 @@ describe("the summary's Word file", () => {
     expect(content.confirmedOn).toContain("novembre");
   });
 });
+
+describe("a failed run reads by its message (suveryn-tracker#156, the founder's \"Icon + ink, calm when down\")", () => {
+  const failed = (failure: Run["failure"]) => renderToStaticMarkup(
+    <RunThread run={{ ...RUN, status: "failed", failure, turns: [] }} kase={KASE} playbook={PLAYBOOK} words={words} me="u-ines" canAnswer
+               nameOf={names} panel={null} onChanged={noop} onPanel={noop} onDocumentsChanged={noop} />);
+
+  it("a model that is down is calm; something nobody planned for is in full ink", () => {
+    expect(failed({ kind: "unavailable", code: "model.unavailable", params: {} })).toMatch(/class="answer-failed" data-tone="note"/);
+    expect(failed({ kind: "internal", code: "system.internal", params: { ref: "7F3K-92QD" } })).toMatch(/class="answer-failed" data-tone="error"/);
+  });
+});

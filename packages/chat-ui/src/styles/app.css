@@ -499,6 +499,9 @@ span.chip-run { cursor: default; }
 
 .banner { display: flex; gap: var(--space-2); align-items: center; margin: 0; padding: var(--space-2) var(--space-6);
           background: var(--surface-alt); border-bottom: 1px solid var(--line); font-size: var(--text-body-sm); }
+.banner-icon { display: flex; }
+/* a part that is down: calm, nothing the person did is wrong (suveryn-tracker#156) */
+.banner[data-tone="note"] { color: var(--text-dim); }
 
 /* attachment chip: outlined, unlike the citation chip */
 .chip-attachment { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 280px; font-size: var(--text-label); color: var(--text);
@@ -744,7 +747,17 @@ span.chip-run { cursor: default; }
 .attention-bar-close[data-hovered], .attention-bar-close[data-focus-visible] { color: var(--text); background: var(--surface); }
 .answer-failed { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 0;
                  font-size: var(--text-caption); color: var(--text-dim); }
-.answer-failed > svg { flex: none; color: var(--text); }
+.answer-failed-icon { flex: none; display: flex; color: var(--text); }
+/* a part that is down: calm, nothing the person did is wrong (suveryn-tracker#156) */
+.answer-failed[data-tone="note"], .answer-failed[data-tone="note"] .answer-failed-icon { color: var(--text-dim); }
+/* A notice's sentence and its Try again, laid out as a failed answer's or run's line (.answer-failed): the same gap,
+   none when Try again wraps to a line of its own */
+.failure-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
+/* beside a failed run's icon, it keeps the rest of the line: Try again never wraps under the icon */
+.answer-failed > .failure-line { flex: 1 1 0; min-width: 0; }
+/* its icon on the sentence's first line, as a notice's (.ui-inline-notice) */
+.answer-failed:has(> .failure-line) { align-items: flex-start; }
+.answer-failed:has(> .failure-line) .answer-failed-icon { margin-top: 2px; }
 
 /* A system status inline in a line of meta text (chat-ui.md section 1): teal ink with its check; a warning in ink
    with its triangle. */

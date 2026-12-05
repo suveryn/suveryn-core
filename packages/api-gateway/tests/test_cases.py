@@ -842,7 +842,8 @@ def test_a_closed_case_due_for_deletion_can_be_extended_kept_or_reopened(office)
     assert r.json()["keep"] is False and timedelta(days=182) < datetime.fromisoformat(r.json()["keep_until"]) - datetime.now(UTC)
     assert c.post(f"/v1/cases/{cid}/keep", json={}, headers=alice).status_code == 422
     c.post(f"/v1/cases/{cid}/reopen", headers=alice)
-    assert c.post(f"/v1/cases/{cid}/keep", json={"keep": True}, headers=alice).status_code == 403  # open: close it first
+    open_ = c.post(f"/v1/cases/{cid}/keep", json={"keep": True}, headers=alice)  # open: a conflict with its state (#156)
+    assert (open_.status_code, open_.json()["code"]) == (409, "case.not_closed")
 
 
 def test_the_sweep_deletes_a_case_whose_period_has_passed_with_everything_in_it(office):
@@ -1751,7 +1752,7 @@ def test_every_answer_of_cases_is_what_the_description_says(office):
     assert "errors" in check("POST", one + "/handover", 422, at("/handover"), json={}, headers=bob).json()
     check("DELETE", member, 204, at(f"/members/{ALICE}"), "done", headers=bob)
     assert "errors" in check("POST", one + "/keep", 422, at("/keep"), json={"keep": "always"}, headers=bob).json()
-    assert check("POST", one + "/keep", 403, at("/keep"), "still_open", json={"extend": True}, headers=bob).json()["code"] == "request.forbidden"
+    assert check("POST", one + "/keep", 409, at("/keep"), "still_open", json={"extend": True}, headers=bob).json()["code"] == "case.not_closed"
     assert check("POST", one + "/reopen", 403, at("/reopen"), headers=bob).json()["code"] == "case.not_allowed"  # it is open
     assert check("POST", one + "/close", 200, at("/close"), "closed", tidy=same, headers=bob).json()["state"] == "closed"
     assert check("POST", one + "/close", 403, at("/close"), "already_closed", headers=bob).json()["code"] == "case.closed"

@@ -108,3 +108,32 @@ export function afterRefresh(line: RefreshLine, name: string, failure: Error | n
   const said = words.refreshFailed({ why: failure.message });
   return { shown: said, own: said, failing };
 }
+
+/** The message a failure carries (suveryn-tracker#156): the gateway's (an `HttpError`'s problem, a stream's failure),
+ *  through a failure a screen said in its own words (`new Error(words, { cause })`); a broken connection is a part
+ *  that is down (`system.unavailable`); a sentence of the screen's own is a refusal; anything else is one nobody
+ *  planned for. Duck-typed, so this module needs nothing of the code that calls the gateway. */
+export function failureOf(failure: unknown): Message {
+  for (let f = failure, depth = 0; f != null && depth < 5; f = (f as { cause?: unknown }).cause, depth++) {
+    const carried = (f as { problem?: Message; failure?: Message }).problem ?? (f as { failure?: Message }).failure;
+    if (carried && typeof carried.code === "string") return carried;
+    if (f instanceof Unreachable) return { kind: "unavailable", code: "system.unavailable", params: {} };
+  }
+  if (typeof failure === "string") return { kind: "refused", code: "request.invalid", params: {} };
+  return { kind: "internal", code: "system.internal", params: {} };
+}
+
+/** How a notice says a message, by what the person can do (the founder's choice on #156, "Icon + ink, calm when
+ *  down"; the brand has no red and no yellow: the icon and the ink carry the meaning). `tone`: full ink, or the calm
+ *  note for a part that is down. `retry`: the registry says trying again can help, so Try again is offered where the
+ *  screen has something to try again. A kind this version doesn't know reads as a refusal. */
+export type NoticeLook = { tone: "error" | "note"; icon: "alert" | "down" | "warning"; retry: boolean };
+export function noticeOf(msg: Message): NoticeLook {
+  const retry = (registry.codes as Record<string, { retry?: boolean }>)[msg.code ?? ""]?.retry === true;
+  switch (msg.kind) {
+    case "unavailable": return { tone: "note", icon: "down", retry };
+    case "warning": return { tone: "error", icon: "warning", retry: false };
+    case "internal": return { tone: "error", icon: "alert", retry };
+    default: return { tone: "error", icon: "alert", retry };
+  }
+}

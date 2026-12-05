@@ -16,12 +16,12 @@
  */
 import { citedContext } from "../lib/quote";
 import {
-  ArrowUp, Check, ChevronDown, CircleAlert, CircleX, Download, FileText, Paperclip, Pause, Play, Route, Square, TriangleAlert, X,
+  ArrowUp, Check, ChevronDown, CircleX, Download, FileText, Paperclip, Pause, Play, Route, Square, TriangleAlert, X,
 } from "lucide-react";
 import { useId } from "react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
-  answerRun, confirmRun, getRun, HttpError, isArchiveUpload, runAction, sayInRun, setRunFact, uploadDocument,
+  answerRun, confirmRun, getRun, isArchiveUpload, runAction, sayInRun, setRunFact, uploadDocument,
   type Case, type Job, type PlaybookInfo, type Run, type RunFact, type RunStatus, type RunSummary, type RunTurn,
   type Computed,
 } from "../api";
@@ -34,7 +34,7 @@ import {
 import { ACCEPTED_FILES } from "../lib/formats";
 import { dayLabel } from "../lib/conversations";
 import { checkJob } from "../lib/uploads";
-import { messageText, type Message } from "../lib/messages";
+import { failureOf, messageText, noticeOf, type Message } from "../lib/messages";
 import { exportRef } from "../lib/marks";
 import { aimedAtAi } from "../lib/answer";
 import { EVENTS, eventText, personTurnText, playbookTurnText } from "../lib/runTurns";
@@ -44,6 +44,7 @@ import {
 import { AssistantMark } from "./Brand";
 import { SourcePanel } from "./Messages";
 import type { AssistantTurn } from "../types";
+import { type Failure, FailureNotice, failureText, lookIcon, said } from "./FailureNotice";
 
 const POLL_MS = 1500;
 const LIVE: RunStatus[] = ["reading", "waiting", "paused"];
@@ -105,6 +106,9 @@ export function runChipText(run: RunSummary, playbook: Pick<PlaybookInfo, "steps
     : run.status === "waiting" && people ? waitsFor(run, playbook, m, people.me, people.starterName) : stepLabel(run, playbook, m);
   return what ? `${name} · ${what}` : name;
 }
+
+/** How a failed run reads: by the message it stored; one without, as something nobody planned for. */
+const runFailedLook = (run: Pick<Run, "failure">) => noticeOf(run.failure ?? { kind: "internal", code: "system.internal" });
 
 /** Why a run failed, in the reader's language: the message it stored (a code of the registry with its kind). */
 const failureLabel = (failure: Message | null, m: Words): string => (failure ? messageText(failure, m) : m.messageKinds.internal);
@@ -184,17 +188,17 @@ export function computedHow(c: Computed, m: Words): string {
 /** The open run, polled while it is live so a colleague's answer or the model's reading shows up. */
 export function useRun(caseId: string | null, runId: string | null) {
   const [run, setRun] = useState<Run | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   useEffect(() => {
     setRun(null);
     setError(null);
     if (!caseId || !runId) return;
-    getRun(caseId, runId).then(setRun).catch((e: Error) => setError(e.message));
+    getRun(caseId, runId).then(setRun).catch((e: unknown) => setError(e));
   }, [caseId, runId]);
   useEffect(() => {
     if (!caseId || !run || run.id !== runId || !LIVE.includes(run.status)) return;
     const t = window.setTimeout(() => {
-      getRun(caseId, run.id).then(setRun).catch((e: Error) => setError(e.message));
+      getRun(caseId, run.id).then(setRun).catch((e: unknown) => setError(e));
     }, run.status === "reading" ? POLL_MS : POLL_MS * 4);
     return () => window.clearTimeout(t);
   }, [caseId, runId, run]);
@@ -273,8 +277,12 @@ export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, p
         {run.status === "failed" && (
           <div className="turn-assistant">
             <Speaking />
-            <p className="answer-failed"><CircleX size={14} aria-hidden /><span>{failureLabel(run.failure, m)}</span>
-              {onRestart && canAnswer && <TextButton link onPress={onRestart}>{m.retryRun}</TextButton>}</p>
+            {/* how it reads follows its message, as a failed answer's does (suveryn-tracker#156): a model that is down is calm */}
+            <p className="answer-failed" data-tone={runFailedLook(run).tone}>
+              <span className="answer-failed-icon" aria-hidden>{lookIcon(runFailedLook(run))}</span>
+              {/* the sentence and Try again as a notice's (FailureNotice): wrapped, Try again starts under the sentence */}
+              <span className="failure-line"><span>{failureLabel(run.failure, m)}</span>
+                {onRestart && canAnswer && <TextButton link onPress={onRestart}>{m.retryRun}</TextButton>}</span></p>
           </div>
         )}
         {run.status === "done" && <SummaryTurn run={run} kase={kase} playbook={playbook} nameOf={nameOf} title={title} />}
@@ -350,13 +358,13 @@ function Review({ run, kase, words, lists, steps, canAnswer, me, panel, onPanel,
   const m = useT();
   const why = useId();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const { check, missing } = reviewGroups(run);
   const [found, total] = factCounts(run);
   const label = (f: RunFact) => factLabel(words, f.id);
   const save = async (f: RunFact, value: string) => {
     setError(null);
-    try { onChanged(await setRunFact(kase.id, run.id, f.id, value)); } catch (e) { setError((e as Error).message); }
+    try { onChanged(await setRunFact(kase.id, run.id, f.id, value)); } catch (e) { setError(e); }
   };
   // an entry a person adds to a list (format 3): one version per value given, as a correction is
   const add = async (list: string, values: Record<string, string>) => {
@@ -368,18 +376,20 @@ function Review({ run, kase, words, lists, steps, canAnswer, me, panel, onPanel,
         if (value.trim()) fresh = await setRunFact(kase.id, run.id, entryPath(list, index, field || null), value.trim());
       }
       onChanged(fresh);
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(e); }
   };
   const confirm = async () => {
     setBusy(true);
     setError(null);
     try { onChanged(await confirmRun(kase.id, run.id, shownFacts(run.facts).map((f) => ({ id: f.id, confirmed: f.value })), run.facts_seq)); }
     catch (e) {
-      setError((e as Error).message);
-      // refused because a colleague changed a fact meanwhile: show what stands now, the person confirms again
-      if (e instanceof HttpError && e.status === 409) {
+      setError(e);
+      // refused because a colleague changed a fact meanwhile (its code, never its status): show what stands now, the
+      // person confirms again
+      if (failureOf(e).code === "run.facts_changed") {
         // both said: what a colleague changed, and that what stands now couldn't be read
-        getRun(kase.id, run.id).then(onChanged).catch((again: Error) => setError((shown) => [shown, m.refreshFailed({ why: again.message })].filter(Boolean).join(" ")));
+        getRun(kase.id, run.id).then(onChanged).catch((again: unknown) => setError((shown: Failure) =>
+          said(again, [failureText(shown), m.refreshFailed({ why: failureText(again) })].filter(Boolean).join(" "))));
       }
     } finally { setBusy(false); }
   };
@@ -420,7 +430,7 @@ function Review({ run, kase, words, lists, steps, canAnswer, me, panel, onPanel,
       )}
       {check.length > 0 && <section className="run-group" aria-label={m.pbGroupCheck}><h3 className="run-group-title">{m.pbGroupCheck}</h3>{check.map((f) => card(f, "check"))}</section>}
       {missing.length > 0 && <section className="run-group" aria-label={m.pbGroupMissing}><h3 className="run-group-title">{m.pbGroupMissing}</h3>{missing.map((f) => card(f, "missing"))}</section>}
-      {error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{error}</InlineNotice>}
+      {error != null && <FailureNotice failure={error} />}
       <div className="run-review-actions">
         {canAnswer && !canConfirm && <span className="caption run-confirm-note">{m.pbManagerConfirms}</span>}
         {canConfirm && (
@@ -655,7 +665,7 @@ function RunComposer({ run, kase, title, me, canAnswer, onChanged, onDocumentsCh
   const m = useT();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const [uploading, setUploading] = useState<string[]>([]);
   // Documents read into the case, waiting to go with the person's turn: a line and its documents are one turn
   // (VM regression e0f2e26, finding 2: sent apart they were two, and each moved the run on).
@@ -674,14 +684,14 @@ function RunComposer({ run, kase, title, me, canAnswer, onChanged, onDocumentsCh
     setBusy(true);
     setError(null);
     try { onChanged(await runAction(kase.id, run.id, action, action === "cancel" ? reason : "")); }
-    catch (e) { setError((e as Error).message); }
+    catch (e) { setError(e); }
     finally { setBusy(false); setCancelling(false); setReason(""); }
   };
   const say = async (said: { text?: string; documents?: string[] }) => {
     setBusy(true);
     setError(null);
     try { onChanged(await sayInRun(kase.id, run.id, said)); setText(""); }
-    catch (e) { setError((e as Error).message); }
+    catch (e) { setError(e); }
     finally { setBusy(false); }
   };
   // The documents go into the case first, are read there, then come with the person's turn.
@@ -706,7 +716,7 @@ function RunComposer({ run, kase, title, me, canAnswer, onChanged, onDocumentsCh
         if (job.document_id && (job.status === "ready" || job.status === "needs_review")) done.push({ id: job.document_id, filename: job.filename });
       }
       if (lost.length) setError(lost.map((f) => m.labelValue({ label: f, value: m.uploadLost })).join(" "));
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(e); }
     setUploading([]);
     onDocumentsChanged();
     setReady((r) => [...r, ...done.filter((d) => !r.some((x) => x.id === d.id))]);
@@ -789,7 +799,7 @@ function RunComposer({ run, kase, title, me, canAnswer, onChanged, onDocumentsCh
         </div>
       </div>
       {held && <p className="composer-hint caption run-held" role="status"><span className="run-held-text">{held}</span> {m.runHeld({ title })}</p>}
-      {error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{error}</InlineNotice>}
+      {error != null && <FailureNotice failure={error} />}
       {/* A form whose main action is itself a cancel: the way out says "Keep the run"; the focus starts in
           the reason, where Enter makes a new line and doesn't submit. */}
       <Dialog isOpen={cancelling} onClose={() => setCancelling(false)} kind="form" risky title={m.cancelRun} busy={busy}
@@ -820,7 +830,7 @@ export function RunPanel({ run, words, view, lists = run.playbook?.lists ?? {}, 
   const panel = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const listTitle = words.facts_title || m.pbListTitle;
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   // Focus follows the view (VM regression e0f2e26, finding 4): the panel when it opens; back from a source, the row it came from.
   useEffect(() => {
     const back = view.kind === "list" && view.from && panel.current?.querySelector<HTMLElement>(`[data-fact="${view.from}"] .ui-source-ref`);
@@ -847,7 +857,7 @@ export function RunPanel({ run, words, view, lists = run.playbook?.lists ?? {}, 
         if (value.trim()) fresh = await setRunFact(kase.id, run.id, entryPath(listId, index, field || null), value.trim());
       }
       onChanged(fresh);
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(e); }
   };
   const mayAdd = canAnswer && !!kase && run.status === "waiting";
   const checks = steps.filter((st) => st.kind === "check" && run.checks?.[st.id]).map((st) => ({ id: st.id, ...run.checks![st.id] }));
@@ -864,7 +874,7 @@ export function RunPanel({ run, words, view, lists = run.playbook?.lists ?? {}, 
             ? <ListBlock key={g.id} group={g} fields={lists[g.id] ?? []} words={words} canAdd={mayAdd} onSource={open} onAdd={(v) => add(g.id, v)} />
             : <FactRow key={g.id} fact={g.facts[0]} label={factLabel(words, g.id)} onSource={() => open(g.facts[0])} />)}
         </ol>
-        {error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{error}</InlineNotice>}
+        {error != null && <FailureNotice failure={error} />}
         {checks.length > 0 && (
           <section className="run-group facts-checks" aria-label={m.pbGroupChecks}>
             <h3 className="run-group-title">{m.pbGroupChecks}</h3>

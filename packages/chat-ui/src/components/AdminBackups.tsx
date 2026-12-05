@@ -6,7 +6,7 @@
  * And changing them (docs/design/admin.md, artboard 36; AdminBackupSettings.tsx): back up now, where, when,
  * how long, and the recovery sheet.
  */
-import { Check, CircleAlert, FileKey, Info, TriangleAlert } from "lucide-react";
+import { Check, FileKey, Info, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { getBackups, testRecoveryKey, type BackupStatus } from "../api";
 import { useT } from "../i18n";
@@ -16,15 +16,16 @@ import { messageText, type Message } from "../lib/messages";
 import { FileButton, InlineNotice, readText, TextButton } from "../ui";
 import { backupWhen } from "./AdminStatus";
 import { BackUpNow, BackupSettingsForm, RecoverySheet } from "./AdminBackupSettings";
+import { type Failure, FailureNotice, failureText } from "./FailureNotice";
 
 const when = (iso: string) => dayAndTime(iso);
 
 export function AdminBackups() {
   const m = useT();
   const [status, setStatus] = useState<BackupStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const [keyProblem, setKeyProblem] = useState<string | null>(null);
-  const load = useCallback(() => getBackups().then(setStatus).catch((e: Error) => setError(e.message)), []);
+  const load = useCallback(() => getBackups().then(setStatus).catch((e: unknown) => setError(e)), []);
   useEffect(() => { load(); }, [load]);
   // While a key test or a backup runs, the status is read again every few seconds.
   const busy = !!status?.key_testing || !!status?.running_since;
@@ -44,7 +45,7 @@ export function AdminBackups() {
       setKeyProblem((e as Error).message);  // the server's code, worded (backup.not_a_key, backup.busy)
     }
   };
-  if (error) return <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{m.backupsUnreadable({ why: error })}</InlineNotice>;
+  if (error != null) return <FailureNotice failure={error} onRetry={load}>{m.backupsUnreadable({ why: failureText(error) })}</FailureNotice>;
   if (!status) return null;
   const state = backupState(status);
   const reason = (failure: Message) => messageText(failure, m);
@@ -102,7 +103,7 @@ function KeyTest({ status, problem, onTest }: { status: BackupStatus; problem: s
       <p className="backup-card-value" role="status">{value}</p>
       {k.kind === "wrong_file" && <InlineNotice icon={<TriangleAlert size={14} />} tone="error" alert>{messageText(k.test.failure ?? {}, m)}</InlineNotice>}
       {k.kind === "failed" && <InlineNotice icon={<TriangleAlert size={14} />} tone="error" alert>{messageText(k.test.failure ?? { kind: "internal" }, m)}</InlineNotice>}
-      {problem && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{problem}</InlineNotice>}
+      {problem != null && <FailureNotice failure={problem} />}
       {k.kind !== "testing" && (
         <FileButton accept={[".txt", ".key"]} onSelect={onTest}>
           <TextButton link aria-label={m.keyTestButton}>{m.testNow}</TextButton>

@@ -8,12 +8,12 @@
  * always one administrator: the menu item is disabled with the reason under it, and the gateway refuses too.
  */
 import {
-  CircleAlert, Copy, Ellipsis, ExternalLink, Folder, LogOut, Printer, RectangleEllipsis, RefreshCw, Shield, ShieldOff, Smartphone,
+  Copy, Ellipsis, ExternalLink, Folder, LogOut, Printer, RectangleEllipsis, RefreshCw, Shield, ShieldOff, Smartphone,
   Trash, TriangleAlert, UserPlus, UserRoundCheck, UserRoundX
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  accountDeletion, addAccount, deleteAccount, handOver, HttpError, listAccountEvents, listAccounts, listAdminCases, resetAccountPassword, resetAccountTwoStep,
+  accountDeletion, addAccount, deleteAccount, handOver, listAccountEvents, listAccounts, listAdminCases, resetAccountPassword, resetAccountTwoStep,
   setAccountAdmin, setAccountEnabled, signAccountOut,
   type Account, type AccountDeletion, type AccountEvent, type AdminCase, type TemporaryPassword, type UsersList,
 } from "../api";
@@ -21,6 +21,8 @@ import { useT } from "../i18n";
 import { time } from "../i18n/format";
 import { dayLabel } from "../lib/conversations";
 import { LinkButton, ActionMenu, Avatar, Button, Checkbox, DataTable, Dialog, FilterSelect, Form, NARROW, Notice, SearchField, SelectField, TextButton, TextField, useMedia, type MenuEntry, type TableColumn } from "../ui";
+import { type Failure, canRetry, dialogFailure, failureIcon, failureText } from "./FailureNotice";
+import { messageText } from "../lib/messages";
 
 type Filter = "on" | "off" | "all";
 type Confirm = { kind: "admin_on" | "admin_off" | "password" | "two_step" | "sign_out" | "off" | "on" | "delete"; user: Account };
@@ -32,7 +34,7 @@ export function AdminUsers({ me, consoleUrl, onLostAdministration }: { me: strin
   const m = useT();
   const narrow = useMedia(NARROW);
   const [list, setList] = useState<UsersList | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useState<Failure>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("on");
   const [adding, setAdding] = useState(false);
@@ -46,7 +48,7 @@ export function AdminUsers({ me, consoleUrl, onLostAdministration }: { me: strin
       setList(await listAccounts());
       setFailed(null);
     } catch (e) {
-      setFailed((e as Error).message);
+      setFailed(e);
     }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -78,7 +80,7 @@ export function AdminUsers({ me, consoleUrl, onLostAdministration }: { me: strin
         : { id: "on", label: m.switchAccountOn, icon: <UserRoundCheck size={16} /> },
       // Deleting is a second step, once the account is off (decision, 29 October).
       { id: "delete", label: m.deleteAccount, icon: <Trash size={16} />, isDisabled: self || u.enabled,
-        ...(self ? { description: m.notForOwnAccount } : u.enabled ? { description: m.switchOffFirst } : {}) },
+        ...(self ? { description: m.notForOwnAccount } : u.enabled ? { description: messageText({ code: "account.not_switched_off" }, m) } : {}) },
     ];
   };
   const rowMenu = (u: Account) => (
@@ -102,11 +104,11 @@ export function AdminUsers({ me, consoleUrl, onLostAdministration }: { me: strin
     { id: "actions", label: m.colActions, hideLabel: true, width: "48px", render: rowMenu },
   ];
 
-  if (failed && !list) {
+  if (failed != null && !list) {
     return (
       <>
-        <Notice icon={<CircleAlert size={16} />} title={m.usersUnavailable}>{failed}</Notice>
-        <Button size="small" onPress={load}><RefreshCw size={14} aria-hidden /> {m.tryAgain}</Button>
+        <Notice icon={failureIcon(failed)} title={m.usersUnavailable}>{failureText(failed)}</Notice>
+        {canRetry(failed) && <Button size="small" onPress={load}><RefreshCw size={14} aria-hidden /> {m.tryAgain}</Button>}
       </>
     );
   }
@@ -216,7 +218,7 @@ function AddUserDialog({ open, counted, max, onClose, onAdded }: {
   const [email, setEmail] = useState("");
   const [admin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   useEffect(() => { if (open) { setName(""); setEmail(""); setAdmin(false); setError(null); } }, [open]);
   const check = () => {
     const errors: Record<string, string> = {};
@@ -230,14 +232,14 @@ function AddUserDialog({ open, counted, max, onClose, onAdded }: {
     try {
       onAdded(await addAccount(name.trim(), email.trim(), admin));
     } catch (e) {
-      setError(e instanceof HttpError && e.status === 409 ? m.emailExists : (e as Error).message);
+      setError(e);  // its code's words, as the registry has them (account.email_exists: suveryn-tracker#156)
     } finally {
       setBusy(false);
     }
   };
   return (
     <Dialog isOpen={open} onClose={onClose} busy={busy} kind="form" title={m.addUser} closeLabel={m.close}
-            error={error} primary={{ label: m.add, form: "add-user" }} cancel={{ label: m.cancel }}>
+            {...dialogFailure(error)} primary={{ label: m.add, form: "add-user" }} cancel={{ label: m.cancel }}>
       <Form id="add-user" check={check} onValid={add} className="case-form">
         <TextField name="name" label={m.userName} value={name} onChange={setName} autoFocus maxLength={120} />
         <TextField name="email" type="email" label={m.userEmail} value={email} onChange={setEmail} maxLength={254} />
@@ -286,7 +288,7 @@ function ConfirmDialog({ confirm, me, onClose, onDone, onTemporary }: {
 }) {
   const m = useT();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const [cases, setCases] = useState<AdminCase[] | null>(null);
   const [heirs, setHeirs] = useState<Record<string, string>>({});
   const [people, setPeople] = useState<Account[]>([]);
@@ -297,7 +299,7 @@ function ConfirmDialog({ confirm, me, onClose, onDone, onTemporary }: {
     setHeirs({});
     setCases(null);
     setGoes(null);
-    if (c?.kind === "delete") accountDeletion(c.user.sub).then(setGoes).catch((e: Error) => setError(e.message));
+    if (c?.kind === "delete") accountDeletion(c.user.sub).then(setGoes).catch((e: unknown) => setError(e));
     if (c?.kind === "off") {
       listAdminCases().then((all) => setCases(all.filter((k) => k.manager === c.user.sub))).catch(() => setCases([]));
       listAccounts().then((l) => setPeople(l.users.filter((u) => u.enabled && u.sub !== c.user.sub))).catch(() => setPeople([]));
@@ -322,7 +324,7 @@ function ConfirmDialog({ confirm, me, onClose, onDone, onTemporary }: {
       }
       onDone(c.kind === "admin_off" && sub === me);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e);
     } finally {
       setBusy(false);
     }
@@ -346,7 +348,7 @@ function ConfirmDialog({ confirm, me, onClose, onDone, onTemporary }: {
   const waiting = (c.kind === "off" && (cases === null || managed.some((k) => !heirs[k.id]))) || (c.kind === "delete" && goes === null);
   return (
     <Dialog isOpen onClose={onClose} busy={busy} kind="confirmation" risky={text[c.kind].risky} title={text[c.kind].title}
-            error={error} cancel={{ label: m.cancel }}
+            {...dialogFailure(error)} cancel={{ label: m.cancel }}
             primary={{ label: text[c.kind].action, onPress: () => void run(), disabled: waiting, busyLabel: text[c.kind].busy }}>
       {text[c.kind].body && <p>{text[c.kind].body}</p>}
       {c.kind === "delete" && goes && (

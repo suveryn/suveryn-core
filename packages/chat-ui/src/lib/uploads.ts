@@ -13,6 +13,7 @@ import { getJob, HttpError, type ArchiveUpload, type Job, type StoredDocument } 
 import type { Messages } from "../i18n";
 import { isReady, type Attachment, type Chosen, type Turn } from "../types";
 import { cardNote, checkPages, readingNotes, reviewKind, toCheck } from "./readingNotes";
+import { failureOf } from "./messages";
 
 
 /** The server's answer for a job: the job, or ``lost`` when it no longer knows it (404). */
@@ -21,12 +22,13 @@ export type Checked = Job | "lost";
 /** Whether an attachment is still with the server: waiting, or being read. */
 export const stillReading = (a: Attachment): boolean => !!a.jobId && (a.status === "queued" || a.status === "processing");
 
-/** One job's state, or ``lost`` (404); throws on anything else, which is worth asking again. */
+/** One job's state, or ``lost`` (the server doesn't know it: ``request.not_found``); throws on anything else, which is
+ *  worth asking again. */
 export async function checkJob(id: string, get: (id: string) => Promise<Job> = getJob): Promise<Checked> {
   try {
     return await get(id);
   } catch (e) {
-    if (e instanceof HttpError && e.status === 404) return "lost";
+    if (e instanceof HttpError && failureOf(e).code === "request.not_found") return "lost";
     throw e;
   }
 }
