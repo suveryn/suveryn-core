@@ -214,6 +214,10 @@ removable; the daily check.
 ([playbooks.md](playbooks.md)); what is missing is the administrator's upload, and whether an
 office's playbook may carry its words inline. An office playbook is never covered.
 
+**Who is who on Usage** (board 85): a row per user shows the name. Only where two rows would read the same does
+each get its username after the name, and a user the office no longer knows gets the first eight characters of the
+id: enough to tell rows apart, in dimmed ink, with no tooltip.
+
 **Charts on Usage** (26) use the chart palette (chat-ui.md section 1): input violet, output ochre; per kind
 violet, ochre, sky blue.
 

@@ -137,7 +137,7 @@ export function AttachmentChip({ a, onRemove, onUseAsSource, onDelete }: {
   const m = useT();
   const STATUS_LABEL: Record<Attachment["status"], string> = {
     uploading: m.uploading, receiving: m.uploading, queued: m.waiting, processing: m.reading, ready: "",
-    needs_review: m.readyCheckNeeded, failed: m.couldntBeRead, noticed: m.originPending, cancelled: "",
+    needs_review: "", failed: "", noticed: m.originPending, cancelled: "",
   };
   if (a.status === "noticed" && a.noticed) {
     // Read and stored, but not a source until the person says so; never blocked (cases.md decision 7).
@@ -165,17 +165,15 @@ export function AttachmentChip({ a, onRemove, onUseAsSource, onDelete }: {
     );
   }
   const busy = a.status === "uploading" || a.status === "queued" || a.status === "processing";
-  const label = a.status === "needs_review" && a.reviewPages?.length ? m.readyCheckPages({ pages: pageList(a.reviewPages) }) : worded(STATUS_LABEL, a.status, m.unknownValue);
-  // the reason behind a chip that failed or needs a check has no place on the chip yet (suveryn-tracker#309, not repaired)
-  const title = a.status === "needs_review" ? m.labelValue({ label: a.filename, value: reviewHint(a.reviewPages) })
-    : a.status === "failed" ? m.labelValue({ label: a.filename, value: a.lost ? m.uploadLost : failureText(m, a.failure, a.error) }) : a.filename;
+  const label = worded(STATUS_LABEL, a.status, m.unknownValue);
+  // a file that needs a check has its reason in a line under the attachments (`attachmentNotes`), so its chip carries
+  // no short word for it: the triangle ties the two (board 85; a thing is said once)
   if (a.removed) {  // the document was deleted and its name taken out (suveryn-tracker#12)
     return <span className="chip-attachment chip-removed"><CircleX size={12} aria-hidden /><span className="chip-name">{m.documentRemoved}</span></span>;
   }
   return (
-    <span className="chip-attachment" title={title}>
+    <span className="chip-attachment" title={a.filename}>
       {busy ? <LoaderCircle size={12} className="spin" aria-hidden /> :
-        a.status === "failed" ? <CircleX size={12} aria-hidden /> :
         a.status === "needs_review" || a.status === "noticed" ? <TriangleAlert size={12} aria-hidden /> :
         <FileText size={12} aria-hidden />}
       <span className="chip-name">{a.filename}</span>
@@ -191,6 +189,14 @@ export function AttachmentChip({ a, onRemove, onUseAsSource, onDelete }: {
       )}
     </span>
   );
+}
+
+/** The lines under a sent question's attachments: one per file that needs a check, the file's name and then why, in
+ *  the words its card had in the question box (what the reading noticed, else which pages may not have been read
+ *  well). None for a file that read well. A file that couldn't be read is never sent: it stays in the question box. */
+export function attachmentNotes(attachments: Attachment[], m: ReturnType<typeof useT>): { key: string; text: string }[] {
+  return attachments.filter((a) => !a.removed && a.status === "needs_review")
+    .map((a) => ({ key: a.key, text: m.labelValue({ label: a.filename, value: a.note ?? reviewHint(a.reviewPages) }) }));
 }
 
 /** Model tag in the composer: neutral on purpose (teal is reserved for citations). */

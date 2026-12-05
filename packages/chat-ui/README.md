@@ -131,7 +131,7 @@ The screens ([`src/setup/steps/`](src/setup/steps/)):
 3. **Certificate.** The appliance's own (self-signed) certificate, or the office's: certificate, private key and optional chain as PEM files (64 KB at most each). The appliance checks that they belong together.
 4. **Support agreement.** Register the appliance on the Sūveryn Labs portal (the link, a QR code with the same address as the console's, the ID and the fingerprint with copy buttons), then drop or choose the manifest the portal returns; its edition, users and dates are shown. *Skip for now* continues without one.
 5. **Backups.** A USB disk, a network share (SMB or NFS, with *Test connection*, which checks that the appliance reaches the share's server on the office's network) or *Set up later*, and how long to keep backups. A backup goes to a USB disk or share only with a recovery key (below).
-6. **Review.** Every answer, with *Edit* back to its step (which then returns here). The name is changed in the console only. *Start provisioning*.
+6. **Review.** Every answer, with *Edit* back to its step (which then returns here). The name's row says where it is changed ("Change it on the console"), in words. *Start provisioning*.
 
 - **Provisioning.** Each step with its state: the database, sign-in, the models, the web server, the outgoing-traffic check. A failed step says why and offers *Try again*. A reload picks it up where it is.
 - **Complete.** What was set up, a warning if outgoing traffic turned out not to be limited, the sign-in address and *Open sūveryn*.

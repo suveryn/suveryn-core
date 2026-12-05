@@ -88,7 +88,8 @@ button { font: inherit; color: inherit; }
 /* review: the rows as on board web-06 (a narrower label column, the value on one short line) */
 .setup-card .ui-row { grid-template-columns: 120px minmax(0, 1fr) auto; }
 .setup-card .ui-row-main { line-height: 1.3; }
-.setup-console-hint { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-dim); font-size: var(--text-caption); }
+.setup-console-hint svg { flex: none; margin-top: 2px; }  /* the icon stays on the first line when the words wrap (a phone) */
+.setup-console-hint { display: inline-flex; align-items: flex-start; gap: var(--space-1); color: var(--text-dim); font-size: var(--text-caption); }
 
 /* provisioning and complete */
 .setup-final { display: flex; flex-direction: column; }
@@ -118,4 +119,6 @@ button { font: inherit; color: inherit; }
   .setup-row2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .setup-key { grid-template-columns: auto minmax(0, 1fr); }
   .setup-key-action { grid-column: 1 / -1; align-items: stretch; }
+  /* where the name is changed, under the name: beside it, the words would squeeze the name (board 85) */
+  .ui-row-action:has(.setup-console-hint) { grid-column: 1 / -1; }
 }

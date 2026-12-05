@@ -35,6 +35,8 @@ const SETUP: [string, string][] = [
 const SHOTS = [
   ...PREVIEWS.map((p) => ({ id: p.id, url: `preview.html?p=${p.id}`, width: p.width ?? 1440 })),
   ...SETUP.map(([screen]) => ({ id: `setup-${screen.replace("#", "-")}`, url: `setup.html?screen=${screen.replace("#", "&v=")}`, width: 1440 })),
+  // the review step on a phone: where the name is changed sits under the name (board 85, suveryn-tracker#313)
+  { id: "setup-6-answered-narrow", url: "setup.html?screen=6&v=answered", width: 390 },
 ];
 if (!shown) document.documentElement.setAttribute("data-shots", JSON.stringify(SHOTS));
 

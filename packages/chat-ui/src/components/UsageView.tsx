@@ -145,6 +145,23 @@ function ByKind({ report }: { report: UsageReport }) {
   );
 }
 
+/** What stands after a person's name in the table per user, by user id: nothing for most. Only where two rows would
+ *  read the same does each get its username (or, having none, the first eight characters of its id), and a user the
+ *  office no longer knows gets those eight characters: enough to tell rows apart, never more (board 85,
+ *  suveryn-tracker#313; it was a tooltip). */
+export function afterName(rows: { user_id: string; name?: string | null; username?: string | null }[], unknown: string): Record<string, string> {
+  const shown = (u: (typeof rows)[number]) => u.name ?? u.username ?? unknown;
+  const times = new Map<string, number>();
+  for (const u of rows) times.set(shown(u), (times.get(shown(u)) ?? 0) + 1);
+  const more: Record<string, string> = {};
+  for (const u of rows) {
+    const id = u.user_id.slice(0, 8);
+    if (!u.name && !u.username) more[u.user_id] = id;
+    else if ((times.get(shown(u)) ?? 0) > 1) more[u.user_id] = u.name && u.username ? u.username : id;
+  }
+  return more;
+}
+
 export function ViewHeader({ icon, title, onBack }: { icon: React.ReactNode; title: string; onBack: () => void }) {
   const m = useT();
   return (
@@ -186,6 +203,7 @@ export function AdminUsage({ onOpen }: { onOpen: (page: AdminPage) => void }) {
   const m = useT();
   const r = useReport(getOfficeUsage);
   const report = r.report as OfficeUsageReport | null;
+  const more = report ? afterName(report.per_user, m.unknownUser) : {};
   return (
     <>
       <RangePicker {...r} />
@@ -209,7 +227,7 @@ export function AdminUsage({ onOpen }: { onOpen: (page: AdminPage) => void }) {
                   <tbody>
                     {report.per_user.map((u) => (
                       <tr key={u.user_id}>
-                        <th scope="row" title={u.username ?? u.user_id}>{u.name ?? u.username ?? m.unknownUser}</th>
+                        <th scope="row">{u.name ?? u.username ?? m.unknownUser}{more[u.user_id] && <span className="usage-who-more"> · {more[u.user_id]}</span>}</th>
                         <td>{whole(u.totals.requests)}</td><td>{whole(u.totals.prompt_tokens)}</td>
                         <td>{whole(u.totals.completion_tokens)}</td><td>{whole(u.totals.total_tokens)}</td>
                         <td>{u.cost !== null ? amount(u.cost, report.rates.currency) : ""}</td>

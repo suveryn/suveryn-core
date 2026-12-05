@@ -249,9 +249,13 @@ const OFFICE_USAGE = {
   start: ago(30 * DAY), end: ago(0), step: "1 day", totals: totals(777, 4_200_000), by_kind: { chat: totals(600, 2_980_000), summary: totals(120, 760_000), "playbook-step": totals(57, 460_000) },
   series: Array.from({ length: 30 }, (_, i) => ({ start: ago((30 - i) * DAY), ...totals(10 + ((i * 7) % 30), 60_000 + ((i * 37_000) % 200_000)) })),
   per_user: [
-    { user_id: "u-mieke", username: "mieke@kantoor.be", name: "Mieke Delarivière", totals: totals(412, 2_200_000), cost: null },
-    { user_id: "u-filip", username: "filip@kantoor.be", name: "Filip Tack", totals: totals(268, 1_500_000), cost: null },
-    { user_id: "u-test", username: "test@kantoor.be", name: "Test Beheerder", totals: totals(97, 500_000), cost: null },
+    // two people of one name, and a user the office no longer knows, first: what stands after a name (board 85)
+    { user_id: "u-jan-1", username: "jan.peeters", name: "Jan Peeters", totals: totals(412, 2_200_000), cost: null },
+    { user_id: "u-jan-2", username: "j.peeters2", name: "Jan Peeters", totals: totals(268, 1_500_000), cost: null },
+    { user_id: "3f2a9c1e-5d0b-4c1e-9a6c-2e5d18b07f41", username: null, name: null, totals: totals(97, 500_000), cost: null },
+    { user_id: "u-mieke", username: "mieke@kantoor.be", name: "Mieke Delarivière", totals: totals(96, 400_000), cost: null },
+    { user_id: "u-filip", username: "filip@kantoor.be", name: "Filip Tack", totals: totals(31, 100_000), cost: null },
+    { user_id: "u-test", username: "test@kantoor.be", name: "Test Beheerder", totals: totals(7, 20_000), cost: null },
   ],
   rates: { input_per_million: "0", output_per_million: "0", currency: "EUR" }, cost: "0",
 };
