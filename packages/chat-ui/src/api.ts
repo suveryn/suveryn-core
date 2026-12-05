@@ -7,8 +7,6 @@ import { createSSEParser } from "./lib/sse";
 import { RateLimited } from "./lib/turns";
 import { lang, t } from "./i18n";
 import { messageText, problemOf, type Message } from "./lib/messages";
-import type { Turn } from "./types";
-import type { SavedAnswer } from "./lib/saved";
 import * as gateway from "./generated/gateway";
 import { reach, unreachable, type Answer } from "./lib/gateway";
 
@@ -297,8 +295,11 @@ export function pagesWith(warnings: Warning[] | undefined, codes: string[]): num
  *  reader's. */
 export type ConversationSummary = gateway.ConversationSummary;
 /** A conversation with its turns, as the gateway gives them back: the ones the server stored as it answered
- *  (suveryn-tracker#251), read into the chat UI's `Turn` (lib/conversations.ts, `savedConversation`). */
-export type SavedConversation = Omit<gateway.Conversation, "turns"> & { turns: Turn[] };
+ *  (suveryn-tracker#251), each a question, an answer or a run's turn as the description says it (suveryn-tracker#159),
+ *  read into the chat UI's `Turn` (lib/conversations.ts, `savedConversation`). */
+export type SavedConversation = gateway.Conversation;
+/** One turn of a conversation as the server stored it. */
+export type StoredTurn = gateway.Conversation["turns"][number];
 
 /** A case (dossier), suveryn-tracker#10: the office's own file number as reference, never a client's
  *  name. `my_role`: what the signed-in user may do in it (null: an administrator who sees it exists).
@@ -564,7 +565,7 @@ export const listConversations = (caseId?: string | null) => answered(gateway.li
 /** The signed-in user's own conversations everywhere they may still look (their space and every case they may read),
  *  most recently changed first: the sidebar's "Conversations" (docs/design/chat-ui.md). */
 export const listAllConversations = () => answered(gateway.listConversations({ all: true }));
-export const getConversation = (id: string) => answered(gateway.getConversation(encodeURIComponent(id))) as Promise<SavedConversation>;
+export const getConversation = (id: string) => answered(gateway.getConversation(encodeURIComponent(id)));
 /** Renames one of the signed-in user's conversations, otherwise named after its first question (§4). */
 export const renameConversation = (id: string, title: string) => answered(gateway.updateConversation(encodeURIComponent(id), { title }));
 /** Pins one of the signed-in user's personal conversations in their sidebar, or unpins it (§3). */
@@ -653,6 +654,5 @@ export const saveTurnAsDocument = (conversationId: string, seq: number) =>
   answered(gateway.saveTurnAsDocument(encodeURIComponent(conversationId), seq));
 /** What rebuilds a document sūveryn made (a saved answer's Word file). */
 export const documentContent = (documentId: string, caseId?: string | null) =>
-  answered(gateway.getDocumentContent(encodeURIComponent(documentId), inCase(caseId))) as
-    Promise<Omit<gateway.DocumentContent, "content"> & { content: SavedAnswer }>;
+  answered(gateway.getDocumentContent(encodeURIComponent(documentId), inCase(caseId)));
 

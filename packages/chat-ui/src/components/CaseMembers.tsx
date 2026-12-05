@@ -27,6 +27,7 @@ import { playbookWords } from "../lib/playbooks";
 import { dayLabel } from "../lib/conversations";
 import { Avatar, Button, ComboBoxField, Dialog, IconBadge, InlineNotice, Segmented, Select, SelectField, Switch, TextButton } from "../ui";
 import { type Failure, FailureNotice, dialogFailure, failureText, said } from "./FailureNotice";
+import { unlisted, worded } from "../lib/listed";
 
 type Props = {
   open: boolean;
@@ -58,8 +59,17 @@ export function documentLanguageOptions(m: ReturnType<typeof useT>) {
   return [{ id: "auto", label: m.documentLanguageAutomaticLong }, ...LANGS.map((l) => ({ id: l, label: LANGUAGE_NAMES[l] }))];
 }
 
+/** A role the sentences of the access log choose by (its words are each sentence's own). */
+const isRole = (role: unknown): role is Member["role"] =>
+  worded({ manager: true, contributor: true, reader: true } satisfies Record<Member["role"], true>, typeof role === "string" ? role : null, false);
+/** Who sees a case, in words, and its hint: by the case's access (a value a newer server names: neutral words, #159). */
+const accessWords = (m: ReturnType<typeof useT>) => ({ restricted: m.accessMembers, default: m.accessOffice }) satisfies Record<Case["access"], string>;
+// members only needs no hint: the setting says it (suveryn-tracker#311, said once)
+const accessHints = (m: ReturnType<typeof useT>) => ({ restricted: null, default: m.accessOfficeHint }) satisfies Record<Case["access"], string | null>;
+
 export function roleLabel(role: string | null, m: ReturnType<typeof useT>): string {
-  return role === "manager" ? m.roleManager : role === "contributor" ? m.roleContributor : role === "reader" ? m.roleReader : "";
+  const words = { manager: m.roleManager, contributor: m.roleContributor, reader: m.roleReader } satisfies Record<Member["role"], string>;
+  return role === null ? "" : worded(words, role, m.unknownValue);
 }
 
 export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, onChanged, onClose, sharedCount = 0, focus = null }: Props) {
@@ -205,8 +215,8 @@ export function MembersDialog({ open, kase, canManage, canHandOver, officeWide, 
             </div>
           )}
         </> : <>
-          <p className="case-settings-value">{kase.confidential ? m.strictlyConfidential : kase.access === "restricted" ? m.accessMembers : m.accessOffice}</p>
-          {(kase.confidential || kase.access !== "restricted") && <p className="ui-hint">{kase.confidential ? m.confidentialHint : m.accessOfficeHint}</p>}
+          <p className="case-settings-value">{kase.confidential ? m.strictlyConfidential : worded(accessWords(m), kase.access, m.unknownValue)}</p>
+          {(kase.confidential || worded(accessHints(m), kase.access, null)) && <p className="ui-hint">{kase.confidential ? m.confidentialHint : worded(accessHints(m), kase.access, null)}</p>}
         </>}
       </section>
       <h3 className="ui-label case-settings-members">{m.members}</h3>
@@ -292,9 +302,16 @@ export function eventParts<T extends object>(e: CaseEvent, m: ReturnType<typeof 
     case "answer_saved": return m.eventAnswerSaved.parts({ who });
     case "conversation_moved_in": return m.eventConversationMovedIn.parts({ who });
     case "changed": return m.eventChanged.parts({ who });
-    case "access_changed": return d.access === "restricted" ? m.eventRestricted.parts({ who }) : m.eventOpenedToOffice.parts({ who });
-    case "member_added": return m.eventMemberAdded.parts({ who, role: String(d.role ?? "") });
-    case "role_changed": return m.eventRoleChanged.parts({ who, role: String(d.role ?? "") });
+    case "access_changed":
+      switch (d.access) {
+        case "restricted": return m.eventRestricted.parts({ who });
+        case "default": return m.eventOpenedToOffice.parts({ who });
+        case null: case undefined: return m.eventUnknown.parts({ who });
+        default: return unlisted(d.access, m.eventUnknown.parts({ who }));
+      }
+    // the sentence chooses by the role; a role it doesn't name would read as "reader" (its last branch): neutral words (#159)
+    case "member_added": return isRole(d.role) ? m.eventMemberAdded.parts({ who, role: d.role }) : m.eventUnknown.parts({ who });
+    case "role_changed": return isRole(d.role) ? m.eventRoleChanged.parts({ who, role: d.role }) : m.eventUnknown.parts({ who });
     case "member_removed": return m.eventMemberRemoved.parts({ who });
     // to whom, and which playbook (VM regression e0f2e26, finding 12)
     case "handed_over": return nameOf(String(d.manager ?? "")) ? m.eventHandedOverTo.parts({ who, name: nameOf(String(d.manager)) }) : m.eventHandedOver.parts({ who });
@@ -310,7 +327,7 @@ export function eventParts<T extends object>(e: CaseEvent, m: ReturnType<typeof 
     case "playbook_resumed": return m.eventPlaybookResumed.parts({ who });
     case "playbook_stopped": return m.eventPlaybookStopped.parts({ who });
     case "playbook_cancelled": return m.eventPlaybookCancelled.parts({ who });
-    default: return [who, ` ${e.action}`];
+    default: return unlisted(e.action, m.eventUnknown.parts({ who }));  // a newer server's: neutral words (#159)
   }
 }
 

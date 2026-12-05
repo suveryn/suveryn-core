@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from suveryn_api_gateway.conversations import Conversation, ConversationSummary, cited_documents, redact
+from suveryn_api_gateway.conversations import Conversation, ConversationSummary, cited_documents, readable_turns, redact
 
 
 @pytest.fixture(autouse=True)
@@ -105,13 +105,13 @@ class FakeConversations:
         r = self.rows.get(cid)
         if not r or r["owner"] != owner:
             return None
-        return Conversation(**self._summary(r).model_dump(), turns=r["turns"])
+        return Conversation(**self._summary(r).model_dump(), turns=readable_turns([t.as_saved() for t in self.turns_of(cid)]))
 
     def get_shared(self, cid):
         r = self.rows.get(cid)
         if not r or not r["shared"] or r["case_id"] is None:
             return None
-        return Conversation(**self._summary(r).model_dump(), turns=r["turns"])
+        return Conversation(**self._summary(r).model_dump(), turns=readable_turns([t.as_saved() for t in self.turns_of(cid)]))
 
     def rename(self, cid, owner, title):
         r = self.rows.get(cid)

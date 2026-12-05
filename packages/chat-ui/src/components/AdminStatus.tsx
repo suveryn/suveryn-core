@@ -21,6 +21,7 @@ import { Button, Dialog, InlineNotice, Notice } from "../ui";
 import type { AdminPage } from "./Admin";
 import { AdminReferences } from "./AdminReferences";
 import { type Failure, canRetry, failureIcon } from "./FailureNotice";
+import { worded } from "../lib/listed";
 
 const ICON: Record<StatusCheck["id"], ReactNode> = {
   answering: <Brain size={16} aria-hidden />, reading: <FileText size={16} aria-hidden />, signin: <Lock size={16} aria-hidden />,
@@ -117,7 +118,7 @@ export function AdminStatus({ onOpen }: { onOpen: (page: AdminPage) => void }) {
                 <li key={c.id} className="admin-check">
                   <span className="admin-check-icon">{ICON[c.id]}</span>
                   <span className="admin-check-name">
-                    {m.checkName[c.id]}
+                    {worded(m.checkName, c.id, m.unknownValue)}
                     {detail(c, m) && <span className="admin-check-detail">{detail(c, m)}</span>}
                   </span>
                   {c.id === "clock" && pcOff !== null

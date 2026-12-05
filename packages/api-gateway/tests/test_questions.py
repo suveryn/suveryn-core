@@ -601,7 +601,7 @@ def test_an_answer_saved_to_its_case_keeps_its_passages_checks_and_a_deleted_sou
             return answer.meta, docs.contents[r.json()["id"]][2]
 
         stored, content = saved(str(uuid.uuid4()))
-        assert content["citations"] == stored["citations"] and content["citations"][0]["text"] == "De koopprijs bedraagt EUR 412.500,00."
+        assert content["citations"] == [{**c, "removed": False} for c in stored["citations"]] and content["citations"][0]["text"] == "De koopprijs bedraagt EUR 412.500,00."
         assert content["filenames"] == {DEED: "akte.pdf"}
         assert content["warnings"] == stored["warnings"] and {"kind": "warning", "code": "answer.figure_unverified",
                                                              "params": {"figure": "7.250,00"}} in stored["warnings"]  # in no passage

@@ -19,6 +19,7 @@ import {
   type ChartText, type Datum, type Series,
 } from "../ui";
 import { type Failure, FailureNotice, failureText } from "./FailureNotice";
+import { worded } from "../lib/listed";
 
 function useReport<R>(load: (start: Date, end?: Date) => Promise<R>) {
   const [preset, setPreset] = useState<Preset>("day");
@@ -118,6 +119,11 @@ function clock(report: UsageReport): { slots: number[]; every: number[] } {
 }
 
 
+/** A kind of usage in the reader's words (suveryn-tracker#159): one this version doesn't know gets neutral words. */
+export function usageKindLabel(kind: string, m: ReturnType<typeof useT>): string {
+  return worded(m.kind, kind, m.unknownValue);
+}
+
 function ByKind({ report }: { report: UsageReport }) {
   const m = useT();
   const kinds = Object.entries(report.by_kind);
@@ -132,7 +138,7 @@ function ByKind({ report }: { report: UsageReport }) {
       </div>
       <figcaption className="kind-bar-legend">
         {kinds.map(([k, v], i) => (
-          <span key={k}><span className="kind-bar-swatch" data-series={i % 4} aria-hidden />{m.kind[k] ?? k} <b>{pct(v.total_tokens)}</b></span>
+          <span key={k}><span className="kind-bar-swatch" data-series={i % 4} aria-hidden />{usageKindLabel(k, m)} <b>{pct(v.total_tokens)}</b></span>
         ))}
       </figcaption>
     </figure>

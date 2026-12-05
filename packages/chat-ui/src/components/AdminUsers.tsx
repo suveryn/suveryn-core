@@ -23,6 +23,7 @@ import { dayLabel } from "../lib/conversations";
 import { LinkButton, ActionMenu, Avatar, Button, Checkbox, DataTable, Dialog, FilterSelect, Form, NARROW, Notice, SearchField, SelectField, TextButton, TextField, useMedia, type MenuEntry, type TableColumn } from "../ui";
 import { type Failure, canRetry, dialogFailure, failureIcon, failureText, failureTextBesideRetry } from "./FailureNotice";
 import { messageText } from "../lib/messages";
+import { worded } from "../lib/listed";
 
 type Filter = "on" | "off" | "all";
 type Confirm = { kind: "admin_on" | "admin_off" | "password" | "two_step" | "sign_out" | "off" | "on" | "delete"; user: Account };
@@ -167,7 +168,7 @@ export function AdminUsers({ me, consoleUrl, onLostAdministration }: { me: strin
                 <tr key={i}>
                   <td className="overview-dim">{whenLabel(e.at)}</td>
                   <td>{e.name || m.unknownAccount}</td>
-                  <td>{eventText(e, m)}</td>
+                  <td>{accountEventText(e, m)}</td>
                 </tr>
               ))}
             </tbody>
@@ -202,11 +203,13 @@ export function AdminUsers({ me, consoleUrl, onLostAdministration }: { me: strin
   );
 }
 
-function eventText(e: AccountEvent, m: ReturnType<typeof useT>) {
+export function accountEventText(e: AccountEvent, m: ReturnType<typeof useT>) {
   if (e.kind === "sign_in_failed") {
-    return <span className="status-warn"><TriangleAlert size={13} aria-hidden /> {m.signInFailed[e.reason ?? "other"]}</span>;
+    return <span className="status-warn"><TriangleAlert size={13} aria-hidden /> {worded(m.signInFailed, e.reason ?? "other", m.signInFailed.other)}</span>;
   }
-  const what = m.accountEvent[e.kind];
+  const what = worded(m.accountEvent, e.kind, null);
+  // a newer server's kind: a whole neutral sentence, never "Not known to this version by Ines" (#159)
+  if (what === null) return e.by ? m.eventUnknown({ who: e.by }) : m.unknownValue;
   return e.by ? m.byWhom({ what, who: e.by }) : what;
 }
 

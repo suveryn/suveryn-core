@@ -6,6 +6,7 @@
  * start of a sentence or as the company. The tagline stays in English in every language, as on
  * the website. What the server says arrives as a code and is worded here (messages), never in its English.
  */
+import type { AccountEvent, Check, FailureReference, UsageReport } from "../generated/gateway";
 import type { ChatArea, ChatCode, MessageKind, Wording } from "../lib/messages";
 import { backupMessages } from "./backups/en";
 import { LOCALES } from "./languages";
@@ -35,9 +36,11 @@ const en = {
   documentsStarting: "Document handling is starting…",
   documentsUnavailable: "Document handling isn't available on this server.",
   documentsFailed: "Document handling failed to start.",
+  documentsUnknown: "Document handling is in a state this version can't show.",
   documentsCantBeAdded: "Documents can't be added right now.",
   historyFailed: "Conversations can't be saved right now.",
   historyUnavailable: "Conversations aren't kept here.",
+  historyUnknown: "Conversations are in a state this version can't show.",
 
   // problems (the server's reason follows)
   openFailed: m("Couldn''t open that conversation. {why}", "why"),
@@ -240,6 +243,7 @@ const en = {
   casesEmpty: "No cases yet.",
   casesUnavailable: "Cases aren't available on this server.",
   casesFailed: "Cases can't be opened right now.",
+  casesUnknown: "Cases are in a state this version can't show.",
   caseLabel: m("Case {reference}", "reference"),
   newCaseTitle: "Open a new case",
   caseReference: "Reference",
@@ -268,6 +272,7 @@ const en = {
   roleManager: "manager",
   roleContributor: "contributor",
   roleReader: "reader",
+  unknownValue: "Not known to this version",
   // cases, stage 2: members, roles, the access log
   members: "Members",
   caseSettings: "Settings and members",
@@ -313,6 +318,7 @@ const en = {
   accessLogEmpty: "Nothing yet.",
   eventCreated: m("{who} opened the case", "who"),
   eventOpened: m("{who} opened the case", "who"),
+  eventUnknown: m("{who} did something this version can't show", "who"),
   eventUploaded: m("{who} added a document", "who"),
   eventAsked: m("{n, plural, =0 {{who} asked a question} other {{who} asked a question about # documents} one {{who} asked a question about # document}}", "who", "n"),
   eventDocumentDeleted: m("{who} deleted a document", "who"),
@@ -457,6 +463,7 @@ const en = {
   statusLoadingModel: m("{model} is loading…", "model"),
   statusWriting: "Writing the answer…",
   statusThinking: "Thinking first…",
+  statusUnknownStep: "Working…",
   thinkingLabel: "Thinking",
   fast: "Fast",
   fastHint: "Answers at once",
@@ -520,7 +527,7 @@ const en = {
   inputTokens: "Input tokens",
   outputTokens: "Output tokens",
   totalTokens: "Total tokens",
-  kind: { chat: "Chat", summary: "Summaries", "playbook-step": "Playbook steps" } as Record<string, string>,
+  kind: { chat: "Chat", summary: "Summaries", "playbook-step": "Playbook steps" } satisfies Record<keyof UsageReport["by_kind"], string>,
   kindsLabel: "Tokens per kind",
   chartLabel: m("Tokens over time, {total} in total, in steps of {step}", "total", "step"),
   stepName: m("{step}", "step"),
@@ -660,6 +667,9 @@ const en = {
   runUnplacedAsk: "That couldn't be placed. Which fact does it give, and what is the value?",
   runUnplacedChange: "That couldn't be placed. Which fact should change, and to what?",
   runAlreadyUnknown: m("{facts}: already not known yet.", "facts"),
+  runTurnUnknown: "A step of the playbook that this version can't show.",
+  messageUnreadable: "A message this version can't show.",
+  messagePartUnreadable: "Part of this message this version can't show.",
   runReadInPart: m("{documents}: longer than sūveryn reads at once. It read the passages that best match the facts, not every page: a fact not found may still be in them.", "documents"),
   runLateDocuments: m("{again, select, true {{count, plural, other {{documents}: added to {step}. Reading them again for their facts.} one {{documents}: added to {step}. Reading it again for its facts.}}} other {{count, plural, other {{documents}: added to {step}. They will be read with the others.} one {{documents}: added to {step}. It will be read with the others.}}}}", "documents", "step", "count", "again"),
   factCheckThis: "Not in the cited passage as written. Check it.",
@@ -679,6 +689,7 @@ const en = {
   runStoppedLine: m("Stopped by {name} · {time}. What was confirmed stays.", "name", "time"),
   runCancelledLine: m("Cancelled by {name} · {time}. The facts no longer count.", "name", "time"),
   runCancelledLineReason: m("Cancelled by {name} · {time}: {reason}. The facts no longer count.", "name", "time", "reason"),
+  runEventUnknownLine: m("{name} did something this version can't show · {time}", "name", "time"),
   runReadOnly: "Read only. Whoever works on the case answers and confirms.",
   pauseRunHint: "Nobody can go on until someone resumes it.",
   cancelRunMenu: "Cancel…",
@@ -1065,7 +1076,7 @@ const en = {
   needsAttention: "Needs attention",
   isEverythingWorking: "Is everything working?",
   statusOverview: "Overview",
-  checkName: { answering: "Answering questions", reading: "Reading documents", signin: "Signing in", data: "Keeping your data", disk: "Disk space", clock: "Clock" },
+  checkName: { answering: "Answering questions", reading: "Reading documents", signin: "Signing in", data: "Keeping your data", disk: "Disk space", clock: "Clock" } satisfies Record<Check["id"], string>,
   statusWorking: "Working",
   statusEnough: "Enough",
   statusAlmostFull: "Almost full",
@@ -1110,7 +1121,7 @@ const en = {
     request: "A request", answer: "Answering a question", document: "Reading a document", playbook: "A playbook",
     administration: "Administration", background: "Background work", backup: "Backups", restore: "A restore",
     setup: "The first setup", clock: "The clock", console: "The console",
-  },
+  } satisfies Record<FailureReference["part"], string>,
   referenceSearch: "Search for a reference",
   referenceNotFound: m("Reference {ref} isn''t among them.", "ref"),
   referenceShape: "A reference has eight characters, with no 0, O, 1 or I.",
@@ -1204,8 +1215,8 @@ const en = {
     admin_removed: "Administrator rights removed", password_reset: "Password reset", two_step_reset: "Two-step sign-in reset",
     signed_out_everywhere: "Signed out everywhere", switched_off: "Switched off", switched_on: "Switched on",
     changed: "Account changed", deleted: "Account deleted",
-  },
-  signInFailed: { wrong_password: "Failed: wrong password", locked: "Failed: locked for a while", switched_off: "Failed: account off", other: "Failed" },
+  } satisfies Record<Exclude<AccountEvent["kind"], "sign_in_failed">, string>,
+  signInFailed: { wrong_password: "Failed: wrong password", locked: "Failed: locked for a while", switched_off: "Failed: account off", other: "Failed" } satisfies Record<NonNullable<AccountEvent["reason"]>, string>,
   unknownAccount: "Unknown account",
   byWhom: m("{what} by {who}", "what", "who"),
   adminPlaybooksIntro: "Active playbooks appear in every case under the Playbook button. Switched-off ones disappear there; earlier runs stay.",

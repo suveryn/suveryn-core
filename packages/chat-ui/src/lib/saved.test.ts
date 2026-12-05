@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
-import type { Citation } from "../api";
+import type { KeptCitation } from "../generated/gateway";
 import { setLang, t } from "../i18n";
 import type { AssistantTurn } from "../types";
 import documents from "../../../api-gateway/tests/documents_answers.json";
 import { answerExport, savedTurn, savedWord, type SavedAnswer } from "./saved";
 
-const passage: Citation = { text: "The price is EUR 300,000.", source: { document_id: "d1", page: 2, location: "p. 2" } };
+// a passage as the gateway sends one: every member always there (suveryn-tracker#159)
+const passage: KeptCitation = { text: "The price is EUR 300,000.", source: { document_id: "d1", page: 2, location: "p. 2", decimals: null },
+                            context: null, removed: false };
 const turn: AssistantTurn = {
   id: "turn-1", role: "assistant", text: "The price is EUR 300,000 [1].", citations: [passage], status: "done", grounded: true,
   model: "Qwen3.8-27B", calculations: [], warnings: [],
@@ -14,7 +16,8 @@ const turn: AssistantTurn = {
 
 /** An answer as the gateway saves it to its case, copied from the answer it stored (conversations.SavedAnswer, #251). */
 const saved: SavedAnswer = {
-  question: "What is the price?", answer: turn.text, answeredOn: "2026-10-19T10:00:00Z", model: turn.model, citations: [passage],
+  question: "What is the price?", answer: turn.text, answeredOn: "2026-10-19T10:00:00Z", model: "Qwen3.8-27B",
+  citations: [passage],
   calculations: [], warnings: [], supportSpans: [],
   filenames: { d1: "deed.pdf" }, turnId: "turn-1", caseRef: "2026/0611",
 };
@@ -32,7 +35,8 @@ describe("an answer saved to its case (docs/design/chat-ui.md §5)", () => {
 
   it("builds the Word file again, mark and a deleted source's note included", async () => {
     setLang("en", false);
-    const removed = { ...saved, citations: [{ text: "", source: { document_id: "d1", page: 2, location: null }, removed: true }], filenames: {} };
+    const removed: SavedAnswer = { ...saved, filenames: {},
+      citations: [{ text: "", source: { document_id: "d1", page: 2, location: null, decimals: null }, context: null, removed: true }] };
     for (const [s, expected] of [[saved, "deed.pdf"], [removed, t().sourceRemoved]] as const) {
       const zip = await JSZip.loadAsync(await (await savedWord(s, t(), "en")).arrayBuffer());
       const body = await zip.file("word/document.xml")!.async("string");

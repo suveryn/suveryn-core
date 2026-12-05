@@ -7,6 +7,7 @@
 import type { FailureReference } from "../api";
 import type { Messages } from "../i18n";
 import * as fmt from "../i18n/format";
+import { worded } from "./listed";
 
 /** A reference as typed, the way it is compared: upper case, letters and digits only ("7f3k 92qd" is "7F3K92QD").
  *  The server's `references.normalised` does the same (any script's letters and digits, as Python's isalnum);
@@ -45,7 +46,7 @@ export function clipboardText(r: FailureReference, m: Messages, zone: string): s
   return [
     `${m.referenceClipboard.reference}: ${r.ref}`,
     `${m.referenceClipboard.when}: ${fmt.date(r.at, undefined, zone)}, ${fmt.timeWithSeconds(r.at, undefined, zone)} (${zone})`,
-    `${m.referenceClipboard.part}: ${m.referencePart[r.part]}`,
+    `${m.referenceClipboard.part}: ${worded(m.referencePart, r.part, m.unknownValue)}`,
     r.version ? `${m.referenceClipboard.version}: ${r.version}` : "",
     log ? `${m.referenceClipboard.log}: ${log}` : "",
   ].filter(Boolean).join("\n");

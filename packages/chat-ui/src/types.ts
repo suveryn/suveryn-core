@@ -33,7 +33,9 @@ export type Chosen = { documentId: string; filename: string; removed?: boolean }
  *  question follows, what Regenerate asks again and Save to case names; a refused question has none. ``follows``: the id of the turn it follows (a
  *  conversation is a tree, as the server keeps it; null: the first), lib/versions.ts. */
 export type UserTurn = { id: string; role: "user"; text: string; attachments: Attachment[]; about?: Chosen[]; seq?: number;
-                         follows?: string | null };
+                         follows?: string | null;
+                         /** stored in a shape this version can't read: its words are shown, the rest of it can't be (#159) */
+                         unreadable?: true };
 
 export type AssistantTurn = {
   id: string;
@@ -52,7 +54,9 @@ export type AssistantTurn = {
   partial?: boolean;
   /** Saved to its case as a document (docs/design/chat-ui.md §5): which one. */
   saved?: { documentId: string; filename: string };
-  status: "streaming" | "done" | "stopped" | "error"; // stopped: the person stopped it; the text so far stays, unchecked
+  // stopped: the person stopped it; the text so far stays, unchecked. unreadable: stored in a shape this version can't
+  // read, kept in its place and said as such, never its unchecked words (the founder's "Grey line", #159)
+  status: "streaming" | "done" | "stopped" | "error" | "unreadable";
   step?: StreamStatus;      // while streaming: the server's latest pipeline step
   grounded: boolean; // the request included documents
   error?: string;

@@ -6,7 +6,7 @@
  * panel beside the conversation (``SourcePanel``, docs/design/chat-ui.md §5, artboard 11).
  */
 import {
-  Brain, Calculator, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Download, ExternalLink, FileSpreadsheet, FileText, Files,
+  Brain, Calculator, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Download, EyeOff, ExternalLink, FileSpreadsheet, FileText, Files,
   FolderInput, RotateCcw, Square, TriangleAlert, X
 } from "lucide-react";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
@@ -56,6 +56,8 @@ export function UserMessage({ turn }: { turn: UserTurn }) {
         <div className="attachments">{turn.attachments.map((a) => <AttachmentChip key={a.key} a={a} />)}</div>
       )}
       {turn.text && <div className="bubble">{turn.text}</div>}
+      {/* stored in a shape this version can't read: its words, and a quiet note that the rest can't be shown (#159) */}
+      {turn.unreadable && <InlineNotice icon={<EyeOff size={14} />}>{m.messagePartUnreadable}</InlineNotice>}
       {about.length > 0 && (
         <p className="asked-about"><Files size={12} aria-hidden /><span>{m.askAbout} <b>{about.join(", ")}</b></span></p>
       )}
@@ -371,6 +373,23 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
             onPress={() => toggle(s.n, s.occ)} aria-expanded={open === s.n && (openOcc === null || openOcc === s.occ)}
             aria-label={m.sourceLabel({ n: s.n, file: nameOf(turn.citations[s.n - 1]) })
                         + (flaggedMarkers.has(s.occ) ? `. ${m.citationIssueTitle}` : "")}>{s.n}</Button>);
+
+  if (turn.status === "unreadable") {
+    // Stored in a shape this version can't read: kept in its place, quietly, so the conversation keeps its shape and the
+    // reader knows something is missing; never its unchecked words, nothing to act on but its versions (the founder's
+    // "Grey line", #159).
+    return (
+      <div className="turn-assistant">
+        <AssistantMark />
+        <div className="answer">
+          <InlineNotice icon={<EyeOff size={14} />}>{m.messageUnreadable}</InlineNotice>
+          {versions && (
+            <Toolbar label={m.answerActions} className="answer-actions"><VersionSwitch versions={versions} /></Toolbar>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (turn.status === "error") {
     // A cut-off answer keeps what arrived, unchecked, and says so under its last word (§5, artboard 09);

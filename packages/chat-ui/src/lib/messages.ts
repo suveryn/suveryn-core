@@ -12,6 +12,7 @@
  */
 import registry from "../../../harness/src/suveryn_harness/messages.json";
 import { Unreachable } from "./gateway";
+import type * as gateway from "../generated/gateway";
 
 export type MessageCode = keyof typeof registry.codes;
 export type MessageArea = (typeof registry.areas)[number];
@@ -25,7 +26,8 @@ export type ConsoleArea = "network" | "bundle";
 export type ConsoleCode = Extract<MessageCode, `${ConsoleArea}.${string}`>;
 export type ChatCode = Exclude<MessageCode, SetupCode | ConsoleCode>;
 export type ChatArea = Exclude<MessageArea, "setup" | ConsoleArea>;
-export type MessageKind = "refused" | "unavailable" | "internal" | "warning";
+/** The four kinds, as the gateway's description lists them (suveryn-tracker#159): their words are typed against it. */
+export type MessageKind = gateway.Message["kind"];
 /** A code's parameters: raw numbers and ids, formatted and named here. */
 export type Params = Record<string, string | number | null | undefined>;
 /** A code's words: a sentence, or a message that takes the code's parameters by name (i18n/message.ts). */

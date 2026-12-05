@@ -375,6 +375,13 @@
       "additionalProperties": {
        "$ref": "#/components/schemas/UsageTotals"
       },
+      "propertyNames": {
+       "enum": [
+        "chat",
+        "summary",
+        "playbook-step"
+       ]
+      },
       "title": "By Kind",
       "type": "object"
      },
@@ -516,6 +523,192 @@
      "step_id"
     ],
     "title": "AnswerIn",
+    "type": "object"
+   },
+   "AnswerTurn": {
+    "description": "An answer as ``GET /v1/conversations/{id}`` gives it back: everything it said beside its words, and its row. One\nstored before it carried ``warnings`` is read as one stored today (``current_answer``).",
+    "properties": {
+     "asked_again": {
+      "default": false,
+      "title": "Asked Again",
+      "type": "boolean"
+     },
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "by": {
+      "title": "By",
+      "type": "string"
+     },
+     "calculations": {
+      "items": {
+       "$ref": "#/components/schemas/Calculation"
+      },
+      "title": "Calculations",
+      "type": "array"
+     },
+     "citations": {
+      "items": {
+       "$ref": "#/components/schemas/KeptCitation"
+      },
+      "title": "Citations",
+      "type": "array"
+     },
+     "complete": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Complete"
+     },
+     "failure": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Message"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "finish_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finish Reason"
+     },
+     "kind": {
+      "const": "answer",
+      "default": "answer",
+      "title": "Kind",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "narrowed_to": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Narrowed To"
+     },
+     "outcome": {
+      "enum": [
+       "done",
+       "stopped",
+       "failed"
+      ],
+      "title": "Outcome",
+      "type": "string"
+     },
+     "parent": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parent"
+     },
+     "reasoning": {
+      "default": "",
+      "title": "Reasoning",
+      "type": "string"
+     },
+     "role": {
+      "const": "assistant",
+      "title": "Role",
+      "type": "string"
+     },
+     "seq": {
+      "title": "Seq",
+      "type": "integer"
+     },
+     "support_spans": {
+      "items": {
+       "$ref": "#/components/schemas/SupportSpan"
+      },
+      "title": "Support Spans",
+      "type": "array"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "thinking_cut": {
+      "default": false,
+      "title": "Thinking Cut",
+      "type": "boolean"
+     },
+     "thought_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thought Seconds"
+     },
+     "warnings": {
+      "items": {
+       "$ref": "#/components/schemas/Message"
+      },
+      "title": "Warnings",
+      "type": "array"
+     }
+    },
+    "required": [
+     "seq",
+     "by",
+     "at",
+     "text",
+     "kind",
+     "parent",
+     "outcome",
+     "model",
+     "citations",
+     "calculations",
+     "support_spans",
+     "warnings",
+     "finish_reason",
+     "reasoning",
+     "thought_seconds",
+     "thinking_cut",
+     "narrowed_to",
+     "complete",
+     "asked_again",
+     "failure",
+     "role"
+    ],
+    "title": "AnswerTurn",
     "type": "object"
    },
    "ArchiveUpload": {
@@ -1154,7 +1347,6 @@
         "type": "null"
        }
       ],
-      "default": null,
       "title": "Error"
      },
      "expression": {
@@ -1181,7 +1373,6 @@
         "type": "null"
        }
       ],
-      "default": null,
       "title": "Read With"
      },
      "result": {
@@ -2171,7 +2362,7 @@
     "type": "object"
    },
    "Conversation": {
-    "description": "Body of ``GET /v1/conversations/{id}``: each turn as the server keeps it (what it wrote beside it, ``meta``),\nwith ``seq``, ``by`` and ``at`` (and a playbook's ``step_id``) from its row.",
+    "description": "Body of ``GET /v1/conversations/{id}``: each turn as the server keeps it (what it wrote beside it, ``meta``),\nwith ``seq``, ``by`` and ``at`` (and a playbook's ``step_id``) from its row: a question, an answer, or a run's\nturn (suveryn-tracker#159).",
     "properties": {
      "case_id": {
       "anyOf": [
@@ -2261,8 +2452,20 @@
      },
      "turns": {
       "items": {
-       "additionalProperties": true,
-       "type": "object"
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/QuestionTurn"
+        },
+        {
+         "$ref": "#/components/schemas/AnswerTurn"
+        },
+        {
+         "$ref": "#/components/schemas/ThreadTurn"
+        },
+        {
+         "$ref": "#/components/schemas/UnreadableTurn"
+        }
+       ]
       },
       "title": "Turns",
       "type": "array"
@@ -2474,9 +2677,7 @@
     "description": "What rebuilds an answer saved to its case: the answer as the server copied it from the one it stored\n(``conversations.SavedAnswer``, #251).",
     "properties": {
      "content": {
-      "additionalProperties": true,
-      "title": "Content",
-      "type": "object"
+      "$ref": "#/components/schemas/SavedAnswer"
      },
      "filename": {
       "title": "Filename",
@@ -3200,6 +3401,51 @@
      }
     },
     "title": "KeepIn",
+    "type": "object"
+   },
+   "KeptCitation": {
+    "description": "A passage as a stored answer or a saved one keeps it: ``removed`` once its document was deleted, the passage\ntaken out and its page kept (``redact``; the rag's ``store.without``).",
+    "properties": {
+     "context": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PassageContext"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The passage with the sentences around it on its page; null on a short page, a spreadsheet or a scan without text around it"
+     },
+     "removed": {
+      "default": false,
+      "title": "Removed",
+      "type": "boolean"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SourceRef"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null means unsourced; show as unverified"
+     },
+     "text": {
+      "description": "The passage or claim that is being cited",
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text",
+     "source",
+     "context",
+     "removed"
+    ],
+    "title": "KeptCitation",
     "type": "object"
    },
    "KeyTest": {
@@ -4327,6 +4573,103 @@
     "title": "QuestionIn",
     "type": "object"
    },
+   "QuestionTurn": {
+    "description": "A question as ``GET /v1/conversations/{id}`` gives it back: what it was asked with, and its row.",
+    "properties": {
+     "about": {
+      "items": {
+       "type": "string"
+      },
+      "title": "About",
+      "type": "array"
+     },
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "attached": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Attached",
+      "type": "array"
+     },
+     "by": {
+      "title": "By",
+      "type": "string"
+     },
+     "document_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Document Ids",
+      "type": "array"
+     },
+     "kind": {
+      "const": "question",
+      "default": "question",
+      "title": "Kind",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "parent": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parent"
+     },
+     "role": {
+      "const": "user",
+      "title": "Role",
+      "type": "string"
+     },
+     "seq": {
+      "title": "Seq",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "thinking": {
+      "default": false,
+      "title": "Thinking",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "seq",
+     "by",
+     "at",
+     "text",
+     "kind",
+     "parent",
+     "document_ids",
+     "about",
+     "attached",
+     "model",
+     "thinking",
+     "role"
+    ],
+    "title": "QuestionTurn",
+    "type": "object"
+   },
    "Rates-Input": {
     "description": "Notional cost per million tokens, as on a comparable cloud API (admin-editable).",
     "properties": {
@@ -5420,6 +5763,100 @@
     "title": "RunTurn",
     "type": "object"
    },
+   "SavedAnswer": {
+    "description": "What an answer saved to its case keeps as its document's ``content`` (what rebuilds its Word file), when the\nserver copies it from the answer it stored (suveryn-tracker#251, step 2): in the shape the chat UI has always\nsaved and reads (its ``SavedAnswer``, ``lib/saved.ts``), so every saved answer is read one way. The passages are\ncopied as stored, with ``removed`` where a deleted document was taken out; ``citations`` and ``filenames`` are\nwhere a later deletion takes them out (the rag's ``store.without``).",
+    "properties": {
+     "answer": {
+      "title": "Answer",
+      "type": "string"
+     },
+     "answeredOn": {
+      "format": "date-time",
+      "title": "Answeredon",
+      "type": "string"
+     },
+     "calculations": {
+      "items": {
+       "$ref": "#/components/schemas/Calculation"
+      },
+      "title": "Calculations",
+      "type": "array"
+     },
+     "caseRef": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Caseref"
+     },
+     "citations": {
+      "items": {
+       "$ref": "#/components/schemas/KeptCitation"
+      },
+      "title": "Citations",
+      "type": "array"
+     },
+     "filenames": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Filenames",
+      "type": "object"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "supportSpans": {
+      "items": {
+       "$ref": "#/components/schemas/SupportSpan"
+      },
+      "title": "Supportspans",
+      "type": "array"
+     },
+     "turnId": {
+      "title": "Turnid",
+      "type": "string"
+     },
+     "warnings": {
+      "items": {
+       "$ref": "#/components/schemas/Message"
+      },
+      "title": "Warnings",
+      "type": "array"
+     }
+    },
+    "required": [
+     "question",
+     "answer",
+     "answeredOn",
+     "model",
+     "citations",
+     "calculations",
+     "supportSpans",
+     "warnings",
+     "filenames",
+     "turnId",
+     "caseRef"
+    ],
+    "title": "SavedAnswer",
+    "type": "object"
+   },
    "SavedAnswerDocument": {
     "description": "The document an answer was saved as; ``created`` false: it was saved before, and this is that document.",
     "properties": {
@@ -5825,7 +6262,6 @@
         "type": "null"
        }
       ],
-      "default": null,
       "title": "Decimals"
      },
      "document_id": {
@@ -5841,21 +6277,19 @@
         "type": "null"
        }
       ],
-      "default": null,
       "description": "Finer position, e.g. 'p. 3-4 · Article 2 - Price', 'Article 2 › Price' or 'Prices!A2:D31'",
       "title": "Location"
      },
      "page": {
       "anyOf": [
        {
-        "minimum": 1,
+        "minimum": 1.0,
         "type": "integer"
        },
        {
         "type": "null"
        }
       ],
-      "default": null,
       "description": "1-based page number in the source document",
       "title": "Page"
      }
@@ -6371,12 +6805,12 @@
       "type": "string"
      },
      "marker": {
-      "minimum": 0,
+      "minimum": 0.0,
       "title": "Marker",
       "type": "integer"
      },
      "n": {
-      "minimum": 1,
+      "minimum": 1.0,
       "title": "N",
       "type": "integer"
      },
@@ -6506,6 +6940,319 @@
      "calendar"
     ],
     "title": "TermComputed",
+    "type": "object"
+   },
+   "ThreadTurn": {
+    "description": "A turn of a playbook run's thread, which a run's conversation holds (the page reads a run through its own route,\n``GET /v1/cases/{case}/playbooks/runs/{run}``; this route gives the same turn, its meaning beside its row).",
+    "properties": {
+     "answers": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answers"
+     },
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "attachments": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Attached"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Attachments"
+     },
+     "by": {
+      "title": "By",
+      "type": "string"
+     },
+     "case_documents": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Case Documents"
+     },
+     "differ": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Differ"
+     },
+     "documents": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Documents"
+     },
+     "fact": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fact"
+     },
+     "facts": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Facts"
+     },
+     "failing": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failing"
+     },
+     "found": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Found"
+     },
+     "issues": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issues"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "enum": [
+         "request",
+         "skipped_step",
+         "ask",
+         "read_in_part",
+         "checkpoint",
+         "late_documents",
+         "unplaced",
+         "already_unknown",
+         "changed",
+         "confirmed",
+         "paused",
+         "resumed",
+         "stopped",
+         "cancelled"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "late": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Late"
+     },
+     "none": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "None"
+     },
+     "reads": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reads"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "reopened": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reopened"
+     },
+     "role": {
+      "enum": [
+       "user",
+       "assistant",
+       "playbook"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "seq": {
+      "title": "Seq",
+      "type": "integer"
+     },
+     "step": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Step"
+     },
+     "step_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Step Id"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "unknown": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unknown"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "when": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "When"
+     }
+    },
+    "required": [
+     "seq",
+     "by",
+     "at",
+     "text",
+     "role"
+    ],
+    "title": "ThreadTurn",
     "type": "object"
    },
    "TurnMeta": {
@@ -6777,6 +7524,65 @@
     "title": "TurnMeta",
     "type": "object"
    },
+   "UnreadableTurn": {
+    "description": "A turn this version can't read as what it says it is (stored by another version, or damaged), kept in its place\nso the conversation keeps its shape and the page says a message is missing (the founder's choice on #159, \"Grey\nline\"): its row, and the turn it follows when that can be read. Logged by its number only.",
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "by": {
+      "title": "By",
+      "type": "string"
+     },
+     "kind": {
+      "const": "unreadable",
+      "default": "unreadable",
+      "title": "Kind",
+      "type": "string"
+     },
+     "parent": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parent"
+     },
+     "role": {
+      "enum": [
+       "user",
+       "assistant",
+       "playbook"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "seq": {
+      "title": "Seq",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "seq",
+     "by",
+     "at",
+     "text",
+     "role",
+     "kind",
+     "parent"
+    ],
+    "title": "UnreadableTurn",
+    "type": "object"
+   },
    "Upload": {
     "description": "One uploaded document on its way into the store (``suveryn_rag.service.Job.public``): no document text, but\nthe line sūveryn's own mark stands on when one was noticed.",
     "properties": {
@@ -7010,6 +7816,13 @@
      "by_kind": {
       "additionalProperties": {
        "$ref": "#/components/schemas/UsageTotals"
+      },
+      "propertyNames": {
+       "enum": [
+        "chat",
+        "summary",
+        "playbook-step"
+       ]
       },
       "title": "By Kind",
       "type": "object"
