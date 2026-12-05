@@ -29,7 +29,7 @@ import {
 import type { AssistantTurn, UserTurn } from "../types";
 import { AssistantMark } from "./Brand";
 import { besideRetry, messageText, noticeOf } from "../lib/messages";
-import { AttachmentChip } from "./Chips";
+import { AttachmentChip, attachmentNotes } from "./Chips";
 import { lookIcon } from "./FailureNotice";
 
 /** Why an answer failed, in the reader's language now: from its code when it has one, else the words kept. */
@@ -55,6 +55,13 @@ export function UserMessage({ turn }: { turn: UserTurn }) {
       {turn.attachments.length > 0 && (
         <div className="attachments">{turn.attachments.map((a) => <AttachmentChip key={a.key} a={a} />)}</div>
       )}
+      {/* why a file failed or needs a check, in words under the attachments: a chip has no room, a tooltip no keyboard
+          or touch (board 85, suveryn-tracker#313) */}
+      {attachmentNotes(turn.attachments, m).map((n) => (
+        <p key={n.key} className="attachment-note" data-kind={n.kind}>
+          {n.kind === "failed" ? <CircleAlert size={12} aria-hidden /> : <TriangleAlert size={12} aria-hidden />}<span>{n.text}</span>
+        </p>
+      ))}
       {turn.text && <div className="bubble">{turn.text}</div>}
       {/* stored in a shape this version can't read: its words, and a quiet note that the rest can't be shown (#159) */}
       {turn.unreadable && <InlineNotice icon={<EyeOff size={14} />}>{m.messagePartUnreadable}</InlineNotice>}
@@ -629,13 +636,15 @@ function SaveToCaseActions({ save }: { save: SaveToCase }) {
     <span className="save-to-case" ref={here}>
       {save.saved ? (<>
         <span role="status" className="saved-note">
+          {/* that it is never a source is said here, where a phone shows it too (board 85, #313) */}
           <Check size={13} aria-hidden /> {m.savedToCase({ ref: save.caseRef })} <strong>{save.saved.filename}</strong>
+          <span className="saved-more">{m.cardNoticedNotSource}</span>
         </span>
         <TextButton link onPress={save.onOpen}>{m.openSaved}</TextButton>
         {save.undoable && <TextButton link isDisabled={busy} onPress={() => act(save.onUndo)}>{m.undoSave}</TextButton>}
       </>) : (
         <Button variant="plain" className="copy-button" isDisabled={busy} onPress={() => act(save.onSave)}
-                aria-label={m.saveToCaseWhat({ ref: save.caseRef })} title={m.saveToCaseWhat({ ref: save.caseRef })}>
+                aria-label={m.saveToCaseIn({ ref: save.caseRef })} title={m.saveToCaseIn({ ref: save.caseRef })}>
           <FolderInput size={13} aria-hidden /><span aria-live="polite">{busy ? m.savingToCase : m.saveToCase}</span>
         </Button>
       )}

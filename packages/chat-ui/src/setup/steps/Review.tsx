@@ -26,8 +26,8 @@ export function Review({ state, onBack, onEdit, onStart, headingId }: Props) {
 
   const rows: Row[] = [
     { label: t.rName, value: state.name, detail: `${state.name}.local · ${ip}`,
-      action: <span className="setup-console-hint" title={t.rConsoleLabel}><SquareTerminal size={14} aria-hidden />
-                <span aria-hidden>{t.rConsole}</span><span className="ui-visually-hidden">{t.rConsoleLabel}</span></span> },
+      // where it can be changed, in words on the row: no tooltip (board 85, suveryn-tracker#313)
+      action: <span className="setup-console-hint"><SquareTerminal size={14} aria-hidden /> {t.rConsoleChange}</span> },
     { label: t.rInternet, action: edit(1, t.rInternet),
       ...(a.network ? a.network.mode === "air-gapped" ? { value: t.airGapped, detail: t.airGappedChecked }
         : { value: t.connected, detail: a.network.outgoing === "all" ? t.allChecked : t.approvedChecked } : missing) },

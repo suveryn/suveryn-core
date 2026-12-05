@@ -445,6 +445,7 @@ const en = {
   readyCheckNeeded: "Ready · check needed",
   readyCheckPages: m("Ready · check {pages}", "pages"),
   couldntBeRead: "Couldn't be read",
+  attachmentNotRead: m("{file} couldn''t be read. {why}", "file", "why"),
   removeFile: m("Remove {file}", "file"),
   sourceLabel: m("Source {n}: {file}", "n", "file"),
   sourceLabelPage: m("Source {n}: {file}, page {page}", "n", "file", "page"),
@@ -579,7 +580,7 @@ const en = {
   downloadWordWhatConfidential: "Download this answer as a Word document, with its sources and the Strictly confidential watermark",
   // Save to case (docs/design/chat-ui.md §5)
   saveToCase: "Save to case",
-  saveToCaseWhat: m("As a Word document in case {ref}. Never a source.", "ref"),
+  saveToCaseIn: m("Save to case {ref}", "ref"),
   savingToCase: "Saving…",
   savedToCase: m("Saved to case {ref} as", "ref"),
   openSaved: "Open",

@@ -472,7 +472,7 @@ top right to remove:
 | Not added | Refused on arrival (a kind of file sūveryn doesn't read, or too large) or left out of a .zip or an email. A full reading queue and the upload rate limit are not refusals: the card waits and the upload is sent again (`lib/turns.ts`). For the rest: "Not added." and the reason, never "Couldn't be read", since nothing went wrong reading it. A .zip's card becomes a card per document in it, and one per file left out ("akte.pdf from Prospectus.zip wasn't added. This file is empty.": why is a code of the registry), and the same *Another file* button |
 | sūveryn's own output | Section 6 |
 
-- In the person's turn, attachments are chips. A question goes with what is read; a document still being read stays in the composer for the next question (`staysInComposer`).
+- In the person's turn, attachments are chips: an icon and the file's name. A file that couldn't be read or needs a check has its reason in a line under the chips, one per file, in the words its card had ("*file* couldn't be read. It is protected with a password."); a file still being read keeps its word on the chip (board 85). A question goes with what is read; a document still being read stays in the composer for the next question (`staysInComposer`).
 - A card shows the reading's progress: "Recognising text · page 4 of 12" while scanned pages are recognised (the reader reports pages through an OCRmyPDF plugin, `ocr_progress.py`), then "Reading the layout of 12 pages" with a moving bar (Docling reports no pages), then "Storing". Its × cancels: an upload on its way stops in the browser; one waiting is never read; one being read stops at once (the reader is killed); one already being stored finishes. Cancelling is in the access log.
 - The × on a card only takes the file out of the question; it never deletes (decision of 9 November 2026, board G13). Deleting is a quiet worded link under the card's button ("Uit dossier verwijderen" in a case), with a confirmation, on the card sūveryn noticed as its own answer and on the card that couldn't be read (look review of 9 November). A card that needs checking says why ("check p. 2 (hard to read)"), and a noticed answer names the case and the day it came from.
 - A failed card says the reason from the job's `failure`, a code of the registry's `document` area (`document.password_protected`, `document.damaged`, `document.pages_too_many`, `document.too_large`, `document.no_text`, `document.unsupported`, `document.reading_too_slow`, `document.unreadable`; [messages.md](messages.md)), in the interface's language (`failureText`); the English sentence stays for the API and the log. *Another file* replaces the card.
@@ -520,8 +520,9 @@ source per row; amounts become numbers, and anything ambiguous stays text.
 **Save to case** stores the answer as a case document with origin `answer`, beside `uploaded`,
 `generated` and `playbook`.
 
-- Afterwards the toolbar reads "✓ Saved to case 123 as *title*.docx", with *Open* (Documents,
-  filtered on the case) and *Undo*.
+- The button is named by what it does ("Save to case 123"). Afterwards the toolbar reads "✓ Saved to case 123
+  as *title*.docx", then "It doesn't count as a source.", with *Open* (Documents, filtered on the case) and
+  *Undo* (board 85).
 - *Undo* deletes the document, and is offered until the person leaves the conversation.
 - The screen names the answer (`POST /v1/conversations/{id}/turns/{seq}/document`) and the server copies the one it
   stored, as it was written (suveryn-tracker#251); the document's provenance names the conversation and the answer,

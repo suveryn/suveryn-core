@@ -3,7 +3,7 @@
  * user's turn, show upload and review state) and citation chips (teal, under an answer, open a
  * source). The model badge is in ModelPicker.tsx.
  */
-import { Check, CircleX, FileOutput, FileText, LoaderCircle, TriangleAlert, X } from "lucide-react";
+import { Check, CircleAlert, CircleX, FileOutput, FileText, LoaderCircle, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../i18n";
 import * as fmt from "../i18n/format";
@@ -166,20 +166,20 @@ export function AttachmentChip({ a, onRemove, onUseAsSource, onDelete }: {
   }
   const busy = a.status === "uploading" || a.status === "queued" || a.status === "processing";
   const label = a.status === "needs_review" && a.reviewPages?.length ? m.readyCheckPages({ pages: pageList(a.reviewPages) }) : worded(STATUS_LABEL, a.status, m.unknownValue);
-  // the reason behind a chip that failed or needs a check has no place on the chip yet (suveryn-tracker#309, not repaired)
-  const title = a.status === "needs_review" ? m.labelValue({ label: a.filename, value: reviewHint(a.reviewPages) })
-    : a.status === "failed" ? m.labelValue({ label: a.filename, value: a.lost ? m.uploadLost : failureText(m, a.failure, a.error) }) : a.filename;
+  // a file that failed or needs a check has its reason in a line under the attachments (`attachmentNotes`), so its chip
+  // carries no short word for it: its icon ties the two (board 85; a thing is said once)
+  const quiet = a.status === "failed" || a.status === "needs_review";
   if (a.removed) {  // the document was deleted and its name taken out (suveryn-tracker#12)
     return <span className="chip-attachment chip-removed"><CircleX size={12} aria-hidden /><span className="chip-name">{m.documentRemoved}</span></span>;
   }
   return (
-    <span className="chip-attachment" title={title}>
+    <span className="chip-attachment" title={a.filename}>
       {busy ? <LoaderCircle size={12} className="spin" aria-hidden /> :
-        a.status === "failed" ? <CircleX size={12} aria-hidden /> :
+        a.status === "failed" ? <CircleAlert size={12} aria-hidden /> :
         a.status === "needs_review" || a.status === "noticed" ? <TriangleAlert size={12} aria-hidden /> :
         <FileText size={12} aria-hidden />}
       <span className="chip-name">{a.filename}</span>
-      {label && (
+      {label && !quiet && (
         <span className="chip-status">
           {a.status === "uploading" && a.progress !== undefined ? m.uploadingPercent({ pct: Math.floor(a.progress * 100) }) : label}
         </span>
@@ -191,6 +191,15 @@ export function AttachmentChip({ a, onRemove, onUseAsSource, onDelete }: {
       )}
     </span>
   );
+}
+
+/** The lines under a sent question's attachments: one per file that couldn't be read or needs a check, in the words
+ *  the composer's card says it in, after the file's name. None for a file that read well or is still being read. */
+export function attachmentNotes(attachments: Attachment[], m: ReturnType<typeof useT>): { key: string; kind: "failed" | "check"; text: string }[] {
+  return attachments.filter((a) => !a.removed && (a.status === "failed" || a.status === "needs_review")).map((a) => a.status === "failed"
+    ? { key: a.key, kind: "failed" as const, text: a.lost ? m.labelValue({ label: a.filename, value: m.uploadLost })
+        : m.attachmentNotRead({ file: a.filename, why: failureText(m, a.failure, a.error) }) }
+    : { key: a.key, kind: "check" as const, text: m.labelValue({ label: a.filename, value: reviewHint(a.reviewPages) }) });
 }
 
 /** Model tag in the composer: neutral on purpose (teal is reserved for citations). */
