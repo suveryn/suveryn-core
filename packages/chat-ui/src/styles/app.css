@@ -748,6 +748,9 @@ span.chip-run { cursor: default; }
 .failure-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
 /* beside a failed run's icon, it keeps the rest of the line: Try again never wraps under the icon */
 .answer-failed > .failure-line { flex: 1 1 0; min-width: 0; }
+/* its icon on the sentence's first line, as a notice's (.ui-inline-notice) */
+.answer-failed:has(> .failure-line) { align-items: flex-start; }
+.answer-failed:has(> .failure-line) .answer-failed-icon { margin-top: 2px; }
 
 /* A system status inline in a line of meta text (chat-ui.md section 1): teal ink with its check; a warning in ink
    with its triangle. */
