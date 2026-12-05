@@ -45,6 +45,12 @@ class UnreadableAnswer(RuntimeError):
     (suveryn-tracker#164)."""
 
 
+class EmptyAnswer(RuntimeError):
+    """The model finished its answer and wrote no word of it. Not ``BackendError``: the model isn't down. Not
+    ``UnreadableAnswer``: nothing went wrong that a log would explain. The gateway says it as its own message,
+    ``answer.empty``: asking again can help (suveryn-tracker#234)."""
+
+
 # The model server's states, as a health probe finds them. Listed once, here: the gateway's description of
 # ``/health`` is made from this list.
 BackendState = Literal["ok", "loading", "error", "unreachable"]
@@ -246,7 +252,9 @@ class LlamaServerClient:
         """Yield the answer as it is generated.
 
         Text chunks come first; the finish reason and token usage arrive in the last events.
-        Raises ``BackendError`` on connection failures or a non-200 response, and ``UnreadableAnswer`` when
+        Raises ``BackendError`` on connection failures, a non-200 response, or an answer that ends before the
+        model said it had finished (no finish reason and no ``[DONE]``: the model's process gone behind a server
+        that still closes the stream properly, suveryn-tracker#92), and ``UnreadableAnswer`` when
         what came back can't be read, possibly after some text has already been yielded; the caller must
         handle a partial answer. With
         ``user``, the token counts go to ``on_usage`` when llama-server reports them at the end.
@@ -256,7 +264,7 @@ class LlamaServerClient:
         then stops generating. What was used until then is still recorded: llama-server's running
         counts (``timings_per_token``), or else the chunks received, without the prompt.
         """
-        recorded = False
+        recorded = finished = False
         prompt_n = predicted_n = chunks = 0
         split = ThinkSplitter()
         try:
@@ -272,6 +280,7 @@ class LlamaServerClient:
                         continue
                     data = line[6:].strip()
                     if data == "[DONE]":
+                        finished = True
                         break
                     try:
                         d = json.loads(data)
@@ -298,12 +307,16 @@ class LlamaServerClient:
                                                 completion_tokens=u.get("completion_tokens", 0))
                     except (ValueError, KeyError, IndexError, TypeError, AttributeError) as e:
                         raise UnreadableAnswer(f"model backend returned an unexpected answer: {type(e).__name__}") from e
+                    finished = finished or bool(chunk.finish_reason)
                     if chunk.usage:
                         recorded = True
                         await self._record(user, kind, req.model, chunk.usage)
                     if chunk.text or chunk.reasoning or chunk.finish_reason or chunk.usage:
                         yield chunk
-                reasoning, rest = split.flush()  # a stream that ended without a finish reason
+                if not finished:
+                    # Half an answer is not an answer: said as the model being down, never handed on as complete.
+                    raise BackendError("model backend ended its answer before finishing it")
+                reasoning, rest = split.flush()  # ``[DONE]`` without a finish reason before it
                 if reasoning or rest:
                     yield StreamChunk(text=rest, reasoning=reasoning)
         except httpx.HTTPError as e:

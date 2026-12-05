@@ -79,12 +79,6 @@
    "retry": true,
    "since": "0.2.0"
   },
-  "auth.sign_in_failed": {
-   "kind": "refused",
-   "title": "Sign-in was cancelled or failed on the way back from the sign-in service.",
-   "status": 400,
-   "since": "0.2.0"
-  },
   "request.invalid": {
    "kind": "refused",
    "title": "The request's body or parameters aren't valid.",
@@ -700,6 +694,12 @@
    "kind": "refused",
    "title": "A document the question was put to isn't there for the caller: deleted since the page read the list, never there, or not the caller's.",
    "status": 404,
+   "since": "0.2.0"
+  },
+  "answer.empty": {
+   "kind": "refused",
+   "title": "The model finished its answer without writing a word of it: there is nothing to show. Asking again can help.",
+   "retry": true,
    "since": "0.2.0"
   },
   "answer.figure_unverified": {

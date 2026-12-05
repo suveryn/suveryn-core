@@ -426,7 +426,7 @@ export function DocumentsOverview({ documents, jobs, jobsCase, cases, me, depart
     { id: "origin", label: m.colOrigin,
       render: (r) => { if (!r.doc) return <span className="overview-dim"><b>{m.originSource}</b> · {m.originUploaded}</span>;
         const o = originText(r.doc, m);
-        return <span className="overview-dim" title={originKind(r.doc) === "pending" ? r.doc.provenance?.noticed?.line : undefined}>
+        return <span className="overview-dim">
           <b className="overview-ink">{o.word}</b>{originKind(r.doc) === "pending" ? "" : ` · ${o.detail}`}</span>; } },
     { id: "status", label: m.colStatus, render: status },
     { id: "pages", label: m.colPages, align: "end", render: (r) => (r.doc?.pages ? r.doc.pages : <span className="overview-dim">–</span>) },
@@ -449,7 +449,7 @@ export function DocumentsOverview({ documents, jobs, jobsCase, cases, me, depart
     <section className="overview">
       <OverviewHead title={m.documents} summary={m.documentsSummary({ n: documents.length, cases: inCases })}
                     action={<FileButton accept={ACCEPTED_FILES} multiple onSelect={onUpload}>
-                      <Button variant="secondary" title={m.uploadHint}><Upload size={16} aria-hidden /> {m.upload}</Button>
+                      <Button variant="secondary"><Upload size={16} aria-hidden /> {m.upload}</Button>
                     </FileButton>} />
       <div className="overview-tools">
         <SearchField label={m.findDocument} placeholder={m.documentSearchPlaceholder} value={query} onChange={setQuery} className="overview-search" />

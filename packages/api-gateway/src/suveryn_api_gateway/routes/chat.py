@@ -24,6 +24,7 @@ from suveryn_harness import (
     Delta,
     DocumentsUnavailable,
     Done,
+    EmptyAnswer,
     Sources,
     Status,
     StreamDelta,
@@ -194,7 +195,7 @@ async def _stream(chat_service: ChatService, req: ChatRequest, owner: str, heard
     loading_model, reading, writing, thinking), for a grounded answer one ``sources`` event (its passages, so a
     stopped answer keeps what its markers point to), in *Thorough* zero or more ``thinking`` events (the
     reasoning, never part of the answer), zero or more ``delta`` events, then exactly one of ``done`` (a complete
-    ``ChatResponse``, the whole answer with its citations) or ``error``. A client
+    ``ChatResponse``, the whole answer with its citations, never an empty one) or ``error``. A client
     that saw ``delta`` events followed by ``error`` must discard the partial answer.
     """
     try:
@@ -212,6 +213,9 @@ async def _stream(chat_service: ChatService, req: ChatRequest, owner: str, heard
                     yield _sse("delta", StreamDelta(text=event.text))
                 elif isinstance(event, Done):
                     yield _sse("done", event.response)
+        if heard.done is None:
+            # The events ran out without the answer: the stream still ends with its one last event (#92).
+            raise BackendError("the answer ended without its last event")
     except BackendError as e:
         # What failed, without what the model server said back (it may quote the prompt): round 4, finding 3.
         # An answer that can't be read isn't the model being down: it falls to the unplanned failure below (#164).
@@ -230,6 +234,12 @@ async def _stream(chat_service: ChatService, req: ChatRequest, owner: str, heard
         failed = message("answer.document_not_found")
         heard.failure = failed
         yield _sse("error", StreamError(**failed, detail="unknown document"))
+    except EmptyAnswer:
+        # The model finished and wrote nothing: its own message, so the person asks again (#234). The chat service
+        # has logged the counts.
+        failed = message("answer.empty")
+        heard.failure = failed
+        yield _sse("error", StreamError(**failed, detail="the model gave no answer"))
     except Exception as e:  # noqa: BLE001 - the stream must end with an event; the client discards the partial answer
         # Nobody planned for it: a reference for the person, and the log line under it. The exception's type and where
         # it was raised, never its message, which may hold document text (the decision of 12 November, rule 5).

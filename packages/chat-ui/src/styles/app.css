@@ -279,6 +279,7 @@ span.chip-run { cursor: default; }
 .run-check-note { display: block; font-size: var(--text-caption); color: var(--text-dim); }
 /* an entry to add to a list (format 3): one field per value, then Keep or Cancel */
 .fact-card-entry-fields { display: flex; flex-direction: column; gap: var(--space-2); }
+.fact-card .fact-field-hint { margin: var(--space-1) 0 0; }
 .fact-card-entry-fields .run-quick { display: flex; gap: var(--space-2); }
 .fact-card-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
 .run-review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
@@ -579,7 +580,10 @@ span.chip-run { cursor: default; }
             border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .composer-tools { display: flex; align-items: center; gap: var(--space-2); margin-left: calc(-1 * var(--space-2)); }
 .composer-space { flex: 1; }
-.composer:focus-within { border-color: var(--text-dimmer); }
+/* the field's focus look on the composer's own border while its question box has the focus, none on the box itself
+   (chat-ui.md: one focus look; suveryn-tracker#305); a button inside the composer rings on its own */
+.composer:has(textarea:focus) { border-color: var(--focus-border); box-shadow: 0 0 0 3px var(--focus-glow); }
+.composer textarea:focus-visible { box-shadow: none; }
 .composer-field { flex: 1; min-width: 0; display: flex; }
 .composer textarea { flex: 1; min-width: 0; resize: none; border: none; outline: none; background: transparent;
                      font: inherit; font-size: var(--text-body); line-height: 1.5; padding: 2px 0; max-height: 160px;

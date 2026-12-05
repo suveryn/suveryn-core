@@ -164,6 +164,8 @@ export const PREVIEWS: Preview[] = [
   { id: "g15-narrow", board: "G15", lang: "nl", title: "Smal scherm (390 px): open op een telefoon", width: 390, render: app() },
   // P: a playbook in the conversation (Dutch, as the boards): deed intake in case 124, at its checkpoint
   { id: "p01-playbook", board: "P01", lang: "nl", title: "Een playbook in het gesprek", render: app({ click: "Akte-intake" }) },
+  { id: "p01-adjusting", board: "P01", lang: "nl", title: "Een gegeven aanpassen: het veld met zijn toetsen eronder",
+    render: app({ click: "Akte-intake" }, { click: "Aanpassen" }) },
   { id: "p02-source", board: "P02", lang: "nl", title: "Op een bron geklikt",
     render: app({ click: "Akte-intake" }, { click: "Bron 1: Compromis_DeSmet.pdf, pagina 4" }) },
   { id: "p03-all-facts", board: "P03", lang: "nl", title: "Alle gegevens als naslag",

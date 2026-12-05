@@ -33,7 +33,8 @@ of its own, and a partner gets it with the API. A line:
 - **`kind`** is chosen by what the person can do, never by how the message travels: `refused` (nothing was done),
   `unavailable` (a known part is down), `internal` (nobody planned for it), `warning` (done, check something).
   It fixes the status range when the code takes an answer's place: `refused` 4xx, `unavailable` 5xx, `internal`
-  500. A refusal or a part that is down can also be an upload's or a run's stored error: such a code has no status
+  500. A refusal or a part that is down can also be an upload's or a run's stored error, or an answer's (the stream's
+  `error` event and the stored turn, as `answer.empty`): such a code has no status
   and keeps its kind (`document.password_protected` is refused). A warning never has a status.
 - **`title`:** English, for a developer reading the registry or an answer. Never shown to a person.
 - **`params`:** each with a type (`number`, `string`, `id`). Raw values only: the reader's locale formats a number or
@@ -190,7 +191,8 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
 - **What only the page says isn't in the registry.** "This page lost track of the upload" is the page's own
   sentence (`uploadLost`), said when an upload's job is gone; the server never sends it.
 - **An answer that fails says why as a message** (#153). The stream's `error` event is `{kind, code, params}`
-  (and `detail`, English): `model.unavailable`, `document.unavailable`, `answer.document_not_found`, or
+  (and `detail`, English): `model.unavailable`, `document.unavailable`, `answer.document_not_found`,
+  `answer.empty` (the model finished without a word: never an answer with nothing in it, #234), or
   `system.internal` with a reference. The page keeps the message with the turn, so a saved failure is worded again
   in the reader's language of the day it is shown. "The connection closed before the answer was complete" is the
   page's own sentence: the server never says it.
@@ -201,7 +203,9 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
   for a reading a restart or the sweep ended: one that fails while it starts, reads or goes on fails at once, with
   the code of the part that is down, else as `system.internal` (#259, #275).
 - **One code for one situation.** The model that can't be reached is `model.unavailable` wherever it is met:
-  asking, a stream, a playbook's reading, an answer given in words. It answers 503 everywhere. A model that answers
+  asking, a stream, a playbook's reading, an answer given in words. It answers 503 everywhere. So is a model that
+  goes while it answers, however the connection ends, and one whose answer ends before it said it had finished (no
+  finish reason and no `[DONE]`): half an answer is never handed on as a whole one (#92). A model that answers
   with something that can't be read isn't down: that is an unplanned failure, `system.internal` with a reference.
   Its sentence is the one the playbook's board shows (P04) and the banner uses: "The model isn't available right now."
 - **An unplanned failure is logged alike everywhere**: `suveryn_harness.messages.unplanned` gives the reference and
