@@ -61,10 +61,11 @@ function usePage<T>(rows: T[]) {
   return { page: at, setPage, shown: rows.slice(at * PAGE, at * PAGE + PAGE) };
 }
 
-function Footer({ count, note, page, total, onPage }: { count: string; note?: ReactNode; page: number; total: number; onPage: (p: number) => void }) {
+function Footer({ count, note, page, total, onPage }: { count: string | null; note?: ReactNode; page: number; total: number; onPage: (p: number) => void }) {
   const m = useT();
   return (
     <div className="overview-foot">
+      {/* the count only when a search or filter narrowed the list: unfiltered, the head has said it (#311) */}
       <span>{count}</span>
       <span className="overview-foot-end">
         {note}
@@ -212,7 +213,7 @@ export function CasesOverview({ cases, documents, conversations, activeRuns = {}
         <Select label={m.sortBy} options={sortOptions} value={sort} onChange={setSort} icon={<ArrowUpDown size={14} />} className="overview-sort" />
       </div>
       <DataTable label={m.cases} columns={columns} rows={shown} onRowAction={onOpen} empty={q || type !== "all" || member !== "all" || confidential ? m.noCaseFound : m.casesEmpty} />
-      <Footer count={m.caseCount({ n: rows.length })} page={page} total={rows.length} onPage={setPage} />
+      <Footer count={q || type !== "all" || member !== "all" || confidential ? m.caseCount({ n: rows.length }) : null} page={page} total={rows.length} onPage={setPage} />
     </section>
   );
 }
@@ -308,7 +309,7 @@ export function ConversationsOverview({ conversations, cases, me, initialCase = 
       </div>
       <DataTable label={m.conversations} columns={columns} rows={shown} onRowAction={onOpen}
                  empty={q || where !== "all" || from !== "all" || visibility !== "all" ? m.noConversationFound : m.conversationsEmpty} />
-      <Footer count={m.conversationCount({ n: rows.length })} note={<span>{m.conversationsFootnote}</span>} page={page} total={rows.length} onPage={setPage} />
+      <Footer count={q || where !== "all" || from !== "all" || visibility !== "all" ? m.conversationCount({ n: rows.length }) : null} note={<span>{m.conversationsFootnote}</span>} page={page} total={rows.length} onPage={setPage} />
     </section>
   );
 }
@@ -461,7 +462,7 @@ export function DocumentsOverview({ documents, jobs, jobsCase, cases, me, depart
       {grouped && groups.length
         ? groups.map((g) => <div key={g.id ?? "personal"} className="overview-group"><h2 className="label">{g.label}</h2>{table(g.rows, g.label)}</div>)
         : table(shown, m.documents)}
-      <Footer count={m.documentCount({ n: rows.length })} page={page} total={rows.length} onPage={setPage}
+      <Footer count={q || where !== "all" || origin !== "all" || statusFilter !== "all" ? m.documentCount({ n: rows.length }) : null} page={page} total={rows.length} onPage={setPage}
               note={<span className="overview-legend">
                 <span><OriginIcon kind="source" size={14} /> <b>{m.originSource}</b> {m.legendSource}</span>
                 <span><OriginIcon kind="made" size={14} /> <b>{m.originMade}</b> {m.legendMade}</span>

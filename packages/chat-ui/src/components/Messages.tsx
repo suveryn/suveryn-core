@@ -311,10 +311,11 @@ const failedLook = (turn: AssistantTurn) =>
   noticeOf(turn.cutOff ? { kind: "unavailable", code: "system.unavailable" } : turn.failure ?? { kind: "internal", code: "system.internal" });
 
 export function AssistantMessage({ turn, question, filenames, caseRef = null, save = null, source = null, onSource, onRegenerate = null,
-                                  aboutChosen = false, versions = null }: {
+                                  askedAbout = null, versions = null }: {
   turn: AssistantTurn; question: string; filenames: Map<string, string>;
-  /** The question was asked about chosen documents (§10): the answer names the documents it rests on (board G18). */
-  aboutChosen?: boolean;
+  /** The documents the question was asked about (§10), by id; null when it was asked about everything. The answer names
+   *  the documents it rests on (board G18) when that isn't what the line under the question already says (#311). */
+  askedAbout?: string[] | null;
   /** The case the conversation is in (null: personal), named in the export mark. */
   caseRef?: string | null;
   save?: SaveToCase | null;
@@ -338,7 +339,10 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
     .map((n) => ({ n, citation: turn.citations[n - 1], filename: nameOf(turn.citations[n - 1]) }));
   const allSources = formatSources(citedItems);
   // The documents cited, each once, in the order the answer first cites them.
-  const basis = [...new Map(citedItems.map((i) => [i.citation.source?.document_id ?? i.filename, i.filename])).values()];
+  const basisById = new Map(citedItems.map((i) => [i.citation.source?.document_id ?? i.filename, i.filename]));
+  const basis = [...basisById.values()];
+  // Asked about chosen documents and resting on exactly those: the line under the question has said it.
+  const basisIsAsked = !!askedAbout && askedAbout.length === basisById.size && askedAbout.every((id) => basisById.has(id));
   // What the checks found, one list (suveryn-tracker#157): the lines under the answer and the marks in it.
   const flagged = figuresToCheck(turn.warnings);
   // A stopped answer keeps its markers and the passages they point to, but was never checked.
@@ -401,7 +405,7 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
             about chosen documents (§10, board G18): a fact from the wrong deed shows at a glance (Pod check of 470b9da).
             Asked about the whole case, the sources line under the answer says it when they are from one document (board
             G02), and the line shows too when the answer draws on several (board G19, state 4). */}
-        {settled && (aboutChosen ? basis.length > 0 : basis.length > 1) && (
+        {settled && (askedAbout ? basis.length > 0 && !basisIsAsked : basis.length > 1) && (
           <p className="answer-basis"><FileText size={13} aria-hidden /><span>{m.basedOn({ count: basis.length, names: basis.join(", ") })}</span></p>
         )}
         {settled && turn.partial && <InlineNotice icon={<CircleAlert size={14} />}>{m.partialRead}</InlineNotice>}

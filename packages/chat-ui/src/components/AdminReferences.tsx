@@ -74,7 +74,8 @@ export function AdminReferences({ reload }: { reload: number }) {
   const rows = shown.slice(page * PAGE, page * PAGE + PAGE).map((r) => ({ ...r, id: r.ref }));
   const nothing = (
     <div className="reference-none-found">
-      <p>{m.referenceNotFound({ ref: asWritten(typed) })}</p>
+      {/* announced: the count line above doesn't change when nothing is found */}
+      <p role="status">{m.referenceNotFound({ ref: asWritten(typed) })}</p>
       <p className="caption">{m.referenceShape}</p>
     </div>
   );
@@ -91,8 +92,7 @@ export function AdminReferences({ reload }: { reload: number }) {
         <>
           <div className="references-head" data-narrow={narrow || undefined}>
             <p className="caption">
-              <span aria-live="polite">{typed ? m.referencesShown({ shown: shown.length, total })
-                                              : m.referencesIntro({ n: total })}</span>{" "}
+              <span aria-live="polite">{referencesLine(typed.length > 0, shown.length, total, m)}</span>{" "}
               {m.referencesExplained}
             </p>
             <SearchField label={m.referenceSearch} value={typed} onChange={setTyped} className="references-search" />
@@ -120,4 +120,11 @@ export function AdminReferences({ reload }: { reload: number }) {
       )}
     </section>
   );
+}
+
+/** The count line over the list: how many of the list the search shows, or how many there are. With nothing found
+ *  it stays the list's count, and the table says which reference isn't in it: "none" isn't said twice
+ *  (suveryn-tracker#311). */
+export function referencesLine(searching: boolean, shown: number, total: number, m: ReturnType<typeof useT>): string {
+  return searching && shown > 0 ? m.referencesShown({ shown, total }) : m.referencesIntro({ n: total });
 }
