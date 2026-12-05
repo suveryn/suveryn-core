@@ -161,6 +161,34 @@ const en = {
     "system.internal": "Something went wrong on the server. Try again, and tell your administrator if it happens again.",
     "request.too_many": "Too many requests. Try again shortly.",
   } satisfies Partial<Record<ChatCode, string>>,
+  /** A code's words beside a control that tries again (Try again, Regenerate): what is wrong, without telling the
+   *  person to try again, which the control says (docs/design/chat-ui.md §1; suveryn-tracker#312). Only the codes
+   *  whose own sentence says it; what is more than "try again" stays. */
+  messagesBesideRetry: {
+    "system.internal": m("Something went wrong on the server. If it happens again, give your administrator this reference: {ref}.", "ref"),
+    "system.unavailable": "This part of the server isn't available right now.",
+    "system.database_unavailable": "The database isn't answering.",
+    "auth.unavailable": "Sign-in isn't working.",
+    "document.unavailable": "Documents can't be read or searched right now.",
+    "model.unavailable": "The model isn't available right now.",
+    "run.unavailable": "Playbooks aren't available right now. If it stays that way, ask your administrator to look at Status.",
+    "run.interrupted": "Interrupted by a restart.",
+    "case.unavailable": "Cases aren't available right now. If it stays that way, ask your administrator to look at Status.",
+    "conversation.unavailable": "Saved conversations aren't available right now.",
+    "user.pictures_unavailable": "Pictures aren't available right now.",
+    "answer.empty": "The model gave no answer.",
+    "backup.unavailable": "The appliance's backup service didn't answer.",
+    "backup.busy": "The backup service is still busy.",
+  } satisfies Partial<Record<ChatCode, Wording>>,
+  /** The same for a code's words when a value it needs wasn't given, and for a kind's own sentence. */
+  messagesBesideRetryBare: {
+    "system.internal": "Something went wrong on the server. Tell your administrator if it happens again.",
+    "request.too_many": "Too many requests.",
+  } satisfies Partial<Record<ChatCode, string>>,
+  messageKindsBesideRetry: {
+    unavailable: "A part of the server isn't available right now.",
+    internal: "Something went wrong on the server. Tell your administrator if it happens again.",
+  } satisfies Partial<Record<MessageKind, string>>,
   messageInternalRef: m("Something went wrong on the server. Try again, and if it happens again give your administrator this reference: {ref}.", "ref"),
   messageAreas: {
     system: "The server couldn't do this.",
@@ -445,7 +473,7 @@ const en = {
 
   // answers
   answerFailed: m("The answer failed. {why}", "why"),
-  answerFailedPlain: "The answer failed. Ask again.",
+  answerFailedPlain: "The answer failed.",
   narrowedTo: m("Your question names a document: only {file} was read.", "file"),
   thinkingCut: "Thorough thought for too long without an answer, so this one was written without thinking. Ask more narrowly to have it thought through.",
   answerTruncated: "Cut off: this answer is incomplete. Ask for the rest.",

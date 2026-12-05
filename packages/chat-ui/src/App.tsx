@@ -27,7 +27,7 @@ import icon from "./brand/suveryn-icon.svg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   cancelJob, deleteDocument, documentConversations, getHealth, isArchiveUpload, listDocuments, askInConversation, uploadDocument,
-  getMe, ME_CHANGED, StreamFailure, listModels, onSignedOut, signIn, signOut, type Health, type Job, type Me, type ModelInfo, type StoredDocument,
+  getMe, ME_CHANGED, listModels, onSignedOut, signIn, signOut, type Health, type Job, type Me, type ModelInfo, type StoredDocument,
   type AnswerHandlers, type Citation, type ConversationSummary, listConversations, getConversation, deleteConversation,
   deleteAllConversations, getMyUsage, listCases, listCasesOverview, deleteCase, getCase, closeCase, type Case, type CaseOverview, type DocumentLanguageChoice, type Member,
   listMembers, departedNames, shareConversation, confirmAsSource, saveTurnAsDocument, documentContent, listAllConversations, listAllDocuments, pinCase, pinConversation, casePlaybooks, startRun, type PlaybookInfo, type Run, type RunSummary, activeRuns as activeRuns_, caseRuns, listAdminPlaybooks, getBackups,
@@ -82,7 +82,7 @@ import type { ConversationAction } from "./lib/conversationActions";
 import { watermark, WatermarkContext } from "./lib/watermark";
 import { thinkingDefault } from "./lib/thinking";
 import { Unreachable } from "./lib/gateway";
-import { afterRefresh } from "./lib/messages";
+import { afterRefresh, besideRetry, failureOf, messageKept } from "./lib/messages";
 import { type Failure, FailureBanner, FailureNotice, failureText, said } from "./components/FailureNotice";
 
 const TAGLINE = "AI for work that can't leave the premises"; // English in every language, as on the website
@@ -125,12 +125,13 @@ export default function App() {
       if (user) { clearRedirect(); setMe(user); return; }
       // The sign-in service keeps its accounts in the same PostgreSQL: with that down, its login page
       // only shows an error of its own. Said here instead, in the person's language (Pod check of cbccd38).
-      if (databaseDown(await getHealth())) { setUnavailable(t().messages["system.database_unavailable"]); setMe(null); return; }
+      // The words beside the screen's own Try again button, which says that part (suveryn-tracker#312).
+      if (databaseDown(await getHealth())) { setUnavailable(besideRetry(t().messages["system.database_unavailable"], { code: "system.database_unavailable" }, t())); setMe(null); return; }
       const step = signedOutStep(cameBack);
       if (step === "go") signIn();
       else if (step === "failed") { setFailed(true); setMe(null); }  // say so and wait for the person
       else if (step === "stuck") { setStuck(true); setMe(null); } // "started": already leaving, render nothing
-    }).catch((e: Error) => { setUnavailable(e.message); setMe(null); });
+    }).catch((e: Error) => { setUnavailable(besideRetry(e.message, failureOf(e), t())); setMe(null); });
   }, []);
   // The appliance's clock against this PC's, while someone is signed in (lib/clock.ts): once, then every hour.
   const signedIn = !!me;
@@ -696,7 +697,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       } else {
         // Gateway contract: after an error, discard any partial answer.
         update({ text: "", status: "error", error: (e as Error).message,
-                 ...(e instanceof StreamFailure ? { failure: e.failure } : {}) });
+                 ...(messageKept(e) ? { failure: messageKept(e) } : {}) });  // mid-stream, or refused before it started (#312)
         if (e instanceof TypeError) checkNow();
       }
     } finally {

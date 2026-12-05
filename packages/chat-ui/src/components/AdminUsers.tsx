@@ -21,7 +21,7 @@ import { useT } from "../i18n";
 import { time } from "../i18n/format";
 import { dayLabel } from "../lib/conversations";
 import { LinkButton, ActionMenu, Avatar, Button, Checkbox, DataTable, Dialog, FilterSelect, Form, NARROW, Notice, SearchField, SelectField, TextButton, TextField, useMedia, type MenuEntry, type TableColumn } from "../ui";
-import { type Failure, canRetry, dialogFailure, failureIcon, failureText } from "./FailureNotice";
+import { type Failure, canRetry, dialogFailure, failureIcon, failureText, failureTextBesideRetry } from "./FailureNotice";
 import { messageText } from "../lib/messages";
 
 type Filter = "on" | "off" | "all";
@@ -107,7 +107,7 @@ export function AdminUsers({ me, consoleUrl, onLostAdministration }: { me: strin
   if (failed != null && !list) {
     return (
       <>
-        <Notice icon={failureIcon(failed)} title={m.usersUnavailable}>{failureText(failed)}</Notice>
+        <Notice icon={failureIcon(failed)} title={m.usersUnavailable}>{canRetry(failed) ? failureTextBesideRetry(failed, m) : failureText(failed)}</Notice>
         {canRetry(failed) && <Button size="small" onPress={load}><RefreshCw size={14} aria-hidden /> {m.tryAgain}</Button>}
       </>
     );

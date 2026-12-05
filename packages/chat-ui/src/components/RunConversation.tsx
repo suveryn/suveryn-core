@@ -34,7 +34,7 @@ import {
 import { ACCEPTED_FILES } from "../lib/formats";
 import { dayLabel } from "../lib/conversations";
 import { checkJob } from "../lib/uploads";
-import { failureOf, messageText, noticeOf, type Message } from "../lib/messages";
+import { besideRetry, failureOf, messageText, noticeOf, type Message } from "../lib/messages";
 import { exportRef } from "../lib/marks";
 import { aimedAtAi } from "../lib/answer";
 import { EVENTS, eventText, personTurnText, playbookTurnText } from "../lib/runTurns";
@@ -281,7 +281,7 @@ export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, p
             <p className="answer-failed" data-tone={runFailedLook(run).tone}>
               <span className="answer-failed-icon" aria-hidden>{lookIcon(runFailedLook(run))}</span>
               {/* the sentence and Try again as a notice's (FailureNotice): wrapped, Try again starts under the sentence */}
-              <span className="failure-line"><span>{failureLabel(run.failure, m)}</span>
+              <span className="failure-line"><span>{onRestart && canAnswer ? besideRetry(failureLabel(run.failure, m), run.failure ?? {}, m) : failureLabel(run.failure, m)}</span>
                 {onRestart && canAnswer && <TextButton link onPress={onRestart}>{m.retryRun}</TextButton>}</span></p>
           </div>
         )}
