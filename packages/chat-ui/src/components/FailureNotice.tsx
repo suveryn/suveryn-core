@@ -45,8 +45,10 @@ export function FailureNotice({ failure, onRetry, className, children }: {
   const look = noticeOf(failureOf(failure));
   return (
     <InlineNotice icon={lookIcon(look)} tone={look.tone} alert={look.tone === "error"} status={look.tone === "note"} className={className}>
-      {children ?? failureText(failure)}
-      {look.retry && onRetry && <TextButton link className="failure-retry" onPress={onRetry}>{m.tryAgain}</TextButton>}
+      {look.retry && onRetry
+        ? <span className="failure-line"><span>{children ?? failureText(failure)}</span>
+            <TextButton link onPress={onRetry}>{m.tryAgain}</TextButton></span>
+        : children ?? failureText(failure)}
     </InlineNotice>
   );
 }

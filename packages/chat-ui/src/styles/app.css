@@ -743,8 +743,9 @@ span.chip-run { cursor: default; }
 .answer-failed-icon { flex: none; display: flex; color: var(--text); }
 /* a part that is down: calm, nothing the person did is wrong (suveryn-tracker#156) */
 .answer-failed[data-tone="note"], .answer-failed[data-tone="note"] .answer-failed-icon { color: var(--text-dim); }
-/* Try again after a notice's sentence: the same gap as after a failed answer or run (.answer-failed) */
-.failure-retry { margin-inline-start: var(--space-2); }
+/* A notice's sentence and its Try again, laid out as a failed answer's or run's line (.answer-failed): the same gap,
+   none when Try again wraps to a line of its own */
+.failure-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
 
 /* A system status inline in a line of meta text (chat-ui.md section 1): teal ink with its check; a warning in ink
    with its triangle. */
