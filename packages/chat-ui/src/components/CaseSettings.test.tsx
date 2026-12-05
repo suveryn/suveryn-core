@@ -75,9 +75,12 @@ describe("the case's document language (board 82, suveryn-tracker#288)", () => {
     expect(row.entry !== "-" && !("heading" in row.entry) && row.entry.meta).toBe("Français");
     const options = row.entry !== "-" && !("heading" in row.entry) ? row.entry.submenu ?? [] : [];
     expect(options.map((o) => o !== "-" && !("heading" in o) ? [o.id, o.label, o.description ?? ""] : [])).toEqual([
-      ["doclang:auto", "Automatic", ""], ["doclang:en", "English", ""], ["doclang:nl", "Nederlands", ""],
+      ["doclang:auto", "Automatic (from the documents)", ""], ["doclang:en", "English", ""], ["doclang:nl", "Nederlands", ""],
       ["doclang:fr", "Français", "The case's setting"]]);
-    expect(documentLanguageRow("auto", "fr", m).now).toBe("auto");  // Automatic for this run, whatever the case's (#288)
+    // the option says what Automatic does; the row's own value stays the short word (board 82, #310)
+    const automatic = documentLanguageRow("auto", "fr", m);
+    expect(automatic.entry !== "-" && !("heading" in automatic.entry) && automatic.entry.meta).toBe("Automatic");
+    expect(automatic.now).toBe("auto");  // Automatic for this run, whatever the case's (#288)
     expect(documentLanguageRow(null, null, m).now).toBe("auto");
   });
   it("holds a choice for the next run only: until a run starts with it or another case opens (the review of #288)", () => {
