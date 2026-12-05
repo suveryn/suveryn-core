@@ -2,14 +2,22 @@
 
 Public (no session needed): these are how one gets a session. The middleware that gates ``/v1``
 is in ``app.py``.
+
+``/auth/login`` and ``/auth/callback`` are addresses a browser goes to, not ones a page asks: on the way back from
+the sign-in service a person is sent on (into sūveryn, to a new sign-in, or to the sign-in screen), never answered
+with a problem to read (suveryn-tracker#94).
 """
+
+import logging
+import re
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request, Response
 from suveryn_harness.messages import Problem
 from fastapi.responses import JSONResponse, RedirectResponse
 from suveryn_playbooks import LANGUAGES
 
-from ..auth import LOGIN_COOKIE, LOGIN_TTL_S, Authenticator, AuthError
+from ..auth import LOGIN_COOKIE, LOGIN_COOKIE_S, Authenticator, AuthError, LoginExpired
 from ..cases import KeepPeriod
 from ..description import Answer
 from ..problems import refusals
@@ -17,6 +25,14 @@ from .common import ADMIN_ROLE, LOCAL_OWNER, case_settings
 
 SIGN_IN_LANG_COOKIE = "suveryn_sign_in_lang"  # the language chosen on the sign-in page, for the page to take once
 UI_LANGUAGES = set(LANGUAGES)  # the interface languages (docs/translations.md), passed on to Keycloak's login page
+# Set while a login that came back too late is started again by itself: a second one in a row isn't (no loop).
+AGAIN_COOKIE = "suveryn_sign_in_again"
+AGAIN_S = 120
+# Where a sign-in that failed on the way back lands: the chat UI's sign-in screen, which says so and waits for the
+# person (lib/signin.ts reads ``sign_in=failed``).
+SIGN_IN_FAILED = "/?sign_in=failed"
+
+log = logging.getLogger("suveryn.gateway")
 
 router = APIRouter(tags=["auth"])  # the group its operations are in, in the description (description.py)
 
@@ -52,21 +68,45 @@ async def login(request: Request, return_to: str = "/", lang: str | None = None)
     if lang in UI_LANGUAGES:
         url += f"&ui_locales={lang}"  # OIDC: Keycloak shows its login page in this language
     response = RedirectResponse(url, status_code=303)
-    _cookie(request, response, LOGIN_COOKIE, login_cookie, LOGIN_TTL_S)
+    _cookie(request, response, LOGIN_COOKIE, login_cookie, LOGIN_COOKIE_S)
+    return response
+
+
+def _failed(why: str) -> RedirectResponse:
+    """To the sign-in screen, which says signing in didn't work; the log says why (never the code or the state)."""
+    log.warning("sign-in failed on the way back: %s", why)
+    response = RedirectResponse(SIGN_IN_FAILED, status_code=303)
+    response.delete_cookie(LOGIN_COOKIE, path="/")
+    response.delete_cookie(AGAIN_COOKIE, path="/")
     return response
 
 
 @router.get("/auth/callback", include_in_schema=False)
 async def callback(request: Request, code: str | None = None, state: str | None = None, error: str | None = None):
-    """Keycloak sends the browser back here with a code; exchange it and start a session."""
+    """Keycloak sends the browser back here with a code; exchange it and start a session.
+
+    A login that comes back after its ten minutes (a two-step code typed late) is started again by itself, once:
+    the person has just shown who they are, so the sign-in service lets them through. Any other failure lands on
+    the sign-in screen."""
     if error or not code or not state:
-        raise Problem("auth.sign_in_failed", "Sign-in was cancelled or failed. Close this page and sign in again.")
+        # OAuth's own error names are short lower-case words (``access_denied``); anything else isn't logged
+        named = f" ({error})" if error and re.fullmatch(r"[a-z_]{1,40}", error) else ""
+        return _failed(f"the sign-in service sent the person back with an error{named}" if error
+                       else "the sign-in service sent the person back without a code or a state")
     try:
         session, return_to = await _auth(request).finish_login(code, state, request.cookies.get(LOGIN_COOKIE))
+    except LoginExpired as e:
+        if request.cookies.get(AGAIN_COOKIE):
+            return _failed("it came back after its ten minutes twice in a row")
+        log.info("a sign-in came back after its ten minutes: started again")
+        response = RedirectResponse(f"/auth/login?{urlencode({'return_to': e.return_to})}", status_code=303)
+        _cookie(request, response, AGAIN_COOKIE, "1", AGAIN_S)
+        return response
     except AuthError as e:
-        raise Problem("auth.sign_in_failed", f"Sign-in failed: {e}.") from e
+        return _failed(str(e))
     response = RedirectResponse(return_to, status_code=303)
     response.delete_cookie(LOGIN_COOKIE, path="/")
+    response.delete_cookie(AGAIN_COOKIE, path="/")
     if session.sign_in_locale in UI_LANGUAGES:
         # The language picked on the sign-in page carries into the app, which reads this once (i18n/languages.ts;
         # pod round of aebf5bc, finding 10: Nederlands chosen there, and the app stayed English). Not a secret, so

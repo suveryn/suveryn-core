@@ -68,6 +68,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from jwt import PyJWK
 
 LOGIN_TTL_S = 600         # a login must be completed within ten minutes
+LOGIN_COOKIE_S = 12 * 3600  # the login cookie is kept longer than that, so a late return is known for what it is (#94)
 REFRESH_MARGIN_S = 30     # refresh the access token this long before it expires
 CLOCK_LEEWAY_S = 30       # tolerated clock difference between gateway and Keycloak
 JWKS_MIN_REFRESH_S = 60   # re-read Keycloak's keys at most once a minute (on an unknown key id)
@@ -80,6 +81,15 @@ LOGIN_COOKIE = "suveryn_login"
 
 class AuthError(Exception):
     """Sign-in failed or a token is invalid. The message is safe to show (no token content)."""
+
+
+class LoginExpired(AuthError):
+    """The person came back from the sign-in service after the ten minutes a login has (a two-step code typed
+    late). It is this browser's own login, so it can be started again; ``return_to`` is where they were going."""
+
+    def __init__(self, return_to: str) -> None:
+        super().__init__("this sign-in has expired; please sign in again")
+        self.return_to = return_to
 
 
 class AuthUnavailable(Exception):
@@ -424,13 +434,14 @@ class Authenticator:
         return await provider.authorize_url(state, nonce, challenge), cookie
 
     async def finish_login(self, code: str, state: str, login_cookie: str | None) -> tuple[Session, str]:
-        """Complete a login: (new session, path to return to). Raises ``AuthError``."""
+        """Complete a login: (new session, path to return to). Raises ``AuthError``; ``LoginExpired`` when it is this
+        browser's own login come back too late."""
         provider = self._require_provider()
         pending = self._sealer.open(login_cookie)
         if pending is None or not secrets.compare_digest(pending.state, state):
             raise AuthError("this sign-in was started in another browser or tab; please sign in again")
         if not 0 <= time.time() - pending.created <= LOGIN_TTL_S:
-            raise AuthError("this sign-in has expired; please sign in again")
+            raise LoginExpired(pending.return_to)
         tokens = await provider.exchange_code(code, pending.verifier)
         claims = await provider.verify(tokens.get("id_token", ""), kind="id", nonce=pending.nonce)
         access = await provider.verify(tokens.get("access_token", ""), kind="access")

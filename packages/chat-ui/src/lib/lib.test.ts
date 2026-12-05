@@ -10,7 +10,7 @@ import { pageList, reviewHint } from "./review";
 import { statusText } from "./status";
 import { conversationTitle, dayLabel, newConversationId, usesDocument } from "./conversations";
 import { rangeFor, today } from "./usage";
-import { claimRedirect, LOOP_WINDOW_MS, shouldRedirect } from "./signin";
+import { claimRedirect, failedMark, LOOP_WINDOW_MS, shouldRedirect } from "./signin";
 import { httpErrorText, reviewPages } from "../api";
 import { setLang } from "../i18n";
 import type { Turn } from "../types";
@@ -256,6 +256,14 @@ describe("one redirect per page load", () => {
   it("a second call in the same page (React StrictMode runs effects twice) is not a loop", () => {
     expect(claimRedirect(2_000_000)).toBe("go");
     expect(claimRedirect(2_000_001)).toBe("started"); // not "stuck": no sign-in screen flash
+  });
+
+  it("knows the gateway's mark for a sign-in that didn't work, and takes it off the address (suveryn-tracker#94)", () => {
+    expect(failedMark("https://suveryn.office.example/?sign_in=failed")).toEqual({ failed: true, tidy: "/" });
+    expect(failedMark("https://suveryn.office.example/cases/42?tab=documents&sign_in=failed#top"))
+      .toEqual({ failed: true, tidy: "/cases/42?tab=documents#top" });
+    expect(failedMark("https://suveryn.office.example/").failed).toBe(false);
+    expect(failedMark("https://suveryn.office.example/?sign_in=other").failed).toBe(false);  // only the gateway's word
   });
 });
 

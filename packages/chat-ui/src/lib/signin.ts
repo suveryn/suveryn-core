@@ -46,3 +46,30 @@ export function claimRedirect(now = Date.now()): "go" | "started" | "stuck" {
 export function clearRedirect(): void {
   try { sessionStorage.removeItem(KEY); } catch { /* nothing to clear */ }
 }
+
+/**
+ * The gateway's mark on an address for a sign-in that didn't work on the way back from the sign-in service
+ * (`/?sign_in=failed`, suveryn-tracker#94): whether `address` carries it, and the address without it.
+ */
+export function failedMark(address: string): { failed: boolean; tidy: string } {
+  const here = new URL(address, "http://localhost");
+  const failed = here.searchParams.get("sign_in") === "failed";
+  here.searchParams.delete("sign_in");
+  return { failed, tidy: here.pathname + here.search + here.hash };
+}
+
+// Read once per page load, for the same reason as `started`: the address is tidied on the first read.
+let failed: boolean | undefined;
+
+/**
+ * Whether the gateway sent the person here because signing in didn't work. The sign-in screen then says so and
+ * waits for the person: no redirect by itself. The mark is taken off the address, so reloading the page is an
+ * ordinary visit.
+ */
+export function cameBackFailed(): boolean {
+  if (failed !== undefined) return failed;
+  const mark = failedMark(window.location.href);
+  failed = mark.failed;
+  if (failed) window.history.replaceState(window.history.state, "", mark.tidy);
+  return failed;
+}
