@@ -9,6 +9,7 @@ import { AdminView } from "../components/Admin";
 import { CloseCaseDialog, DeleteCaseDialog } from "../components/CaseDialogs";
 import { AccessLogDialog, MembersDialog } from "../components/CaseMembers";
 import { RenameConversationDialog } from "../components/ConversationDialogs";
+import { UserMessage } from "../components/Messages";
 import { SignOutDialog } from "../components/SignOutDialog";
 import { HttpError } from "../api";
 import { CASE_118, CASE_124, CONVERSATION, MANAGES_109, MANAGES_118 } from "./sample";
@@ -117,6 +118,14 @@ export const PREVIEWS: Preview[] = [
   // A turn this version can't read, kept in its place (the founder's "Grey line", suveryn-tracker#159; no board yet)
   { id: "g02-unreadable", board: "G02", lang: "nl", title: "Een bericht dat deze versie niet kan tonen, op zijn plaats",
     setup: () => replace(UNREADABLE), render: app({ click: "Erfdienstbaarheden" }) },
+  // board 85, tile 1: a sent question whose files need a check. Drawn on its own: a file's check is known only while the
+  // page that sent it is open, so no stored conversation shows it.
+  { id: "85-sent-to-check", board: "85", lang: "nl", title: "Een verzonden vraag: waarom een bijlage nagekeken moet worden",
+    render: () => <div className="conversation"><UserMessage turn={{ id: "t1", role: "user", text: "Welke erfdienstbaarheden rusten op het goed?", attachments: [
+      { key: "a", filename: "Compromis_DeSmet.pdf", status: "ready" },
+      { key: "b", filename: "Eigendomstitel_1998.pdf", status: "needs_review", reviewPages: [2], reviewKind: "page_coverage_low" },
+      { key: "c", filename: "Brief_koper.pdf", status: "needs_review", reviewPages: [4], note: "Gelezen. Kijk dit document na: het bevat tekst die zich tot een AI richt." },
+    ] }} /></div> },
   { id: "81-reader", board: "81", lang: "nl", title: "Een lezer: schakelt tussen versies, genereert niets",
     setup: () => replace([...AS_READER_123, ...VERSIONS]), render: app({ click: "Erfdienstbaarheden" }) },
   { id: "81-narrow", board: "81", lang: "nl", title: "Smal (390 px): de pijlen eerst, de acties als iconen", width: 390,

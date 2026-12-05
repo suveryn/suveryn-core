@@ -3,7 +3,7 @@
  * user's turn, show upload and review state) and citation chips (teal, under an answer, open a
  * source). The model badge is in ModelPicker.tsx.
  */
-import { Check, CircleAlert, CircleX, FileOutput, FileText, LoaderCircle, TriangleAlert, X } from "lucide-react";
+import { Check, CircleX, FileOutput, FileText, LoaderCircle, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../i18n";
 import * as fmt from "../i18n/format";
@@ -174,7 +174,6 @@ export function AttachmentChip({ a, onRemove, onUseAsSource, onDelete }: {
   return (
     <span className="chip-attachment" title={a.filename}>
       {busy ? <LoaderCircle size={12} className="spin" aria-hidden /> :
-        a.status === "failed" ? <CircleAlert size={12} aria-hidden /> :
         a.status === "needs_review" || a.status === "noticed" ? <TriangleAlert size={12} aria-hidden /> :
         <FileText size={12} aria-hidden />}
       <span className="chip-name">{a.filename}</span>
