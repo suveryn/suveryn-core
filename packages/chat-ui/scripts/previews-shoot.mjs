@@ -113,6 +113,26 @@ async function doubleRings(page, origin, s, c) {
  *  carries the browser's `title`, which the keyboard never sees. */
 const TOOLTIP = "g01-start";
 
+/** A thing is said once on a screen (docs/design/chat-ui.md §1; suveryn-tracker#311): the texts that repeated what
+ *  the chip, the button or the line beside them says, each on the preview that showed it. A line this short moves
+ *  fewer pixels than the tolerance, so the screenshot alone wouldn't see it come back. `absent`: not in the page's
+ *  text; `empty`: an element that holds no text. */
+const SAID_ONCE = [
+  { id: "g13-upload", absent: ["Antwoorden komen uit zijn documenten"] },                      // the question box says it
+  { id: "g17-ask-about", absent: ["Kies er één bij"] },                                         // the Ask about chip says it
+  { id: "g18-ask-about-conversation", absent: ["Op basis van", "Antwoorden gebruiken alleen", "Antwoorden komen alleen uit"] },  // the line under the question, the chip
+  { id: "g80-settings-type", absent: ["Het type bepaalt welke playbooks"] },                   // the notice of what Save will do
+  { id: "82-settings-french", absent: ["De taal waarin de samenvattingen"] },
+  { id: "b83-references-not-found", absent: ["Geen van", "Een oudere staat"] },                // the table, the foot
+  { id: "b07-usage", absent: ["ongeveer €"] },                                                  // the tile gives the amount
+  { id: "g12-first-use", absent: ["Persoonlijk, buiten een dossier"] },                        // the line under the question box
+  { id: "p04-paused", absent: ["Gepauzeerd: hervat"] },                                         // the chip says paused
+  { id: "d01-choice", absent: ["Keep or delete"] },                                             // the title and the buttons
+  { id: "g06-conversations", empty: ".overview-foot > span:first-child" },                     // the head gives the number
+  { id: "g07-cases", empty: ".overview-foot > span:first-child" },
+  { id: "g08-documents", empty: ".overview-foot > span:first-child" },
+];
+
 async function tooltipFaults(page, origin, s) {
   await page.setViewportSize({ width: s.width, height: 900 });
   await page.clock.setFixedTime(FIXED_TIME);
@@ -236,6 +256,20 @@ try {
       const rows = await page.evaluate(() => document.querySelectorAll(".side-recent").length);
       await context.close();
       if (!rows || silent) { console.log(`sidebar  g01-start: ${rows ? `${silent} of ${rows} rows don't say` : "no row says"} who can see the conversation`); process.exitCode = 1; }
+    }
+    for (const c of SAID_ONCE.filter((c) => !only.length || only.includes(c.id))) {
+      const context = await browser.newContext(settings);
+      const page = await context.newPage();
+      await page.goto(`${origin}/${every.find((s) => s.id === c.id).url}`);
+      await page.waitForSelector("html[data-preview-ready]", { timeout: 30_000 });
+      const text = await page.evaluate(() => document.body.innerText);
+      const twice = (c.absent ?? []).filter((t) => text.includes(t));
+      const full = c.empty ? await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.textContent.trim() : null; }, c.empty) : "";
+      await context.close();
+      for (const t of twice) console.log(`said twice  ${c.id}: "${t}" is on the screen again`);
+      if (full === null) console.log(`said twice  ${c.id}: nothing matches ${c.empty}, so it can't be checked`);
+      else if (full) console.log(`said twice  ${c.id}: ${c.empty} says "${full}"`);
+      if (twice.length || full !== "") process.exitCode = 1;
     }
     if (!only.length || only.includes(TOOLTIP)) {
       const context = await browser.newContext(settings);

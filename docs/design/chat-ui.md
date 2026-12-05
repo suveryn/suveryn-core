@@ -289,7 +289,7 @@ An administrator who isn't a member sees that a case exists, not its members. Ro
 | Name | |
 | Case | Truncated at 200 px, the full name in a tooltip, so the row actions stay visible at 1440 px |
 | Origin | Section 6 |
-| Status | The case's closure first, then nothing for an answer saved to the case (its origin and the legend say what it is) and *Confirmed* for a confirmed playbook result, then *To check* with the pages, or *Ready*. A file still being read is *Being read*; one that couldn't be read, *Failed* |
+| Status | The case's closure first, then *Not a source* for sūveryn's own output (*Confirmed* for a confirmed playbook result), then *To check* with the pages, or *Ready*. A file still being read is *Being read*; one that couldn't be read, *Failed* |
 | Pages | |
 | Added | Date and who; cut at 200 px, the full text in a tooltip |
 
@@ -457,7 +457,7 @@ Clicking a citation opens a 440 px panel on the right. The panel holds:
 - *Open document at p. 3* and *Copy passage*.
 - The source panel replaces a card under the answer. It is not modal; the focus moves into it when a citation opens it and back when it closes; Esc closes it from inside it. Below 768 px it is a modal drawer from the right. *Open document at p. 3* opens the file as uploaded in a new tab, a PDF at the cited page (`#page=3`); a Word or Markdown file has no page, and a deck (its slide numbered as a page) is downloaded, not opened at a page, so both read *Open document*. It sits next to *Copy passage* and replaces the passage's download (board G11, 6 November 2026). A playbook fact's passage whose document was deleted since offers the passage's download instead.
 - The verdict in words: for a marker, whether its sentence's names, dates and figures are in the passage; for an item of the sources line, whether everything the answer takes from that source is; "not checked" for a stopped answer.
-- Above a sourced answer a quiet line names the documents it rests on ("Based on akte-verkoop.pdf") when it draws on several, or was asked about chosen documents and rests on fewer of them than were chosen (§10): it is the one cue that shows an answer mixing documents.
+- Above a sourced answer a quiet line names the documents it rests on ("Based on akte-verkoop.pdf"): when it draws on several and nothing was chosen, where it is the one cue that shows an answer mixing documents; or when documents were chosen and it rests on fewer of them (§10). Resting on exactly the chosen ones, the line under the question has named them.
 - **The passage in its context** (G11, P02): with each citation the server sends `context`, the passage with up to two sentences (400 characters) of the chunks before and after it on the same page, and where the passage starts and ends in it (`suveryn_rag.pipeline.passage_context`). The source panel dims that text around the passage; without it (a short page, a scan with no text around it, a spreadsheet's cells) it shows the passage alone. The page never asks for a document's text. A playbook's fact keeps its passages' context too. Deleting a document takes the context out of saved conversations with the passage (`conversations.redact`).
 
 **Attachments** (artboard 13) are cards inside the question box (above it on a narrow screen), one shape for every state, with × at the
@@ -657,8 +657,9 @@ narrow screen's pill): *Ask about: all documents* ▾.
   or remembered per case.
 - Every question with a choice shows it under the question: "Ask about: akte-verkoop.pdf". A
   question about the whole case shows nothing. Readers of a shared conversation see the same.
-- The *Ask about* chip in the question box is the one place that says what the next question reads; the
-  line under the box says only that chosen documents are gone.
+- The *Ask about* chip in the question box is the one place that says what the next question reads. With
+  documents chosen the line under the box is empty, unless the chosen documents are gone, which it says;
+  with nothing chosen it says answers come only from the case.
 - The basis line above an answer ("Based on …") shows when the answer used fewer documents than the
   question chose: the question says what it might read, the answer what it used. When they are the
   same, the line under the question has said it.

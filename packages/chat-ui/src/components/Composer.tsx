@@ -34,7 +34,8 @@ type AskAbout = {
 type Props = {
   /** In a case where the person may ask: Ask about. */
   askAbout?: AskAbout | null;
-  /** In a case: the line under the box, when the choice changes it ("Answers use only …"). */
+  /** In a case: the line under the box, when it has something of its own to say (the chosen documents are gone).
+   *  With documents chosen and nothing to say, the line is empty: the chip says what is read (#311). */
   caseNote?: string | null;
   /** The person can't ask here at all (someone else's shared conversation, a closed case, a reader):
    *  the box takes no typing. Not for a passing reason such as the server being unreachable, when
@@ -287,7 +288,7 @@ export function Composer({ askAbout = null, caseNote = null, locked = false, att
       <p className="composer-hint caption" role="status">
         {/* Where answers come from (§5): only this case's documents, or a personal chat only you see. */}
         {reason ?? note ?? (waiting ? m.readingCountsLater : null) ?? (hint ? <><Lock size={12} aria-hidden /> {hint}</>
-          : caseReference ? caseNote ?? m.caseOnlyDocuments({ ref: caseReference }) : <><Lock size={12} aria-hidden /> {m.personalHint}</>)}
+          : caseReference ? caseNote ?? (askAbout?.selected.length ? null : m.caseOnlyDocuments({ ref: caseReference })) : <><Lock size={12} aria-hidden /> {m.personalHint}</>)}
       </p>
     </div>
   );

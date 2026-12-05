@@ -802,6 +802,7 @@ const en = {
   statusFailed: "Failed",
   statusCaseClosed: "Case closed",
   statusCaseClosedOn: m("Case closed · deleted on {date}", "date"),
+  statusNotASource: "Not a source",
   statusConfirmed: "Confirmed",
   groupByCase: "Group by case",
   colOrigin: "Origin",

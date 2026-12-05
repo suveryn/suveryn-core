@@ -356,7 +356,8 @@ export function DocumentsOverview({ documents, jobs, jobsCase, cases, me, depart
       .sort((a, b) => byText(a.reference, b.reference)).map((c) => ({ id: c.id, label: `${c.reference} ${c.name}` }))]);
   const originOptions = chip(m.colOrigin, [{ id: "all", label: m.filterAll }, { id: "sources", label: m.originFilterSources }, { id: "made", label: m.originFilterMade }]);
   const statusOptions = chip(m.filterStatus, [{ id: "all", label: m.filterAll }, { id: "ready", label: m.statusReady }, { id: "review", label: m.statusReview },
-    { id: "processing", label: m.statusProcessing }, { id: "failed", label: m.statusFailed }, { id: "closed", label: m.statusCaseClosed }]);
+    { id: "processing", label: m.statusProcessing }, { id: "failed", label: m.statusFailed }, { id: "closed", label: m.statusCaseClosed },
+    { id: "notSource", label: m.statusNotASource }]);
 
   const caseLabel = (id: string | null) => { const k = byId.get(id ?? ""); return k ? `${k.reference} ${k.name}` : ""; };
   const rows = all
@@ -381,8 +382,7 @@ export function DocumentsOverview({ documents, jobs, jobsCase, cases, me, depart
       case "failed": return <span className="overview-status" data-tone="warn"><CircleX size={14} aria-hidden />{m.statusFailed}</span>;
       case "closed": return <span className="overview-status overview-dim"><Lock size={14} aria-hidden />
         {k && !k.keep && k.keep_until ? m.statusCaseClosedOn({ date: longDate(k.keep_until) }) : m.statusCaseClosed}</span>;
-      // a saved answer has no state of its own: its origin says what it is, the legend that it is never a source (#311)
-      case "notSource": return <span className="overview-dim">–</span>;
+      case "notSource": return <span className="overview-status overview-dim">{m.statusNotASource}</span>;
       case "confirmed": return <span className="overview-status" data-tone="ok"><Check size={14} aria-hidden />{m.statusConfirmed}</span>;
       case "review": {
         // The pages, and for a screen reader what the reading noticed (#26: words, never only the icon)

@@ -765,6 +765,7 @@ const nl: Messages = {
   statusFailed: "Mislukt",
   statusCaseClosed: "Dossier afgesloten",
   statusCaseClosedOn: m("Dossier afgesloten · wordt gewist op {date}"),
+  statusNotASource: "Geen bron",
   statusConfirmed: "Bevestigd",
   groupByCase: "Groeperen per dossier",
   colOrigin: "Herkomst",

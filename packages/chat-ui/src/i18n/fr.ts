@@ -765,6 +765,7 @@ const fr: Messages = {
   statusFailed: "Échec",
   statusCaseClosed: "Dossier clôturé",
   statusCaseClosedOn: m("Dossier clôturé · supprimé le {date}"),
+  statusNotASource: "Pas une source",
   statusConfirmed: "Confirmé",
   groupByCase: "Grouper par dossier",
   colOrigin: "Origine",
