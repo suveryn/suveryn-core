@@ -6,8 +6,9 @@ browser only gets an opaque session cookie (HttpOnly, SameSite=Lax, ``Secure`` a
 prefixed when the public URL is https). No token is ever readable by JavaScript in the UI.
 
 Flow:
-1. ``GET /auth/login``: a random ``state``, ``nonce`` and PKCE verifier are put in a short-lived
-   login cookie (HttpOnly, ten minutes), encrypted and authenticated with AES-GCM (``LoginSealer``),
+1. ``GET /auth/login``: a random ``state``, ``nonce`` and PKCE verifier are put in a login cookie
+   (HttpOnly; a login is completed within ten minutes, and the cookie is kept longer so a late return is known
+   for what it is), encrypted and authenticated with AES-GCM (``LoginSealer``),
    so the callback is bound to the browser that started it (prevents login CSRF) and the server
    keeps nothing for a sign-in that is never finished. The browser is redirected to Keycloak.
 2. ``GET /auth/callback``: opens the login cookie, checks ``state`` against it, exchanges the code

@@ -73,3 +73,12 @@ export function cameBackFailed(): boolean {
   if (failed) window.history.replaceState(window.history.state, "", mark.tidy);
   return failed;
 }
+
+/**
+ * What a page that finds nobody signed in does next. Sent here by the gateway because signing in didn't work:
+ * `"failed"`, say so and wait for the person, never a redirect (it would loop through the sign-in service).
+ * Otherwise as `claimRedirect` says.
+ */
+export function signedOutStep(cameBack: boolean, claim: () => "go" | "started" | "stuck" = claimRedirect): "failed" | "go" | "started" | "stuck" {
+  return cameBack ? "failed" : claim();
+}

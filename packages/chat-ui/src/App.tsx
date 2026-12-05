@@ -70,7 +70,7 @@ import { answeredAgain, asked as asked_, NO_CONVERSATION, readAgain, regeneratin
 import { originKind } from "./lib/origin";
 import { afterDeletion } from "./lib/questionDocuments";
 import { answerPatch, canRegenerate, conversationDocuments, failureKind, questionFor, toFollow, withStored } from "./lib/ask";
-import { cameBackFailed, claimRedirect, clearRedirect } from "./lib/signin";
+import { cameBackFailed, clearRedirect, signedOutStep } from "./lib/signin";
 import { REPORT_EVERY_MS, reportClock } from "./lib/clock";
 import { lang, locale, t, useLang, useT } from "./i18n";
 import { playbookWords } from "./lib/playbooks";
@@ -125,9 +125,9 @@ export default function App() {
       // The sign-in service keeps its accounts in the same PostgreSQL: with that down, its login page
       // only shows an error of its own. Said here instead, in the person's language (Pod check of cbccd38).
       if (databaseDown(await getHealth())) { setUnavailable(t().messages["system.database_unavailable"]); setMe(null); return; }
-      if (cameBack) { setFailed(true); setMe(null); return; }  // say so and wait for the person: no redirect
-      const step = claimRedirect();
+      const step = signedOutStep(cameBack);
       if (step === "go") signIn();
+      else if (step === "failed") { setFailed(true); setMe(null); }  // say so and wait for the person
       else if (step === "stuck") { setStuck(true); setMe(null); } // "started": already leaving, render nothing
     }).catch((e: Error) => { setUnavailable(e.message); setMe(null); });
   }, []);

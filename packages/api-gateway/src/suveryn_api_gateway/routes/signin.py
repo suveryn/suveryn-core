@@ -3,9 +3,10 @@
 Public (no session needed): these are how one gets a session. The middleware that gates ``/v1``
 is in ``app.py``.
 
-``/auth/login`` and ``/auth/callback`` are addresses a browser goes to, not ones a page asks: on the way back from
-the sign-in service a person is sent on (into sūveryn, to a new sign-in, or to the sign-in screen), never answered
-with a problem to read (suveryn-tracker#94).
+``/auth/login`` and ``/auth/callback`` are addresses a browser goes to, not ones a page asks: a sign-in that
+fails on the way back from the sign-in service sends the person on (to a new sign-in, or to the sign-in screen)
+instead of answering with a problem to read (suveryn-tracker#94). Two answers still are a problem, as on every
+address: too many attempts (429) and the sign-in service down or answering what can't be read (503, 500).
 """
 
 import logging
@@ -76,7 +77,7 @@ def _failed(why: str) -> RedirectResponse:
     """To the sign-in screen, which says signing in didn't work; the log says why (never the code or the state)."""
     log.warning("sign-in failed on the way back: %s", why)
     response = RedirectResponse(SIGN_IN_FAILED, status_code=303)
-    response.delete_cookie(LOGIN_COOKIE, path="/")
+    # The login cookie is left alone: a link to this address, opened beside a sign-in under way, doesn't end it.
     response.delete_cookie(AGAIN_COOKIE, path="/")
     return response
 

@@ -301,6 +301,35 @@ def test_a_way_back_without_what_it_needs_lands_on_the_sign_in_screen(client, ca
     assert logged in caplog.text and "SECRET" not in caplog.text and "script" not in caplog.text
 
 
+def test_a_late_login_cookie_with_a_state_that_isnt_its_own_starts_nothing_again(client, kc):
+    """Only this browser's own login is started again: a crafted way back, sent to a browser that holds an old
+    login cookie, lands on the sign-in screen like any other and asks the sign-in service nothing."""
+    start(client, minutes_ago=11)
+    assert refused(client.get("/auth/callback", params={"code": "x", "state": "not-this-logins-state"}, follow_redirects=False))
+    assert kc.token_calls == []
+
+
+def gone(r: httpx.Response, name: str) -> bool:
+    """Whether the answer tells the browser to drop the cookie ``name``."""
+    return any(c.startswith(f'{name}="";') or c.startswith(f"{name}=;") for c in r.headers.get_list("set-cookie")) and any(
+        c.startswith(name) and "Max-Age=0" in c for c in r.headers.get_list("set-cookie"))
+
+
+def test_the_cookies_of_a_sign_in_are_dropped_when_it_ends(client, kc):
+    asked = start(client, minutes_ago=11)
+    again = come_back(client, kc, asked)  # late: started again, with the once-only mark
+    assert any(c.startswith("suveryn_sign_in_again=1") and "Max-Age=120" in c and "HttpOnly" in c for c in again.headers.get_list("set-cookie"))
+    following = client.get(again.headers["location"], follow_redirects=False)
+    asked_again = {k: v[0] for k, v in parse_qs(urlsplit(following.headers["location"]).query).items()}
+    signed_in = come_back(client, kc, asked_again)
+    assert signed_in.headers["location"] == "/cases/42" and gone(signed_in, LOGIN_COOKIE) and gone(signed_in, "suveryn_sign_in_again")
+    # a way back that fails drops the mark, and leaves a sign-in under way in this browser alone
+    under_way = start(client)
+    failed = client.get("/auth/callback", params={"error": "access_denied"}, follow_redirects=False)
+    assert refused(failed) and gone(failed, "suveryn_sign_in_again") and not gone(failed, LOGIN_COOKIE)
+    assert come_back(client, kc, under_way).headers["location"] == "/cases/42"
+
+
 def test_the_log_says_why_a_sign_in_failed_without_the_code_or_the_state(client, kc, caplog):
     asked = start(client)
     client.cookies.clear()

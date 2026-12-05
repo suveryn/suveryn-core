@@ -10,7 +10,7 @@ import { pageList, reviewHint } from "./review";
 import { statusText } from "./status";
 import { conversationTitle, dayLabel, newConversationId, usesDocument } from "./conversations";
 import { rangeFor, today } from "./usage";
-import { claimRedirect, failedMark, LOOP_WINDOW_MS, shouldRedirect } from "./signin";
+import { claimRedirect, failedMark, LOOP_WINDOW_MS, shouldRedirect, signedOutStep } from "./signin";
 import { httpErrorText, reviewPages } from "../api";
 import { setLang } from "../i18n";
 import type { Turn } from "../types";
@@ -264,6 +264,13 @@ describe("one redirect per page load", () => {
       .toEqual({ failed: true, tidy: "/cases/42?tab=documents#top" });
     expect(failedMark("https://suveryn.office.example/").failed).toBe(false);
     expect(failedMark("https://suveryn.office.example/?sign_in=other").failed).toBe(false);  // only the gateway's word
+  });
+
+  it("sent back because signing in didn't work, the page says so and never redirects by itself", () => {
+    let asked = 0;
+    const claim = () => { asked += 1; return "go" as const; };
+    expect([signedOutStep(true, claim), asked]).toEqual(["failed", 0]);  // the redirect isn't even claimed
+    expect([signedOutStep(false, claim), asked]).toEqual(["go", 1]);
   });
 });
 
