@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "../i18n";
 import { Dialog } from "../ui";
+import { type Failure, dialogFailure } from "./FailureNotice";
 
 type Props = {
   open: boolean;
@@ -20,7 +21,7 @@ export function DeleteDocumentDialog({ open, filename, conversations, onDelete, 
   const m = useT();
   const [busy, setBusy] = useState(false);
   const [running, setRunning] = useState<"clean" | "delete">("clean");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   useEffect(() => { if (open) { setError(null); setBusy(false); } }, [open]);
 
   const choose = async (what: "clean" | "delete") => {
@@ -36,7 +37,7 @@ export function DeleteDocumentDialog({ open, filename, conversations, onDelete, 
   };
 
   return (
-    <Dialog isOpen={open} onClose={onCancel} busy={busy} kind="choice" risky title={m.deleteDocumentDialogTitle({ file: filename })} error={error}
+    <Dialog isOpen={open} onClose={onCancel} busy={busy} kind="choice" risky title={m.deleteDocumentDialogTitle({ file: filename })} {...dialogFailure(error)}
             cancel={{ label: m.cancel }}
             secondary={{ label: m.deleteDocumentAndConversations({ n: conversations }), onPress: () => void choose("delete"),
                          busyLabel: m.deleting, running: running === "delete" }}

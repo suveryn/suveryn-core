@@ -3,32 +3,33 @@
  * Off, it leaves every case's composer menu and can't be started; runs already made stay. The
  * switch applies at once (PUT /v1/admin/playbooks/{slug}); a failure shows and the switch goes back.
  */
-import { Check, CircleAlert, TriangleAlert } from "lucide-react";
+import { Check, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { listAdminPlaybooks, setPlaybookActive, type PlaybookInfo } from "../api";
 import { lang, useT } from "../i18n";
 import { playbookWords } from "../lib/playbooks";
 import { caseTypeLabel, useCaseTypes } from "../lib/caseTypes";
-import { InlineNotice, Switch } from "../ui";
+import { Switch } from "../ui";
+import { type Failure, FailureNotice, said } from "./FailureNotice";
 
 export function AdminPlaybooks() {
   const m = useT();
   const caseTypes = useCaseTypes();
   const [playbooks, setPlaybooks] = useState<PlaybookInfo[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
   const refresh = useCallback(async () => {
-    try { setPlaybooks(await listAdminPlaybooks()); setError(null); } catch (e) { setError((e as Error).message); }
+    try { setPlaybooks(await listAdminPlaybooks()); setError(null); } catch (e) { setError(e); }
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
   const flip = async (p: PlaybookInfo, active: boolean) => {
     setPlaybooks((ps) => ps && ps.map((x) => (x.id === p.id ? { ...x, active } : x)));
     try { const changed = await setPlaybookActive(p.slug, active); setPlaybooks((ps) => ps && ps.map((x) => (x.id === p.id ? changed : x))); setError(null); }
-    catch (e) { setError(m.playbookChangeFailed({ why: (e as Error).message })); refresh(); }
+    catch (e) { setError(said(e, m.playbookChangeFailed({ why: (e as Error).message }))); refresh(); }
   };
   return (
     <>
       <p className="view-intro">{m.adminPlaybooksIntro}</p>
-      {error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{error}</InlineNotice>}
+      {error != null && <FailureNotice failure={error} />}
       {playbooks && playbooks.length === 0 && <p className="caption">{m.playbooksEmpty}</p>}
       {playbooks && playbooks.length > 0 && (
         <ul className="item-list item-list-boxed">

@@ -11,6 +11,7 @@ import { HttpError, type StoredDocument } from "../api";
 import type { Messages } from "../i18n";
 import type { AssistantTurn, Turn } from "../types";
 import { usesDocument } from "./conversations";
+import { failureOf } from "./messages";
 
 /**
  * Before a document is deleted, the saved conversations that cite it are asked whether they go too
@@ -23,10 +24,11 @@ export function citingCheck(historyReady: boolean, historyStatus: string | undef
   return historyStatus && historyStatus !== "unavailable" ? "refuse" : "skip";
 }
 
-/** Why asking which conversations cite it failed: a 503 is the database gone before the health check noticed
- *  (Pod check of cbccd38), worded as such and worth checking at once; anything else as it came. */
+/** Why asking which conversations cite it failed: a part that is down (its kind, never its status) is the database gone
+ *  before the health check noticed (Pod check of cbccd38), worded as such and worth checking at once; anything else as
+ *  it came. */
 export function deleteRefusal(e: unknown, m: Pick<Messages, "conversationsUnreachable">): { why: string; unreachable: boolean } {
-  const unreachable = e instanceof HttpError && e.status === 503;
+  const unreachable = e instanceof HttpError && failureOf(e).kind === "unavailable";
   return { why: unreachable ? m.conversationsUnreachable : (e as Error).message, unreachable };
 }
 

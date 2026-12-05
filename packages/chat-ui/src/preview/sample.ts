@@ -561,3 +561,12 @@ const SAVED_TABLE: SavedConversation = served({
       ] }, [1], [2, "38.500"], [1], [3]),
   ],
 });
+
+/** A refusal as the gateway answers one (Problem Details with its code and kind), for a preview of a failure
+ *  (suveryn-tracker#156). */
+export const refusal = (status: number, kind: string, code: string, params: Record<string, unknown> = {}) => () =>
+  Response.json({ type: `urn:suveryn:problem:${code}`, title: code, status, kind, code, params }, { status, headers: { "Content-Type": "application/problem+json" } });
+/** The office's usage can't be read: the database is down (unavailable, trying again can help). */
+export const USAGE_DOWN: Route[] = [["GET", /^\/v1\/admin\/usage\?/, refusal(503, "unavailable", "system.database_unavailable")]];
+/** A new case under a number another case has (refused). */
+export const CASE_TAKEN: Route[] = [["POST", /^\/v1\/cases$/, refusal(409, "refused", "case.reference_exists")]];

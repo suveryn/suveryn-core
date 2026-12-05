@@ -18,6 +18,7 @@ import { useT } from "../i18n";
 import { dayLabel } from "../lib/conversations";
 import { Button, Dialog, InlineNotice, NumberField, RadioList, Segmented, SelectField, Switch, TextField } from "../ui";
 import { keepPeriodLabel } from "./CaseDialogs";
+import { type Failure, FailureNotice, said } from "./FailureNotice";
 
 type Access = "office" | "members";
 const PERIODS: KeepPeriod[] = ["6m", "1y", "5y", "manual"];
@@ -41,7 +42,7 @@ export function AdminSettings() {
   const [confirming, setConfirming] = useState<SettingsPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure>(null);
 
   const take = useCallback((s: CaseSettings | null, r: Rates | null) => {
     if (s) { setSettings(s); setAccess(s.default_access); setKeep(s.keep); setConversations(s.conversations_keep); setTwoStep(s.two_step); setApplyTo("new");
@@ -88,7 +89,7 @@ export function AdminSettings() {
       setSaved(true);
     } catch (e) {
       setConfirming(null);
-      setError(m.settingsFailed({ why: (e as Error).message }));
+      setError(said(e, m.settingsFailed({ why: (e as Error).message })));
       // two-step is the office's whole sign-in: refused, the switch shows the setting as it stands (finding 13)
       if (settings) setTwoStep(settings.two_step);
     } finally { setBusy(false); }
@@ -103,7 +104,7 @@ export function AdminSettings() {
       else await write();
     } catch (e) {
       setBusy(false);
-      setError(m.settingsFailed({ why: (e as Error).message }));
+      setError(said(e, m.settingsFailed({ why: (e as Error).message })));
     }
   };
 
@@ -176,7 +177,7 @@ export function AdminSettings() {
           <p className="caption">{ratesValid ? m.indicativeCostHint : m.ratesInvalid}</p>
         </section>
       )}
-      {error && <InlineNotice icon={<CircleAlert size={14} />} tone="error" alert>{error}</InlineNotice>}
+      {error != null && <FailureNotice failure={error} />}
       <div className="admin-settings-save">
         <Button variant="primary" onPress={save} isDisabled={busy || !changed || !ratesValid}>{busy ? m.saving : m.save}</Button>
         {/* Cancel: back to what is saved (board B08) */}

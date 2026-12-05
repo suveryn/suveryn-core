@@ -220,8 +220,12 @@ async def set_case_keep(case_id: str, body: KeepIn, request: Request):
     deletion one period later. The manager's and the administrators' right (decision 11)."""
     store, cid, caller, case = await visible_case(request, case_id)
     if not may(caller, case, case.my_role, "set_keep", case_settings(request).office_wide):
-        raise (Problem("case.manager_or_administrator_only", "Only the case's manager or an administrator can change how long it is kept.")
-               if case.state == "closed" else Problem("request.forbidden", "This case is open; close it first."))
+        # who may set it on a closed case, on one still open: a conflict with its state, not a lack of rights
+        # (suveryn-tracker#156); anyone else lacks the right, open or closed
+        closed = case.model_copy(update={"state": "closed"})
+        raise (Problem("case.not_closed", "This case is open; its keep period is set once it is closed.")
+               if case.state != "closed" and may(caller, closed, case.my_role, "set_keep", case_settings(request).office_wide)
+               else Problem("case.manager_or_administrator_only", "Only the case's manager or an administrator can change how long it is kept."))
     if body.keep is None and not body.extend:
         raise Problem("request.invalid", "Say what to change: keep, or extend.")
     changed = await run_in_threadpool(store.set_keep, cid, body.keep, body.extend, case_settings(request).keep_period)

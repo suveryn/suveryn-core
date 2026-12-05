@@ -12,6 +12,7 @@
 import { HttpError, type ChatResponse, type StoredDocument } from "../api";
 import { isReady, staysInComposer, type AssistantTurn, type Attachment, type Chosen, type Turn } from "../types";
 import { questionDocuments } from "./questionDocuments";
+import { failureOf } from "./messages";
 
 /** The documents attached to the conversation's questions so far, read and (once the list is known) still there:
  *  a conversation restored from history may name documents that are gone, and asking about them would fail. */
@@ -81,7 +82,7 @@ export function failureKind(e: unknown, o: { stopped: boolean; streamed: string;
                                               cutOffMessage: string }): "stopped" | "cutOff" | "maybeDeleted" | "error" {
   if (o.stopped) return "stopped";
   if (o.streamed && (e instanceof TypeError || (e as Error | null)?.message === o.cutOffMessage)) return "cutOff";
-  if (e instanceof HttpError && e.status === 404 && o.inCase && !o.retried && !o.streamed) return "maybeDeleted";
+  if (e instanceof HttpError && failureOf(e).code === "answer.document_not_found" && o.inCase && !o.retried && !o.streamed) return "maybeDeleted";
   return "error";
 }
 
