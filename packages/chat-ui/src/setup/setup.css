@@ -119,4 +119,6 @@ button { font: inherit; color: inherit; }
   .setup-row2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .setup-key { grid-template-columns: auto minmax(0, 1fr); }
   .setup-key-action { grid-column: 1 / -1; align-items: stretch; }
+  /* where the name is changed, under the name: beside it, the words would squeeze the name (board 85) */
+  .ui-row-action:has(.setup-console-hint) { grid-column: 1 / -1; }
 }

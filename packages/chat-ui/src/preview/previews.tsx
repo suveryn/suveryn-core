@@ -89,7 +89,7 @@ export const PREVIEWS: Preview[] = [
     render: app({ click: "Nieuw" }, { click: "Nieuw dossier" }, { type: "123", into: "Referentie" }, { type: "Verkoop Kerkstraat", into: "Naam" },
                 { click: "Dossier openen" }) },
   { id: "g16-table-saved", board: "G16", lang: "nl", title: "Een antwoord met een tabel, bewaard in het dossier",
-    render: app({ click: "Betalingen en termijnen" }, { click: "Als Word-document in dossier" }) },
+    render: app({ click: "Betalingen en termijnen" }, { click: "Opslaan in dossier" }) },
   { id: "g16-save-answer", board: "G16", lang: "nl", title: "Antwoord bewaren: Word of Markdown",
     render: app({ click: "Akte van verkoop: nazicht clausules" }, { click: "Andere formaten" }) },
   { id: "g17-ask-about", board: "G17", lang: "nl", title: "Vraag over: documenten kiezen",

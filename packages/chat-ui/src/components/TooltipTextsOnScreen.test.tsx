@@ -10,6 +10,7 @@ import { setLang, TABLES_FOR_TESTS } from "../i18n";
 import type { AssistantTurn, Attachment, UserTurn } from "../types";
 import { attachmentNotes } from "./Chips";
 import { AssistantMessage, UserMessage } from "./Messages";
+import { Review } from "../setup/steps/Review";
 import { afterName } from "./UsageView";
 
 // the remembered download format is the browser's: a server rendering has none to read
@@ -18,30 +19,25 @@ vi.mock("../lib/downloadFormat", async (real) => ({ ...(await real<object>()), u
 setLang("en");
 const m = TABLES_FOR_TESTS.en;
 const file = (over: Partial<Attachment>): Attachment => ({ key: over.filename ?? "k", filename: "deed.pdf", status: "ready", ...over });
-const FAILED = file({ filename: "scan.pdf", status: "failed", failure: { kind: "refused", code: "document.password_protected", params: {} } });
 const CHECK = file({ filename: "title.pdf", status: "needs_review", reviewPages: [2], reviewKind: "page_coverage_low" });
-const READING = file({ filename: "plan.pdf", status: "processing" });
 
 describe("a sent question's attachments", () => {
-  it("say why a file failed or needs a check in a line each, and nothing for one that read well or is still being read", () => {
-    const notes = attachmentNotes([file({}), FAILED, CHECK, READING], m);
-    expect(notes.map((n) => [n.kind, n.text])).toEqual([
-      ["failed", "scan.pdf couldn't be read. It is protected with a password."],
-      ["check", expect.stringMatching(/^title\.pdf: .*page 2.*original\.$/)],
-    ]);
+  it("say why a file needs a check in a line each, and nothing for one that read well", () => {
+    const notes = attachmentNotes([file({}), CHECK], m);
+    expect(notes.map((n) => n.text)).toEqual([expect.stringMatching(/^title\.pdf: .*page 2.*original\.$/)]);
   });
-  it("a file the server lost track of says so, after its name", () => {
-    expect(attachmentNotes([file({ filename: "lost.pdf", status: "failed", lost: true })], m)[0].text).toBe(`lost.pdf: ${m.uploadLost}`);
+  it("give the reason the card in the question box gave: what the reading noticed comes first", () => {
+    const flagged = file({ filename: "letter.pdf", status: "needs_review", reviewPages: [4], note: "Read. Check this document: it contains text addressed to an AI." });
+    expect(attachmentNotes([flagged], m)[0].text).toBe("letter.pdf: Read. Check this document: it contains text addressed to an AI.");
   });
-  it("the chip of such a file shows its icon and name only; a file being read keeps its word; no chip carries more than its name in a tooltip", () => {
-    const turn: UserTurn = { id: "t1", role: "user", text: "What does it say?", attachments: [FAILED, CHECK, READING] };
+  it("the chip of such a file shows its icon and name only, and no chip carries more than its name in a tooltip", () => {
+    const turn: UserTurn = { id: "t1", role: "user", text: "What does it say?", attachments: [file({}), CHECK] };
     const html = renderToStaticMarkup(<UserMessage turn={turn} />);
-    expect(html.match(/class="attachment-note"/g)).toHaveLength(2);
-    expect(html).toContain("lucide-circle-alert");
-    expect(html).not.toContain(m.couldntBeRead);                        // the short word on the failed chip
-    expect(html).not.toContain("Ready · check");                        // and on the one to check
-    expect(html.match(/class="chip-status"/g)).toHaveLength(1);         // only the file still being read
-    expect([...html.matchAll(/class="chip-attachment" title="([^"]*)"/g)].map((x) => x[1])).toEqual(["scan.pdf", "title.pdf", "plan.pdf"]);
+    expect(html.match(/class="attachment-note"/g)).toHaveLength(1);
+    expect(html).toContain("lucide-triangle-alert");
+    expect(html).not.toContain("Ready · check");                        // the short word that was on the chip
+    expect(html).not.toContain('class="chip-status"');
+    expect([...html.matchAll(/class="chip-attachment" title="([^"]*)"/g)].map((x) => x[1])).toEqual(["deed.pdf", "title.pdf"]);
   });
 });
 
@@ -76,7 +72,15 @@ describe("Save to case", () => {
   });
   it("says after saving that the file doesn't count as a source", () => {
     const html = shown({ filename: "Price.docx" });
-    expect(html).toContain("Saved to case TEST-1 as <strong>Price.docx</strong>");
-    expect(html).toContain("It doesn&#x27;t count as a source.");
+    expect(html).toContain("Saved to case TEST-1 as Price.docx. It doesn&#x27;t count as a source.");
+  });
+});
+
+describe("the web setup's review step", () => {
+  it("says where the appliance's name is changed in words on its row, with no tooltip", () => {
+    const state = { name: "test-office-01", address: "192.168.1.50/24", answers: {} } as never;
+    const html = renderToStaticMarkup(<Review state={state} onBack={() => {}} onEdit={() => {}} onStart={() => {}} headingId="h" />);
+    expect(html).toMatch(/class="setup-console-hint"><svg[^>]*>.*?<\/svg> ?Change it on the console<\/span>/);
+    expect(html).not.toContain("title=");
   });
 });
