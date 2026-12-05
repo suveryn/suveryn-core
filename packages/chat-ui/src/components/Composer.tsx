@@ -101,8 +101,10 @@ export function documentLanguageRow(chosen: DocumentLanguageChoice | null, caseS
   const name = (l: DocumentLanguageChoice) => (l === "auto" ? m.documentLanguageAutomatic : LANGUAGE_NAMES[l]);
   return { now, entry: {
     id: "document-language", label: m.documentLanguage, icon: <Languages size={16} />, meta: name(now),
+    // an option says what Automatic does, as the case's settings do; the row's own value stays short (board 82, #310)
     submenu: (["auto", ...LANGS] as DocumentLanguageChoice[]).map((l) => ({
-      id: `doclang:${l}`, label: name(l), description: l === setting ? m.documentLanguageCaseSetting : undefined })),
+      id: `doclang:${l}`, label: l === "auto" ? m.documentLanguageAutomaticLong : name(l),
+      description: l === setting ? m.documentLanguageCaseSetting : undefined })),
     selected: `doclang:${now}`,
   } };
 }
