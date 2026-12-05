@@ -15,9 +15,10 @@ export type Attachment = {
   reading?: JobProgress | null;  // while the server reads it: how far it has got
   failure?: Message;             // failed: why, as a code of the registry (lib/review.ts failureText)
   lost?: boolean;                // failed because the server no longer knows the upload: the page's own words (uploadLost)
-  reviewPages?: number[]; // with status needs_review: pages to check (text may be missing, or the reading noticed something)
+  reviewPages?: number[]; // with status needs_review: pages to check (text may be missing, or text addressed to an AI)
   reviewKind?: string;    // why those pages: the warning's kind (page_coverage_low, layout_failed), for the card's words (board G13)
-  note?: string;          // once read: what the reading noticed, in a sentence (suveryn-tracker#26)
+  note?: string;          // once read: what puts it on "To check", in a sentence: text addressed to an AI (suveryn-tracker#26)
+  quietNote?: string;     // once read: text recovered without its layout, and on which pages: a note, never "To check" (#93)
   removed?: boolean; // the document was deleted; its name was taken out (suveryn-tracker#12)
   noticed?: Noticed;  // sūveryn's export mark found in the file (docs/design/chat-ui.md §6)
   notAdded?: boolean; // failed on arrival: refused, or left out of its archive. Nothing went wrong reading it

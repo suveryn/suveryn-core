@@ -369,7 +369,9 @@ const job = (id: string, filename: string, more: Partial<Job>): Job => ({
 });
 export const UPLOADS: Record<string, Job> = {
   "Compromis_DeSmet.pdf": job("job-1", "Compromis_DeSmet.pdf", { status: "processing", progress: { step: "ocr", done: 4, total: 12 }, pages: 12 }),  // four pages recognised (board G13)
-  "Eigendomstitel_1998.pdf": job("job-2", "Eigendomstitel_1998.pdf", { document_id: "d-up-titel", pages: 9 }),
+  // read, with a quiet note: text recovered without its layout doesn't put it on "To check" (suveryn-tracker#93)
+  "Eigendomstitel_1998.pdf": job("job-2", "Eigendomstitel_1998.pdf", { document_id: "d-up-titel", pages: 9,
+    warnings: [{ kind: "warning", code: "document.text_recovered", params: { page: 4 }, detail: "" }] }),
   "Bodemattest_scan.pdf": job("job-3", "Bodemattest_scan.pdf", { status: "needs_review", document_id: "d-up-bodem", pages: 3,
     warnings: [{ kind: "warning", code: "document.page_coverage_low", params: { page: 2 }, detail: "" }] }),
   "Volmacht_koper.pdf": job("job-4", "Volmacht_koper.pdf", { status: "failed", failure: { kind: "refused", code: "document.password_protected", params: {} } }),

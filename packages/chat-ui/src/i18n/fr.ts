@@ -793,7 +793,6 @@ const fr: Messages = {
   noteAiRowPages: m("{count, plural, one {Contient un texte adressé à une IA, à la page {pages}.} other {Contient un texte adressé à une IA, aux pages {pages}.}}"),
   noteRecoveredRow: m("{count, plural, one {Une partie du texte de la page {pages} a été récupérée sans sa mise en page.} other {Une partie du texte des pages {pages} a été récupérée sans sa mise en page.}}"),
   cardNoteAi: "Lu. Vérifiez ce document : il contient un texte adressé à une IA.",
-  cardNoteRecovered: "Lu. Une partie du texte a été récupérée sans sa mise en page.",
   statusProcessing: "En cours de lecture",
   statusFailed: "Échec",
   statusCaseClosed: "Dossier clôturé",

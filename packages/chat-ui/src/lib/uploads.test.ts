@@ -5,7 +5,7 @@ import fr from "../i18n/fr";
 import nl from "../i18n/nl";
 import type { Attachment, Turn } from "../types";
 import { failureText } from "./review";
-import { afterCheck, archiveCards, cardForStored, checkJob, checkJobs, documentsChanged, readToChoose, removal, stillReading,
+import { afterCheck, archiveCards, attachmentFromJob, cardForStored, checkJob, checkJobs, documentsChanged, readToChoose, removal, stillReading,
          uploadsToCheck, usedAsSource } from "./uploads";
 
 const job = (id: string, status: Job["status"], extra: Partial<Job> = {}): Job =>
@@ -86,6 +86,24 @@ describe("the composer's cards (App.tsx, now lib/uploads.ts)", () => {
     expect(cards.map((c) => [c.key, c.filename, c.status])).toEqual([["k1", "a.pdf", "queued"], ["k2", "b.pdf", "queued"], ["k3", "foto.heic", "failed"]]);
     // why, as the registry's code (suveryn-tracker#158), and from which archive
     expect(cards[2]).toMatchObject({ notAdded: true, archive: "dossier.zip", failure: { code: "upload.unsupported" } });
+  });
+
+  it("recovered text leaves a card Ready with a quiet line; missing text and text addressed to an AI put it on To check (suveryn-tracker#93)", () => {
+    const w = (what: string, page: number) => ({ kind: "warning" as const, code: `document.${what}`, params: { page }, detail: "" });
+    // what nearly every real PDF has: it was on To check, and the mark said nothing
+    const recovered = attachmentFromJob(en, card("a"), job("a", "ready", { warnings: [w("text_recovered", 2), w("text_layer_recovered", 5)] }));
+    expect(recovered).toMatchObject({ status: "ready", reviewPages: [], quietNote: "Some text on pages 2 and 5 was recovered without its layout." });
+    expect(recovered.note).toBeUndefined();
+    // the server's review decides, and names only the pages where text may be missing; the note is still said
+    const missing = attachmentFromJob(en, card("b"), job("b", "needs_review", { warnings: [w("page_coverage_low", 9), w("text_recovered", 2)] }));
+    expect(missing).toMatchObject({ status: "needs_review", reviewPages: [9], reviewKind: "page_coverage_low", quietNote: "Some text on page 2 was recovered without its layout." });
+    const ai = attachmentFromJob(en, card("c"), job("c", "ready", { warnings: [w("instruction_like_text", 4)] }));
+    expect(ai).toMatchObject({ status: "needs_review", reviewPages: [4], note: en.cardNoteAi });
+    expect(ai.quietNote).toBeUndefined();
+    // a stored document chosen again: the same rule
+    const stored = { id: "d1", filename: "akte.pdf", status: "ok", pages: 12 } as unknown as StoredDocument;
+    expect(cardForStored({ ...stored, warnings: [w("text_recovered", 2)] } as StoredDocument, "k")).toMatchObject({ status: "ready", reviewPages: [] });
+    expect(cardForStored({ ...stored, warnings: [w("instruction_like_text", 4)] } as StoredDocument, "k")).toMatchObject({ status: "needs_review", reviewPages: [4] });
   });
 
   it("attaches a stored document as read, on 'To check' when it needs review", () => {

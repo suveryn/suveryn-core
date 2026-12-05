@@ -835,7 +835,6 @@ const en = {
   noteAiRowPages: m("{count, plural, one {Contains text addressed to an AI, on page {pages}.} other {Contains text addressed to an AI, on pages {pages}.}}", "pages", "count"),
   noteRecoveredRow: m("{count, plural, one {Some text on page {pages} was recovered without its layout.} other {Some text on pages {pages} was recovered without its layout.}}", "pages", "count"),
   cardNoteAi: "Read. Check this document: it contains text addressed to an AI.",
-  cardNoteRecovered: "Read. Some text was recovered without its layout.",
   statusProcessing: "Being read",
   statusFailed: "Failed",
   statusCaseClosed: "Case closed",

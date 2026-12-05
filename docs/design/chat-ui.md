@@ -289,7 +289,7 @@ An administrator who isn't a member sees that a case exists, not its members. Ro
 | Name | |
 | Case | Truncated at 200 px, the full name in a tooltip, so the row actions stay visible at 1440 px |
 | Origin | Section 6 |
-| Status | The case's closure first, then *Not a source* for sūveryn's own output (*Confirmed* for a confirmed playbook result), then *To check* with the pages, or *Ready*. A file still being read is *Being read*; one that couldn't be read, *Failed* |
+| Status | The case's closure first, then *Not a source* for sūveryn's own output (*Confirmed* for a confirmed playbook result), then *To check* with the pages (text may be missing, or text addressed to an AI), or *Ready*; recovered text alone leaves a document *Ready*, with its note under *Reading notes*. A file still being read is *Being read*; one that couldn't be read, *Failed* |
 | Pages | |
 | Added | Date and who; cut at 200 px, the full text in a tooltip |
 
@@ -468,7 +468,8 @@ top right to remove:
 |---|---|
 | Reading | A `text-dim` progress bar, the reading's stage (below), cancel |
 | Ready | A check, the page count |
-| Usable with a warning | An ink triangle, the pages to check |
+| Usable with a warning | An ink triangle, the pages to check: pages where text may be missing, or text addressed to an AI |
+| Text recovered | Under either of the two above, a dimmed line naming the pages whose text was recovered without its layout. A note, never a warning: nothing is missing, and nearly every real PDF has some (suveryn-tracker#93) |
 | Failed | An ink cross, the reason in words, and one button *Another file* (aria-label "Choose another file") |
 | Not added | Refused on arrival (a kind of file sūveryn doesn't read, or too large) or left out of a .zip or an email. A full reading queue and the upload rate limit are not refusals: the card waits and the upload is sent again (`lib/turns.ts`). For the rest: "Not added." and the reason, never "Couldn't be read", since nothing went wrong reading it. A .zip's card becomes a card per document in it, and one per file left out ("akte.pdf from Prospectus.zip wasn't added. This file is empty.": why is a code of the registry), and the same *Another file* button |
 | sūveryn's own output | Section 6 |

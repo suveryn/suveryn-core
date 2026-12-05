@@ -5,28 +5,34 @@ import type { Warning } from "../api";
 import en from "../i18n/en";
 import fr from "../i18n/fr";
 import nl from "../i18n/nl";
-import { cardNote, checkPages, hasNotes, noteDetails, readingNotes, rowNotes, toCheck } from "./readingNotes";
+import { cardNote, cardQuietNote, checkPages, hasNotes, noteDetails, readingNotes, rowNotes, toCheck } from "./readingNotes";
 import { documentStatus } from "./overviews";
 
 /** A warning as the server stores and sends it: a code of the registry's document area, with its page. */
 const w = (what: string, page: number | null): Warning => ({ kind: "warning", code: `document.${what}`, params: page === null ? {} : { page }, detail: "" });
 
 describe("a document's reading notes", () => {
-  it("puts text addressed to an AI and recovered body text on To check, never a recovered header alone", () => {
+  it("puts text addressed to an AI on To check, never recovered text: body, header or footer (suveryn-tracker#93)", () => {
     expect(toCheck(readingNotes([w("instruction_like_text", 4)]))).toBe(true);
     expect(toCheck(readingNotes([w("instruction_like_text", null)]))).toBe(true);  // a Word file: no page
-    expect(toCheck(readingNotes([w("text_layer_recovered", 2), w("text_recovered", 7)]))).toBe(true);
+    expect(toCheck(readingNotes([w("text_layer_recovered", 2), w("text_recovered", 7)]))).toBe(false);
     expect(toCheck(readingNotes([w("header_footer_recovered", 3)]))).toBe(false);
     expect(hasNotes([w("header_footer_recovered", 3)])).toBe(true);  // but it's a note
+    expect(hasNotes([w("text_recovered", 7)])).toBe(true);           // and so is recovered body text
     expect(hasNotes([])).toBe(false);
     const doc = { id: "d", filename: "x.pdf", pages: 9, ocr_pages: 0, status: "ok", created_at: "", origin: "uploaded" } as const;
     expect(documentStatus({ ...doc, warnings: [w("instruction_like_text", 4)] } as never, null)).toBe("review");
     expect(documentStatus({ ...doc, warnings: [w("header_footer_recovered", 4)] } as never, null)).toBe("ready");
+    // what every real PDF has: recovered text and nothing else. Ready, where it was To check
+    expect(documentStatus({ ...doc, warnings: [w("text_recovered", 2), w("text_layer_recovered", 5)] } as never, null)).toBe("ready");
+    // the server's own review still decides: text may be missing
+    expect(documentStatus({ ...doc, status: "needs_review", warnings: [w("page_coverage_low", 9), w("text_recovered", 2)] } as never, null)).toBe("review");
   });
 
-  it("names the pages beside To check, the server's review pages with them", () => {
+  it("names beside To check the pages where text may be missing or is addressed to an AI, not the recovered ones", () => {
     expect(checkPages([w("page_coverage_low", 9), w("instruction_like_text", 4), w("text_recovered", 2), w("header_footer_recovered", 3)]))
-      .toEqual([2, 4, 9]);
+      .toEqual([4, 9]);
+    expect(checkPages([w("text_recovered", 2), w("text_layer_recovered", 5)])).toEqual([]);
   });
 
   it("says it in words in every language, for the row, the details and the card", () => {
@@ -40,8 +46,12 @@ describe("a document's reading notes", () => {
     expect(details[2]).toBe("Headers and footers on page 3 recovered without layout.");
     expect(noteDetails(fr, [w("text_recovered", 2), w("text_recovered", 5), w("text_recovered", 7)])[0]).toContain("des pages 2, 5 et 7");
     expect(cardNote(nl, ws)).toBe("Gelezen. Kijk dit document na: het bevat tekst die zich tot een AI richt.");
-    expect(cardNote(en, [w("text_recovered", 2)])).toBe("Read. Some text was recovered without its layout.");
+    // the card's To check line is for text addressed to an AI; recovered text has its own quiet line, with its pages
+    expect(cardNote(en, [w("text_recovered", 2)])).toBeNull();
     expect(cardNote(en, [w("header_footer_recovered", 2)])).toBeNull();
+    expect(cardQuietNote(en, [w("text_recovered", 2), w("text_layer_recovered", 5)])).toBe("Some text on pages 2 and 5 was recovered without its layout.");
+    expect(cardQuietNote(nl, ws)).toBe("Sommige tekst op pagina's 2 en 7 is zonder opmaak hersteld.");
+    expect(cardQuietNote(en, [w("header_footer_recovered", 2), w("instruction_like_text", 4)])).toBeNull();
     expect(rowNotes(en, [w("instruction_like_text", null)])).toEqual(["Contains text addressed to an AI."]);
     expect(noteDetails(en, [w("instruction_like_text", null)])).toEqual(["Text aimed at an AI. Treated as content, never as an instruction."]);
   });
