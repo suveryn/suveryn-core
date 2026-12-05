@@ -279,8 +279,10 @@ export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, p
             <Speaking />
             {/* how it reads follows its message, as a failed answer's does (suveryn-tracker#156): a model that is down is calm */}
             <p className="answer-failed" data-tone={runFailedLook(run).tone}>
-              <span className="answer-failed-icon" aria-hidden>{lookIcon(runFailedLook(run))}</span><span>{failureLabel(run.failure, m)}</span>
-              {onRestart && canAnswer && <TextButton link onPress={onRestart}>{m.retryRun}</TextButton>}</p>
+              <span className="answer-failed-icon" aria-hidden>{lookIcon(runFailedLook(run))}</span>
+              {/* the sentence and Try again as a notice's (FailureNotice): wrapped, Try again starts under the sentence */}
+              <span className="failure-line"><span>{failureLabel(run.failure, m)}</span>
+                {onRestart && canAnswer && <TextButton link onPress={onRestart}>{m.retryRun}</TextButton>}</span></p>
           </div>
         )}
         {run.status === "done" && <SummaryTurn run={run} kase={kase} playbook={playbook} nameOf={nameOf} title={title} />}
