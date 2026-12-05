@@ -40,7 +40,9 @@ describe("restoring a backup from the web setup", () => {
     const html = renderToStaticMarkup(<RestoreConfirm state={STATE} initial={{ state: "checked", backup: BACKUP }}
                                                       onBack={() => {}} onStart={() => {}} headingId="h" />);
     expect(html).toContain("notary-brussels-01.local");
-    expect(html).toContain("it takes the name notary-brussels-01");
+    expect(html).toContain("This appliance is now called");
+    expect(html).toContain("It takes the old appliance&#x27;s name");
+    expect(html.match(/takes the/g)).toHaveLength(1);   /* said once: the notice, not the row too (#316) */
     expect(html).toContain("23 October 2026");
     expect(html).toContain("Turn the old appliance off");
   });

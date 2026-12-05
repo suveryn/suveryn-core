@@ -62,7 +62,6 @@ export function Support({ state, onBack, onDone, headingId }: Props) {
               </div>
               <figure className="setup-qr">
                 <QrCode text={registrationUrl(id.id, id.fingerprint)} label={t.qrLabel} size={148} />
-                <figcaption>{t.qrCaption}</figcaption>
               </figure>
             </div>
           ) : (
