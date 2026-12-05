@@ -38,7 +38,7 @@ export type Message = { kind?: string; code?: string; params?: Params | null };
 export type MessageWords = {
   messages: object; messagesBare: object; messageAreas: object;
   /** Some codes' words beside a control that tries again; the web setup has none. */
-  messagesBesideRetry?: object;
+  messagesBesideRetry?: object; messagesBesideRetryBare?: object; messageKindsBesideRetry?: object;
   messageKinds: Record<MessageKind, string>; messageInternalRef: WordingMessage;
 };
 
@@ -74,10 +74,22 @@ export function messageText(msg: Message, m: MessageWords): string {
  *  suveryn-tracker#312). `text` may be the code's sentence or a screen's sentence around it ("Usage can't be shown
  *  right now. …"). A code with no such words, or a sentence that doesn't hold the code's own, is left as it is. */
 export function besideRetry(text: string, msg: Message, m: MessageWords): string {
-  const short = worded((m.messagesBesideRetry as Record<string, Wording> | undefined)?.[msg.code ?? ""], msg.params ?? {});
-  if (!short) return text;
-  const full = messageText(msg, m);
-  return text.includes(full) ? text.replace(full, short) : text;
+  const params = msg.params ?? {};
+  const code = msg.code ?? "";
+  const beside = (m.messagesBesideRetry ?? {}) as Record<string, Wording>;
+  const besideBare = (m.messagesBesideRetryBare ?? {}) as Record<string, string>;
+  const besideKind = (m.messageKindsBesideRetry ?? {}) as Partial<Record<MessageKind, string>>;
+  // each way `messageText` may have said it, with its words for this place: the code's own, the code's without a value
+  // it needs, an unplanned failure's with its reference, and a kind's own sentence
+  const ways: [string | null | undefined, string | null | undefined][] = [
+    [worded((m.messages as Record<string, Wording>)[code], params), worded(beside[code], params)],
+    [(m.messagesBare as Record<string, string>)[code], besideBare[code]],
+    [worded(m.messageInternalRef, params), worded(beside["system.internal"], params)],
+    [m.messageKinds.unavailable, besideKind.unavailable],
+    [m.messageKinds.internal, besideKind.internal],
+  ];
+  for (const [full, short] of ways) if (full && short && text.includes(full)) return text.replace(full, short);
+  return text;
 }
 
 /** The general code a status stands for, for an answer that isn't the gateway's own (a proxy's 502, a page of HTML):

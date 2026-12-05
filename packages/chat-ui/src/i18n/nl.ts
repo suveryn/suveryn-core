@@ -166,6 +166,14 @@ const nl: Messages = {
     "backup.unavailable": "De back-updienst van de appliance antwoordde niet.",
     "backup.busy": "De back-updienst is nog bezig.",
   },
+  messagesBesideRetryBare: {
+    "system.internal": "Er ging iets mis op de server. Meld het bij herhaling aan uw beheerder.",
+    "request.too_many": "Te veel aanvragen.",
+  },
+  messageKindsBesideRetry: {
+    unavailable: "Een deel van de server is nu niet beschikbaar.",
+    internal: "Er ging iets mis op de server. Meld het bij herhaling aan uw beheerder.",
+  },
   messageInternalRef: m("Er ging iets mis op de server. Probeer het opnieuw, en geef bij herhaling deze referentie aan uw beheerder: {ref}."),
   messageAreas: {
     system: "De server kon dit niet doen.",

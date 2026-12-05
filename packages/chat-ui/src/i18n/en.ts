@@ -180,6 +180,15 @@ const en = {
     "backup.unavailable": "The appliance's backup service didn't answer.",
     "backup.busy": "The backup service is still busy.",
   } satisfies Partial<Record<ChatCode, Wording>>,
+  /** The same for a code's words when a value it needs wasn't given, and for a kind's own sentence. */
+  messagesBesideRetryBare: {
+    "system.internal": "Something went wrong on the server. Tell your administrator if it happens again.",
+    "request.too_many": "Too many requests.",
+  } satisfies Partial<Record<ChatCode, string>>,
+  messageKindsBesideRetry: {
+    unavailable: "A part of the server isn't available right now.",
+    internal: "Something went wrong on the server. Tell your administrator if it happens again.",
+  } satisfies Partial<Record<MessageKind, string>>,
   messageInternalRef: m("Something went wrong on the server. Try again, and if it happens again give your administrator this reference: {ref}.", "ref"),
   messageAreas: {
     system: "The server couldn't do this.",

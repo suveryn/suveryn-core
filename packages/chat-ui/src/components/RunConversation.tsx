@@ -281,7 +281,7 @@ export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, p
             <p className="answer-failed" data-tone={runFailedLook(run).tone}>
               <span className="answer-failed-icon" aria-hidden>{lookIcon(runFailedLook(run))}</span>
               {/* the sentence and Try again as a notice's (FailureNotice): wrapped, Try again starts under the sentence */}
-              <span className="failure-line"><span>{onRestart && canAnswer && run.failure ? besideRetry(failureLabel(run.failure, m), run.failure, m) : failureLabel(run.failure, m)}</span>
+              <span className="failure-line"><span>{onRestart && canAnswer ? besideRetry(failureLabel(run.failure, m), run.failure ?? {}, m) : failureLabel(run.failure, m)}</span>
                 {onRestart && canAnswer && <TextButton link onPress={onRestart}>{m.retryRun}</TextButton>}</span></p>
           </div>
         )}

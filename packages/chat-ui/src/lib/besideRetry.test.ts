@@ -9,10 +9,14 @@ import { TABLES_FOR_TESTS } from "../i18n";
 import { besideRetry, messageText, type Message } from "./messages";
 
 /** How each language tells a person to do it again. */
-const SAYS_AGAIN = { en: /\b(try|ask|read) again\b/i, nl: /\bopnieuw\b/i, fr: /réessayez|à nouveau|relancez/i } as const;
+const SAYS_AGAIN = {
+  en: /\b(try|ask|read|do|start)\b[^.;]*\bagain\b|\bretry\b/i,
+  nl: /opnieuw|nog eens|nogmaals|probeer/i,
+  fr: /réessay|à nouveau|de nouveau|relanc|recommenc|repos(ez|er)/i,
+} as const;
 /** Codes that offer Try again whose sentence says more than that, and keeps it beside a control. */
 const KEPT = new Set([
-  "request.too_many",          // how many seconds to wait
+  "request.too_many",          // how many seconds to wait (without the seconds it has words beside a control)
   "run.answer_unreadable",     // or choose the other model
   "case.deletion_failed", "account.deletion_unfinished",  // shown in a dialog, whose own button deletes again
   "clock.busy", "clock.measurement_too_slow",  // shown in Status's outcome line, with no control beside it
@@ -37,6 +41,19 @@ describe("a code's words beside a control that tries again", () => {
     const said = Object.keys(m.messages).filter((code) => codes[code]?.retry && SAYS_AGAIN[lang].test(messageText(sample(code), m)));
     const forgotten = said.filter((code) => !(code in m.messagesBesideRetry) && !KEPT.has(code));
     expect(forgotten).toEqual([]);
+  });
+
+  it.each(langs)("%s: a code said without a value it needs, and a kind's own sentence, don't say it either", (lang) => {
+    const m = TABLES_FOR_TESTS[lang];
+    const bare: Message[] = [{ kind: "internal", code: "system.internal", params: {} }, { kind: "refused", code: "request.too_many", params: {} },
+      { kind: "unavailable", code: "a.code_of_tomorrow", params: {} }, { kind: "internal", code: "a.code_of_tomorrow", params: {} },
+      { kind: "internal", code: "a.code_of_tomorrow", params: { ref: "7F3K-92QD" } }, {}];
+    for (const msg of bare) {
+      const own = messageText(msg, m);
+      if (!SAYS_AGAIN[lang].test(own)) continue;   // a refusal of tomorrow says nothing of trying again
+      expect(besideRetry(own, msg, m), JSON.stringify(msg)).not.toMatch(SAYS_AGAIN[lang]);
+    }
+    expect(besideRetry(messageText({ kind: "internal", code: "system.internal", params: {} }, m), {}, m)).not.toMatch(SAYS_AGAIN[lang]);
   });
 
   it("the three languages cover the same codes", () => {

@@ -41,7 +41,8 @@ export function failureWords(turn: Pick<AssistantTurn, "failure" | "error">, m: 
 /** The same beside *Regenerate*, which is the way to try again: the sentence leaves that to the button (#312). */
 export function failureWordsBesideRetry(turn: Pick<AssistantTurn, "failure" | "error">, m: ReturnType<typeof useT>): string {
   const words = failureWords(turn, m);
-  return turn.failure && typeof turn.failure === "object" ? besideRetry(words, turn.failure, m) : words;
+  // a turn that kept only its sentence still gives way where that is a kind's own
+  return besideRetry(words, turn.failure && typeof turn.failure === "object" ? turn.failure : {}, m);
 }
 
 /** The user's turn: attachment chips above a bubble (the only bubble in the conversation). */

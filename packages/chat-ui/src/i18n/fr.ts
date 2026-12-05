@@ -166,6 +166,14 @@ const fr: Messages = {
     "backup.unavailable": "Le service de sauvegarde de l'appliance n'a pas répondu.",
     "backup.busy": "Le service de sauvegarde est encore occupé.",
   },
+  messagesBesideRetryBare: {
+    "system.internal": "Une erreur s'est produite sur le serveur. Si cela se reproduit, prévenez votre administrateur.",
+    "request.too_many": "Trop de requêtes.",
+  },
+  messageKindsBesideRetry: {
+    unavailable: "Une partie du serveur n'est pas disponible pour le moment.",
+    internal: "Une erreur s'est produite sur le serveur. Si cela se reproduit, prévenez votre administrateur.",
+  },
   messageInternalRef: m("Une erreur s''est produite sur le serveur. Réessayez, et si cela se reproduit, communiquez cette référence à votre administrateur : {ref}."),
   messageAreas: {
     system: "Le serveur n'a pas pu le faire.",

@@ -126,7 +126,8 @@ export async function getMe(): Promise<Me | null> {
   const answer = await gateway.getMe();
   if (answer.status === 200 && answer.data) return answer.data;
   if (answer.status === 401) return null;
-  throw new Error(httpErrorText(answer.status, answer.data));
+  // not an HttpError, as before; it carries its code, so the sign-in screen can say it beside its Try again button (suveryn-tracker#312)
+  throw Object.assign(new Error(httpErrorText(answer.status, answer.data)), { problem: problemOf(answer.status, answer.data) });
 }
 
 /** Fired on window when what /auth/me says has changed (the office's name): the app reads it again. */

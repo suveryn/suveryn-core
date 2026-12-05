@@ -6,7 +6,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import en from "../i18n/en";
-import { dialogFailure, FailureNotice, said } from "./FailureNotice";
+import { vi } from "vitest";
+import type { AssistantTurn } from "../types";
+import { dialogFailure, FailureNotice, failureTextBesideRetry, said } from "./FailureNotice";
+import { AssistantMessage } from "./Messages";
+
+// the remembered download format is the browser's: a server rendering has none to read
+vi.mock("../lib/downloadFormat", async (real) => ({ ...(await real<object>()), useFormat: (kind: string) => (kind === "answer" ? "docx" : "xlsx") }));
 
 const failure = (kind: string, code: string, words: string) => Object.assign(new Error(words), { problem: { kind, code, params: {} } });
 const shown = (f: unknown, onRetry?: () => void) => renderToStaticMarkup(<FailureNotice failure={f} onRetry={onRetry} />);
@@ -66,5 +72,30 @@ describe("a failed answer reads by its message too", () => {
                                 failure: { ...failure, params: {} } }} question="Wat kost het?" filenames={new Map()} onSource={() => undefined} />);
     expect(turn({ kind: "unavailable", code: "model.unavailable" })).toMatch(/class="answer-failed" data-tone="note"/);
     expect(turn({ kind: "internal", code: "system.internal" })).toMatch(/class="answer-failed" data-tone="error"/);
+  });
+});
+
+describe("a failed answer beside Regenerate (suveryn-tracker#312)", () => {
+  const turn = (over: Partial<AssistantTurn>): AssistantTurn => ({ id: "c/2", role: "assistant", status: "error", grounded: true, model: "m", text: "",
+    citations: [], calculations: [], supportSpans: [], warnings: [], ...over });
+  const down = { kind: "unavailable", code: "model.unavailable", params: {} };
+  const answer = (t: AssistantTurn, regenerate: boolean) => renderToStaticMarkup(
+    <AssistantMessage turn={t} question="What does it cost?" filenames={new Map()} onSource={() => undefined} onRegenerate={regenerate ? () => undefined : null} />);
+  it("leaves trying again to the button; without the button the sentence says it", () => {
+    const failed = turn({ error: en.messages["model.unavailable"], failure: down });
+    expect(answer(failed, true)).toContain("The answer failed. The model isn&#x27;t available right now.");
+    expect(answer(failed, true)).not.toContain("Try again in a moment");
+    expect(answer(failed, false)).toContain("Try again in a moment");
+  });
+  it("an answer that failed without a message doesn't say Ask again", () => {
+    expect(answer(turn({}), true)).toContain("The answer failed.");
+    expect(answer(turn({}), true)).not.toContain("Ask again");
+  });
+});
+
+describe("a page that couldn't load, with its Try again button (Users)", () => {
+  it("says the failure without try again", () => {
+    const down = failure("unavailable", "auth.unavailable", en.messages["auth.unavailable"]);
+    expect(failureTextBesideRetry(down, en)).toBe("Sign-in isn't working.");
   });
 });

@@ -697,7 +697,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       } else {
         // Gateway contract: after an error, discard any partial answer.
         update({ text: "", status: "error", error: (e as Error).message,
-                 ...(e instanceof StreamFailure ? { failure: e.failure } : {}) });
+                 ...(e instanceof StreamFailure ? { failure: e.failure } : e instanceof HttpError && e.problem ? { failure: e.problem } : {}) });  // refused before the stream too (#312)
         if (e instanceof TypeError) checkNow();
       }
     } finally {
