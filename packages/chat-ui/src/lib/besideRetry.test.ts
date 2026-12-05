@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import registry from "../../../harness/src/suveryn_harness/messages.json";
 import { TABLES_FOR_TESTS } from "../i18n";
-import { besideRetry, messageText, type Message } from "./messages";
+import { besideRetry, messageKept, messageText, type Message } from "./messages";
 
 /** How each language tells a person to do it again. */
 const SAYS_AGAIN = {
@@ -78,5 +78,22 @@ describe("besideRetry", () => {
     const many: Message = { kind: "refused", code: "request.too_many", params: { seconds: 5 } };
     expect(besideRetry(messageText(many, m), many, m)).toBe("Too many requests. Try again in 5 seconds.");
     expect(besideRetry("The server didn't answer in time.", down, m)).toBe("The server didn't answer in time.");
+  });
+});
+
+describe("the message a failed answer keeps", () => {
+  const down: Message = { kind: "unavailable", code: "model.unavailable", params: {} };
+  it("is the gateway's, mid-stream or refused before the stream started; none when the failure carries none", () => {
+    expect(messageKept(Object.assign(new Error("x"), { failure: down }))).toEqual(down);   // a StreamFailure
+    expect(messageKept(Object.assign(new Error("x"), { problem: down }))).toEqual(down);   // an HttpError
+    expect(messageKept(new TypeError("Failed to fetch"))).toBeUndefined();
+    expect(messageKept(null)).toBeUndefined();
+  });
+  it("in nl and fr the words beside a control name too many requests as the code's own do", () => {
+    for (const lang of langs) {
+      const m = TABLES_FOR_TESTS[lang];
+      const many: Message = { kind: "refused", code: "request.too_many", params: {} };
+      expect(messageText(many, m).startsWith(besideRetry(messageText(many, m), many, m))).toBe(true);
+    }
   });
 });

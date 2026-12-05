@@ -168,7 +168,7 @@ const fr: Messages = {
   },
   messagesBesideRetryBare: {
     "system.internal": "Une erreur s'est produite sur le serveur. Si cela se reproduit, prévenez votre administrateur.",
-    "request.too_many": "Trop de requêtes.",
+    "request.too_many": "Trop de demandes.",
   },
   messageKindsBesideRetry: {
     unavailable: "Une partie du serveur n'est pas disponible pour le moment.",

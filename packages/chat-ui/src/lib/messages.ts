@@ -148,6 +148,15 @@ export function failureOf(failure: unknown): Message {
   return { kind: "internal", code: "system.internal", params: {} };
 }
 
+/** The message a failed answer keeps on its turn (`failure`), so the screen can word it again later, beside
+ *  *Regenerate* too: the gateway's own, whether the answer failed mid-stream (a `StreamFailure`'s `failure`) or was
+ *  refused before it started (an `HttpError`'s `problem`); none for a failure that carries no message
+ *  (suveryn-tracker#312). */
+export function messageKept(failure: unknown): Message | undefined {
+  const carried = (failure as { failure?: Message; problem?: Message } | null)?.failure ?? (failure as { problem?: Message } | null)?.problem;
+  return carried && typeof carried.code === "string" ? carried : undefined;
+}
+
 /** How a notice says a message, by what the person can do (the founder's choice on #156, "Icon + ink, calm when
  *  down"; the brand has no red and no yellow: the icon and the ink carry the meaning). `tone`: full ink, or the calm
  *  note for a part that is down. `retry`: the registry says trying again can help, so Try again is offered where the

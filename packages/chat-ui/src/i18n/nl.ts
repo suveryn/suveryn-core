@@ -168,7 +168,7 @@ const nl: Messages = {
   },
   messagesBesideRetryBare: {
     "system.internal": "Er ging iets mis op de server. Meld het bij herhaling aan uw beheerder.",
-    "request.too_many": "Te veel aanvragen.",
+    "request.too_many": "Te veel verzoeken.",
   },
   messageKindsBesideRetry: {
     unavailable: "Een deel van de server is nu niet beschikbaar.",
