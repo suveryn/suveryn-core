@@ -116,7 +116,7 @@ const TOOLTIP = "g01-start";
 /** A thing is said once on a screen (docs/design/chat-ui.md §1; suveryn-tracker#311): the texts that repeated what
  *  the chip, the button or the line beside them says, each on the preview that showed it. A line this short moves
  *  fewer pixels than the tolerance, so the screenshot alone wouldn't see it come back. `absent`: not in the page's
- *  text; `empty`: an element that holds no text. */
+ *  text or a field's placeholder; `empty`: an element that holds no text. */
 const SAID_ONCE = [
   { id: "g13-upload", absent: ["Antwoorden komen uit zijn documenten"] },                      // the question box says it
   { id: "g17-ask-about", absent: ["Kies er één bij"] },                                         // the Ask about chip says it
@@ -262,7 +262,7 @@ try {
       const page = await context.newPage();
       await page.goto(`${origin}/${every.find((s) => s.id === c.id).url}`);
       await page.waitForSelector("html[data-preview-ready]", { timeout: 30_000 });
-      const text = await page.evaluate(() => document.body.innerText);
+      const text = await page.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll("[placeholder]")].map((e) => e.getAttribute("placeholder"))].join("\n"));  // a placeholder isn't in innerText
       const twice = (c.absent ?? []).filter((t) => text.includes(t));
       const full = c.empty ? await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.textContent.trim() : null; }, c.empty) : "";
       await context.close();

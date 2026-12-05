@@ -285,7 +285,7 @@ export function Composer({ askAbout = null, caseNote = null, locked = false, att
               </Button>}
         </div>
       </div>
-      <p className="composer-hint caption" role="status">
+      <p className="composer-hint caption" role="status" data-keeps-line>
         {/* Where answers come from (§5): only this case's documents, or a personal chat only you see. */}
         {reason ?? note ?? (waiting ? m.readingCountsLater : null) ?? (hint ? <><Lock size={12} aria-hidden /> {hint}</>
           : caseReference ? caseNote ?? (askAbout?.selected.length ? null : m.caseOnlyDocuments({ ref: caseReference })) : <><Lock size={12} aria-hidden /> {m.personalHint}</>)}
