@@ -315,7 +315,7 @@ const nl: Text = {
     "backup.file_system_unsupported": "De appliance kan het formaat van deze schijf niet lezen. Kies de schijf waarop de back-ups zijn gemaakt, of kopieer de map suveryn-backups naar een exFAT-schijf.",
     "request.invalid": "De antwoorden waren onvolledig. Vul ze opnieuw in.",
   },
-  messagesBare: { "backup.damaged": "De nieuwste back-up daar is beschadigd en kan niet worden teruggezet. Neem contact op met uw partner.", "setup.provisioning_failed": "Ze stopte. Niets van wat u invulde, gaat verloren. Stopt ze opnieuw, herstart de appliance dan via haar console en laad deze pagina opnieuw." },
+  messagesBare: { "backup.damaged": "De nieuwste back-up daar is beschadigd en kan niet worden teruggezet. Neem contact op met uw partner.", "setup.provisioning_failed": "Niets van wat u invulde, gaat verloren. Stopt de inrichting opnieuw, herstart de appliance dan via haar console en laad deze pagina opnieuw." },
   messageInternalRef: m("Er ging iets mis op de appliance. Probeer het opnieuw; gebeurt het opnieuw, geef uw partner dan deze referentie: {ref}."),
   messageAreas: { setup: UNEXPECTED },
   messageKinds: {

@@ -315,7 +315,7 @@ const fr: Text = {
     "backup.file_system_unsupported": "L'appliance ne peut pas lire le format de ce disque. Choisissez le disque sur lequel les sauvegardes ont été faites, ou copiez le dossier suveryn-backups sur un disque exFAT.",
     "request.invalid": "Les réponses étaient incomplètes. Saisissez-les à nouveau.",
   },
-  messagesBare: { "backup.damaged": "La sauvegarde la plus récente à cet endroit est endommagée et ne peut pas être restaurée. Contactez votre partenaire.", "setup.provisioning_failed": "Elle s'est arrêtée. Rien de ce que vous avez saisi n'est perdu. Si elle s'arrête encore, redémarrez l'appliance depuis sa console et rechargez cette page." },
+  messagesBare: { "backup.damaged": "La sauvegarde la plus récente à cet endroit est endommagée et ne peut pas être restaurée. Contactez votre partenaire.", "setup.provisioning_failed": "Rien de ce que vous avez saisi n'est perdu. Si elle s'arrête encore, redémarrez l'appliance depuis sa console et rechargez cette page." },
   messageInternalRef: m("Une erreur s''est produite sur l''appliance. Réessayez ; si cela se reproduit, communiquez cette référence à votre partenaire : {ref}."),
   messageAreas: { setup: UNEXPECTED },
   messageKinds: {

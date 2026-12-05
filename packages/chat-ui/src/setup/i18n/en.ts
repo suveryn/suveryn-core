@@ -315,7 +315,7 @@ const en = {
     "backup.file_system_unsupported": "The appliance can't read this disk's format. Choose the disk the backups were made on, or copy the suveryn-backups folder to an exFAT disk.",
     "request.invalid": "The answers were incomplete. Enter them again.",
   } satisfies Record<SetupCode | BackupCode, Wording> & Partial<Record<MessageCode, Wording>>,
-  messagesBare: { "backup.damaged": "The newest backup there is damaged and can't be restored. Contact your partner.", "setup.provisioning_failed": "It stopped. Nothing you entered is lost. If it stops again, restart the appliance from its console and reload this page." } satisfies Partial<Record<MessageCode, string>>,
+  messagesBare: { "backup.damaged": "The newest backup there is damaged and can't be restored. Contact your partner.", "setup.provisioning_failed": "Nothing you entered is lost. If it stops again, restart the appliance from its console and reload this page." } satisfies Partial<Record<MessageCode, string>>,
   messageInternalRef: m("Something went wrong on the appliance. Try again; if it happens again, give your partner this reference: {ref}.", "ref"),
   messageAreas: { setup: UNEXPECTED },
   messageKinds: {

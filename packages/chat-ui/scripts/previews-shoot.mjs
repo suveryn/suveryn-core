@@ -134,6 +134,7 @@ const SAID_ONCE = [
   { id: "setup-0", absent: ["maakt u een beheerdersaccount aan", "bereiken tot"] },              // the list of steps, the notice's title (suveryn-tracker#316)
   { id: "setup-1", absent: ["zijn tijdens de installatie ingesteld", "Hoe ver deze appliance"] }, // the two headings
   { id: "setup-4", absent: ["Scan met de camera"] },                                            // the first step under the code
+  { id: "setup-5", absent: ["Tot dan wordt er niets"] },                                        // the notice once Later is chosen
   { id: "g06-conversations", empty: ".overview-foot > span:first-child" },                     // the head gives the number
   { id: "g07-cases", empty: ".overview-foot > span:first-child" },
   { id: "g08-documents", empty: ".overview-foot > span:first-child" },

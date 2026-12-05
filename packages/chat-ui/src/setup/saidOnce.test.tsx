@@ -54,8 +54,10 @@ describe("the web setup's screens", () => {
     expect(html.match(/administrator/gi)).toHaveLength(1);
   });
   it("the support step says to scan the code once", () => {
-    const state = { name: "suveryn-4f2a", answers: {}, usb_disks: [], restore: null } as never;
+    const state = { name: "suveryn-4f2a", answers: {}, usb_disks: [], restore: null,
+                    appliance: { id: "7f3c9a2e-41b8-4d0e-9a6c-2e5d18b07f41", fingerprint: "SHA256:42a9e1f07c3d5b6a8e2f1c0d" } } as never;
     const html = renderToStaticMarkup(<Support state={state} onBack={() => {}} onDone={() => {}} headingId="h" />);
+    expect(html).toContain("setup-qr");   /* the code is on the screen */
     expect(html).not.toContain("figcaption");
     expect(html.match(/scan /gi)).toHaveLength(1);
   });
