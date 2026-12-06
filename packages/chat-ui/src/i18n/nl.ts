@@ -75,7 +75,7 @@ const nl: Messages = {
     "document.no_text": "Er staat geen tekst in om te lezen.",
     "document.unsupported": "Dit soort bestand kan niet gelezen worden.",
     "document.reading_too_slow": m("{minutes, plural, other {Lezen duurde langer dan # minuten.} one {Lezen duurde langer dan # minuut.}}"),
-    "document.unreadable": "Probeer het opnieuw, of een ander bestand.",
+    "document.unreadable": "Dit bestand kon niet worden gelezen.",
     // what a reading noticed (kind warning): one sentence for all the pages of a kind, as the reading notes show it
     "document.page_coverage_low": m("{count, plural, one {Klaar voor gebruik. Sommige tekst op pagina {pages} is mogelijk niet goed gelezen; controleer antwoorden die daarop steunen dus met het origineel.} other {Klaar voor gebruik. Sommige tekst op pagina''s {pages} is mogelijk niet goed gelezen; controleer antwoorden die daarop steunen dus met het origineel.}}"),
     "document.layout_failed": m("{count, plural, one {Klaar voor gebruik. Sommige tekst op pagina {pages} is mogelijk niet goed gelezen; controleer antwoorden die daarop steunen dus met het origineel.} other {Klaar voor gebruik. Sommige tekst op pagina''s {pages} is mogelijk niet goed gelezen; controleer antwoorden die daarop steunen dus met het origineel.}}"),

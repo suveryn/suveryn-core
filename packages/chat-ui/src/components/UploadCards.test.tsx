@@ -39,6 +39,19 @@ describe("the cards of an upload (board G13)", () => {
     expect(card({ status: "failed", notAdded: true, failure: { kind: "refused", code: "upload.empty", params: {} } }))
       .toContain("Not added. This file is empty.");  // refused on arrival, not from an archive
   });
+  it("says a file couldn't be read once: a reason without words of its own adds nothing, and leaves choosing to Another file (suveryn-tracker#322)", () => {
+    const unread = { kind: "refused", code: "document.unreadable", params: {} } as const;
+    const html = renderToStaticMarkup(<AttachmentCard a={{ key: "k", filename: "scan.pdf", status: "failed", failure: unread } as Attachment}
+                                                      onRemove={none} onReplace={none} />);
+    expect(html).toContain(`>${en.cardFailed.replace("'", "&#x27;")}</span>`);
+    expect(html).toContain(`>${en.anotherFile}</`);
+    expect(html.match(/couldn&#x27;t be read/gi)).toHaveLength(1);
+    expect(html).not.toMatch(/try again|another file\./i);
+    expect(card({ status: "failed", failure: { kind: "refused", code: "document.password_protected", params: {} } }))
+      .toContain(`${en.cardFailed.replace("'", "&#x27;")} It is protected with a password.`);   // a reason of its own is still said
+    expect(card({ status: "failed", notAdded: true, archive: "dossier.zip", failure: unread }))
+      .toContain("wasn&#x27;t added. This file couldn&#x27;t be read.");    // after "wasn't added", the words stand alone
+  });
   it("counts the pages recognised, not the one being worked on", () => {
     expect(card({ status: "processing", reading: { step: "ocr", done: 4, total: 12 } })).toContain("Recognising text · page 4 of 12");
     expect(card({ status: "processing", reading: { step: "ocr", done: 0, total: 12 } })).toContain(">Recognising text<");
