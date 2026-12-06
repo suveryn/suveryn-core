@@ -206,7 +206,8 @@ answers_on_ref() {  # a tag: the answer test once more, by the code at COMPARE_R
     git -C "$CORE" worktree prune
     git -C "$CORE" worktree add -q --detach "$ref" "$COMPARE_REF^{commit}"
     # a database of its own: tables are made as each side's code expects them, with no migrations (#32)
-    su postgres -c "dropdb --if-exists suveryn_test_ref" && su postgres -c "createdb suveryn_test_ref"
+    su postgres -c "dropdb --if-exists suveryn_test_ref"
+    su postgres -c "createdb suveryn_test_ref"
     cd "$ref"
     uv sync --all-packages --dev -q
     env SUVERYN_TEST_DATABASE_URL="${DB%/*}/suveryn_test_ref" SUVERYN_EVAL_REPORT="$RESULTS/$name.json" \
@@ -267,7 +268,7 @@ for tag in $LLAMA_TAG $COMPARE; do
   [ "$tag" = "$LLAMA_TAG" ] && run_test "reader-$tag" test_e2e.py
   rm -rf "$RESULTS/answers"  # your own questions' answers, this round's only
   # this tag's reports, so one that failed before it wrote its own is never read as this round's (nor compared)
-  rm -f "$RESULTS/answers-$tag.json" "$RESULTS"/answers-"$tag"-*.json
+  rm -f "$RESULTS/answers-$tag.json" "$RESULTS"/answers-"$tag"-*.json "$RESULTS/answers-$tag.xml"
   [ "$tag" = "$LLAMA_TAG" ] && rm -rf "$RESULTS"/answers-ref*  # the comparison's, of this round's two runs only
   run_test "answers-$tag" test_answers_e2e.py SUVERYN_EVAL_REPORT="$RESULTS/answers-$tag.json" \
     SUVERYN_EVAL_DIR="${OWN_QUESTIONS:-/nonexistent}" SUVERYN_EVAL_ANSWERS="$RESULTS/answers"
