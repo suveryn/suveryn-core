@@ -206,8 +206,7 @@ answers_on_ref() {  # a tag: the answer test once more, by the code at COMPARE_R
     git -C "$CORE" worktree prune
     git -C "$CORE" worktree add -q --detach "$ref" "$COMPARE_REF^{commit}"
     # a database of its own: tables are made as each side's code expects them, with no migrations (#32)
-    su postgres -c "psql -tAc \"SELECT 1 FROM pg_database WHERE datname='suveryn_test_ref'\"" | grep -q 1 \
-      || su postgres -c "createdb suveryn_test_ref"
+    su postgres -c "dropdb --if-exists suveryn_test_ref" && su postgres -c "createdb suveryn_test_ref"
     cd "$ref"
     uv sync --all-packages --dev -q
     env SUVERYN_TEST_DATABASE_URL="${DB%/*}/suveryn_test_ref" SUVERYN_EVAL_REPORT="$RESULTS/$name.json" \
@@ -343,7 +342,8 @@ for l in r['levels']:
   done
   [ -d "$RESULTS/facts" ] && echo "what was read in your own runs: $RESULTS/facts (for you; not to paste)"
   [ -d "$RESULTS/answers" ] && echo "the answers to your own questions: $RESULTS/answers (for you; not to paste)"
-  [ -d "$RESULTS/answers-ref" ] && echo "and by the code at $COMPARE_REF: $RESULTS/answers-ref (for you; not to paste)"
+  [ -d "$RESULTS/answers-ref" ] && [ -n "${RC[answers-ref-$LLAMA_TAG]:-}" ] \
+    && echo "and by the code at $COMPARE_REF: $RESULTS/answers-ref (for you; not to paste)"
   for j in "$RESULTS"/reads-*.json; do
     [ -f "$j" ] && uv run python -c "import json,sys; r=json.load(open(sys.argv[1])); print(f\"{sys.argv[1].split('/')[-1]}: {r['playbook']}, {r['retries']} retries, failures: {r['failures'] or 'none'}\")" "$j"
   done

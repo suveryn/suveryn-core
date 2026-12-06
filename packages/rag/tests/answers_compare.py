@@ -5,7 +5,7 @@ on one side only (suveryn-tracker#143).
 
 The GPU round runs it for ``COMPARE_REF`` (scripts/gpu-round.sh): the same questions, model and machine, answered by
 the checkout's code and by another git ref's. Two reports of the same code give the noise: answers differ a little
-from run to run, even at temperature 0 (104 of 106 the same on a repeat, suveryn-tracker#143).
+from run to run, even at temperature 0 (104 of 106 the same on a repeat, November 2026: suveryn-tracker#143's first text).
 
 What it prints holds counts, a spec's name with a question's number in it, and kinds of check: never a question, an
 answer or an expected value, so it can be pasted anywhere, also for questions on one's own documents.
