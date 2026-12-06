@@ -27,13 +27,16 @@ _NUMBER = re.compile(r"-?[0-9.]+")
 
 def options(args: str) -> list[tuple[str, str]]:
     """``-c 65536 -kvu --flash-attn on`` as ``[("c", "65536"), ("kvu", "true"), ("flash-attn", "on")]``. A word that is
-    neither an option nor the value right after one is refused, so a mistake in the manifest stops the writing."""
+    neither an option nor the value right after one is refused, so a mistake in the manifest stops the writing; so is a
+    value with ``;`` or ``#``, where llama-server's presets reader would end it."""
     words, out, i = shlex.split(args), [], 0
     while i < len(words):
         if not _OPTION.fullmatch(words[i]):
             raise ValueError(f"not an option: {words[i]!r} in {args!r}")
         name = words[i].lstrip("-")
         has_value = i + 1 < len(words) and (not words[i + 1].startswith("-") or _NUMBER.fullmatch(words[i + 1]))
+        if has_value and any(c in words[i + 1] for c in ";#"):
+            raise ValueError(f"a value llama-server's presets would cut at ';' or '#': {words[i + 1]!r}")
         out.append((name, words[i + 1] if has_value else "true"))
         i += 2 if has_value else 1
     return out

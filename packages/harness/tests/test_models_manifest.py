@@ -52,12 +52,12 @@ def test_the_router_presets_are_written_from_the_manifest():
 
 def test_a_mistake_in_a_models_options_stops_the_presets():
     """An option is named once, short or long; a switch takes no value, and a word that is neither stops the writing
-    rather than becoming a setting llama-server would read wrongly."""
+    rather than becoming a setting llama-server would read wrongly. So does a value its presets reader would cut short."""
     options = _presets_module().options
     assert options("-c 65536 -kvu --flash-attn on -ngl 99") == [("c", "65536"), ("kvu", "true"), ("flash-attn", "on"),
                                                                  ("ngl", "99")]
     assert options("--kv-unified -fa on") == [("kv-unified", "true"), ("fa", "on")]
-    for wrong in ("65536", "--a=1", "-c 1 2"):
+    for wrong in ("65536", "--a=1", "-c 1 2", "--alias 'a; b'", "--alias a#b"):
         with pytest.raises(ValueError):
             options(wrong)
 
