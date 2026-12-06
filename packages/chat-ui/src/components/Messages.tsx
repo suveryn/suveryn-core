@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Button, IconButton, InlineNotice, LinkButton, MenuButton, SourceRef, SplitButton, TextButton, Toolbar } from "../ui";
-import { originalUrl, type Calculation, type Citation, type CitationIssue } from "../api";
+import { originalUrl, type Calculation, type Citation, type CitationIssue, type StoredDocument } from "../api";
 import { lang, useT } from "../i18n";
 import { calculationChecks, citationIssues, citedNumbers, figuresToCheck, instructionLikeWarning, stripMarkers, toBlocks, type Segment, type Table } from "../lib/answer";
 import { citationIssueText, figuresOf, type AnswerExport } from "../lib/export";
@@ -30,6 +30,7 @@ import type { AssistantTurn, UserTurn } from "../types";
 import { AssistantMark } from "./Brand";
 import { besideRetry, messageText, noticeOf } from "../lib/messages";
 import { AttachmentChip, attachmentNotes } from "./Chips";
+import { cardForStored } from "../lib/uploads";
 import { lookIcon } from "./FailureNotice";
 
 /** Why an answer failed, in the reader's language now: from its code when it has one, else the words kept. */
@@ -45,19 +46,26 @@ export function failureWordsBesideRetry(turn: Pick<AssistantTurn, "failure" | "e
   return besideRetry(words, turn.failure && typeof turn.failure === "object" ? turn.failure : {}, m);
 }
 
-/** The user's turn: attachment chips above a bubble (the only bubble in the conversation). */
-export function UserMessage({ turn }: { turn: UserTurn }) {
+/** The user's turn: attachment chips above a bubble (the only bubble in the conversation). A question sent from this page
+ *  keeps its files as their cards were. A stored one knows a file's id only, so ``documentOf`` (the documents this page
+ *  knows) gives what its reading noticed, worded now in the reader's language: a reopened or shared conversation still
+ *  says which files need a check, and why (suveryn-tracker#314). */
+export function UserMessage({ turn, documentOf }: { turn: UserTurn; documentOf?: (id: string) => StoredDocument | undefined }) {
   const m = useT();
+  const attachments = turn.attachments.map((a) => {
+    const d = a.stored && a.documentId && !a.removed ? documentOf?.(a.documentId) : undefined;
+    return d ? cardForStored(m, d, a.key) : a;
+  });
   // What the question was asked about (§10), so whoever reads the conversation knows what each answer read.
   const about = (turn.about ?? []).map((c) => (c.removed ? m.sourceRemoved : c.filename));
   return (
     <div className="turn-user">
-      {turn.attachments.length > 0 && (
-        <div className="attachments">{turn.attachments.map((a) => <AttachmentChip key={a.key} a={a} />)}</div>
+      {attachments.length > 0 && (
+        <div className="attachments">{attachments.map((a) => <AttachmentChip key={a.key} a={a} />)}</div>
       )}
       {/* why a file needs a check, in words under the attachments: a chip has no room, a tooltip no keyboard
           or touch (board 85, suveryn-tracker#313) */}
-      {attachmentNotes(turn.attachments, m).map((n) => (
+      {attachmentNotes(attachments, m).map((n) => (
         <p key={n.key} className="attachment-note">
           <TriangleAlert size={12} aria-hidden /><span>{n.text}</span>
         </p>

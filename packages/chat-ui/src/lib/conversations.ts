@@ -78,7 +78,7 @@ function fromServer(turn: Stored, question: QuestionTurn | undefined, conversati
   if (turn.kind === "question") {
     const about = turn.about.map(named);
     return { id, seq: turn.seq, role: "user", text: turn.text,
-             attachments: turn.attached.map((d) => ({ key: d, status: "ready" as const, ...named(d) })),
+             attachments: turn.attached.map((d) => ({ key: d, status: "ready" as const, stored: true as const, ...named(d) })),
              ...(about.length ? { about } : {}) };
   }
   // the answer as the stream's last event says one, which the page reads one way (lib/ask.ts, answerPatch)
@@ -148,4 +148,12 @@ export function usesDocument(turns: Turn[], documentId: string): boolean {
 export function listedTitle(c: { title: string | null; shielded?: boolean; titles?: Record<string, string> | null }): string {
   // a playbook run's: its title in the reader's language, the pack's words (decision of 12 November 2026)
   return c.shielded || c.title === null ? t().shieldedConversation : c.titles?.[lang()] || c.title;
+}
+
+/** The documents this page knows, by id, for a sent file's line (suveryn-tracker#314): the place open first, then everything
+ *  the person may see (a conversation opened from another place). */
+export function documentLookup<D extends { id: string }>(place: D[], everything: D[]): (id: string) => D | undefined {
+  const byId = new Map(everything.map((d) => [d.id, d]));
+  for (const d of place) byId.set(d.id, d);
+  return (id) => byId.get(id);
 }
