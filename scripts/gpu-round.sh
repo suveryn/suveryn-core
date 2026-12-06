@@ -7,9 +7,12 @@
 #   COMPARE=b12111 bash scripts/gpu-round.sh  # and again with a newer llama.cpp, the answers and the reads only
 #   LLAMA_TAG=b11223 bash scripts/gpu-round.sh  # only that llama.cpp; the summary keeps earlier runs' results
 #   COMPARE_REF=origin/main bash scripts/gpu-round.sh  # the answers again with our own code at that git ref (a branch,
-#                                             # a commit), in a checkout and environment of its own ($WORK/ref): the
-#                                             # summary says which questions pass on one side only, by number and
-#                                             # kind of check (packages/rag/tests/answers_compare.py)
+#                                             # a commit), in a checkout, environment and database of its own
+#                                             # ($WORK/ref, suveryn_test_ref): the summary says which questions pass on
+#                                             # one side only, by number and kind of check (packages/rag/tests/
+#                                             # answers_compare.py). Your own questions are the same on both sides; the
+#                                             # trap deed's are each side's own test file, so a branch that changes them
+#                                             # is compared on what both still ask
 #   PACKS=/workspace/suveryn-packs bash scripts/gpu-round.sh  # the packs' playbooks too (a checkout copied in:
 #                                             # the repository is private; their runs are in its tests/runs)
 #     from a Mac: COPYFILE_DISABLE=1 tar -czf - suveryn-packs | ssh … "tar -xzf - -C /workspace"
@@ -196,15 +199,21 @@ run_test() {  # a name, a test file, extra environment
 answers_on_ref() {  # a tag: the answer test once more, by the code at COMPARE_REF, with the same model server and questions
   local tag="$1" name="answers-ref-$1" ref="$WORK/ref"
   step "$name ($COMPARE_REF, $(git -C "$CORE" rev-parse --short "$COMPARE_REF^{commit}"))"
-  git -C "$CORE" worktree remove --force "$ref" 2>/dev/null || rm -rf "$ref"
-  git -C "$CORE" worktree prune
-  git -C "$CORE" worktree add -q --detach "$ref" "$COMPARE_REF^{commit}"
-  set +e
-  ( cd "$ref" && uv sync --all-packages --dev -q \
-      && env SUVERYN_EVAL_REPORT="$RESULTS/$name.json" SUVERYN_EVAL_DIR="${OWN_QUESTIONS:-/nonexistent}" \
-           SUVERYN_EVAL_ANSWERS="$RESULTS/answers-ref" \
-           uv run pytest packages/rag/tests/test_answers_e2e.py -v -rs -s -p no:cacheprovider --junitxml="$RESULTS/$name.xml" 2>&1 \
-         | tee "$RESULTS/$name.log"; exit "${PIPESTATUS[0]}" )
+  set +e  # whatever fails here is said in the summary, and the round goes on
+  (
+    set -e
+    git -C "$CORE" worktree remove --force "$ref" 2>/dev/null || rm -rf "$ref"
+    git -C "$CORE" worktree prune
+    git -C "$CORE" worktree add -q --detach "$ref" "$COMPARE_REF^{commit}"
+    # a database of its own: tables are made as each side's code expects them, with no migrations (#32)
+    su postgres -c "psql -tAc \"SELECT 1 FROM pg_database WHERE datname='suveryn_test_ref'\"" | grep -q 1 \
+      || su postgres -c "createdb suveryn_test_ref"
+    cd "$ref"
+    uv sync --all-packages --dev -q
+    env SUVERYN_TEST_DATABASE_URL="${DB%/*}/suveryn_test_ref" SUVERYN_EVAL_REPORT="$RESULTS/$name.json" \
+      SUVERYN_EVAL_DIR="${OWN_QUESTIONS:-/nonexistent}" SUVERYN_EVAL_ANSWERS="$RESULTS/answers-ref" \
+      uv run pytest packages/rag/tests/test_answers_e2e.py -v -rs -s -p no:cacheprovider --junitxml="$RESULTS/$name.xml"
+  ) > >(tee "$RESULTS/$name.log") 2>&1  # its exit code is the first step that failed: git, the database, uv or pytest
   RC[$name]=$?
   set -e
 }
@@ -257,8 +266,8 @@ for tag in $LLAMA_TAG $COMPARE; do
     stop_all; continue
   fi
   [ "$tag" = "$LLAMA_TAG" ] && run_test "reader-$tag" test_e2e.py
-  rm -rf "$RESULTS/answers" "$RESULTS/answers-ref"  # your own questions' answers, this round's only
-  [ "$tag" = "$LLAMA_TAG" ] && rm -f "$RESULTS"/answers-ref-*  # a comparison is of this round's two runs only
+  rm -rf "$RESULTS/answers"  # your own questions' answers, this round's only
+  [ "$tag" = "$LLAMA_TAG" ] && rm -rf "$RESULTS"/answers-ref*  # the comparison's, of this round's two runs only
   run_test "answers-$tag" test_answers_e2e.py SUVERYN_EVAL_REPORT="$RESULTS/answers-$tag.json" \
     SUVERYN_EVAL_DIR="${OWN_QUESTIONS:-/nonexistent}" SUVERYN_EVAL_ANSWERS="$RESULTS/answers"
   [ "$tag" = "$LLAMA_TAG" ] && [ -n "$COMPARE_REF" ] && answers_on_ref "$tag"
@@ -294,13 +303,19 @@ PY
     echo "out of memory in $(basename "$log"): $(grep -ci 'out of memory' "$log" || true)"
   done
   for j in "$RESULTS"/answers-*.json; do
+    case "$j" in */answers-ref-*) continue;; esac  # COMPARE_REF's: compared below, by number and kind only
     [ -f "$j" ] && uv run python -c "import json,sys; r=json.load(open(sys.argv[1])); s=sorted(c['seconds'] for c in r['cases'] if 'seconds' in c); print(f\"{sys.argv[1].split('/')[-1]}: {r['passed']}/{r['total']} cases, median {s[len(s)//2] if s else '?'} s per answer\"); [print('  failed:', f) for f in r['failures']]" "$j"
   done
-  for j in "$RESULTS"/answers-ref-*.json; do  # COMPARE_REF: beside the same model's report by the checkout's code
-    here="$RESULTS/$(basename "$j" | sed 's/^answers-ref-/answers-/')"
-    [ -f "$j" ] && [ -f "$here" ] && uv run python packages/rag/tests/answers_compare.py "$here" "$j" \
-      "$(git -C "$CORE" rev-parse --short HEAD)" "$COMPARE_REF"
-  done
+  if [ -n "$COMPARE_REF" ] && [ -n "${RC[answers-ref-$LLAMA_TAG]:-}" ]; then  # made in this round, never an earlier one's
+    compared=0
+    for j in "$RESULTS"/answers-ref-*.json; do  # beside the same model's report by the checkout's code
+      here="$RESULTS/$(basename "$j" | sed 's/^answers-ref-/answers-/')"
+      [ -f "$j" ] && [ -f "$here" ] || continue
+      uv run python packages/rag/tests/answers_compare.py "$here" "$j" "$(git -C "$CORE" rev-parse --short HEAD)" "$COMPARE_REF"
+      compared=1
+    done
+    [ "$compared" = 1 ] || echo "COMPARE_REF=$COMPARE_REF: no report to compare (exit ${RC[answers-ref-$LLAMA_TAG]}; see $RESULTS/answers-ref-$LLAMA_TAG.log)"
+  fi
   for j in "$RESULTS"/runs-*.json; do
     [ -f "$j" ] && uv run python -c "
 import json, sys
