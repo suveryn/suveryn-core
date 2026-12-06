@@ -315,7 +315,8 @@ PY
       uv run python packages/rag/tests/answers_compare.py "$here" "$j" "$(git -C "$CORE" rev-parse --short HEAD)" "$COMPARE_REF"
       compared=1
     done
-    [ "$compared" = 1 ] || echo "COMPARE_REF=$COMPARE_REF: no report to compare (exit ${RC[answers-ref-$LLAMA_TAG]}; see $RESULTS/answers-ref-$LLAMA_TAG.log)"
+    [ "$compared" = 1 ] || echo "COMPARE_REF=$COMPARE_REF: no pair of reports to compare (exit ${RC[answers-$LLAMA_TAG]:-?} here," \
+      "${RC[answers-ref-$LLAMA_TAG]} at the ref; see $RESULTS/answers-$LLAMA_TAG.log and answers-ref-$LLAMA_TAG.log)"
   fi
   for j in "$RESULTS"/runs-*.json; do
     [ -f "$j" ] && uv run python -c "
