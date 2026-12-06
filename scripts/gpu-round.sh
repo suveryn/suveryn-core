@@ -6,6 +6,10 @@
 #   bash scripts/gpu-round.sh                 # llama.cpp at the appliance's pin
 #   COMPARE=b12111 bash scripts/gpu-round.sh  # and again with a newer llama.cpp, the answers and the reads only
 #   LLAMA_TAG=b11223 bash scripts/gpu-round.sh  # only that llama.cpp; the summary keeps earlier runs' results
+#   COMPARE_REF=origin/main bash scripts/gpu-round.sh  # the answers again with our own code at that git ref (a branch,
+#                                             # a commit), in a checkout and environment of its own ($WORK/ref): the
+#                                             # summary says which questions pass on one side only, by number and
+#                                             # kind of check (packages/rag/tests/answers_compare.py)
 #   PACKS=/workspace/suveryn-packs bash scripts/gpu-round.sh  # the packs' playbooks too (a checkout copied in:
 #                                             # the repository is private; their runs are in its tests/runs)
 #     from a Mac: COPYFILE_DISABLE=1 tar -czf - suveryn-packs | ssh … "tar -xzf - -C /workspace"
@@ -42,6 +46,7 @@ CORE="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${WORK:-/workspace/gpu-round}"
 LLAMA_TAG="${LLAMA_TAG:-b12111}"            # suveryn-appliance provision/versions.json
 COMPARE="${COMPARE:-}"                      # another llama.cpp tag to compare, or empty
+COMPARE_REF="${COMPARE_REF:-}"              # a git ref of this repository to answer the same questions with, or empty
 RUNS="${RUNS:-1}"                           # the playbook runs through the gateway (4. above)
 PACKS="${PACKS:-}"                          # a suveryn-packs checkout, for its playbooks' runs
 OWN_RUNS="${OWN_RUNS:-}"                    # a folder of run specs on your own files (never in a repository)
@@ -74,6 +79,10 @@ command -v nvidia-smi >/dev/null || die "no nvidia-smi: this machine has no GPU 
 command -v nvcc >/dev/null || die "no nvcc: choose a pod template with the CUDA toolkit (a 'devel' image)"
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader
 [ "$(df -BG --output=avail "$WORK" | tail -1 | tr -dc 0-9)" -ge 45 ] || die "less than 45 GB free in $WORK"
+if [ -n "$COMPARE_REF" ]; then
+  git -C "$CORE" rev-parse --verify -q "$COMPARE_REF^{commit}" >/dev/null \
+    || die "COMPARE_REF=$COMPARE_REF isn't a commit of this checkout (a git clone, with that ref fetched)"
+fi
 
 step "system packages (PostgreSQL with pgvector, OCR, build tools)"
 apt-get update -qq
@@ -184,6 +193,22 @@ run_test() {  # a name, a test file, extra environment
   set -e
 }
 
+answers_on_ref() {  # a tag: the answer test once more, by the code at COMPARE_REF, with the same model server and questions
+  local tag="$1" name="answers-ref-$1" ref="$WORK/ref"
+  step "$name ($COMPARE_REF, $(git -C "$CORE" rev-parse --short "$COMPARE_REF^{commit}"))"
+  git -C "$CORE" worktree remove --force "$ref" 2>/dev/null || rm -rf "$ref"
+  git -C "$CORE" worktree prune
+  git -C "$CORE" worktree add -q --detach "$ref" "$COMPARE_REF^{commit}"
+  set +e
+  ( cd "$ref" && uv sync --all-packages --dev -q \
+      && env SUVERYN_EVAL_REPORT="$RESULTS/$name.json" SUVERYN_EVAL_DIR="${OWN_QUESTIONS:-/nonexistent}" \
+           SUVERYN_EVAL_ANSWERS="$RESULTS/answers-ref" \
+           uv run pytest packages/rag/tests/test_answers_e2e.py -v -rs -s -p no:cacheprovider --junitxml="$RESULTS/$name.xml" 2>&1 \
+         | tee "$RESULTS/$name.log"; exit "${PIPESTATUS[0]}" )
+  RC[$name]=$?
+  set -e
+}
+
 playbook_runs() {  # a tag: the end-to-end stack's PostgreSQL, Keycloak and gateway with this model server, no UI
   local tag="$1"
   step "playbook runs-$tag"
@@ -232,9 +257,11 @@ for tag in $LLAMA_TAG $COMPARE; do
     stop_all; continue
   fi
   [ "$tag" = "$LLAMA_TAG" ] && run_test "reader-$tag" test_e2e.py
-  rm -rf "$RESULTS/answers"  # your own questions' answers, this round's only
+  rm -rf "$RESULTS/answers" "$RESULTS/answers-ref"  # your own questions' answers, this round's only
+  [ "$tag" = "$LLAMA_TAG" ] && rm -f "$RESULTS"/answers-ref-*  # a comparison is of this round's two runs only
   run_test "answers-$tag" test_answers_e2e.py SUVERYN_EVAL_REPORT="$RESULTS/answers-$tag.json" \
     SUVERYN_EVAL_DIR="${OWN_QUESTIONS:-/nonexistent}" SUVERYN_EVAL_ANSWERS="$RESULTS/answers"
+  [ "$tag" = "$LLAMA_TAG" ] && [ -n "$COMPARE_REF" ] && answers_on_ref "$tag"
   run_test "reads-$tag" test_playbook_reads_e2e.py SUVERYN_EVAL_REPORT_READS="$RESULTS/reads-$tag.json"
   [ "$tag" = "$LLAMA_TAG" ] && [ "$RUNS" = 1 ] && playbook_runs "$tag"
   stop_all
@@ -269,6 +296,11 @@ PY
   for j in "$RESULTS"/answers-*.json; do
     [ -f "$j" ] && uv run python -c "import json,sys; r=json.load(open(sys.argv[1])); s=sorted(c['seconds'] for c in r['cases'] if 'seconds' in c); print(f\"{sys.argv[1].split('/')[-1]}: {r['passed']}/{r['total']} cases, median {s[len(s)//2] if s else '?'} s per answer\"); [print('  failed:', f) for f in r['failures']]" "$j"
   done
+  for j in "$RESULTS"/answers-ref-*.json; do  # COMPARE_REF: beside the same model's report by the checkout's code
+    here="$RESULTS/$(basename "$j" | sed 's/^answers-ref-/answers-/')"
+    [ -f "$j" ] && [ -f "$here" ] && uv run python packages/rag/tests/answers_compare.py "$here" "$j" \
+      "$(git -C "$CORE" rev-parse --short HEAD)" "$COMPARE_REF"
+  done
   for j in "$RESULTS"/runs-*.json; do
     [ -f "$j" ] && uv run python -c "
 import json, sys
@@ -296,6 +328,7 @@ for l in r['levels']:
   done
   [ -d "$RESULTS/facts" ] && echo "what was read in your own runs: $RESULTS/facts (for you; not to paste)"
   [ -d "$RESULTS/answers" ] && echo "the answers to your own questions: $RESULTS/answers (for you; not to paste)"
+  [ -d "$RESULTS/answers-ref" ] && echo "and by the code at $COMPARE_REF: $RESULTS/answers-ref (for you; not to paste)"
   for j in "$RESULTS"/reads-*.json; do
     [ -f "$j" ] && uv run python -c "import json,sys; r=json.load(open(sys.argv[1])); print(f\"{sys.argv[1].split('/')[-1]}: {r['playbook']}, {r['retries']} retries, failures: {r['failures'] or 'none'}\")" "$j"
   done
