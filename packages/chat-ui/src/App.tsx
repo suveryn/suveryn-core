@@ -490,6 +490,8 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
   const filenames = useMemo(() => new Map(documents.map((d) => [d.id, d.filename])), [documents]);
   // A document's name as this page knows it: in the place open, or anywhere the person may look; none when deleted.
   const documentName = (id: string) => filenames.get(id) ?? allDocuments.find((d) => d.id === id)?.filename;
+  // The same, the whole document: what its reading noticed, for a sent file's line in a reopened conversation (#314).
+  const documentOf = (id: string) => documents.find((d) => d.id === id) ?? allDocuments.find((d) => d.id === id);
   const present = useMemo(() => new Set(documents.map((d) => d.id)), [documents]);  // a fact's source may since be deleted
 
   const disabledReason =
@@ -1360,7 +1362,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
               {!closed && !currentCase && <p>{m.emptyIntro}</p>}
             </div>
           ) : (
-            turns.map((t, i) => (t.role === "user" ? <UserMessage key={t.id} turn={t} /> :
+            turns.map((t, i) => (t.role === "user" ? <UserMessage key={t.id} turn={t} documentOf={documentOf} /> :
               // keyed by its question, so switching a version keeps the focus on the arrow pressed (board 81)
               <AssistantMessage key={turns[i - 1]?.role === "user" ? `answer-to-${turns[i - 1].id}` : t.id} turn={t} filenames={filenames}
                                 caseRef={currentCase?.reference ?? null}

@@ -15,7 +15,7 @@ import { HttpError } from "../api";
 import { CASE_118, CASE_124, CONVERSATION, MANAGES_109, MANAGES_118 } from "./sample";
 import { Steps, type Step } from "./steps";
 import { hold, offline, replace } from "./fakeApi";
-import { AS_READER_123, CASE_TAKEN, CONVERSATIONS_DOWN, UNREADABLE, USAGE_DOWN, VERSIONS, VERSIONS_STOPPED_FAILED } from "./sample";
+import { AS_READER_123, CASE_TAKEN, CONVERSATIONS_DOWN, TO_CHECK, UNREADABLE, USAGE_DOWN, VERSIONS, VERSIONS_STOPPED_FAILED } from "./sample";
 import { AS_READER, EMPTY_OFFICE, KEY_TEST_DUE, NO_REFERENCES, NO_RUN, RUN_DONE, RUN_CANCELLED, RUN_FAILED, RUN_PAUSED, RUN_READING, RUN_STOPPED } from "./sample";
 import type { Lang } from "../i18n";
 
@@ -118,14 +118,18 @@ export const PREVIEWS: Preview[] = [
   // A turn this version can't read, kept in its place (the founder's "Grey line", suveryn-tracker#159; no board yet)
   { id: "g02-unreadable", board: "G02", lang: "nl", title: "Een bericht dat deze versie niet kan tonen, op zijn plaats",
     setup: () => replace(UNREADABLE), render: app({ click: "Erfdienstbaarheden" }) },
-  // board 85, tile 1: a sent question whose files need a check. Drawn on its own: a file's check is known only while the
-  // page that sent it is open, so no stored conversation shows it.
+  // board 85, tile 1: a sent question whose files need a check, with each reason the question box gives (what the reading
+  // noticed, else which pages). The same line in a stored conversation: the two previews below (suveryn-tracker#314).
   { id: "85-sent-to-check", board: "85", lang: "nl", title: "Een verzonden vraag: waarom een bijlage nagekeken moet worden",
     render: () => <div className="conversation"><UserMessage turn={{ id: "t1", role: "user", text: "Welke erfdienstbaarheden rusten op het goed?", attachments: [
       { key: "a", filename: "Compromis_DeSmet.pdf", status: "ready" },
       { key: "b", filename: "Eigendomstitel_1998.pdf", status: "needs_review", reviewPages: [2], reviewKind: "page_coverage_low" },
       { key: "c", filename: "Brief_koper.pdf", status: "needs_review", reviewPages: [4], note: "Gelezen. Kijk dit document na: het bevat tekst die zich tot een AI richt." },
     ] }} /></div> },
+  { id: "85-reopened-to-check", board: "85", lang: "nl", title: "Een heropend gesprek: een verzonden bijlage moet nog altijd nagekeken worden",
+    setup: () => replace(TO_CHECK), render: app({ click: "Erfdienstbaarheden" }) },
+  { id: "85-reader-to-check", board: "85", lang: "nl", title: "Een lezer van het gedeelde gesprek ziet het ook",
+    setup: () => replace([...AS_READER_123, ...TO_CHECK]), render: app({ click: "Erfdienstbaarheden" }) },
   { id: "81-reader", board: "81", lang: "nl", title: "Een lezer: schakelt tussen versies, genereert niets",
     setup: () => replace([...AS_READER_123, ...VERSIONS]), render: app({ click: "Erfdienstbaarheden" }) },
   { id: "81-narrow", board: "81", lang: "nl", title: "Smal (390 px): de pijlen eerst, de acties als iconen", width: 390,
