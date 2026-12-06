@@ -260,7 +260,7 @@ WORDS = {lang: Wording("Formation", "Reads it", {"company_name": "Name", "contri
                                                  "founders.contribution": "Contribution", "conditions": "Conditions"})
          for lang in ("en", "nl", "fr")}
 FORMATION_PASSAGES = [
-    Citation(text="Suveryn Labs BV. Inbreng in geld: 50.000 euro, verdeeld in 1000 aandelen. Oprichters: Filip Tack, 600 aandelen, "
+    Citation(text="Suveryn Labs BV. Inbreng in geld: 50.000 euro, verdeeld in 1000 aandelen. Oprichters: Bram Goossens, 600 aandelen, "
                   "30.000 euro; Anna Peeters, 400 aandelen, 20.000 euro.", source=SourceRef(document_id=DOC, page=1, location="p. 1")),
     Citation(text="Voorwaarde: de bankverklaring wordt voorgelegd bij het verlijden.", source=SourceRef(document_id=DOC, page=3, location="p. 3")),
 ]
@@ -273,7 +273,7 @@ def formation():
 
 def test_a_lists_entries_become_facts_by_path_in_the_documents_order(formation):
     answer = {"company_name": leaf("Suveryn Labs BV", 1), "contribution": leaf("50.000 euro", 1), "shares": leaf("1000 aandelen", 1),
-              "founders": [{"name": leaf("Filip Tack", 1), "shares": leaf("600 aandelen", 1), "contribution": leaf("30.000 euro", 1)},
+              "founders": [{"name": leaf("Bram Goossens", 1), "shares": leaf("600 aandelen", 1), "contribution": leaf("30.000 euro", 1)},
                            {"name": leaf("Anna Peeters", 1), "shares": leaf("400", 1), "contribution": leaf(None)}],
               "conditions": [leaf("de bankverklaring wordt voorgelegd bij het verlijden", 2)]}
     facts = read_facts(formation, response(answer, FORMATION_PASSAGES), {DOC: "ontwerp.pdf"})
@@ -289,7 +289,7 @@ def test_a_lists_entries_become_facts_by_path_in_the_documents_order(formation):
 
 def test_a_number_is_checked_by_meaning_against_its_passage(formation):
     answer = {"company_name": leaf(None), "contribution": leaf(None), "shares": leaf("1.000", 1),
-              "founders": [{"name": leaf("Filip Tack", 1), "shares": leaf("650 aandelen", 1), "contribution": leaf("dertigduizend euro", 1)},
+              "founders": [{"name": leaf("Bram Goossens", 1), "shares": leaf("650 aandelen", 1), "contribution": leaf("dertigduizend euro", 1)},
                            {"name": leaf("Anna Peeters", 1), "shares": leaf("de rest", 1), "contribution": leaf("20.000 euro", 1)}],
               "conditions": []}
     by = {f.id: f for f in read_facts(formation, response(answer, FORMATION_PASSAGES), {})}
@@ -308,7 +308,7 @@ def test_a_list_the_documents_name_nothing_of_is_one_not_found_fact_and_too_many
     many = {**answer, "conditions": [leaf(f"voorwaarde {i}", 2) for i in range(MAX_ENTRIES + 5)]}
     facts = read_facts(formation, response(many, FORMATION_PASSAGES), {})
     assert sum(1 for f in facts if f.id.startswith("conditions[")) == MAX_ENTRIES
-    broken = {**answer, "founders": ["Filip Tack", {"name": leaf("Anna Peeters", 1)}]}  # entries that aren't records: their fields not found
+    broken = {**answer, "founders": ["Bram Goossens", {"name": leaf("Anna Peeters", 1)}]}  # entries that aren't records: their fields not found
     by = {f.id: f for f in read_facts(formation, response(broken, FORMATION_PASSAGES), {})}
     assert not by["founders[1].name"].found and by["founders[2].name"].value == "Anna Peeters" and not by["founders[2].shares"].found
 

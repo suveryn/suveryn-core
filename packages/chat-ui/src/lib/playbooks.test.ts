@@ -31,7 +31,7 @@ describe("paths into a list (format 3)", () => {
 
 describe("facts as a person counts them (board P01)", () => {
   it("makes a list one fact, found when it has an entry", () => {
-    const facts = [{ id: "price", value: "EUR 1" }, { id: "founders", value: "" }, { id: "founders[1].name", value: "Filip" },
+    const facts = [{ id: "price", value: "EUR 1" }, { id: "founders", value: "" }, { id: "founders[1].name", value: "Bram" },
                    { id: "founders[1].shares", value: "" }, { id: "founders[2].name", value: "Ines" }, { id: "conditions", value: "" }];
     const groups = factGroups(facts, { founders: ["name", "shares"], conditions: [] });
     expect(groups.map((g) => [g.id, g.list, groupFound(g)])).toEqual([["price", false, true], ["founders", true, true], ["conditions", true, false]]);

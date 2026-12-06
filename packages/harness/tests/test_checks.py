@@ -39,7 +39,7 @@ steps:
 WORDS = {lang: Wording("F", "f", {}) for lang in ("en", "nl", "fr")}
 P = parse(MANIFEST).to_playbook(WORDS)
 VALUES = {"contribution": "50.000,00 euro", "shares": "1.000 aandelen", "plan_date": "28 oktober 2026", "deed_date": "15/11/2026",
-          "founders[1].name": "Filip Tack", "founders[1].shares": "600", "founders[1].contribution": "30.000 euro",
+          "founders[1].name": "Bram Goossens", "founders[1].shares": "600", "founders[1].contribution": "30.000 euro",
           "founders[2].name": "Anna Peeters", "founders[2].shares": "400", "founders[2].contribution": "twintigduizend euro"}
 
 

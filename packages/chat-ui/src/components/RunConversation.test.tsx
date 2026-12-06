@@ -169,7 +169,7 @@ describe("lists (format 3)", () => {
     facts: [
       aFact({ id: "company_name", value: "Suveryn Labs BV", citations: [], issues: [], found: true, confirmed: null, source: "document" }),
       aFact({ id: "founders", value: "", citations: [], issues: [], found: false, confirmed: null, source: "none" }),   // the read's "none", later superseded by entries
-      aFact({ id: "founders[1].name", value: "Filip Tack", citations: [], issues: [], found: true, confirmed: null, source: "document" }),
+      aFact({ id: "founders[1].name", value: "Bram Goossens", citations: [], issues: [], found: true, confirmed: null, source: "document" }),
       aFact({ id: "founders[1].shares", value: "650", citations: [aCitation({ n: 1, document_id: "d1", filename: "ontwerp.pdf", page: 1, location: null, text: "600 aandelen" })],
         issues: ["650"], found: true, confirmed: null, source: "document" }),
       aFact({ id: "conditions", value: "", citations: [], issues: [], found: false, confirmed: null, source: "none" }),
@@ -281,8 +281,8 @@ describe("lists (format 3)", () => {
     const html = renderToStaticMarkup(<RunPanel run={two} words={fwords} view={{ kind: "list" }} lists={FORMATION.lists} kase={KASE} canAnswer
                                                 onView={noop} onClose={noop} />);
     expect(html).toContain("data-fact=\"founders\"");
-    expect(html).toContain("Filip Tack and Ines Wouters");            // the entries on one line
-    expect(html).toContain("fact-entry-more\">Filip Tack · 650");      // an entry's other field, under it
+    expect(html).toContain("Bram Goossens and Ines Wouters");            // the entries on one line
+    expect(html).toContain("fact-entry-more\">Bram Goossens · 650");      // an entry's other field, under it
     expect(html).not.toContain("Founder(s) 1 · Name");                 // not a block per entry and field
     expect(html).toContain("Founder(s) 1 · Shares: " + esc(en.factCheckThis));
     expect(html.match(/>Add</g)?.length).toBe(2);                      // one more founder, a first condition

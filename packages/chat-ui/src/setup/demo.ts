@@ -21,7 +21,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const answers: SavedAnswers = variant("answered") ? {
   network: { mode: "connected", outgoing: "approved" },
-  administrator: { name: "Filip Tack", email: "filip@yourfirm.example" },
+  administrator: { name: "Bram Goossens", email: "bram@yourfirm.example" },
   certificate: { kind: "self-signed", names: ["notary-brussels-01.local", "192.168.1.50"] },
   support: null,
   backups: { target: "usb", disk: "usb-SanDisk_Extreme_4C53000", retention_days: 30, recipient: "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq" },
