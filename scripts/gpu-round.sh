@@ -266,6 +266,8 @@ for tag in $LLAMA_TAG $COMPARE; do
   fi
   [ "$tag" = "$LLAMA_TAG" ] && run_test "reader-$tag" test_e2e.py
   rm -rf "$RESULTS/answers"  # your own questions' answers, this round's only
+  # this tag's reports, so one that failed before it wrote its own is never read as this round's (nor compared)
+  rm -f "$RESULTS/answers-$tag.json" "$RESULTS"/answers-"$tag"-*.json
   [ "$tag" = "$LLAMA_TAG" ] && rm -rf "$RESULTS"/answers-ref*  # the comparison's, of this round's two runs only
   run_test "answers-$tag" test_answers_e2e.py SUVERYN_EVAL_REPORT="$RESULTS/answers-$tag.json" \
     SUVERYN_EVAL_DIR="${OWN_QUESTIONS:-/nonexistent}" SUVERYN_EVAL_ANSWERS="$RESULTS/answers"
