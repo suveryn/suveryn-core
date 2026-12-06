@@ -44,7 +44,7 @@ describe("a turn the server stored, as the screen shows it", () => {
     const [q] = fromSaved(stored(question(1, "Wat is de prijs?", null, { attached: [DEED], about: ["gone"] })), CID,
                           (id) => (id === DEED ? "akte.pdf" : undefined));
     expect(q).toEqual({ id: `${CID}/1`, seq: 1, follows: null, role: "user", text: "Wat is de prijs?",
-                        attachments: [{ key: DEED, status: "ready", documentId: DEED, filename: "akte.pdf" }],
+                        attachments: [{ key: DEED, status: "ready", stored: true, documentId: DEED, filename: "akte.pdf" }],
                         about: [{ documentId: "gone", filename: "", removed: true }] });
   });
 

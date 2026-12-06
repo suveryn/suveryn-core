@@ -552,6 +552,11 @@ export const UNREADABLE: Route[] = [["GET", /^\/v1\/conversations\/conv-erf$/, (
  *  line under the files still says why (suveryn-tracker#314), from the document's own state. */
 const SAVED_TO_CHECK = versionsOf({ ...ERF_QUESTION, seq: 1, parent: null, attached: ["d-compromis", "d-epc"] }, { ...ERF_ANSWER, seq: 2, parent: 1 });
 export const TO_CHECK: Route[] = [["GET", /^\/v1\/conversations\/conv-erf$/, () => SAVED_TO_CHECK]];
+/** The same question in Mieke's conversation, which she shared with case 123: what its reader sees. */
+export const SHARED_TO_CHECK: Route[] = [["GET", /^\/v1\/conversations\/conv-vergadering$/, () => ({
+  ...SAVED_TO_CHECK, ...CASE_CONVERSATIONS.find((c) => c.id === "conv-vergadering")!,
+  turns: SAVED_TO_CHECK.turns.map((t) => (t.role === "user" ? { ...t, by: "u-mieke" } : t)),
+})]];
 
 /** Case 123 as a reader (board G19, 6): sees what each question read, asks nothing. */
 /** Case 109 (a marriage contract: no playbook fits it) or 118 (strictly confidential) as their manager (board 80). */

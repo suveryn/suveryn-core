@@ -23,6 +23,7 @@ export type Attachment = {
   noticed?: Noticed;  // sūveryn's export mark found in the file (docs/design/chat-ui.md §6)
   notAdded?: boolean; // failed on arrival: refused, or left out of its archive. Nothing went wrong reading it
   archive?: string;   // left out of this .zip (with notAdded; why: failure)
+  stored?: true;      // read from a stored question: its id and name only; what its reading noticed is looked up when shown (#314)
 };
 
 /** A document chosen under *Ask about* (docs/design/chat-ui.md §10). ``removed``: deleted since, its

@@ -46,14 +46,14 @@ export function failureWordsBesideRetry(turn: Pick<AssistantTurn, "failure" | "e
   return besideRetry(words, turn.failure && typeof turn.failure === "object" ? turn.failure : {}, m);
 }
 
-/** The user's turn: attachment chips above a bubble (the only bubble in the conversation). */
-/** A sent question. ``documentOf``: the documents this page knows, by id. A sent file that is one of them shows what its
- *  reading noticed, worded now in the reader's language, as its card did in the question box: so a reopened or shared
- *  conversation still says which files need a check, and why (suveryn-tracker#314). A turn stores a file's id only. */
+/** The user's turn: attachment chips above a bubble (the only bubble in the conversation). A question sent from this page
+ *  keeps its files as their cards were. A stored one knows a file's id only, so ``documentOf`` (the documents this page
+ *  knows) gives what its reading noticed, worded now in the reader's language: a reopened or shared conversation still
+ *  says which files need a check, and why (suveryn-tracker#314). */
 export function UserMessage({ turn, documentOf }: { turn: UserTurn; documentOf?: (id: string) => StoredDocument | undefined }) {
   const m = useT();
   const attachments = turn.attachments.map((a) => {
-    const d = a.documentId && !a.removed && a.status !== "noticed" ? documentOf?.(a.documentId) : undefined;
+    const d = a.stored && a.documentId && !a.removed ? documentOf?.(a.documentId) : undefined;
     return d ? cardForStored(m, d, a.key) : a;
   });
   // What the question was asked about (§10), so whoever reads the conversation knows what each answer read.

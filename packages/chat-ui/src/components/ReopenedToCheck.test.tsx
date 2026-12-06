@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it } from "vitest";
 import type { StoredDocument } from "../api";
 import { setLang } from "../i18n";
-import { readTurns } from "../lib/conversations";
+import { documentLookup, readTurns } from "../lib/conversations";
 import type { UserTurn } from "../types";
 import { UserMessage } from "./Messages";
 
@@ -53,6 +53,18 @@ describe("a reopened conversation's sent files (suveryn-tracker#314)", () => {
     const html = shown(reopened(["d-gone"]));
     expect(html).toContain("chip-removed");
     expect(notes(html)).toEqual([]);
+  });
+  it("keeps a question sent from this page as its cards were, whatever the document says now", () => {
+    const sent: UserTurn = { id: "t1", role: "user", text: "What does it say?",
+                             attachments: [{ key: "k", filename: "title.pdf", status: "needs_review", documentId: "d-ok", reviewPages: [3] }] };
+    expect(notes(shown(sent))).toEqual([expect.stringMatching(/^title\.pdf: .*page 3/)]);
+  });
+  it("looks a document up in the place open first, then in everything the person may see", () => {
+    const here = [doc("d-low", "title.pdf")], everywhere = [DOCS[1], DOCS[2]];
+    const of = documentLookup(here, everywhere);
+    expect(of("d-low")).toBe(here[0]);       // the place open wins
+    expect(of("d-ai")).toBe(DOCS[2]);        // a conversation opened from another place
+    expect(of("d-gone")).toBeUndefined();
   });
   it("without the documents, draws the file as it was stored: no line rather than a wrong one", () => {
     expect(notes(renderToStaticMarkup(<UserMessage turn={reopened(["d-low"])} />))).toEqual([]);

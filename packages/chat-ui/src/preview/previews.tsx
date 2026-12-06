@@ -15,7 +15,7 @@ import { HttpError } from "../api";
 import { CASE_118, CASE_124, CONVERSATION, MANAGES_109, MANAGES_118 } from "./sample";
 import { Steps, type Step } from "./steps";
 import { hold, offline, replace } from "./fakeApi";
-import { AS_READER_123, CASE_TAKEN, CONVERSATIONS_DOWN, TO_CHECK, UNREADABLE, USAGE_DOWN, VERSIONS, VERSIONS_STOPPED_FAILED } from "./sample";
+import { AS_READER_123, CASE_TAKEN, CONVERSATIONS_DOWN, SHARED_TO_CHECK, TO_CHECK, UNREADABLE, USAGE_DOWN, VERSIONS, VERSIONS_STOPPED_FAILED } from "./sample";
 import { AS_READER, EMPTY_OFFICE, KEY_TEST_DUE, NO_REFERENCES, NO_RUN, RUN_DONE, RUN_CANCELLED, RUN_FAILED, RUN_PAUSED, RUN_READING, RUN_STOPPED } from "./sample";
 import type { Lang } from "../i18n";
 
@@ -128,8 +128,8 @@ export const PREVIEWS: Preview[] = [
     ] }} /></div> },
   { id: "85-reopened-to-check", board: "85", lang: "nl", title: "Een heropend gesprek: een verzonden bijlage moet nog altijd nagekeken worden",
     setup: () => replace(TO_CHECK), render: app({ click: "Erfdienstbaarheden" }) },
-  { id: "85-reader-to-check", board: "85", lang: "nl", title: "Een lezer van het gedeelde gesprek ziet het ook",
-    setup: () => replace([...AS_READER_123, ...TO_CHECK]), render: app({ click: "Erfdienstbaarheden" }) },
+  { id: "85-reader-to-check", board: "85", lang: "nl", title: "Een lezer van een gedeeld gesprek van een collega ziet het ook",
+    setup: () => replace([...AS_READER_123, ...SHARED_TO_CHECK]), render: app({ click: "Samenvatting vergadering" }) },
   { id: "81-reader", board: "81", lang: "nl", title: "Een lezer: schakelt tussen versies, genereert niets",
     setup: () => replace([...AS_READER_123, ...VERSIONS]), render: app({ click: "Erfdienstbaarheden" }) },
   { id: "81-narrow", board: "81", lang: "nl", title: "Smal (390 px): de pijlen eerst, de acties als iconen", width: 390,
