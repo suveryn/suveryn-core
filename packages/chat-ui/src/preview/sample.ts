@@ -84,7 +84,7 @@ const kase = (id: string, reference: string, name: string, type: string, my_role
   keep_until: null, keep: false, manager: "u-test", created_by: "u-test", created_at: ago(40 * DAY), updated_at: ago(HOUR), my_role,
   pinned: false, confidential: false, document_language: null, ...extra,
 });
-const CASE_123 = kase("c123", "123", "Verkoop Hoeveweg", "sale", "manager", { pinned: true });
+const CASE_123 = kase("c123", "123", "Verkoop Hoeveweg · Vanhaecke & Lievens", "sale", "manager", { pinned: true });
 export const CASE_124 = kase("c124", "124", "Van Damme · De Smet", "sale", "manager", { pinned: true, updated_at: ago(DAY) });
 const CASES: Case[] = [
   CASE_123,

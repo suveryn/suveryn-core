@@ -1133,7 +1133,7 @@ def test_company_formation_reads_a_list_of_founders_and_a_person_adds_one(runs):
         asked = [t for t in run["turns"] if t["step_id"] == "missing"][0]
         assert "founders" not in asked["meta"]["facts"] and "seat" in asked["meta"]["facts"]
         # the ask: the seat, in words; the rest stays unknown
-        r = c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "missing", "facts": {"seat": "Sint-Jansvest 18/1, 9000 Gent"}}, headers=alice)
+        r = c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "missing", "facts": {"seat": "Kapelhoek 18/1, 9999 Testdorp"}}, headers=alice)
         assert r.status_code == 200 and r.json()["step"] == "confirm"
         # the checks ran on the way to the checkpoint: computed by the server on the values as they stand
         checks = r.json()["checks"]
@@ -1172,7 +1172,7 @@ def test_company_formation_reads_a_list_of_founders_and_a_person_adds_one(runs):
                              {"id": "founders[3].shares", "confirmed": "50"}]}
         bob = as_bob(kc)
         c.put(f"/v1/cases/{cid}/members/{BOB}", json={"role": "contributor"}, headers=alice)
-        assert c.put(RUN.format(cid=cid, rid=rid) + "/facts/seat", json={"value": "Sint-Jansvest 18, Gent"}, headers=bob).status_code == 200
+        assert c.put(RUN.format(cid=cid, rid=rid) + "/facts/seat", json={"value": "Kapelhoek 18, Testdorp"}, headers=bob).status_code == 200
         assert (lambda r: (r.status_code, r.json()["code"]))(c.put(RUN.format(cid=cid, rid=rid) + "/facts", json=confirm, headers=bob)) == (403, "run.manager_only")
         r = c.put(RUN.format(cid=cid, rid=rid) + "/facts", json=confirm, headers=alice)
         assert r.status_code == 200 and r.json()["status"] == "done"
@@ -1188,7 +1188,7 @@ def test_company_formation_reads_a_list_of_founders_and_a_person_adds_one(runs):
         assert "Oprichter(s) 1 · Adres: Kerkstraat 12, Gent" in text and "Geattesteerd bedrag: EUR 412.500,00" in text
         assert "Oprichter(s) 2 · Naam: Anna Peeters" in text and "Oprichter(s) 3 · Naam: Tom Janssens" in text and "Oprichter(s) 3 · Aandelen: 50" in text
         assert "Oprichter(s): " not in text  # the list's own line is its entries
-        assert "Zetel: Sint-Jansvest 18, Gent" in text  # the clerk's correction, confirmed by the manager
+        assert "Zetel: Kapelhoek 18, Testdorp" in text  # the clerk's correction, confirmed by the manager
 
 
 @needs_db
