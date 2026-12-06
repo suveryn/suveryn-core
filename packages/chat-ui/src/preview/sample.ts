@@ -20,7 +20,7 @@ const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 // ---------- who is signed in ----------
 const ME: Me = { username: "test@kantoor.be", name: "Test Beheerder", sub: "u-test", admin: true, office_wide: true,
                         cases_keep: "5y", avatar: null, account_url: null,
-                        office_name: "Thirdexpert Notarissen", admin_console_url: "https://kantoor.local/idp/admin/suveryn/console/" };
+                        office_name: "Notarissen Lindenhof", admin_console_url: "https://kantoor.local/idp/admin/suveryn/console/" };
 
 const HEALTH: Health = {
   status: "ok",
@@ -43,7 +43,7 @@ const USERS: UsersList = {
   users: [
     account("u-test", "Test Beheerder", "test@kantoor.be", true, true, 2 * HOUR),
     account("u-mieke", "Mieke Delarivière", "mieke@kantoor.be", true, true, 3 * HOUR),
-    account("u-filip", "Filip Tack", "filip@kantoor.be", true, true, DAY),
+    account("u-bram", "Bram Goossens", "bram@kantoor.be", true, true, DAY),
     account("u-jonas", "Jonas Claes", "jonas.c@kantoor.be", false, true, null),
     account("u-miet", "Miet Vandenberghe", "miet@kantoor.be", false, false, 34 * DAY),
   ],
@@ -59,7 +59,7 @@ const member = (user: string, username: string, name: string, role: Member["role
 const MEMBERS: Member[] = [
   member("u-test", "test@kantoor.be", "Test Beheerder", "manager"),
   member("u-mieke", "mieke@kantoor.be", "Mieke Delarivière", "contributor"),
-  member("u-filip", "filip@kantoor.be", "Filip Tack", "contributor"),
+  member("u-bram", "bram@kantoor.be", "Bram Goossens", "contributor"),
 ];
 /** Case 118, which Mieke manages (strictly confidential). */
 const MEMBERS_118: Member[] = [
@@ -84,15 +84,15 @@ const kase = (id: string, reference: string, name: string, type: string, my_role
   keep_until: null, keep: false, manager: "u-test", created_by: "u-test", created_at: ago(40 * DAY), updated_at: ago(HOUR), my_role,
   pinned: false, confidential: false, document_language: null, ...extra,
 });
-const CASE_123 = kase("c123", "123", "Thirdexpert Management & Consulting", "sale", "manager", { pinned: true });
+const CASE_123 = kase("c123", "123", "Verkoop Hoeveweg · Vanhaecke & Lievens", "sale", "manager", { pinned: true });
 export const CASE_124 = kase("c124", "124", "Van Damme · De Smet", "sale", "manager", { pinned: true, updated_at: ago(DAY) });
 const CASES: Case[] = [
   CASE_123,
   CASE_124,
   kase("c121", "121", "Hypotheek Wouters", "sale", "contributor", { updated_at: ago(2 * DAY) }),
-  kase("c119", "119", "Oprichting Bakkerij Peeters BV", "company-formation", "contributor", { updated_at: ago(4 * DAY), manager: "u-filip" }),
+  kase("c119", "119", "Oprichting Bakkerij Peeters BV", "company-formation", "contributor", { updated_at: ago(4 * DAY), manager: "u-bram" }),
   kase("c118", "118", "Schenking Claes", "gift", "contributor", { updated_at: ago(6 * DAY), confidential: true, access: "restricted", manager: "u-mieke" }),
-  kase("c112", "112", "Verkoop Kluizendorp", "sale", "reader", { updated_at: ago(9 * DAY), manager: "u-filip" }),
+  kase("c112", "112", "Verkoop Bosdreef", "sale", "reader", { updated_at: ago(9 * DAY), manager: "u-bram" }),
   kase("c109", "109", "Huwelijkscontract Janssens · Maes", "marriage-contract", "contributor", { updated_at: ago(12 * DAY) }),
   kase("c097", "097", "Erfenis Vermeulen", "estate", "reader", { state: "closed", closed_at: ago(5 * 365 * DAY), keep_until: ago(-4 * DAY) }),
 ];
@@ -102,7 +102,7 @@ const CASES_OVERVIEW: CaseOverview[] = CASES.map((c) => ({
 const CASE_EVENTS: CaseEvent[] = [
   { id: 4, user: "u-mieke", at: ago(HOUR), action: "uploaded", detail: {}, name: "" },
   { id: 3, user: "u-mieke", at: ago(65 * MIN), action: "playbook_started", detail: {}, name: "" },
-  { id: 2, user: "u-filip", at: ago(3 * DAY), action: "access_changed", detail: { access: "restricted" }, name: "" },
+  { id: 2, user: "u-bram", at: ago(3 * DAY), action: "access_changed", detail: { access: "restricted" }, name: "" },
   { id: 1, user: "u-test", at: ago(25 * DAY), action: "created", detail: {}, name: "" },
 ];
 
@@ -112,8 +112,8 @@ const doc = (id: string, filename: string, pages: number, when: number, extra: P
   uploaded_by: "mieke@kantoor.be", source: true, provenance: null, ...extra,
 });
 const CASE_DOCUMENTS: StoredDocument[] = [
-  doc("d-compromis", "Compromis_Schipperskaai.pdf", 14, HOUR),
-  doc("d-kadaster", "Kadastrale legger Schipperskaai.pdf", 3, 2 * DAY),
+  doc("d-compromis", "Compromis_Hoeveweg.pdf", 14, HOUR),
+  doc("d-kadaster", "Kadastrale legger Hoeveweg.pdf", 3, 2 * DAY),
   doc("d-bodem", "Bodemattest OVAM.pdf", 2, 2 * DAY),
   doc("d-epc", "EPC-certificaat.pdf", 4, 3 * DAY, { status: "needs_review", ocr_pages: 4 }),
 ];
@@ -243,7 +243,7 @@ const REFERENCES = {
   ],
 };
 const ADMIN_CASES = CASES.map((c) => ({ ...c, manager_username: "test@kantoor.be", manager_name: "Test Beheerder", members: 3 }));
-const CASE_SETTINGS = { default_access: "office", keep: "5y", conversations_keep: "1y", two_step: false, office_name: "Thirdexpert Notarissen", updated_at: ago(10 * DAY), updated_by: "Test Beheerder" };
+const CASE_SETTINGS = { default_access: "office", keep: "5y", conversations_keep: "1y", two_step: false, office_name: "Notarissen Lindenhof", updated_at: ago(10 * DAY), updated_by: "Test Beheerder" };
 const totals = (requests: number, tokens: number) => ({ requests, prompt_tokens: Math.round(tokens * 0.9), completion_tokens: Math.round(tokens * 0.1), total_tokens: tokens });
 const OFFICE_USAGE = {
   start: ago(30 * DAY), end: ago(0), step: "1 day", totals: totals(777, 4_200_000), by_kind: { chat: totals(600, 2_980_000), summary: totals(120, 760_000), "playbook-step": totals(57, 460_000) },
@@ -254,7 +254,7 @@ const OFFICE_USAGE = {
     { user_id: "u-jan-2", username: "j.peeters2", name: "Jan Peeters", totals: totals(268, 1_500_000), cost: null },
     { user_id: "3f2a9c1e-5d0b-4c1e-9a6c-2e5d18b07f41", username: null, name: null, totals: totals(97, 500_000), cost: null },
     { user_id: "u-mieke", username: "mieke@kantoor.be", name: "Mieke Delarivière", totals: totals(96, 400_000), cost: null },
-    { user_id: "u-filip", username: "filip@kantoor.be", name: "Filip Tack", totals: totals(31, 100_000), cost: null },
+    { user_id: "u-bram", username: "bram@kantoor.be", name: "Bram Goossens", totals: totals(31, 100_000), cost: null },
     { user_id: "u-test", username: "test@kantoor.be", name: "Test Beheerder", totals: totals(7, 20_000), cost: null },
   ],
   rates: { input_per_million: "0", output_per_million: "0", currency: "EUR" }, cost: "0",
@@ -461,12 +461,12 @@ const later = (min: number) => ago((63 - min) * MIN);
 const event = (seq: number, kind: Run["turns"][number]["meta"]["kind"], by: string, min: number, meta: Run["turns"][number]["meta"] = {}): Run["turns"][number] =>
   ({ seq, role: "playbook", step_id: "confirm", by, at: later(min), text: "", meta: { kind, ...meta } });
 export const RUN_READING = runIn({ status: "reading", step: "read", turns: RUN.turns.slice(0, 2), facts: [], checks: {} });
-export const RUN_PAUSED = runIn({ status: "paused", paused_by: "filip@kantoor.be", paused_at: later(15),
-                                   turns: [...RUN.turns, event(6, "paused", "filip@kantoor.be", 15)] });
-export const RUN_STOPPED = runIn({ status: "stopped", ended_by: "filip@kantoor.be", finished_at: later(20),
-                                    turns: [...RUN.turns, event(6, "stopped", "filip@kantoor.be", 20)] });
-export const RUN_CANCELLED = runIn({ status: "cancelled", ended_by: "filip@kantoor.be", finished_at: later(20), ended_reason: "verkeerde compromis",
-                                      turns: [...RUN.turns, event(6, "cancelled", "filip@kantoor.be", 20, { reason: "verkeerde compromis" })] });
+export const RUN_PAUSED = runIn({ status: "paused", paused_by: "bram@kantoor.be", paused_at: later(15),
+                                   turns: [...RUN.turns, event(6, "paused", "bram@kantoor.be", 15)] });
+export const RUN_STOPPED = runIn({ status: "stopped", ended_by: "bram@kantoor.be", finished_at: later(20),
+                                    turns: [...RUN.turns, event(6, "stopped", "bram@kantoor.be", 20)] });
+export const RUN_CANCELLED = runIn({ status: "cancelled", ended_by: "bram@kantoor.be", finished_at: later(20), ended_reason: "verkeerde compromis",
+                                      turns: [...RUN.turns, event(6, "cancelled", "bram@kantoor.be", 20, { reason: "verkeerde compromis" })] });
 export const RUN_FAILED = runIn({ status: "failed", step: "read", failure: { kind: "unavailable", code: "model.unavailable", params: {} }, turns: RUN.turns.slice(0, 2), facts: [], checks: {} });
 /** No run in the case yet: starting one (board P04, 1). */
 export const NO_RUN: Route[] = [["GET", /^\/v1\/playbooks\/runs\/active$/, {}], ["GET", /^\/v1\/cases\/c124\/playbooks\/runs$/, []],
@@ -479,7 +479,7 @@ const SAVED_ABOUT: SavedConversation = served({
   ...CASE_CONVERSATIONS[0],
   turns: [
     { id: "a1", role: "user", text: "Wat is de verkoopprijs, en wanneer moet die betaald worden?", attachments: [],
-      about: [{ documentId: "d-compromis", filename: "Compromis_Schipperskaai.pdf" }] },
+      about: [{ documentId: "d-compromis", filename: "Compromis_Hoeveweg.pdf" }] },
     marked({ id: "a2", role: "assistant", status: "done", grounded: true, model: "Qwen3.8-27B",
       text: "De prijs bedraagt € 385.000, te betalen bij het verlijden van de akte [1]. Het voorschot van € 38.500 is betaald bij de ondertekening van het compromis [2].",
       citations: [

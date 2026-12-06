@@ -9,9 +9,9 @@ def passage(text: str) -> Citation:
     return Citation(text=text, source=SourceRef(document_id="doc", page=1))
 
 
-SOURCES = [passage("De verkoper, de heer Jan Peeters, wonende te Evergem."),
+SOURCES = [passage("De verkoper, de heer Jan Peeters, wonende te Oostmeer."),
            passage("De koopprijs bedraagt vierhonderdtienduizend euro (410.000,00 EUR), te betalen op 12 maart 2021."),
-           passage("Het goed is gelegen te Evergem, Kluizendorpstraat 29, kadastraal gekend sectie A nummer 123B.")]
+           passage("Het goed is gelegen te Oostmeer, Lindedreef 29, kadastraal gekend sectie A nummer 123B.")]
 
 
 def issues(answer, calculations=()):
@@ -25,7 +25,7 @@ def issues(answer, calculations=()):
     "Dat is in Maart besproken [1].",  # month names are never names
     "De akte vermeldt geen datum.",  # nothing cited: nothing to check (the UI says so already)
     # The model's bold label names a topic from another passage: a label, not a claim (seen with Qwen on the pod).
-    "1. **Ligging en Kluizendorpstraat**: de verkoper is Jan Peeters [1].",
+    "1. **Ligging en Lindedreef**: de verkoper is Jan Peeters [1].",
 ])
 def test_supported_claims_are_not_flagged(answer):
     assert issues(answer) == []
@@ -40,7 +40,7 @@ def test_a_misspelled_name_is_flagged_with_the_sources_spelling():
 
 
 def test_names_and_dates_from_another_source():
-    assert issues("Het goed ligt in de Kluizendorpstraat [1].") == [(0, 1, "Kluizendorpstraat", [3], None)]
+    assert issues("Het goed ligt in de Lindedreef [1].") == [(0, 1, "Lindedreef", [3], None)]
     assert issues("Betaling op 12 maart 2021 [3].") == [(0, 3, "12 maart 2021", [2], None)]
     assert issues("Betaling op 12/03/2021 [2].") == []  # written and numeric dates compare as dates
 

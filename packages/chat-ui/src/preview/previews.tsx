@@ -78,7 +78,7 @@ export const PREVIEWS: Preview[] = [
   { id: "g10-busy", board: "G10", lang: "nl", title: "Bezig met een antwoord", setup: () => hold(/^\/v1\/conversations\/[^/]+\/questions$/),
     render: app({ type: "Wat is een huurkoopformule, in grote lijnen?", into: "Stel een vraag" }, { key: "Enter" }) },
   { id: "g11-source", board: "G11", lang: "nl", title: "Bronpaneel open",
-    render: app({ click: "Akte van verkoop: nazicht clausules" }, { click: "Bron 1: Compromis_Schipperskaai.pdf, pagina 7" }) },
+    render: app({ click: "Akte van verkoop: nazicht clausules" }, { click: "Bron 1: Compromis_Hoeveweg.pdf, pagina 7" }) },
   { id: "g12-first-use", board: "G12", lang: "nl", title: "Eerste gebruik", setup: () => replace(EMPTY_OFFICE), render: app() },
   { id: "g13-upload", board: "G13", lang: "nl", title: "Documenten toevoegen: elke toestand van een kaart",
     render: app({ click: "124" }, { drop: ["Compromis_DeSmet.pdf", "Eigendomstitel_1998.pdf", "Bodemattest_scan.pdf", "Volmacht_koper.pdf", "Termijnen_aangepast.docx"] }) },

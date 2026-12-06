@@ -11,4 +11,4 @@ def test_a_choice_is_normalised_from_its_words_in_any_language_or_its_id():
     for given, lang, expected in (("In cash", "nl", "cash"), ("in geld", "nl", "cash"), ("En nature", "nl", "in_kind"), ("mixed", "fr", "mixed"),
                                   ("In kind", "en", "in_kind"), ("gold bars", "nl", ""), ("", "nl", "")):
         assert runtime.normalise(p, "contribution_kind", given, lang) == expected, (given, lang)
-    assert runtime.normalise(p, "seat", "  Sint-Jansvest 18  ", "nl") == "Sint-Jansvest 18"  # other kinds pass as written
+    assert runtime.normalise(p, "seat", "  Kapelhoek 18  ", "nl") == "Kapelhoek 18"  # other kinds pass as written

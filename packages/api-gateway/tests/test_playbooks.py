@@ -1059,7 +1059,7 @@ FORMATION_ANSWER = json.dumps({
     "plan_date": {"value": None, "sources": []}, "financial_plan": {"value": None, "sources": []},
     "contribution_kind": {"value": None, "sources": []}, "in_kind_value": {"value": None, "sources": []}, "auditor": {"value": None, "sources": []},
     "bank_certificate": {"value": None, "sources": []}, "certified_amount": {"value": "EUR 412.500,00", "sources": [1]},
-    "founders": [{"name": {"value": "Filip Tack", "sources": [1]}, "register_number": {"value": None, "sources": []},
+    "founders": [{"name": {"value": "Bram Goossens", "sources": [1]}, "register_number": {"value": None, "sources": []},
                   "born": {"value": None, "sources": []}, "address": {"value": "Kerkstraat 12, Gent", "sources": [1]},
                   "shares": {"value": "600", "sources": [1]}, "contribution": {"value": "EUR 412.500,00", "sources": [1]}}],
 })
@@ -1127,13 +1127,13 @@ def test_company_formation_reads_a_list_of_founders_and_a_person_adds_one(runs):
         assert skipped[0]["text"] == "" and skipped[0]["meta"]["fact"] == "contribution_kind"  # worded by the screen
         by = {f["id"]: f for f in run["facts"]}
         # the entries, by path; the number of shares isn't in the cited passage: *Check*
-        assert by["founders[1].name"]["value"] == "Filip Tack" and by["founders[1].name"]["source"] == "document"
+        assert by["founders[1].name"]["value"] == "Bram Goossens" and by["founders[1].name"]["source"] == "document"
         assert by["founders[1].shares"]["issues"] == ["600"] and by["founders[1].contribution"]["issues"] == []
         assert "founders" not in by  # a list with entries has no "none" of its own
         asked = [t for t in run["turns"] if t["step_id"] == "missing"][0]
         assert "founders" not in asked["meta"]["facts"] and "seat" in asked["meta"]["facts"]
         # the ask: the seat, in words; the rest stays unknown
-        r = c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "missing", "facts": {"seat": "Sint-Jansvest 18/1, 9000 Gent"}}, headers=alice)
+        r = c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "missing", "facts": {"seat": "Kapelhoek 18/1, 9999 Testdorp"}}, headers=alice)
         assert r.status_code == 200 and r.json()["step"] == "confirm"
         # the checks ran on the way to the checkpoint: computed by the server on the values as they stand
         checks = r.json()["checks"]
@@ -1172,7 +1172,7 @@ def test_company_formation_reads_a_list_of_founders_and_a_person_adds_one(runs):
                              {"id": "founders[3].shares", "confirmed": "50"}]}
         bob = as_bob(kc)
         c.put(f"/v1/cases/{cid}/members/{BOB}", json={"role": "contributor"}, headers=alice)
-        assert c.put(RUN.format(cid=cid, rid=rid) + "/facts/seat", json={"value": "Sint-Jansvest 18, Gent"}, headers=bob).status_code == 200
+        assert c.put(RUN.format(cid=cid, rid=rid) + "/facts/seat", json={"value": "Kapelhoek 18, Testdorp"}, headers=bob).status_code == 200
         assert (lambda r: (r.status_code, r.json()["code"]))(c.put(RUN.format(cid=cid, rid=rid) + "/facts", json=confirm, headers=bob)) == (403, "run.manager_only")
         r = c.put(RUN.format(cid=cid, rid=rid) + "/facts", json=confirm, headers=alice)
         assert r.status_code == 200 and r.json()["status"] == "done"
@@ -1184,11 +1184,11 @@ def test_company_formation_reads_a_list_of_founders_and_a_person_adds_one(runs):
         assert "De aandelen van de oprichters tellen op tot de uitgegeven aandelen: klopt niet (1100 / 1000)" in text
         assert "De bank attesteert de inbreng in geld: klopt" in text and "Er is minstens één oprichter: klopt" in text
         assert name == "Oprichting (test) 2026/0417 (1.0)"
-        assert "Oprichter(s) 1 · Naam: Filip Tack (akte.pdf p. 2)" in text and "Oprichter(s) 1 · Aandelen: 650" in text
+        assert "Oprichter(s) 1 · Naam: Bram Goossens (akte.pdf p. 2)" in text and "Oprichter(s) 1 · Aandelen: 650" in text
         assert "Oprichter(s) 1 · Adres: Kerkstraat 12, Gent" in text and "Geattesteerd bedrag: EUR 412.500,00" in text
         assert "Oprichter(s) 2 · Naam: Anna Peeters" in text and "Oprichter(s) 3 · Naam: Tom Janssens" in text and "Oprichter(s) 3 · Aandelen: 50" in text
         assert "Oprichter(s): " not in text  # the list's own line is its entries
-        assert "Zetel: Sint-Jansvest 18, Gent" in text  # the clerk's correction, confirmed by the manager
+        assert "Zetel: Kapelhoek 18, Testdorp" in text  # the clerk's correction, confirmed by the manager
 
 
 @needs_db
@@ -1219,15 +1219,15 @@ def test_a_list_the_documents_name_nothing_of_is_asked_about_and_an_answer_becom
         asked = [t for t in run["turns"] if t["step_id"] == "missing"][0]
         assert "founders" in asked["meta"]["facts"]
         # the form answers for the first founder; the list's "none" is settled
-        r = c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "missing", "facts": {"founders[1].name": "Filip Tack", "founders[1].shares": "1000"}}, headers=alice)
+        r = c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "missing", "facts": {"founders[1].name": "Bram Goossens", "founders[1].shares": "1000"}}, headers=alice)
         assert r.status_code == 200 and r.json()["step"] == "confirm"
         rows = c.app.state.runs.get().fact_rows(uuid.UUID(rid))
         assert [(r_["fact_id"], r_["status"]) for r_ in rows if r_["fact_id"].startswith("founders")] == [
             ("founders", "superseded"), ("founders[1].name", "proposed"), ("founders[1].shares", "proposed")]
-        r = c.put(RUN.format(cid=cid, rid=rid) + "/facts", json={"facts": [{"id": "founders[1].name", "confirmed": "Filip Tack"}]}, headers=alice)
+        r = c.put(RUN.format(cid=cid, rid=rid) + "/facts", json={"facts": [{"id": "founders[1].name", "confirmed": "Bram Goossens"}]}, headers=alice)
         assert r.status_code == 200 and r.json()["status"] == "done"
         _, text = docs.stored_text
-        assert "Founder(s) 1 · Name: Filip Tack" in text and "Founder(s): " not in text
+        assert "Founder(s) 1 · Name: Bram Goossens" in text and "Founder(s): " not in text
 
 
 @needs_db
