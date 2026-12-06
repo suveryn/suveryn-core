@@ -87,7 +87,7 @@ const en = {
     "document.no_text": "It has no text to read.",
     "document.unsupported": "This kind of file can't be read.",
     "document.reading_too_slow": m("{minutes, plural, other {Reading took longer than # minutes.} one {Reading took longer than # minute.}}", "minutes"),
-    "document.unreadable": "Try again, or another file.",
+    "document.unreadable": "This file couldn't be read.",
     // what a reading noticed (kind warning): one sentence for all the pages of a kind, as the reading notes show it
     "document.page_coverage_low": m("{count, plural, one {Ready to use. Some text on page {pages} may not have been read correctly, so check answers that rely on it against the original.} other {Ready to use. Some text on pages {pages} may not have been read correctly, so check answers that rely on it against the original.}}", "pages", "count"),
     "document.layout_failed": m("{count, plural, one {Ready to use. Some text on page {pages} may not have been read correctly, so check answers that rely on it against the original.} other {Ready to use. Some text on pages {pages} may not have been read correctly, so check answers that rely on it against the original.}}", "pages", "count"),

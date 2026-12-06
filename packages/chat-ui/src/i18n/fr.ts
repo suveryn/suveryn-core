@@ -75,7 +75,7 @@ const fr: Messages = {
     "document.no_text": "Il ne contient aucun texte à lire.",
     "document.unsupported": "Ce type de fichier ne peut pas être lu.",
     "document.reading_too_slow": m("{minutes, plural, one {La lecture a pris plus de # minute.} other {La lecture a pris plus de # minutes.}}"),
-    "document.unreadable": "Réessayez, ou choisissez un autre fichier.",
+    "document.unreadable": "Ce fichier n'a pas pu être lu.",
     // what a reading noticed (kind warning): one sentence for all the pages of a kind, as the reading notes show it
     "document.page_coverage_low": m("{count, plural, one {Prêt à l''emploi. Une partie du texte sur la page {pages} n''a peut-être pas été lue correctement ; vérifiez donc les réponses qui s''y appuient avec l''original.} other {Prêt à l''emploi. Une partie du texte sur les pages {pages} n''a peut-être pas été lue correctement ; vérifiez donc les réponses qui s''y appuient avec l''original.}}"),
     "document.layout_failed": m("{count, plural, one {Prêt à l''emploi. Une partie du texte sur la page {pages} n''a peut-être pas été lue correctement ; vérifiez donc les réponses qui s''y appuient avec l''original.} other {Prêt à l''emploi. Une partie du texte sur les pages {pages} n''a peut-être pas été lue correctement ; vérifiez donc les réponses qui s''y appuient avec l''original.}}"),

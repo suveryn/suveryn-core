@@ -10,7 +10,7 @@ import * as fmt from "../i18n/format";
 import { markOrigin } from "../lib/marks";
 import { Button, Dialog, FileButton, IconButton, Progress, TextButton } from "../ui";
 import { ACCEPTED_FILES } from "../lib/formats";
-import { failureText, pageList, reviewHint } from "../lib/review";
+import { failureText, pageList, reviewHint, SAYS_ONLY_NOT_READ } from "../lib/review";
 import type { Attachment } from "../types";
 import { unlisted, worded } from "../lib/listed";
 import { noticedTitleOf } from "../lib/origin";
@@ -56,7 +56,9 @@ export function AttachmentCard({ a, onRemove, onUseAsSource, onDelete, onReplace
     : a.status === "processing" ? m.cardReading : null;
   const value = a.status === "uploading" && a.progress !== undefined ? a.progress * 100
     : r?.step === "ocr" && r.done !== null && r.total ? (r.done / r.total) * 100 : undefined;
-  const why = a.lost ? m.uploadLost : failureText(m, a.failure, a.error);
+  // after "Couldn't be read." a reason without words of its own says nothing new; after "Not added." it is the reason
+  const why = a.lost ? m.uploadLost
+    : !a.notAdded && SAYS_ONLY_NOT_READ.has(a.failure?.code ?? "") ? "" : failureText(m, a.failure, a.error);
   return (
     <li className="card-attachment" data-state={a.status} aria-busy={busy || undefined}>
       <span className="card-attachment-top">
