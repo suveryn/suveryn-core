@@ -17,7 +17,7 @@ from suveryn_harness import (
     Status,
     Thinking,
 )
-from suveryn_harness.thinking import THINKING_TOKENS, ThinkSplitter
+from suveryn_harness.thinking import THINKING_SLACK, THINKING_TOKENS, ThinkSplitter
 
 
 def streamed(text: str) -> httpx.Response:
@@ -60,7 +60,7 @@ async def _test_a_model_that_can_think_is_told_per_request(thinking):
     state: dict = {}
     await client([{"content": "EUR 1."}], state).complete(ask(thinking=thinking, max_tokens=1000))
     assert state["payload"]["chat_template_kwargs"] == {"enable_thinking": thinking}
-    assert state["payload"]["max_tokens"] == 1000 + (THINKING_TOKENS if thinking else 0)
+    assert state["payload"]["max_tokens"] == 1000 + (THINKING_TOKENS + THINKING_SLACK if thinking else 0)
 
 
 def test_a_model_that_cant_think_is_never_asked_to():
@@ -167,17 +167,19 @@ async def _collect(events):
     return [e async for e in events]
 
 
-def _thinker(reasoning_pieces: int, finish: str = "length"):
+def _thinker(reasoning_pieces: int, finish: str = "length", answer: bool = False):
     """A model that, asked to think, thinks in ``reasoning_pieces`` pieces and stops with ``finish`` before a word of
-    answer; asked not to, answers "EUR 1."."""
+    answer (with ``answer``, answers "EUR 1." after its thinking, as llama-server's budget makes it); asked not to,
+    answers "EUR 1."."""
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path in ("/models", "/v1/models"):
             return httpx.Response(404 if request.url.path == "/models" else 200, json={"data": [{"id": "Qwen3.8-27B.gguf"}]})
         payload = json.loads(request.content)
         thinking = payload.get("chat_template_kwargs", {}).get("enable_thinking")
-        events = ([{"reasoning_content": "Secret "}] * reasoning_pieces) if thinking else [{"content": "EUR 1."}]
+        events = ([{"reasoning_content": "Secret "}] * reasoning_pieces + ([{"content": "EUR 1."}] if answer else [])
+                  if thinking else [{"content": "EUR 1."}])
         body = "".join(f"data: {json.dumps({'choices': [{'delta': e, 'finish_reason': None}]})}\n\n" for e in events)
-        body += f"data: {json.dumps({'choices': [{'delta': {}, 'finish_reason': finish if thinking else 'stop'}]})}\n\ndata: [DONE]\n\n"
+        body += f"data: {json.dumps({'choices': [{'delta': {}, 'finish_reason': finish if thinking and not answer else 'stop'}]})}\n\ndata: [DONE]\n\n"
         return httpx.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"})
     return LlamaServerClient(LLMSettings(base_url="http://llm", default_model="qwen3.8-27b"), transport=httpx.MockTransport(handler))
 
@@ -194,11 +196,21 @@ def test_thinking_to_the_length_limit_without_an_answer_is_asked_again_without_t
     assert not any("Secret" in r.getMessage() for r in caplog.records)
 
 
-def test_thinking_past_its_allowance_is_stopped_before_the_length_limit():
-    seen = asyncio.run(_collect(ChatService(_thinker(THINKING_TOKENS + 50, finish="stop")).answer_stream(ask(thinking=True), "alice")))
+def test_thinking_past_its_allowance_and_slack_is_stopped_before_the_length_limit():
+    """A server that doesn't hold the reasoning to its budget (llama-server does, suveryn-tracker#320): the harness
+    stops it past the allowance and its slack, and asks again without thinking."""
+    seen = asyncio.run(_collect(ChatService(_thinker(THINKING_TOKENS + THINKING_SLACK + 50, finish="stop")).answer_stream(ask(thinking=True), "alice")))
     done = seen[-1].response
     assert done.answer == "EUR 1." and done.thinking_cut
-    assert sum(isinstance(e, Thinking) for e in seen) == THINKING_TOKENS + 1  # stopped at the allowance, not at its end
+    assert sum(isinstance(e, Thinking) for e in seen) == THINKING_TOKENS + THINKING_SLACK + 1  # stopped there, not at its end
+
+
+def test_thinking_the_server_ended_at_its_budget_is_answered_from_not_cut():
+    """llama-server ends the reasoning at its budget with its sentence, and the model answers from what it thought
+    (suveryn-tracker#320): the harness keeps that answer and its reasoning, and asks nothing again."""
+    seen = asyncio.run(_collect(ChatService(_thinker(THINKING_TOKENS + 20, answer=True)).answer_stream(ask(thinking=True), "alice")))
+    done = seen[-1].response
+    assert done.answer == "EUR 1." and not done.thinking_cut and done.reasoning
 
 
 def test_without_streaming_thinking_without_an_answer_is_asked_again_too(caplog):

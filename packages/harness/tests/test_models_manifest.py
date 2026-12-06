@@ -60,3 +60,17 @@ def test_a_mistake_in_a_models_options_stops_the_presets():
     for wrong in ("65536", "--a=1", "-c 1 2"):
         with pytest.raises(ValueError):
             options(wrong)
+
+
+def test_qwen_thinks_within_the_harness_allowance_and_answers_from_its_thinking():
+    """suveryn-tracker#320: llama-server ends Qwen's reasoning at the harness's allowance (``THINKING_TOKENS``, one
+    number in two places, held together here) with the sentence Qwen's documentation gives, written into the presets
+    as one value."""
+    from suveryn_harness.thinking import THINKING_TOKENS
+
+    ini = configparser.ConfigParser(interpolation=None)
+    ini.read_string(_presets_module().presets(MANIFEST, "/models"))
+    qwen = ini["qwen3.8-27b"]
+    assert int(qwen["reasoning-budget"]) == THINKING_TOKENS
+    assert qwen["reasoning-budget-message"] == ("Considering the limited time by the user, I have to give the solution based on "
+                                                "the thinking directly now.")
