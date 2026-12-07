@@ -783,6 +783,7 @@ export interface RatesInput {
 
 export interface Account {
   admin: boolean;
+  avatar: string | null;
   email: string;
   enabled: boolean;
   last_sign_in: string | null;

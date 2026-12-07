@@ -92,7 +92,7 @@ export function AdminUsers({ me, consoleUrl, onLostAdministration }: { me: strin
   );
   const face = (u: Account) => (
     <span className="user-cell" data-off={!u.enabled || undefined}>
-      <Avatar name={u.name} sub={u.sub} admin={u.admin} adminLabel={m.administrator} size="small" />
+      <Avatar name={u.name} sub={u.sub} etag={u.avatar} admin={u.admin} adminLabel={m.administrator} size="small" />
       <span className="user-names"><b>{u.name}</b><span className="overview-dim">{u.email || u.username}</span></span>
     </span>
   );

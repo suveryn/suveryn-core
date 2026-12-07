@@ -25,7 +25,7 @@ from ..accounts import Account, AccountEvent, Accounts, AccountsUnavailable, Rig
 from ..auth import AuthError, AuthUnavailable
 from ..description import Answer
 from ..problems import refusals
-from .common import Scope, admin_or_403, case_settings, cases_or_503, docs_or_503, flush_soon, history_or_503, owner_of
+from .common import Scope, admin_or_403, case_settings, cases_or_503, docs_or_503, flush_soon, history_or_503, owner_of, pictures
 
 log = logging.getLogger("suveryn.gateway")
 router = APIRouter(tags=["users"])  # the group its operations are in, in the description (description.py)
@@ -110,7 +110,9 @@ async def _admins(accounts: Accounts, token: str) -> list[Account]:
 async def list_accounts(request: Request):
     """Every person's account: name, e-mail, administrator or not, on or off, last sign-in."""
     accounts, token = await as_admin(request)
-    return UsersOut(users=await _do(accounts.everyone(token)))
+    users = await _do(accounts.everyone(token))
+    etags = await pictures(request, [u.sub for u in users])  # each one's picture, as every list of people shows it
+    return UsersOut(users=[u.model_copy(update={"avatar": etags.get(u.sub)}) for u in users])
 
 
 @router.post("/v1/admin/users", response_model=Temporary, status_code=201, responses=refusals(404, 409, 422))

@@ -78,6 +78,7 @@ class Account(Answer):
     # No sign-in found, but the account is older than the sign-in events Keycloak keeps: "not in the last
     # 180 days", not "never" (external review, pass 7).
     last_sign_in_unknown: bool = False
+    avatar: str | None = None  # the ETag of their picture, None without one (routes/common.py ``pictures``)
 
 
 EventKind = Literal["signed_in", "sign_in_failed", "signed_out", "added", "made_admin", "admin_removed",

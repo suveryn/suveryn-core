@@ -8,6 +8,17 @@
       "title": "Admin",
       "type": "boolean"
      },
+     "avatar": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avatar"
+     },
      "email": {
       "default": "",
       "title": "Email",
@@ -56,7 +67,8 @@
      "admin",
      "enabled",
      "last_sign_in",
-     "last_sign_in_unknown"
+     "last_sign_in_unknown",
+     "avatar"
     ],
     "title": "Account",
     "type": "object"
