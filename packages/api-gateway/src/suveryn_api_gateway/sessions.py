@@ -4,7 +4,8 @@ The browser holds only an opaque session id in an HttpOnly cookie (``auth.py``);
 tokens the gateway renews the sign-in with, is kept here. Two stores answer the same calls:
 
 - ``PgSessions``, in the gateway's own PostgreSQL database (``gateway_sessions``), whenever the gateway has one:
-  a restart, and so every update, leaves everyone signed in, and several gateway processes would share them.
+  a restart, and so every update, leaves everyone signed in. (The gateway still runs as one process: its copy of
+  recent sessions for an outage, and its renewal locks, are its own; ``main.py``.)
 - ``MemorySessions``, in this process's memory, without a database (development only): a restart signs everyone
   out there, as before.
 
@@ -13,11 +14,12 @@ What the database holds, and what it doesn't (OWASP's Session Management Cheat S
 - The session id only as its SHA-256 hash: a copy of the table, or a backup of it, gives no cookie that works.
 - The person's name, username and roles, the ID token and the refresh token sealed together with AES-256-GCM, under
   a key derived from the gateway's client secret (HKDF-SHA256 with its own label, as the login cookie's), never
-  stored. Each sealed value is bound to its row (the row's hash is in the associated data), so one can't be moved
-  to another. Rotating the client secret ends every session: they can't be opened any more, and each one goes the
+  stored. Each sealed value is bound to what its row says in the clear (the row's hash, the person's id and the
+  expiry times are its associated data): moved to another row, or with its id or times changed, it opens nowhere. Rotating the client secret ends every session: they can't be opened any more, and each one goes the
   first time it is asked for, as the sign-ins in progress already end.
-- In the clear: Keycloak's id of the person (``sub``), so an administrator's "sign out everywhere" or switching an
-  account off ends its sessions at once, and the times a session expires and was last seen.
+- In the clear, and bound as above: Keycloak's id of the person (``sub``), so an administrator's "sign out
+  everywhere" or switching an account off ends its sessions at once, and the times a session expires. Also when it
+  was last seen, which only orders the sessions for the cap.
 
 Never logged: a session id, its hash, a token. A database that can't be reached raises ``SessionsUnavailable``,
 which the gateway answers as the database being down, never as the person having been signed out.
@@ -148,17 +150,22 @@ class SessionSealer:
         key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=self.LABEL).derive(client_secret.encode())
         self._aead = AESGCM(key)
 
+    def _bound(self, row: bytes, sub: str, access_expires: float, refresh_expires: float | None) -> bytes:
+        """The associated data: what the row says in the clear, which the sealed value is bound to."""
+        return self.LABEL + row + json.dumps([sub, repr(float(access_expires)),
+                                              None if refresh_expires is None else repr(float(refresh_expires))]).encode()
+
     def seal(self, row: bytes, s: Session) -> bytes:
         nonce = secrets.token_bytes(12)
         data = json.dumps({"u": s.user.username, "n": s.user.name, "r": list(s.user.roles),
                            "i": s.id_token, "t": s.refresh_token}).encode()
-        return nonce + self._aead.encrypt(nonce, data, self.LABEL + row)
+        return nonce + self._aead.encrypt(nonce, data, self._bound(row, s.user.sub, s.access_expires, s.refresh_expires))
 
-    def open(self, row: bytes, sealed: bytes) -> dict | None:
+    def open(self, row: bytes, sealed: bytes, sub: str, access_expires: float, refresh_expires: float | None) -> dict | None:
         """The sealed values of ``row``, or None if they were made with another key (the client secret rotated),
-        belong to another row, or were altered."""
+        belong to another row, were altered, or the row's person or times were changed."""
         try:
-            d = json.loads(self._aead.decrypt(sealed[:12], sealed[12:], self.LABEL + row))
+            d = json.loads(self._aead.decrypt(sealed[:12], sealed[12:], self._bound(row, sub, access_expires, refresh_expires)))
             return {"username": str(d["u"]), "name": str(d["n"]), "roles": tuple(str(r) for r in d["r"]),
                     "id_token": str(d["i"]), "refresh_token": d["t"] if isinstance(d["t"], str) else None}
         except (InvalidTag, ValueError, KeyError, TypeError):
@@ -192,7 +199,7 @@ class PgSessions(PgStore):
 
     def _session(self, session_id: str, row: bytes, r: tuple) -> Session | None:
         sub, sealed, access_expires, refresh_expires, last_seen = r
-        opened = self._sealer.open(row, bytes(sealed))
+        opened = self._sealer.open(row, bytes(sealed), sub, access_expires, refresh_expires)
         if opened is None:
             return None
         return Session(id=session_id, user=User(sub=sub, username=opened["username"], name=opened["name"],
@@ -213,7 +220,7 @@ class PgSessions(PgStore):
         if r is None:
             return None
         session = self._session(session_id, row, r)
-        if session is None:  # sealed with another key: the client secret rotated, so it has ended
+        if session is None:  # another key (the client secret rotated), or the row was changed: it has ended
             self._execute("DELETE FROM gateway_sessions WHERE id_hash = %s", (row,))
         return session
 
@@ -276,11 +283,16 @@ class DatabaseSessions:
         return self._store
 
     def _call(self, name: str, *args):
-        try:
-            return getattr(self._get(), name)(*args)
-        except psycopg.OperationalError as e:
-            log.error("session store unavailable: %s", type(e).__name__)
-            raise SessionsUnavailable("the database that keeps the sessions can't be reached") from e
+        """Once more if the first try finds the connection dead: a transaction can't tell PostgreSQL closed it (a
+        restart) until it uses it, and the next try reconnects (``db.PgStore``). The first sign-in after a database
+        restart failed without this (review of #95)."""
+        for attempt in (1, 2):
+            try:
+                return getattr(self._get(), name)(*args)
+            except psycopg.OperationalError as e:
+                if attempt == 2:
+                    log.error("session store unavailable: %s", type(e).__name__)
+                    raise SessionsUnavailable("the database that keeps the sessions can't be reached") from e
 
     def __len__(self) -> int:
         return self._call("__len__")

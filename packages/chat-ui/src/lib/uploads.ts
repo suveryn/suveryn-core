@@ -2,9 +2,9 @@
  * Uploads still being read: asking the server how each is doing, and what its card shows.
  *
  * The server forgets a finished job an hour after it ends (rag/service.py, ``JOB_RETENTION_S``), and a
- * restart forgets them all. A restart also ends every session, so the page signs out and its cards go
- * with it; the case that remains is a page that stopped asking for over an hour (a laptop asleep, a tab
- * the browser froze) and wakes to a job the server no longer knows. It answered 404, and the chat took
+ * restart forgets them all; the page stays signed in through a restart (suveryn-tracker#95). So a page that
+ * stopped asking for over an hour (a laptop asleep, a tab the browser froze), or asks again after a restart,
+ * finds a job the server no longer knows. It answered 404, and the chat took
  * that for a passing error: the card said "reading" for ever, asked again every 1.5 s, and a question
  * waited for it (audit of 4 November 2026, finding 2). Now such a job is ``lost``: the card says the page
  * lost track of the upload and to add it again if it isn't in the documents, which are refreshed.

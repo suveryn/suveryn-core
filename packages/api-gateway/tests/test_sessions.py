@@ -300,3 +300,91 @@ def test_a_session_ended_while_the_database_was_up_isnt_kept_alive_by_the_copy(k
         store._execute = fails
         r = c.get("/v1/documents")
         assert r.status_code == 503 and r.json()["code"] == "system.database_unavailable"
+
+
+@needs_db
+def test_the_first_sign_in_after_postgresql_restarts_works(kc, empty):
+    """Review of #95: a transaction can't tell PostgreSQL closed its connection until it uses it, so the first sign-in
+    after a database restart failed. The store tries once more, on a new connection. The connection is ended here the
+    way a restart ends it."""
+    with gateway(kc, store=DatabaseSessions(lambda: PgSessions(URL, SECRET))) as c:
+        sign_in(c, kc)
+        store = c.app.state.auth.sessions._get()
+        with psycopg.connect(URL, autocommit=True) as conn:
+            conn.execute("SELECT pg_terminate_backend(%s)", (store._conn.info.backend_pid,))
+        other = TestClient(c.app)  # a fresh browser: its sign-in is the first thing to use the store again
+        r = sign_in(other, kc)
+        assert r.status_code == 303 and r.headers["location"] == "/"
+        assert other.get("/v1/documents").status_code == 200
+
+
+@needs_db
+def test_signing_out_while_the_database_is_down_signs_out(kc, empty):
+    """Review of #95: the sign-out failed with the database down, the cookie stayed, and the session came back with
+    the database. Now it ends here at once, the browser's cookie goes, and the database's row goes once it is back."""
+    with gateway(kc, store=DatabaseSessions(lambda: PgSessions(URL, SECRET))) as c:
+        sign_in(c, kc)
+        cookie = c.cookies.get(COOKIE)
+        assert c.get("/v1/documents").status_code == 200
+        store = c.app.state.auth.sessions._get()
+        working = store._execute
+
+        def fails(*args):
+            raise psycopg.OperationalError("the server closed the connection")
+
+        store._execute = fails
+        r = c.post("/auth/logout", headers={"Origin": PUBLIC})
+        assert r.status_code == 200 and r.json()["logout_url"]  # Keycloak's sign-out too, from the copy's ID token
+        assert COOKIE in r.headers.get("set-cookie", "") and "Max-Age=0" in r.headers["set-cookie"]
+        c.cookies.set(COOKIE, cookie)  # the same cookie, kept by someone
+        assert c.get("/v1/documents").status_code == 401
+        store._execute = working  # the database is back
+        assert c.get("/v1/documents").status_code == 401
+        assert rows() == []
+
+
+@needs_db
+def test_an_account_signed_out_everywhere_during_an_outage_stays_signed_out(kc, empty):
+    with gateway(kc, store=DatabaseSessions(lambda: PgSessions(URL, SECRET))) as c:
+        sign_in(c, kc)
+        sub = rows()[0][1]
+        store = c.app.state.auth.sessions._get()
+        working = store._execute
+
+        def fails(*args):
+            raise psycopg.OperationalError("the server closed the connection")
+
+        store._execute = fails
+        assert asyncio.run(c.app.state.auth.drop_user(sub)) == 0  # not yet in the database
+        r = c.get("/v1/documents")
+        assert r.status_code == 503 and r.json()["code"] == "system.database_unavailable"  # never the ended session
+        store._execute = working
+        assert c.get("/v1/documents").status_code == 401  # ended in the database first thing
+        assert rows() == []
+
+
+@needs_db
+@pytest.mark.parametrize("change", ["sub = 'someone-else'", "access_expires = access_expires + 86400",
+                                    "refresh_expires = refresh_expires + 86400"])
+def test_a_row_whose_person_or_times_were_changed_opens_nowhere(kc, empty, change):
+    """Review of #95: the person's id and the times are in the clear, so the sealed value is bound to them too; someone
+    who can write to the database can't make a session someone else's, or make it outlive its renewal."""
+    with gateway(kc) as c:
+        sign_in(c, kc)
+        cookie = c.cookies.get(COOKIE)
+    with psycopg.connect(URL, autocommit=True) as conn:
+        conn.execute(f"UPDATE gateway_sessions SET {change}")
+    assert PgSessions(URL, SECRET).get(cookie) is None
+    assert rows() == []
+
+
+def test_a_read_that_began_before_an_ending_isnt_kept_for_an_outage(kc):
+    """Review of #95: a request that read a session while it was being ended put it back in the copy kept for an outage."""
+    auth = Authenticator(SETTINGS, sessions=DatabaseSessions(lambda: None))
+    s = a_session("u1")
+    read_at = time.time()
+    auth._forget(sub="u1")  # ended meanwhile
+    auth._remember(s, read_at)
+    assert s.id not in auth._recent
+    auth._remember(s, time.time() + 1)  # read after the ending: a new sign-in of the same person is kept
+    assert s.id in auth._recent

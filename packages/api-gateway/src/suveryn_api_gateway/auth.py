@@ -53,6 +53,7 @@ Review notes:
 
 import asyncio
 import base64
+import logging
 import weakref
 from collections import OrderedDict
 import hashlib
@@ -74,10 +75,13 @@ from starlette.concurrency import run_in_threadpool
 
 from .sessions import MemorySessions, Session, SessionsUnavailable, User
 
+log = logging.getLogger("suveryn.gateway")
+
 LOGIN_TTL_S = 600         # a login must be completed within ten minutes
 LOGIN_COOKIE_S = 12 * 3600  # the login cookie is kept longer than that, so a late return is known for what it is (#94)
 REFRESH_MARGIN_S = 30     # refresh the access token this long before it expires
 TOUCH_S = 60              # a session's "last seen" is written at most this often (it only orders them for the cap)
+ENDED_KEPT_S = 600        # how long an ending is remembered, against a read already under way (longer than an access token)
 CLOCK_LEEWAY_S = 30       # tolerated clock difference between gateway and Keycloak
 JWKS_MIN_REFRESH_S = 60   # re-read Keycloak's keys at most once a minute (on an unknown key id)
 REACHABLE_TTL_S = 15      # how long "Keycloak answered" counts, for /health and Status (round 2, finding 3)
@@ -390,6 +394,13 @@ class Authenticator:
         self._renewing: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
         # The sessions read from the database lately, newest last, for while it can't be reached (at most MAX_SESSIONS)
         self._recent: OrderedDict[str, Session] = OrderedDict()
+        # Endings the database couldn't take while it was down (a sign-out, "sign out everywhere"): finished before the
+        # store is used for anything else once it is back, and refused meanwhile (review of #95).
+        self._ending: set[str] = set()
+        self._ending_users: set[str] = set()
+        # When a session or an account's sessions last ended here: a read that began before then doesn't put the
+        # session back in the copy kept for an outage (``_remember``). Kept ENDED_KEPT_S, longer than an access token.
+        self._ended: dict[str, float] = {}
 
     @property
     def in_memory(self) -> bool:
@@ -403,8 +414,10 @@ class Authenticator:
         """A call to the session store: the database's off the event loop, the memory's at once."""
         return method(*args) if self.in_memory else await run_in_threadpool(method, *args)
 
-    def _remember(self, session: Session | None) -> Session | None:
+    def _remember(self, session: Session | None, read_at: float | None = None) -> Session | None:
         if session is not None and not self.in_memory:
+            if read_at is not None and max(self._ended.get(session.id, 0), self._ended.get("sub:" + session.user.sub, 0)) >= read_at:
+                return session  # ended while it was being read: valid for this request, never kept for an outage
             self._recent[session.id] = session
             self._recent.move_to_end(session.id)
             while len(self._recent) > MAX_SESSIONS:
@@ -412,17 +425,40 @@ class Authenticator:
         return session
 
     def _forget(self, session_id: str | None = None, sub: str | None = None) -> None:
+        now = time.time()
+        for key in [k for k, t in self._ended.items() if now - t > ENDED_KEPT_S]:
+            del self._ended[key]
         if session_id is not None:
             self._recent.pop(session_id, None)
+            self._ended[session_id] = now
         if sub is not None:
             for sid in [sid for sid, s in self._recent.items() if s.user.sub == sub]:
                 del self._recent[sid]
+            self._ended["sub:" + sub] = now
+
+    async def _finish_endings(self) -> None:
+        """The endings the database couldn't take while it was down, now. Raises ``SessionsUnavailable`` while it
+        still can't: then nothing else is asked of it either."""
+        for sid in list(self._ending):
+            await self._store(self.sessions.delete, sid)
+            self._ending.discard(sid)
+        for sub in list(self._ending_users):
+            await self._store(self.sessions.delete_user, sub)
+            self._ending_users.discard(sub)
 
     async def _read(self, session_id: str) -> Session | None:
+        if session_id in self._ending:  # signed out while the database was down: signed out, whether it is back or not
+            try:
+                await self._finish_endings()
+            except SessionsUnavailable:
+                pass
+            return None
+        read_at = time.time()
+        await self._finish_endings()
         session = await self._store(self.sessions.get, session_id)
         if session is None:
             self._forget(session_id)
-        return self._remember(session)
+        return self._remember(session, read_at)
 
     def _lock(self, session_id: str) -> asyncio.Lock:
         lock = self._renewing.get(session_id)
@@ -486,6 +522,7 @@ class Authenticator:
                           access_expires=now + int(tokens.get("expires_in", 60)),
                           refresh_token=tokens.get("refresh_token"),
                           refresh_expires=now + int(tokens["refresh_expires_in"]) if tokens.get("refresh_expires_in") else None)
+        await self._finish_endings()  # an account ended during an outage ends before it can sign in again
         await self._store(self.sessions.add, session, MAX_SESSIONS)  # the cap: the expired, then the least recently seen
         return self._remember(session)
 
@@ -508,7 +545,7 @@ class Authenticator:
         try:
             session = await self._read(session_id)
         except SessionsUnavailable:
-            recent = self._recent.get(session_id)
+            recent = self._recent.get(session_id)  # never one that ended: drop and drop_user forget it first
             if recent is not None and time.time() < recent.access_expires - REFRESH_MARGIN_S:
                 return recent.user  # still signed in; renewed once the database is back
             raise
@@ -574,18 +611,36 @@ class Authenticator:
         return user_from_claims(claims)
 
     async def drop(self, session_id: str | None) -> Session | None:
+        """End this session. With the database down, it ends here at once and in the database as soon as it is back
+        (``_ending``): a sign-out never fails. Returns the session, or the copy kept of it, for its ID token."""
+        if not session_id:
+            return None
+        recent = self._recent.get(session_id)
         self._forget(session_id)
-        return await self._store(self.sessions.delete, session_id) if session_id else None
+        try:
+            return await self._store(self.sessions.delete, session_id)
+        except SessionsUnavailable:
+            log.warning("a session ended while the database was down: it is removed there once it is back")
+            self._ending.add(session_id)
+            return recent
 
     async def drop_user(self, sub: str) -> int:
         """End every browser session of this account at once, here as in Keycloak: an administrator signed it out
         everywhere or switched it off (VM check of 28 October, finding 2: the open session kept working until its
-        access token ran out, about 4½ minutes). Returns how many."""
+        access token ran out, about 4½ minutes). With the database down, they end here at once and in the database as
+        soon as it is back (``_ending_users``), before anyone signs in again. Returns how many ended in the database."""
         self._forget(sub=sub)
-        return await self._store(self.sessions.delete_user, sub)
+        try:
+            return await self._store(self.sessions.delete_user, sub)
+        except SessionsUnavailable:
+            log.warning("an account's sessions ended while the database was down: removed there once it is back")
+            self._ending_users.add(sub)
+            return 0
 
     async def purge(self) -> int:
-        """Remove the sessions that can't be renewed any more (the app's hourly sweep)."""
+        """Remove the sessions that can't be renewed any more (the app's hourly sweep), and finish any ending the
+        database couldn't take while it was down."""
+        await self._finish_endings()
         return await self._store(self.sessions.purge)
 
     async def logout(self, session_id: str | None) -> str | None:
