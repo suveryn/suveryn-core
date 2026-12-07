@@ -652,7 +652,6 @@ const en = {
   cancelRunExplain: "Confirmed facts go back to unconfirmed, and the summary is marked withdrawn. The record stays.",
   cancelReason: "Why (optional)",
   thread: "Thread",
-  uploadingFile: m("Uploading {name}", "name"),
   addDocuments: "Add documents",
   answerPlaceholder: "Not known yet",
   factConfirmed: "Confirmed",

@@ -11,7 +11,7 @@
  */
 import { getJob, HttpError, type ArchiveUpload, type Job, type StoredDocument } from "../api";
 import type { Messages } from "../i18n";
-import { isReady, type Attachment, type Chosen, type Turn } from "../types";
+import { isReady, type Attachment, type Chosen } from "../types";
 import { cardNote, cardQuietNote, checkPages, readingNotes, reviewKind, toCheck } from "./readingNotes";
 import { failureOf } from "./messages";
 import { unlisted } from "./listed";
@@ -67,9 +67,20 @@ export function afterCheck(m: Messages, a: Attachment, checked: Map<string, Chec
 // What App.tsx decides about an upload's card, apart from React so it can be tested (audit of 4 November 2026,
 // App.tsx in slices; lib/ask.ts and lib/documentActions.ts came first).
 
-/** The uploads to ask about this round: those still with the server, in the composer and in the conversation. */
-export function uploadsToCheck(pending: Attachment[], turns: Turn[]): Attachment[] {
-  return [...pending, ...turns.flatMap((t) => (t.role === "user" ? t.attachments : []))].filter(stillReading);
+/** The uploads to ask about this round: a question box's files still with the server. A question never takes a file
+ *  still being read (it stays in the box: ``staysInComposer``), so a sent turn has none to ask about. */
+export function uploadsToCheck(files: Attachment[]): Attachment[] {
+  return files.filter(stillReading);
+}
+
+/** What a person's turn in a playbook's conversation takes from its question box (suveryn-tracker#330): the files read
+ *  into the case (well, or with something to check), by id; and whether it must wait, for a file still on its way or
+ *  being read. A file that couldn't be read, or that looks like sūveryn's own output and isn't used as a source, stays
+ *  in the box with its card and is not sent. */
+export function turnFiles(files: Attachment[]): { documents: string[]; keys: Set<string>; wait: boolean } {
+  const going = files.filter((a) => !!a.documentId && isReady(a));
+  return { documents: going.map((a) => a.documentId!), keys: new Set(going.map((a) => a.key)),
+           wait: files.some((a) => a.status === "uploading" || stillReading(a)) };
 }
 
 /** Whether a round of checks changed the documents: a job finished (read, failed, cancelled) or was lost. */

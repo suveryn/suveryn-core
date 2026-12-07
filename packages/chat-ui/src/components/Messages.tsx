@@ -26,11 +26,10 @@ import {
   copyText, downloadText, formatSource, formatSourceMarkdown, formatSources, safeFileName, sourceFileName,
   type Format,
 } from "../lib/copy";
-import type { AssistantTurn, Attachment, UserTurn } from "../types";
+import type { AssistantTurn, UserTurn } from "../types";
 import { AssistantMark } from "./Brand";
 import { besideRetry, messageText, noticeOf } from "../lib/messages";
-import { AttachmentChip, attachmentNotes } from "./Chips";
-import { cardForStored } from "../lib/uploads";
+import { SentFiles } from "./Chips";
 import { lookIcon } from "./FailureNotice";
 
 /** Why an answer failed, in the reader's language now: from its code when it has one, else the words kept. */
@@ -44,29 +43,6 @@ export function failureWordsBesideRetry(turn: Pick<AssistantTurn, "failure" | "e
   const words = failureWords(turn, m);
   // a turn that kept only its sentence still gives way where that is a kind's own
   return besideRetry(words, turn.failure && typeof turn.failure === "object" ? turn.failure : {}, m);
-}
-
-/** A person's sent files: their chips, and under them a line for each that needs a check, saying why (a chip has no
- *  room, a tooltip no keyboard or touch: board 85, suveryn-tracker#313). A file read from a stored turn is drawn as the
- *  documents this page knows say it now (``documentOf``, #314), worded in the reader's language. One piece for a
- *  question and for a person's turn in a playbook's conversation (#329). */
-export function SentFiles({ attachments, documentOf }: { attachments: Attachment[]; documentOf?: (id: string) => StoredDocument | undefined }) {
-  const m = useT();
-  const shown = attachments.map((a) => {
-    const d = a.stored && a.documentId && !a.removed ? documentOf?.(a.documentId) : undefined;
-    return d ? cardForStored(m, d, a.key) : a;
-  });
-  if (!shown.length) return null;
-  return (
-    <>
-      <div className="attachments">{shown.map((a) => <AttachmentChip key={a.key} a={a} />)}</div>
-      {attachmentNotes(shown, m).map((n) => (
-        <p key={n.key} className="attachment-note">
-          <TriangleAlert size={12} aria-hidden /><span>{n.text}</span>
-        </p>
-      ))}
-    </>
-  );
 }
 
 /** The user's turn: attachment chips above a bubble (the only bubble in the conversation). A question sent from this page

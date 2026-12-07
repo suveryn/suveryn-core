@@ -19,7 +19,7 @@ import { ACCEPTED_FILES } from "../lib/formats";
 import { playbookWords } from "../lib/playbooks";
 import { modelName } from "../lib/model";
 import { ActionMenu, Button, DocumentPicker, IconButton, TextArea, useFilePicker, type MenuEntry, type PickItem } from "../ui";
-import { AttachmentCard } from "./Chips";
+import { UploadCards } from "./Chips";
 import { defaultModel, loadingNote, ModelPicker } from "./ModelPicker";
 
 /** Ask about (docs/design/chat-ui.md §10): the case's documents to choose from, and the choice. */
@@ -227,13 +227,8 @@ export function Composer({ askAbout = null, caseNote = null, locked = false, att
   );
   // The cards sit inside the question box; on a narrow screen, where the box is one pill, above it.
   const cards = attachments.length > 0 && (
-      <ul className="attachment-cards" aria-label={m.attachedDocuments}>
-        {attachments.map((a) => <AttachmentCard key={a.key} a={a} onRemove={() => onRemoveAttachment(a.key)}
-                                                onUseAsSource={onUseAsSource && (() => onUseAsSource(a.key))}
-                                                onDelete={onDeleteAttachment && (() => onDeleteAttachment(a.key))}
-                                                inCase={!!caseReference}
-                                                onReplace={(files) => { onRemoveAttachment(a.key); onAttach(files); }} />)}
-      </ul>
+      <UploadCards files={attachments} onRemove={onRemoveAttachment} onUseAsSource={onUseAsSource} onDelete={onDeleteAttachment}
+                   inCase={!!caseReference} onReplace={(key, files) => { onRemoveAttachment(key); onAttach(files); }} />
   );
   return (
     <div className="composer-wrap" ref={wrap}>

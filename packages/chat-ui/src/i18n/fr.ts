@@ -614,7 +614,6 @@ const fr: Messages = {
   cancelRunExplain: "Les données confirmées redeviennent non confirmées et le résumé est marqué comme retiré. L'historique reste.",
   cancelReason: "Pourquoi (facultatif)",
   thread: "Fil",
-  uploadingFile: m("Envoi de {name}"),
   addDocuments: "Ajouter des documents",
   answerPlaceholder: "Pas encore connu",
   factConfirmed: "Confirmé",
