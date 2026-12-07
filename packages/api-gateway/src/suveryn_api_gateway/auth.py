@@ -400,7 +400,7 @@ class Authenticator:
         self._ending_users: set[str] = set()
         # When a session or an account's sessions last ended here: a read that began before then doesn't put the
         # session back in the copy kept for an outage (``_remember``). Kept ENDED_KEPT_S, longer than an access token.
-        self._ended: dict[str, float] = {}
+        self._ended: OrderedDict[str, float] = OrderedDict()  # oldest first: pruned from the front
 
     @property
     def in_memory(self) -> bool:
@@ -425,16 +425,20 @@ class Authenticator:
         return session
 
     def _forget(self, session_id: str | None = None, sub: str | None = None) -> None:
+        """A session, or every session of an account, ended here (``drop``, ``drop_user``): out of the copy kept for an
+        outage, and noted, so a read already under way doesn't put it back. Only an ending is noted, never a cookie
+        that matched nothing (review of #95: made-up cookies grew the notes and slowed every request)."""
         now = time.time()
-        for key in [k for k, t in self._ended.items() if now - t > ENDED_KEPT_S]:
-            del self._ended[key]
+        while self._ended and (now - next(iter(self._ended.values())) > ENDED_KEPT_S or len(self._ended) > MAX_SESSIONS):
+            self._ended.popitem(last=False)
+        for key in ([session_id] if session_id is not None else []) + (["sub:" + sub] if sub is not None else []):
+            self._ended[key] = now
+            self._ended.move_to_end(key)
         if session_id is not None:
             self._recent.pop(session_id, None)
-            self._ended[session_id] = now
         if sub is not None:
             for sid in [sid for sid, s in self._recent.items() if s.user.sub == sub]:
                 del self._recent[sid]
-            self._ended["sub:" + sub] = now
 
     async def _finish_endings(self) -> None:
         """The endings the database couldn't take while it was down, now. Raises ``SessionsUnavailable`` while it
@@ -457,7 +461,7 @@ class Authenticator:
         await self._finish_endings()
         session = await self._store(self.sessions.get, session_id)
         if session is None:
-            self._forget(session_id)
+            self._recent.pop(session_id, None)  # gone from the database: gone from the copy (nothing noted)
         return self._remember(session, read_at)
 
     def _lock(self, session_id: str) -> asyncio.Lock:
@@ -620,8 +624,11 @@ class Authenticator:
         try:
             return await self._store(self.sessions.delete, session_id)
         except SessionsUnavailable:
-            log.warning("a session ended while the database was down: it is removed there once it is back")
-            self._ending.add(session_id)
+            # Only a session this gateway knows waits for the database (its cookie is gone from the browser anyway):
+            # made-up cookies sent to sign out during an outage queue nothing (review of #95).
+            if recent is not None and len(self._ending) < MAX_SESSIONS:
+                log.warning("a session ended while the database was down: it is removed there once it is back")
+                self._ending.add(session_id)
             return recent
 
     async def drop_user(self, sub: str) -> int:
@@ -634,7 +641,8 @@ class Authenticator:
             return await self._store(self.sessions.delete_user, sub)
         except SessionsUnavailable:
             log.warning("an account's sessions ended while the database was down: removed there once it is back")
-            self._ending_users.add(sub)
+            if len(self._ending_users) < MAX_SESSIONS:  # an administrator's action, one per account: bounded anyway
+                self._ending_users.add(sub)
             return 0
 
     async def purge(self) -> int:

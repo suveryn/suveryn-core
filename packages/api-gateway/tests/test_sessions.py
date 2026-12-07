@@ -388,3 +388,45 @@ def test_a_read_that_began_before_an_ending_isnt_kept_for_an_outage(kc):
     assert s.id not in auth._recent
     auth._remember(s, time.time() + 1)  # read after the ending: a new sign-in of the same person is kept
     assert s.id in auth._recent
+
+
+def test_cookies_that_match_no_session_leave_nothing_behind(kc):
+    """Review of #95: every made-up cookie was noted as an ending, and every request scanned the notes; someone sending
+    junk cookies made the gateway slower and slower. Only an ending is noted now, and a sign-out during an outage
+    queues only a session this gateway knows."""
+    def down():
+        raise psycopg.OperationalError("connection refused")
+
+    with gateway(kc, store=MemorySessions()) as c:
+        for i in range(200):
+            c.cookies.set(COOKIE, f"made-up-{i}")
+            assert c.get("/v1/documents").status_code == 401
+        assert not c.app.state.auth._ended
+    with gateway(kc, store=DatabaseSessions(down)) as c:
+        for i in range(50):
+            c.cookies.set(COOKIE, f"made-up-{i}")
+            assert c.post("/auth/logout", headers={"Origin": PUBLIC}).status_code == 200
+        assert not c.app.state.auth._ending
+
+
+@needs_db
+def test_a_new_sign_in_after_an_outage_ending_is_kept(kc, empty):
+    """An account signed out everywhere during an outage: its old sessions go once the database is back, before a new
+    sign-in is kept, so the new one isn't taken with them."""
+    with gateway(kc, store=DatabaseSessions(lambda: PgSessions(URL, SECRET))) as c:
+        sign_in(c, kc)
+        sub = rows()[0][1]
+        store = c.app.state.auth.sessions._get()
+        working = store._execute
+
+        def fails(*args):
+            raise psycopg.OperationalError("the server closed the connection")
+
+        store._execute = fails
+        asyncio.run(c.app.state.auth.drop_user(sub))
+        store._execute = working
+        again = TestClient(c.app)  # the same person signs in again, first thing after the outage
+        sign_in(again, kc)
+        assert again.get("/v1/documents").status_code == 200
+        assert again.get("/v1/documents").status_code == 200
+        assert len(rows()) == 1
