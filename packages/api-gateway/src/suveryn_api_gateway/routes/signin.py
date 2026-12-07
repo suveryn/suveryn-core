@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from suveryn_playbooks import LANGUAGES
 
 from ..auth import LOGIN_COOKIE, LOGIN_COOKIE_S, Authenticator, AuthError, LoginExpired
+from ..sessions import SessionsUnavailable
 from ..cases import KeepPeriod
 from ..description import Answer
 from ..problems import refusals
@@ -105,6 +106,9 @@ async def callback(request: Request, code: str | None = None, state: str | None 
         return response
     except AuthError as e:
         return _failed(str(e))
+    except SessionsUnavailable:
+        # The sign-in screen then asks /auth/me, which says the database is down (app.py)
+        return _failed("the database that keeps the sessions can't be reached")
     response = RedirectResponse(return_to, status_code=303)
     response.delete_cookie(LOGIN_COOKIE, path="/")
     response.delete_cookie(AGAIN_COOKIE, path="/")

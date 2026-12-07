@@ -94,6 +94,7 @@ from .routes.common import (
     owner_of,
 )
 from .references import ReferenceStore
+from .sessions import DatabaseSessions, PgSessions, SessionsUnavailable
 from .usage import UsageSettings, UsageStore
 
 # Names other modules and the tests take from here; the routes own them now.
@@ -230,6 +231,16 @@ def create_app(client: LlamaServerClient | None = None, documents=None, *, load_
         database_url = os.environ.get("SUVERYN_DATABASE_URL", "")
         app.state.references = Database("reference", references, None if references is not None or not own_db or not database_url
                                         else (lambda: ReferenceStore(database_url)))
+        # The sessions too, so a restart, and so every update, signs nobody out (suveryn-tracker#95). Without a database
+        # (development) they stay in memory.
+        secret = authenticator.settings.client_secret
+        if own_db and database_url and secret and authenticator.enabled and authenticator.in_memory:
+            authenticator.use_sessions(DatabaseSessions(lambda: PgSessions(database_url, secret)))
+            try:
+                if n := await authenticator.purge():  # makes its table, if it's new
+                    log.info("%d expired session(s) removed", n)
+            except SessionsUnavailable:
+                pass  # said by every request until the database is back
         app.state.cases = Database("case", cases, None if cases is not None or not own_db
                                    else _connector(CaseStore, cases_settings))
         # Playbook runs (suveryn-tracker#51) live in the cases' database: no cases, no runs.
@@ -299,6 +310,8 @@ def create_app(client: LlamaServerClient | None = None, documents=None, *, load_
                     usage_store = app.state.usage.get() if app.state.usage.configured else None
                     if usage_store is not None:
                         await run_in_threadpool(usage_store.purge)
+                    if not authenticator.in_memory:
+                        await authenticator.purge()  # sessions that can't be renewed any more
                 except Exception as e:  # noqa: BLE001 - the sweep must outlive any one failure
                     ref, where = unplanned(e, "background")
                     log.error("sweep: internal %s: %s at %s", ref, type(e).__name__, where)
@@ -386,6 +399,9 @@ def create_app(client: LlamaServerClient | None = None, documents=None, *, load_
                         return problems.answer("request.forbidden", "Request from another site refused.")
         except AuthUnavailable as e:
             return sign_in_unavailable(e)
+        except SessionsUnavailable:
+            # The sessions' database is down: the person may well be signed in, so they aren't told otherwise
+            return problems.answer("system.database_unavailable", "The database can't be reached right now. Try again shortly.")
         except AuthError as e:
             if header.lower().startswith("bearer "):  # why a token was refused (off, another client, expired…); never the token
                 log.info("bearer token refused: %s", e)
@@ -409,8 +425,9 @@ def create_app(client: LlamaServerClient | None = None, documents=None, *, load_
         # which part is down: the database, or document handling itself (the exception's own code)
         return problems.answer(getattr(exc, "code", "document.unavailable"), str(exc))
 
+    @app.exception_handler(SessionsUnavailable)
     @app.exception_handler(psycopg.OperationalError)
-    async def database_unavailable(request: Request, exc: psycopg.OperationalError):
+    async def database_unavailable(request: Request, exc: Exception):
         """The database can't be reached (stopped, restarting): 503 and a sentence, not a 500. The
         next request reconnects (db.PgStore). The error's own text may name the server: not sent."""
         log.error("database unavailable: %s", type(exc).__name__)

@@ -75,14 +75,14 @@ def check_auth_settings(host: str) -> None:
 def check_one_process() -> None:
     """Refuse to start as several worker processes.
 
-    Sessions and rate limits live in this process's memory (one gateway per appliance, by design):
-    with two workers a sign-in would be known to one and not the other, and a limit would count
-    half. uvicorn starts workers from ``WEB_CONCURRENCY``; the gateway doesn't take ``--workers``
+    Rate limits, upload jobs and the reading of playbook runs live in this process's memory (one gateway per
+    appliance, by design): with two workers a job would be known to one and not the other, and a limit would count
+    half. Sessions don't any more: they are in the database (suveryn-tracker#95). uvicorn starts workers from ``WEB_CONCURRENCY``; the gateway doesn't take ``--workers``
     itself, so this is the one way to get there without editing code. Raises ``SystemExit``.
     """
     workers = os.environ.get("WEB_CONCURRENCY", "1").strip()
     if workers not in ("", "1"):
-        raise SystemExit(f"WEB_CONCURRENCY={workers}: the gateway runs as one process (sessions and rate limits "
+        raise SystemExit(f"WEB_CONCURRENCY={workers}: the gateway runs as one process (rate limits and jobs "
                          "are in memory); run one gateway per appliance.")
 
 

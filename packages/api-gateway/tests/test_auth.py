@@ -470,7 +470,7 @@ def test_the_gateway_warns_at_start_when_bearer_tokens_are_on(monkeypatch, capsy
 
 
 def test_the_gateway_refuses_to_start_as_several_workers(monkeypatch):
-    """Sessions and rate limits are in memory: two workers would each know half (review finding)."""
+    """Rate limits and jobs are in memory: two workers would each know half (review finding). Sessions aren't (#95)."""
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
     check_one_process()
     monkeypatch.setenv("WEB_CONCURRENCY", "1")
@@ -566,7 +566,6 @@ def test_a_login_cookie_from_another_server_or_too_old_is_refused(monkeypatch):
     for junk in (None, "", "x", "!!!", "a" * 5000):
         assert LoginSealer("s3cret").open(junk) is None
 
-    import asyncio
 
     auth = Authenticator(SETTINGS, OIDCProvider(SETTINGS, transport=httpx.MockTransport(FakeKeycloak().handler)))
     _, cookie = asyncio.run(auth.start_login("/"))
@@ -652,24 +651,6 @@ def test_access_log_never_contains_the_sign_in_code():
     assert any(isinstance(f, StripQueryString) for f in logging.getLogger("uvicorn.access").filters)
 
 
-def test_the_session_cap_holds_even_while_every_session_is_valid(monkeypatch):
-    """Review finding: pruning only the expired sessions let the map grow past MAX_SESSIONS as long
-    as every session was still valid. Now the least recently seen go."""
-    import suveryn_api_gateway.auth as auth_module
-    from suveryn_api_gateway.auth import User
-
-    monkeypatch.setattr(auth_module, "MAX_SESSIONS", 3)
-    a = Authenticator(SETTINGS, OIDCProvider(SETTINGS, transport=httpx.MockTransport(FakeKeycloak().handler)))
-    tokens = {"id_token": "", "expires_in": 300, "refresh_token": "r", "refresh_expires_in": 1800}
-    first = a._new_session(User(sub="u1", username="u1", name="U1"), tokens)
-    later = [a._new_session(User(sub=f"u{i}", username=f"u{i}", name=f"U{i}"), tokens) for i in (2, 3)]
-    assert len(a._sessions) == 3
-    asyncio.run(a.session_user(first.id))  # seen again: it isn't the one to go
-    fourth = a._new_session(User(sub="u4", username="u4", name="U4"), tokens)
-    assert len(a._sessions) == 3 and first.id in a._sessions and fourth.id in a._sessions
-    assert later[0].id not in a._sessions  # the least recently seen went
-
-
 def test_a_jwks_key_without_a_kid_is_ignored(client, kc):
     """A key with no kid can't be matched by one, and must not sit under None, where a token
     without a kid header would find it."""
@@ -684,7 +665,6 @@ def test_a_jwks_key_without_a_kid_is_ignored(client, kc):
 def test_sign_in_status_notices_keycloak_stopping_and_coming_back(monkeypatch):
     """Round 2, finding 3: the discovery document is read once, so /health and Status said sign-in
     worked while Keycloak was stopped. They ask Keycloak again, at most every REACHABLE_TTL_S."""
-    import asyncio
 
     import suveryn_api_gateway.auth as auth_module
 

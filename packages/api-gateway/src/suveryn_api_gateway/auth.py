@@ -1,8 +1,8 @@
 """Sign-in with the local Keycloak (OpenID Connect), and the session that gates the API.
 
 Pattern: backend-for-frontend. The gateway is a *confidential* OIDC client of the local Keycloak and
-runs the authorization-code flow with PKCE (S256) itself. Tokens stay in the gateway's memory; the
-browser only gets an opaque session cookie (HttpOnly, SameSite=Lax, ``Secure`` and ``__Host-``
+runs the authorization-code flow with PKCE (S256) itself. Tokens stay in the gateway (its session store,
+``sessions.py``); the browser only gets an opaque session cookie (HttpOnly, SameSite=Lax, ``Secure`` and ``__Host-``
 prefixed when the public URL is https). No token is ever readable by JavaScript in the UI.
 
 Flow:
@@ -14,7 +14,8 @@ Flow:
 2. ``GET /auth/callback``: opens the login cookie, checks ``state`` against it, exchanges the code
    (with the PKCE verifier and the client secret) at Keycloak's token endpoint, and validates the
    ID token.
-3. A session is created and its id set as the session cookie. Every API request (``/v1/...``)
+3. A session is created and its id set as the session cookie. The session is kept in the gateway's database, so it
+   outlives a restart (``sessions.py``, suveryn-tracker#95). Every API request (``/v1/...``)
    needs a valid session. A bearer access token instead is accepted only where
    ``SUVERYN_AUTH_BEARER=on`` (the end-to-end stack, whose playbook runs have no browser), never on
    an appliance: there no client but the gateway needs one (suveryn-tracker#142).
@@ -41,9 +42,9 @@ to start again). Before (code review 2026-10, suveryn-tracker#14) unfinished sig
 memory, and a flood of /auth/login requests from anyone could evict a real user's.
 
 Review notes:
-- Sessions live in this process's memory: a gateway restart signs everyone out (Keycloak's own
-  session usually lets them straight back in). Multi-process deployments need a shared session
-  store.
+- Sessions live in the gateway's database, the id only as its hash and the tokens sealed (``sessions.py``): a
+  restart signs nobody out. Without a database (development only) they live in this process's memory, and a
+  restart signs everyone out there.
 - A login cookie can be used once: the callback deletes it, and Keycloak accepts each code only
   once (with the PKCE verifier that only this cookie holds).
 - Tokens contain the user's name and username, not document data. Nothing here logs tokens,
@@ -52,12 +53,14 @@ Review notes:
 
 import asyncio
 import base64
+import weakref
+from collections import OrderedDict
 import hashlib
 import json
 import os
 import secrets
 import time
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from urllib.parse import urlencode, urlsplit
 
 import httpx
@@ -67,10 +70,14 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from jwt import PyJWK
+from starlette.concurrency import run_in_threadpool
+
+from .sessions import MemorySessions, Session, SessionsUnavailable, User
 
 LOGIN_TTL_S = 600         # a login must be completed within ten minutes
 LOGIN_COOKIE_S = 12 * 3600  # the login cookie is kept longer than that, so a late return is known for what it is (#94)
 REFRESH_MARGIN_S = 30     # refresh the access token this long before it expires
+TOUCH_S = 60              # a session's "last seen" is written at most this often (it only orders them for the cap)
 CLOCK_LEEWAY_S = 30       # tolerated clock difference between gateway and Keycloak
 JWKS_MIN_REFRESH_S = 60   # re-read Keycloak's keys at most once a minute (on an unknown key id)
 REACHABLE_TTL_S = 15      # how long "Keycloak answered" counts, for /health and Status (round 2, finding 3)
@@ -141,36 +148,6 @@ class AuthSettings:
     def session_cookie(self) -> str:
         # The __Host- prefix makes browsers refuse the cookie unless it is Secure, host-only and Path=/.
         return "__Host-suveryn_session" if self.secure_cookies else "suveryn_session"
-
-
-@dataclass(frozen=True)
-class User:
-    """Who is signed in. ``sub`` is Keycloak's stable user id."""
-
-    sub: str
-    username: str
-    name: str
-    roles: tuple[str, ...] = ()
-
-
-@dataclass
-class Session:
-    """A signed-in browser. Tokens never leave the gateway.
-
-    The access token itself is not kept: it is verified when issued (and at each refresh) and only
-    its expiry matters afterwards, so holding it would only add a secret to memory.
-    """
-
-    id: str
-    user: User
-    id_token: str  # sent as id_token_hint when signing out of Keycloak
-    access_expires: float
-    refresh_token: str | None
-    refresh_expires: float | None
-    last_seen: float = field(default_factory=time.time)  # for the cap: the least recently seen go first
-    # The language chosen on Keycloak's sign-in page (the ID token's ``locale``), handed to the page once.
-    sign_in_locale: str | None = None
-    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
 @dataclass(frozen=True)
@@ -392,13 +369,66 @@ def user_from_claims(claims: dict, roles_from: dict | None = None) -> User:
 
 
 class Authenticator:
-    """Sessions and sign-in for the gateway. ``disabled()`` gives a no-op one for development and tests."""
+    """Sessions and sign-in for the gateway. ``disabled()`` gives a no-op one for development and tests.
 
-    def __init__(self, settings: AuthSettings, provider: OIDCProvider | None = None):
+    ``sessions`` is where the sessions are kept (``sessions.py``): this process's memory until the app gives it the
+    database's store (``use_sessions``); a test may give one. A store that can't be reached raises
+    ``SessionsUnavailable``, which the gateway answers as the database being down.
+
+    While the database can't be reached, a session this gateway read from it recently still opens the API until its
+    access token runs out (``_recent``), as it did when sessions lived only in memory: an administrator can still open
+    Status, which says the database is down (principle 4). Nothing is renewed, touched or written meanwhile.
+    """
+
+    def __init__(self, settings: AuthSettings, provider: OIDCProvider | None = None, sessions=None):
         self.settings = settings
         self.provider = provider or (OIDCProvider(settings) if settings.configured else None)
-        self._sessions: dict[str, Session] = {}
+        self.sessions = sessions if sessions is not None else MemorySessions()
         self._sealer = LoginSealer(settings.client_secret) if settings.client_secret else None
+        # One lock per session being renewed, in this process: two requests at once renew it once. Gone with the last
+        # request that holds it.
+        self._renewing: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
+        # The sessions read from the database lately, newest last, for while it can't be reached (at most MAX_SESSIONS)
+        self._recent: OrderedDict[str, Session] = OrderedDict()
+
+    @property
+    def in_memory(self) -> bool:
+        return isinstance(self.sessions, MemorySessions)
+
+    def use_sessions(self, sessions) -> None:
+        """Keep the sessions in ``sessions`` from now on (the app's database store, at start)."""
+        self.sessions = sessions
+
+    async def _store(self, method, *args):
+        """A call to the session store: the database's off the event loop, the memory's at once."""
+        return method(*args) if self.in_memory else await run_in_threadpool(method, *args)
+
+    def _remember(self, session: Session | None) -> Session | None:
+        if session is not None and not self.in_memory:
+            self._recent[session.id] = session
+            self._recent.move_to_end(session.id)
+            while len(self._recent) > MAX_SESSIONS:
+                self._recent.popitem(last=False)
+        return session
+
+    def _forget(self, session_id: str | None = None, sub: str | None = None) -> None:
+        if session_id is not None:
+            self._recent.pop(session_id, None)
+        if sub is not None:
+            for sid in [sid for sid, s in self._recent.items() if s.user.sub == sub]:
+                del self._recent[sid]
+
+    async def _read(self, session_id: str) -> Session | None:
+        session = await self._store(self.sessions.get, session_id)
+        if session is None:
+            self._forget(session_id)
+        return self._remember(session)
+
+    def _lock(self, session_id: str) -> asyncio.Lock:
+        lock = self._renewing.get(session_id)
+        if lock is None:
+            lock = self._renewing[session_id] = asyncio.Lock()
+        return lock
 
     @classmethod
     def disabled(cls) -> "Authenticator":
@@ -446,64 +476,71 @@ class Authenticator:
         tokens = await provider.exchange_code(code, pending.verifier)
         claims = await provider.verify(tokens.get("id_token", ""), kind="id", nonce=pending.nonce)
         access = await provider.verify(tokens.get("access_token", ""), kind="access")
-        session = self._new_session(user_from_claims(claims, roles_from=access), tokens)
+        session = await self._new_session(user_from_claims(claims, roles_from=access), tokens)
         session.sign_in_locale = claims.get("locale") if isinstance(claims.get("locale"), str) else None
         return session, pending.return_to
 
-    def _new_session(self, user: User, tokens: dict) -> Session:
+    async def _new_session(self, user: User, tokens: dict) -> Session:
         now = time.time()
-        if len(self._sessions) >= MAX_SESSIONS:
-            self._prune()
         session = Session(id=secrets.token_urlsafe(32), user=user, id_token=tokens.get("id_token", ""),
                           access_expires=now + int(tokens.get("expires_in", 60)),
                           refresh_token=tokens.get("refresh_token"),
                           refresh_expires=now + int(tokens["refresh_expires_in"]) if tokens.get("refresh_expires_in") else None)
-        self._sessions[session.id] = session
-        return session
+        await self._store(self.sessions.add, session, MAX_SESSIONS)  # the cap: the expired, then the least recently seen
+        return self._remember(session)
 
-    def _prune(self) -> None:
-        """Make room under MAX_SESSIONS: the expired sessions go, then (still full) the least recently
-        seen, so the map can't grow without bound while every session is still valid."""
+    def _take(self, session: Session, tokens: dict, claims: dict) -> None:
+        """The session's new tokens from a refresh; the access token itself is not kept."""
         now = time.time()
-        for sid in [sid for sid, s in self._sessions.items()
-                    if (s.refresh_expires or s.access_expires) < now]:
-            del self._sessions[sid]
-        if len(self._sessions) >= MAX_SESSIONS:
-            for sid in sorted(self._sessions, key=lambda i: self._sessions[i].last_seen)[:len(self._sessions) - MAX_SESSIONS + 1]:
-                del self._sessions[sid]
+        session.access_expires = now + int(tokens.get("expires_in", 60))
+        session.refresh_token = tokens.get("refresh_token", session.refresh_token)
+        if tokens.get("refresh_expires_in"):
+            session.refresh_expires = now + int(tokens["refresh_expires_in"])
+        session.id_token = tokens.get("id_token", session.id_token)
+        session.user = replace(session.user, roles=user_from_claims(claims).roles)
 
     # ------------------------------------------------------------------ requests
     async def session_user(self, session_id: str | None) -> User | None:
-        """The user of a valid session, refreshing its tokens when needed; None if signed out."""
-        session = self._sessions.get(session_id or "")
+        """The user of a valid session, refreshing its tokens when needed; None if signed out. Raises
+        ``SessionsUnavailable`` when the store can't be reached: not a sign-out."""
+        if not session_id:
+            return None
+        try:
+            session = await self._read(session_id)
+        except SessionsUnavailable:
+            recent = self._recent.get(session_id)
+            if recent is not None and time.time() < recent.access_expires - REFRESH_MARGIN_S:
+                return recent.user  # still signed in; renewed once the database is back
+            raise
         if session is None:
             return None
-        session.last_seen = time.time()
-        if time.time() < session.access_expires - REFRESH_MARGIN_S:
+        now = time.time()
+        if now - session.last_seen > TOUCH_S:
+            session.last_seen = now
+            await self._store(self.sessions.touch, session)
+        if now < session.access_expires - REFRESH_MARGIN_S:
             return session.user
-        async with session.lock:
+        async with self._lock(session.id):
+            session = await self._read(session.id)  # renewed by a concurrent request, or ended
+            if session is None:
+                return None
             if time.time() < session.access_expires - REFRESH_MARGIN_S:
-                return session.user  # refreshed by a concurrent request
+                return session.user
             if not session.refresh_token or (session.refresh_expires and time.time() > session.refresh_expires):
-                self.drop(session.id)
+                await self.drop(session.id)
                 return None
             try:
                 tokens = await self._require_provider().refresh(session.refresh_token)
                 claims = await self._require_provider().verify(tokens.get("access_token", ""), kind="access")
             except AuthError:
-                self.drop(session.id)  # Keycloak ended the session, disabled the user, ...
+                await self.drop(session.id)  # Keycloak ended the session, disabled the user, ...
                 return None
             if claims["sub"] != session.user.sub:
-                self.drop(session.id)
+                await self.drop(session.id)
                 return None
-            now = time.time()
-            session.access_expires = now + int(tokens.get("expires_in", 60))
-            session.refresh_token = tokens.get("refresh_token", session.refresh_token)
-            if tokens.get("refresh_expires_in"):
-                session.refresh_expires = now + int(tokens["refresh_expires_in"])
-            session.id_token = tokens.get("id_token", session.id_token)
-            # Roles can change in Keycloak (an administrator granted or revoked): take them from each new token.
-            session.user = replace(session.user, roles=user_from_claims(claims).roles)
+            self._take(session, tokens, claims)
+            await self._store(self.sessions.save, session)
+            self._remember(session)
             return session.user
 
     async def fresh_access_token(self, session_id: str | None) -> str:
@@ -511,22 +548,21 @@ class Authenticator:
         (Administration › Users: Keycloak's admin API as the administrator, so its log names them). From
         the session's refresh token; the session takes the new tokens, and the access token itself is
         returned, never kept. Raises ``AuthError`` when the session has ended."""
-        session = self._sessions.get(session_id or "")
+        session = await self._read(session_id) if session_id else None
         if session is None or not session.refresh_token:
             raise AuthError("sign in again")
-        async with session.lock:
+        async with self._lock(session.id):
+            session = await self._read(session.id)
+            if session is None or not session.refresh_token:
+                raise AuthError("sign in again")
             tokens = await self._require_provider().refresh(session.refresh_token)
             claims = await self._require_provider().verify(tokens.get("access_token", ""), kind="access")
             if claims["sub"] != session.user.sub:
-                self.drop(session.id)
+                await self.drop(session.id)
                 raise AuthError("sign in again")
-            now = time.time()
-            session.access_expires = now + int(tokens.get("expires_in", 60))
-            session.refresh_token = tokens.get("refresh_token", session.refresh_token)
-            if tokens.get("refresh_expires_in"):
-                session.refresh_expires = now + int(tokens["refresh_expires_in"])
-            session.id_token = tokens.get("id_token", session.id_token)
-            session.user = replace(session.user, roles=user_from_claims(claims).roles)
+            self._take(session, tokens, claims)
+            await self._store(self.sessions.save, session)
+            self._remember(session)
             return tokens["access_token"]
 
     async def bearer_user(self, token: str) -> User:
@@ -537,21 +573,24 @@ class Authenticator:
         claims = await self._require_provider().verify(token, kind="access")
         return user_from_claims(claims)
 
-    def drop(self, session_id: str | None) -> Session | None:
-        return self._sessions.pop(session_id or "", None)
+    async def drop(self, session_id: str | None) -> Session | None:
+        self._forget(session_id)
+        return await self._store(self.sessions.delete, session_id) if session_id else None
 
-    def drop_user(self, sub: str) -> int:
+    async def drop_user(self, sub: str) -> int:
         """End every browser session of this account at once, here as in Keycloak: an administrator signed it out
         everywhere or switched it off (VM check of 28 October, finding 2: the open session kept working until its
         access token ran out, about 4½ minutes). Returns how many."""
-        ended = [sid for sid, s in self._sessions.items() if s.user.sub == sub]
-        for sid in ended:
-            del self._sessions[sid]
-        return len(ended)
+        self._forget(sub=sub)
+        return await self._store(self.sessions.delete_user, sub)
+
+    async def purge(self) -> int:
+        """Remove the sessions that can't be renewed any more (the app's hourly sweep)."""
+        return await self._store(self.sessions.purge)
 
     async def logout(self, session_id: str | None) -> str | None:
         """End the session here; return Keycloak's end-session URL (ends the Keycloak session too)."""
-        session = self.drop(session_id)
+        session = await self.drop(session_id)
         if self.provider is None:
             return None
         try:
