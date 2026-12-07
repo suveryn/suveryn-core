@@ -59,7 +59,7 @@ RAG_DEVICE = os.environ.get("E2E_RAG_DEVICE", "cpu")  # cuda on the GPU machine,
 NO_UI = os.environ.get("E2E_NO_UI", "") == "1"     # the API only: no Node to build the chat UI (a GPU pod)
 LLM = REAL_LLM or STUB
 
-# The two accounts the scenarios use. Passwords meet the realm's policy (12+ characters).
+# The two accounts the scenarios use. Passwords meet the realm's policy (setup-limits.json's password_min, 15).
 ACCOUNTS = [
     {"username": "notaris.test", "email": "notaris@example.test", "firstName": "Nora", "lastName": "Notaris",
      "password": "Notaris-e2e-2026!", "admin": True},

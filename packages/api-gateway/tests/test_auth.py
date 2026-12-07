@@ -526,6 +526,18 @@ def test_dev_realm_allows_only_local_accounts_and_the_safe_flow():
     assert realm["attributes"] == {"adminEventsExpiration": str(180 * 24 * 3600)}
 
 
+def test_the_dev_realm_asks_the_web_setups_password_minimum():
+    """suveryn-tracker#222: the development realm asked 12 characters while the web setup and the appliance's realm ask
+    setup-limits.json's password_min (15), so the end-to-end stack accepted passwords an appliance refuses."""
+    import re
+    from importlib.resources import files
+
+    limits = json.loads((files("suveryn_harness") / "setup-limits.json").read_text(encoding="utf-8"))
+    policy = json.loads(REALM.read_text())["passwordPolicy"]
+    assert re.findall(r"\blength\((\d+)\)", policy) == [str(limits["password_min"])]
+    assert "notUsername" in policy and "notEmail" in policy
+
+
 def test_a_flood_of_unfinished_sign_ins_never_blocks_a_real_one(kc):
     """suveryn-tracker#14: unfinished sign-ins were kept in the gateway's memory (at most 1000), so a
     flood of /auth/login could refuse, and later evict, a real user's. Now the server keeps nothing:
