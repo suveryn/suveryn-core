@@ -191,6 +191,23 @@ async function tooltipFaults(page, origin, s) {
   await page.waitForTimeout(200);
   if (!covered || await page.evaluate(() => window.__pressed) !== 1) found.push("the tooltip takes the click meant for what it covers");
   if (await tip.count()) found.push("a press doesn't close the tooltip");
+  // a row in the column shows its title only while the title is cut off (suveryn-tracker#332): a title that fits
+  // is on the screen already, and its tooltip would cover the row above. On the preview afresh: the press above
+  // may have opened something.
+  await page.goto(`${origin}/${s.url}`);
+  await page.waitForSelector("html[data-preview-ready]", { timeout: 30_000 });
+  const fits = await page.locator(".side-recent .side-text").evaluateAll((els) => els.findIndex((el) => el.scrollWidth <= el.clientWidth));
+  if (fits < 0) return [...found, "no Recent title that fits on this preview"];
+  const row = page.locator(".side-recent").nth(fits);
+  await page.mouse.move(2, 2);
+  await row.hover();
+  await page.waitForTimeout(1200);
+  if (await page.locator("[role=tooltip]").count()) found.push("a Recent title that fits shows a tooltip anyway");
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(300);
+  await row.locator(".side-text").evaluate((el) => { el.style.maxWidth = "24px"; });
+  await row.hover();
+  try { await page.locator("[role=tooltip]").waitFor({ timeout: 3000 }); } catch { found.push("a cut-off Recent title shows no tooltip"); }
   return found;
 }
 
