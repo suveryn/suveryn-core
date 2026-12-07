@@ -5,6 +5,7 @@
    "users": [
     {
      "admin": true,
+     "avatar": null,
      "email": "alice@office.test",
      "enabled": true,
      "last_sign_in": null,
@@ -15,6 +16,7 @@
     },
     {
      "admin": false,
+     "avatar": "bobs",
      "email": "bob@office.test",
      "enabled": true,
      "last_sign_in": "2026-10-26T07:33:20Z",
@@ -25,6 +27,7 @@
     },
     {
      "admin": false,
+     "avatar": null,
      "email": "carol@office.test",
      "enabled": true,
      "last_sign_in": null,
@@ -44,6 +47,7 @@
    "password": "abcd-efgh-jkmn-pqrs",
    "user": {
     "admin": false,
+    "avatar": null,
     "email": "jonas.c@office.test",
     "enabled": true,
     "last_sign_in": null,
@@ -165,6 +169,7 @@
  "made_administrator": {
   "body": {
    "admin": true,
+   "avatar": null,
    "email": "jonas.c@office.test",
    "enabled": true,
    "last_sign_in": null,
@@ -260,6 +265,7 @@
    "password": "abcd-efgh-jkmn-pqrs",
    "user": {
     "admin": false,
+    "avatar": null,
     "email": "jonas.c@office.test",
     "enabled": true,
     "last_sign_in": null,
@@ -317,6 +323,7 @@
  "switched_off": {
   "body": {
    "admin": false,
+   "avatar": null,
    "email": "jonas.c@office.test",
    "enabled": false,
    "last_sign_in": null,

@@ -783,6 +783,7 @@ export interface RatesInput {
 
 export interface Account {
   admin: boolean;
+  avatar: string | null;
   email: string;
   enabled: boolean;
   last_sign_in: string | null;
@@ -4056,7 +4057,7 @@ export const getListAccountsUrl = () => {
 }
 
 /**
- * Every person's account: name, e-mail, administrator or not, on or off, last sign-in.
+ * Every person's account: name, e-mail, administrator or not, on or off, last sign-in, picture.
  * @summary List Accounts
  */
 export const listAccounts = async ( options?: Parameters<typeof gatewayFetch>[1]): Promise<listAccountsResponse> => {

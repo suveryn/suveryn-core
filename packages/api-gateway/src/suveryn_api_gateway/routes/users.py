@@ -25,7 +25,7 @@ from ..accounts import Account, AccountEvent, Accounts, AccountsUnavailable, Rig
 from ..auth import AuthError, AuthUnavailable
 from ..description import Answer
 from ..problems import refusals
-from .common import Scope, admin_or_403, case_settings, cases_or_503, docs_or_503, flush_soon, history_or_503, owner_of
+from .common import Scope, admin_or_403, case_settings, cases_or_503, docs_or_503, flush_soon, history_or_503, owner_of, pictures
 
 log = logging.getLogger("suveryn.gateway")
 router = APIRouter(tags=["users"])  # the group its operations are in, in the description (description.py)
@@ -102,15 +102,21 @@ def _admin_changes(request: Request) -> asyncio.Lock:
     return lock
 
 
+async def _faced(request: Request, users: list[Account]) -> list[Account]:
+    """The accounts with their pictures' ETags (``avatar``), as every list of people shows them (suveryn-tracker#331)."""
+    etags = await pictures(request, [u.sub for u in users])
+    return [u.model_copy(update={"avatar": etags.get(u.sub)}) for u in users]
+
+
 async def _admins(accounts: Accounts, token: str) -> list[Account]:
     return [a for a in await _do(accounts.everyone(token)) if a.admin and a.enabled]
 
 
 @router.get("/v1/admin/users", response_model=UsersOut, responses=refusals(404))
 async def list_accounts(request: Request):
-    """Every person's account: name, e-mail, administrator or not, on or off, last sign-in."""
+    """Every person's account: name, e-mail, administrator or not, on or off, last sign-in, picture."""
     accounts, token = await as_admin(request)
-    return UsersOut(users=await _do(accounts.everyone(token)))
+    return UsersOut(users=await _faced(request, await _do(accounts.everyone(token))))
 
 
 @router.post("/v1/admin/users", response_model=Temporary, status_code=201, responses=refusals(404, 409, 422))
@@ -132,7 +138,7 @@ async def set_account_admin(sub: str, body: AdminIn, request: Request):
             raise Problem("account.last_administrator", "There must always be one administrator.")
         if user.admin != body.admin:
             await _do(accounts.set_admin(token, sub, body.admin))
-    return user.model_copy(update={"admin": body.admin})
+    return (await _faced(request, [user.model_copy(update={"admin": body.admin})]))[0]
 
 
 @router.post("/v1/admin/users/{sub}/password", response_model=Temporary, responses=refusals(404, 422))
@@ -141,7 +147,7 @@ async def reset_account_password(sub: str, request: Request):
     accounts, token = await as_admin(request)
     user = await _do(accounts.get(token, sub))
     password = await _do(accounts.reset_password(token, sub))
-    return _temporary(request, user, password)
+    return _temporary(request, (await _faced(request, [user]))[0], password)
 
 
 @router.post("/v1/admin/users/{sub}/two-step", status_code=204, responses=refusals(404, 422))
@@ -180,7 +186,7 @@ async def set_account_enabled(sub: str, body: EnabledIn, request: Request):
             await _do(accounts.set_enabled(token, sub, body.enabled))
             if not body.enabled:
                 await request.app.state.auth.drop_user(sub)  # signed out here too, at once
-    return user.model_copy(update={"enabled": body.enabled})
+    return (await _faced(request, [user.model_copy(update={"enabled": body.enabled})]))[0]
 
 
 @router.get("/v1/admin/users/events", response_model=list[AccountEvent], responses=refusals(404, 422))

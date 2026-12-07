@@ -543,6 +543,9 @@ class FakeAvatars:
         self.pictures.discard(sub)
         return True
 
+    def etags(self, subs):
+        return {s: f"etag-{s[:4]}" for s in subs if s in self.pictures}
+
     def __getattr__(self, name):
         return lambda *a, **k: 0
 
@@ -559,6 +562,26 @@ def stores():
     app = create_app(llm, documents=docs, auth=auth, accounts=accounts, cases=cases, conversations=history, avatars=avatars)
     with TestClient(app) as c:
         yield c, kc, api, cases, docs, history, avatars
+
+
+def test_the_list_carries_each_ones_picture(stores):
+    """The administrator's list of accounts shows each one's picture as every other list of people does (suveryn-tracker#331):
+    the ETag of the picture, null without one."""
+    c, kc, *_ = stores
+    admin = as_user(kc, ALICE, admin=True)
+    users = {u["sub"]: u for u in c.get("/v1/admin/users", headers=admin).json()["users"]}
+    assert users[BOB]["avatar"] == f"etag-{BOB[:4]}" and users[ALICE]["avatar"] is None
+    # an account in the administrator's other answers says the same, never "no picture" for one who has it
+    assert c.put(f"/v1/admin/users/{BOB}/enabled", json={"enabled": True}, headers=admin).json()["avatar"] == f"etag-{BOB[:4]}"
+    assert c.post(f"/v1/admin/users/{BOB}/password", headers=admin).json()["user"]["avatar"] == f"etag-{BOB[:4]}"
+
+
+def test_the_list_answers_with_initials_when_the_pictures_cant_be_read(stores):
+    """A picture is cosmetic: pictures that can't be read leave initials, not a list that fails."""
+    c, kc, *_, avatars = stores
+    avatars.etags = lambda subs: (_ for _ in ()).throw(OSError("down"))
+    r = c.get("/v1/admin/users", headers=as_user(kc, ALICE, admin=True))
+    assert r.status_code == 200 and {u["avatar"] for u in r.json()["users"]} == {None}
 
 
 def test_deleting_with_every_store_takes_what_the_confirmation_said(stores):
