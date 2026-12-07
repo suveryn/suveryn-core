@@ -220,6 +220,7 @@ async function rowTooltipFaults(page, origin, s) {
     else {  // a keyboard's focus: Tab until the row has it
       await row.evaluate((el) => el.setAttribute("data-tab-to", ""));
       for (let i = 0; i < 80 && !(await page.evaluate(() => document.activeElement?.hasAttribute("data-tab-to"))); i++) await page.keyboard.press("Tab");
+      if (!(await page.evaluate(() => document.activeElement?.hasAttribute("data-tab-to")))) { found.push("Tab never reached a row"); return null; }
     }
     try { await tip.waitFor({ timeout: 2000 }); return true; } catch { return false; }
   };
@@ -229,8 +230,9 @@ async function rowTooltipFaults(page, origin, s) {
       const cut = await page.locator(`${r.row} ${r.text}`).evaluateAll((els) =>
         els.map((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight));
       if (!cut.length) { found.push(`no ${r.name} on this preview`); break; }
-      const fits = cut.indexOf(false);
-      if (fits >= 0 && await shows(how, page.locator(r.row).nth(fits))) found.push(`${r.name} whose title fits shows a tooltip on ${how}`);
+      let fits = cut.indexOf(false);
+      if (fits < 0) { fits = 0; await page.locator(r.row).nth(0).locator(r.text).evaluate((el) => { el.textContent = "Kort"; }); }  // none fits here: one that does
+      if (await shows(how, page.locator(r.row).nth(fits))) found.push(`${r.name} whose title fits shows a tooltip on ${how}`);
       await fresh();
       let off = cut.indexOf(true);
       if (off < 0) { off = 0; await page.locator(r.row).nth(0).locator(r.text).evaluate((el) => { el.style.maxWidth = "24px"; }); }
