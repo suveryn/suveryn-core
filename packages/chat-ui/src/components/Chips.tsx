@@ -11,6 +11,8 @@ import { markOrigin } from "../lib/marks";
 import { Button, Dialog, FileButton, IconButton, Progress, TextButton } from "../ui";
 import { ACCEPTED_FILES } from "../lib/formats";
 import { failureText, pageList, reviewHint, SAYS_ONLY_NOT_READ } from "../lib/review";
+import type { StoredDocument } from "../api";
+import { cardForStored } from "../lib/uploads";
 import type { Attachment } from "../types";
 import { unlisted, worded } from "../lib/listed";
 import { noticedTitleOf } from "../lib/origin";
@@ -23,6 +25,24 @@ import type { Progress as Reading } from "../generated/gateway";
  * *Another file*. sūveryn's own output: §6. A question can be sent while one is still read: it counts
  * for the next question once it is ready.
  */
+/** The cards of a question box's files (board 13), one per file: a conversation's question box and a playbook's draw
+ *  them with this, so the two behave the same (suveryn-tracker#330). */
+export function UploadCards({ files, onRemove, onReplace, onUseAsSource, onDelete, inCase }: {
+  files: Attachment[]; onRemove: (key: string) => void; onReplace: (key: string, files: File[]) => void;
+  onUseAsSource?: (key: string) => void; onDelete?: (key: string) => void; inCase?: boolean;
+}) {
+  const m = useT();
+  if (files.length === 0) return null;
+  return (
+    <ul className="attachment-cards" aria-label={m.attachedDocuments}>
+      {files.map((a) => <AttachmentCard key={a.key} a={a} onRemove={() => onRemove(a.key)}
+                                         onUseAsSource={onUseAsSource && (() => onUseAsSource(a.key))}
+                                         onDelete={onDelete && (() => onDelete(a.key))}
+                                         inCase={inCase} onReplace={(picked) => onReplace(a.key, picked)} />)}
+    </ul>
+  );
+}
+
 /** Where the server is in reading a document, in words (board G13): page by page during text recognition (the pages
  *  done, not the one being worked on; none done yet: no count), then the layout, then storing. A step a newer server
  *  names: reading, in general (#159). */
@@ -214,3 +234,27 @@ function noticedFrom(line: string, m: ReturnType<typeof useT>): string {
   const day = o.date ? fmt.day(o.date).replace(/\.$/, "") : "";
   return ` (${day ? m.cardNoticedFrom({ caseRef: o.caseRef, day }) : o.caseRef})`;
 }
+
+/** A person's sent files: their chips, and under them a line for each that needs a check, saying why (a chip has no
+ *  room, a tooltip no keyboard or touch: board 85, suveryn-tracker#313). A file read from a stored turn is drawn as the
+ *  documents this page knows say it now (``documentOf``, #314), worded in the reader's language. One piece for a
+ *  question and for a person's turn in a playbook's conversation (#329). */
+export function SentFiles({ attachments, documentOf }: { attachments: Attachment[]; documentOf?: (id: string) => StoredDocument | undefined }) {
+  const m = useT();
+  const shown = attachments.map((a) => {
+    const d = a.stored && a.documentId && !a.removed ? documentOf?.(a.documentId) : undefined;
+    return d ? cardForStored(m, d, a.key) : a;
+  });
+  if (!shown.length) return null;
+  return (
+    <>
+      <div className="attachments">{shown.map((a) => <AttachmentChip key={a.key} a={a} />)}</div>
+      {attachmentNotes(shown, m).map((n) => (
+        <p key={n.key} className="attachment-note">
+          <TriangleAlert size={12} aria-hidden /><span>{n.text}</span>
+        </p>
+      ))}
+    </>
+  );
+}
+

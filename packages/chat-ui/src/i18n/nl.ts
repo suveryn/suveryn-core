@@ -614,7 +614,6 @@ const nl: Messages = {
   cancelRunExplain: "Bevestigde gegevens worden weer onbevestigd en de samenvatting wordt als ingetrokken gemarkeerd. Het verslag blijft.",
   cancelReason: "Waarom (optioneel)",
   thread: "Draad",
-  uploadingFile: m("{name} wordt opgeladen"),
   addDocuments: "Documenten toevoegen",
   answerPlaceholder: "Nog niet bekend",
   factConfirmed: "Bevestigd",

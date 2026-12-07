@@ -180,6 +180,10 @@ export const PREVIEWS: Preview[] = [
   { id: "g15-narrow", board: "G15", lang: "nl", title: "Smal scherm (390 px): open op een telefoon", width: 390, render: app() },
   // P: a playbook in the conversation (Dutch, as the boards): deed intake in case 124, at its checkpoint
   { id: "p01-playbook", board: "P01", lang: "nl", title: "Een playbook in het gesprek", render: app({ click: "Akte-intake" }) },
+  // a playbook's question box draws its files as a question's does (suveryn-tracker#330, board 13): one being read, one
+  // to check, one that couldn't be read, with its reason and Another file
+  { id: "p01-box-files", board: "P01", lang: "nl", title: "Documenten in het vraagvak van een playbook: dezelfde kaarten",
+    render: app({ click: "Akte-intake" }, { drop: ["Compromis_DeSmet.pdf", "Bodemattest_scan.pdf", "Volmacht_koper.pdf"] }) },
   { id: "p01-adjusting", board: "P01", lang: "nl", title: "Een gegeven aanpassen: het veld met zijn toetsen eronder",
     render: app({ click: "Akte-intake" }, { click: "Aanpassen" }) },
   { id: "p02-source", board: "P02", lang: "nl", title: "Op een bron geklikt",

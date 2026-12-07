@@ -26,7 +26,7 @@ import {
 import icon from "./brand/suveryn-icon.svg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  cancelJob, deleteDocument, documentConversations, getHealth, isArchiveUpload, listDocuments, askInConversation, uploadDocument,
+  deleteDocument, documentConversations, getHealth, listDocuments, askInConversation,
   getMe, ME_CHANGED, listModels, onSignedOut, signIn, signOut, type Health, type Job, type Me, type ModelInfo, type StoredDocument,
   type AnswerHandlers, type Citation, type ConversationSummary, listConversations, getConversation, deleteConversation,
   deleteAllConversations, getMyUsage, listCases, listCasesOverview, deleteCase, getCase, closeCase, type Case, type CaseOverview, type DocumentLanguageChoice, type Member,
@@ -42,8 +42,8 @@ import { AvatarDialog } from "./components/AvatarDialog";
 import { OfflineBar } from "./components/OfflineBar";
 import { BackupBar } from "./components/BackupBar";
 import { backupAttention, type BackupAttention } from "./lib/backups";
-import { afterCheck, archiveCards, attachmentFromJob, cardForStored, checkJobs, documentsChanged, readToChoose, removal, uploadsToCheck,
-         usedAsSource } from "./lib/uploads";
+import { afterCheck, cardForStored, checkJobs, documentsChanged, readToChoose, removal, uploadsToCheck } from "./lib/uploads";
+import { useBoxFiles } from "./components/useBoxFiles";
 import { CaseState } from "./components/CaseState";
 import { factsCountText, RunPanel, RunSourcePanel, runStatusWord, RunThread, runChipText, lastRunLine, useRun, waitsFor, type RunPanelView } from "./components/RunConversation";
 import { Composer } from "./components/Composer";
@@ -53,7 +53,6 @@ import { savedWord } from "./lib/saved";
 import { afterDelete, citingCheck, deleteRefusal, saveState } from "./lib/documentActions";
 import { asksBeforeSignOut, inAnotherPlace, liveRunInstead, memberName, needsCaseOpen, pinHintDue, reopened, runIsLive,
          runPlaybook as playbookOfRun } from "./lib/navigation";
-import { inTurn } from "./lib/turns";
 import { LanguagePicker } from "./components/LanguagePicker";
 import { SearchView } from "./components/ListViews";
 import { CasesOverview, ConversationsOverview, DocumentsOverview } from "./components/Overviews";
@@ -203,8 +202,6 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
     const arrows = [...document.querySelectorAll<HTMLButtonElement>(`[data-versions-of="${CSS.escape(want.of)}"] button`)];
     (arrows[want.which]?.disabled ? arrows[1 - want.which] : arrows[want.which])?.focus();
   }, [turns]);
-  const [pending, setPending] = useState<Attachment[]>([]); // attachments for the next message
-  const uploads = useRef(new Map<string, AbortController>());  // uploads still being sent, by card
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Failure>(null);
   // A refresh the screen makes by itself (a list read again, the running playbooks every 15 s) that failed
@@ -298,6 +295,9 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
   // The source open in the panel beside the conversation (docs/design/chat-ui.md §5): which answer, which source.
   const [source, setSource] = useState<(OpenSource & { turnId: string }) | null>(null);
   const caseId = currentCase?.id ?? null;
+  // the files for the next question: the same piece as a playbook's question box (#330)
+  const box = useBoxFiles({ caseId, onDocumentsChanged: () => void refreshDocuments(), onProblem: setProblem });
+  const pending = box.files, setPending = box.setFiles;
   // A playbook run open as a conversation (docs/design/playbooks.md, "The chat UI"), and its facts panel.
   const [openRunId, setOpenRunId] = useState<string | null>(null);
   const [runPanel, setRunPanel] = useState<RunPanelView | null>(null);
@@ -464,22 +464,20 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
     getMyUsage(today(new Date()).start).then((r) => setTokensToday(r.totals.total_tokens)).catch(() => setTokensToday(null));
   }, [busy]);
 
-  // Poll uploads that are still being read, in the composer and in the conversation.
+  // Poll the files of questions sent while they were still being read (the question box checks its own: useBoxFiles).
   useEffect(() => {
-    const open = uploadsToCheck(pending, turns);
+    const open = uploadsToCheck([], turns);
     if (open.length === 0) return;
     const t = setTimeout(async () => {
       // A job the server no longer knows comes back as "lost": its card says the page lost track of the
       // upload, instead of "reading" for ever (lib/uploads.ts).
       const checked = await checkJobs(open.map((a) => a.jobId!));
       const apply = (a: Attachment): Attachment => afterCheck(m, a, checked);
-      // A job cancelled (here, or in another tab) leaves the composer.
-      setPending((p) => p.map(apply).filter((a) => a.status !== "cancelled"));
       changeTurns((ts) => ts.map((t) => (t.role === "user" ? { ...t, attachments: t.attachments.map(apply) } : t)));
       if (documentsChanged(checked)) refreshDocuments();
     }, 1500);
     return () => clearTimeout(t);
-  }, [pending, turns, refreshDocuments, m]);
+  }, [turns, refreshDocuments, m]);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns]);
 
@@ -506,44 +504,13 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
     !historyReady ? m.historyFailed : null;
 
   // ---------------------------------------------------------------- actions
-  const attachFiles = async (files: File[]) => {
-    for (const file of files) {
-      const key = nextId();
-      const abort = new AbortController();
-      uploads.current.set(key, abort);
-      setPending((p) => [...p, { key, filename: file.name, status: "uploading" }]);
-      try {
-        // Refused by the rate limit: wait the gateway's time and send it again (lib/turns.ts), the card uploading.
-        const job = await inTurn(() => uploadDocument(file, (fraction) =>
-          setPending((p) => p.map((a) => (a.key === key ? { ...a, progress: fraction } : a))), caseId, abort.signal),
-          () => setPending((p) => p.map((a) => (a.key === key ? { ...a, progress: undefined } : a))), abort.signal);
-        if (isArchiveUpload(job)) {
-          // The archive's card becomes a card per document in it, and one per file left out, saying why.
-          const cards = archiveCards(m, job, nextId);
-          setPending((p) => p.flatMap((a) => (a.key === key ? cards : [a])));
-        } else {
-          setPending((p) => p.map((a) => (a.key === key ? attachmentFromJob(m, { ...a, jobId: job.id }, job) : a)));
-        }
-        refreshDocuments();
-      } catch (e) {
-        if ((e as Error).name === "AbortError") continue;  // cancelled while it was sent: its card is gone
-        // Refused on arrival (a file sūveryn doesn't read, or too large; a full queue only after waiting its turns): not added, rather than unreadable.
-        setPending((p) => p.map((a) => (a.key === key ? { ...a, status: "failed", notAdded: true, error: (e as Error).message } : a)));
-      } finally {
-        uploads.current.delete(key);
-      }
-    }
-  };
+  const attachFiles = (files: File[]) => box.attach(files);
   // The card's × (docs/design/chat-ui.md §5): a document still on its way or being read is cancelled
   // (the upload stopped, or the server's job); one that is read only leaves this question.
   const removeAttachment = (key: string) => {
-    const a = pending.find((x) => x.key === key);
-    setPending((p) => p.filter((x) => x.key !== key));
-    if (!a) return;
-    const { stop, unchoose } = removal(a);
+    const a = box.remove(key);
+    const unchoose = a && removal(a).unchoose;
     if (unchoose) setAbout((c) => c.filter((x) => x.documentId !== unchoose));  // out of this question
-    if (stop === "upload") uploads.current.get(key)?.abort();
-    else if (stop === "job") cancelJob(a.jobId!).then(refreshDocuments).catch((e: unknown) => setProblem(e));
   };
 
   const addDocument = (d: StoredDocument) => {
@@ -572,26 +539,8 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
   }, [documents]);
 
   // An upload that looks like sūveryn's own output (docs/design/chat-ui.md §6): the person decides.
-  const useNoticedAsSource = async (key: string) => {
-    const a = pending.find((x) => x.key === key);
-    if (!a?.documentId) return;
-    try {
-      await confirmAsSource(a.documentId, caseId);
-      setPending((p) => p.map((x) => (x.key === key ? usedAsSource(x) : x)));
-      refreshDocuments();
-    } catch (e) { setProblem(said(e, m.useAsSourceFailed({ why: (e as Error).message }))); }
-  };
-  const deleteNoticed = async (key: string) => {
-    const a = pending.find((x) => x.key === key);
-    if (!a) return;
-    // a card that couldn't be read stored nothing: deleting it only takes it away
-    if (!a.documentId) { setPending((p) => p.filter((x) => x.key !== key)); return; }
-    try {
-      await deleteDocument(a.documentId, "clean", caseId);
-      setPending((p) => p.filter((x) => x.key !== key));
-      refreshDocuments();
-    } catch (e) { setProblem(said(e, m.deleteDocumentFailed({ file: a.filename, why: failureText(e) }))); }
-  };
+  const useNoticedAsSource = box.useAsSource;
+  const deleteNoticed = box.deleteCard;
 
   // ``again``: Regenerate asks the last question once more, with the documents it had.
   // The case's documents read again (and shown), or null if they can't be read.

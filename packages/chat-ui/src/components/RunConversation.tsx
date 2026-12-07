@@ -21,8 +21,8 @@ import {
 import { useId } from "react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
-  answerRun, confirmRun, getRun, isArchiveUpload, runAction, sayInRun, setRunFact, uploadDocument,
-  type Case, type Job, type PlaybookInfo, type PlaybookStep, type Run, type RunFact, type RunStatus, type RunSummary, type RunTurn,
+  answerRun, confirmRun, getRun, runAction, sayInRun, setRunFact,
+  type Case, type PlaybookInfo, type PlaybookStep, type Run, type RunFact, type RunStatus, type RunSummary, type RunTurn,
   type Computed, type StoredDocument,
 } from "../api";
 import { useWatermark } from "../lib/watermark";
@@ -33,7 +33,6 @@ import {
 } from "../lib/playbooks";
 import { ACCEPTED_FILES } from "../lib/formats";
 import { dayLabel } from "../lib/conversations";
-import { checkJob } from "../lib/uploads";
 import { besideRetry, failureOf, messageText, noticeOf, type Message } from "../lib/messages";
 import { exportRef } from "../lib/marks";
 import { aimedAtAi } from "../lib/answer";
@@ -42,8 +41,11 @@ import {
   ActionMenu, Button, Card, Dialog, IconBadge, IconButton, InlineNotice, SourceRef, TextArea, TextButton, useFilePicker, type MenuEntry,
 } from "../ui";
 import { AssistantMark } from "./Brand";
-import { SentFiles, SourcePanel } from "./Messages";
-import type { AssistantTurn, Attachment } from "../types";
+import { SourcePanel } from "./Messages";
+import { SentFiles, UploadCards } from "./Chips";
+import { stillReading } from "../lib/uploads";
+import { useBoxFiles } from "./useBoxFiles";
+import { isReady, type AssistantTurn, type Attachment } from "../types";
 import { type Failure, FailureNotice, failureText, lookIcon, said } from "./FailureNotice";
 import { unlisted, worded } from "../lib/listed";
 import type { CheckOut, TermComputed } from "../generated/gateway";
@@ -681,6 +683,11 @@ function SummaryTurn({ run, kase, playbook, nameOf, title }: { run: Run; kase: C
 
 // ------------------------------------------------------------------ the composer, with the run's chip
 
+/** A file that goes with the person's turn: read into the case (well, or with something to check). */
+const sendable = (a: Attachment) => !!a.documentId && isReady(a);
+/** A file still on its way or being read: the person's turn waits for it (a playbook reads what it is given). */
+const onItsWay = (a: Attachment) => a.status === "uploading" || stillReading(a);
+
 function RunComposer({ run, kase, title, me, canAnswer, onChanged, onDocumentsChanged }: {
   run: Run; kase: Case; title: string; me?: string; canAnswer: boolean;
   onChanged: (run: Run) => void; onDocumentsChanged: () => void;
@@ -689,10 +696,12 @@ function RunComposer({ run, kase, title, me, canAnswer, onChanged, onDocumentsCh
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Failure>(null);
-  const [uploading, setUploading] = useState<string[]>([]);
-  // Documents read into the case, waiting to go with the person's turn: a line and its documents are one turn
-  // (VM regression e0f2e26, finding 2: sent apart they were two, and each moved the run on).
-  const [ready, setReady] = useState<{ id: string; filename: string }[]>([]);
+  // The files read into the case, waiting to go with the person's turn: a line and its documents are one turn (VM
+  // regression e0f2e26, finding 2: sent apart they were two, and each moved the run on). The same piece and the same
+  // cards as a conversation's question box (suveryn-tracker#330): one that couldn't be read keeps its card and says why.
+  const box = useBoxFiles({ caseId: kase.id, onDocumentsChanged, onProblem: setError });
+  const ready = box.files.filter(sendable);
+  const stillReading = box.files.some(onItsWay);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
   const live = LIVE.includes(run.status);
@@ -710,52 +719,27 @@ function RunComposer({ run, kase, title, me, canAnswer, onChanged, onDocumentsCh
     catch (e) { setError(e); }
     finally { setBusy(false); setCancelling(false); setReason(""); }
   };
-  const say = async (said: { text?: string; documents?: string[] }) => {
+  const say = async (said: { text?: string; documents?: string[] }): Promise<boolean> => {
     setBusy(true);
     setError(null);
-    try { onChanged(await sayInRun(kase.id, run.id, said)); setText(""); }
-    catch (e) { setError(e); }
+    try { onChanged(await sayInRun(kase.id, run.id, said)); setText(""); return true; }
+    catch (e) { setError(e); return false; }
     finally { setBusy(false); }
   };
-  // The documents go into the case first, are read there, then come with the person's turn.
-  const upload = async (files: File[]) => {
-    setError(null);
-    setUploading(files.map((f) => f.name));
-    const done: { id: string; filename: string }[] = [];
-    try {
-      const jobs: Job[] = [];
-      for (const f of files) {
-        const r = await uploadDocument(f, undefined, kase.id);
-        jobs.push(...(isArchiveUpload(r) ? r.jobs : [r]));
-      }
-      const lost: string[] = [];
-      for (let job of jobs) {
-        while (job.status === "queued" || job.status === "processing") {
-          await new Promise((ok) => window.setTimeout(ok, 1000));
-          const c = await checkJob(job.id);
-          if (c === "lost") { lost.push(job.filename); break; }  // a restart forgot it (lib/uploads.ts)
-          job = c;
-        }
-        if (job.document_id && (job.status === "ready" || job.status === "needs_review")) done.push({ id: job.document_id, filename: job.filename });
-      }
-      if (lost.length) setError(lost.map((f) => m.labelValue({ label: f, value: m.uploadLost })).join(" "));
-    } catch (e) { setError(e); }
-    setUploading([]);
-    onDocumentsChanged();
-    setReady((r) => [...r, ...done.filter((d) => !r.some((x) => x.id === d.id))]);
-  };
-  const picker = useFilePicker(ACCEPTED_FILES, true, (files) => void upload(files));
+  const picker = useFilePicker(ACCEPTED_FILES, true, (files) => void box.attach(files));
   useEffect(() => {
     if (!waiting || held === null) return;
     setHeld(null);
     void say({ text: held });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the run starts waiting with something held
   }, [waiting, held]);
-  const canSend = (waiting || reading) && !busy && uploading.length === 0 && (!!text.trim() || (waiting && ready.length > 0));
+  const canSend = (waiting || reading) && !busy && !stillReading && (!!text.trim() || (waiting && ready.length > 0));
   const send = () => {
     if (!canSend) return;
     if (reading) { setHeld((h) => (h ? `${h}\n` : "") + text.trim()); setText(""); return; }
-    void say({ text: text.trim(), ...(ready.length ? { documents: ready.map((d) => d.id) } : {}) }).then(() => setReady([]));
+    const sent = new Set(ready.map((a) => a.key));
+    void say({ text: text.trim(), ...(ready.length ? { documents: ready.map((a) => a.documentId!) } : {}) })
+      .then((ok) => { if (ok) box.setFiles((f) => f.filter((a) => !sent.has(a.key))); });
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
@@ -793,24 +777,15 @@ function RunComposer({ run, kase, title, me, canAnswer, onChanged, onDocumentsCh
   if (!live) return null;
   return (
     <div className="composer-wrap">
-      {(uploading.length > 0 || ready.length > 0) && (
-        <ul className="attachment-cards">
-          {ready.map((d) => (
-            <li key={d.id} className="chip-attachment"><FileText size={13} aria-hidden /> {d.filename}
-              <IconButton size="small" label={m.removeFile({ file: d.filename })} onPress={() => setReady((r) => r.filter((x) => x.id !== d.id))}>
-                <X size={12} aria-hidden />
-              </IconButton>
-            </li>
-          ))}
-          {uploading.map((n) => <li key={n} className="chip-attachment"><Paperclip size={13} aria-hidden /> {m.uploadingFile({ name: n })}</li>)}
-        </ul>
-      )}
       <div className="composer">
+        {/* inside the box, above the field, as in a conversation's question box */}
+        <UploadCards files={box.files} onRemove={box.remove} onReplace={box.replace} inCase
+                     onUseAsSource={(key) => void box.useAsSource(key)} onDelete={(key) => void box.deleteCard(key)} />
         <TextArea label={title} hideLabel value={text} onChange={setText} onKeyDown={onKey} isReadOnly={!waiting && !reading}
                   placeholder={waiting ? m.runAnswerPlaceholder : reading ? m.runTypeAhead : run.status === "paused" ? m.runPausedPlaceholder({ title }) : ""} className="composer-field" />
         <div className="composer-tools">
           {picker.input}
-          <IconButton size="small" label={m.addDocuments} onPress={() => picker.open()} isDisabled={!waiting || busy || uploading.length > 0}>
+          <IconButton size="small" label={m.addDocuments} onPress={() => picker.open()} isDisabled={!waiting || busy}>
             <Paperclip size={16} aria-hidden />
           </IconButton>
           {chip}
