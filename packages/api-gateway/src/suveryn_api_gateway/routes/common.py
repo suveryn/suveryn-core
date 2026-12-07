@@ -274,7 +274,13 @@ async def pictures(request: Request, subs: list[str]) -> dict[str, str]:
     """The ETags of the pictures of those of ``subs`` that have one (docs/design/avatars.md); none without the store."""
     db: Database = request.app.state.avatars
     store = db.get() if db.configured else None
-    return await run_in_threadpool(store.etags, subs) if store is not None and subs else {}
+    if store is None or not subs:
+        return {}
+    try:
+        return await run_in_threadpool(store.etags, subs)
+    except Exception as e:  # noqa: BLE001 - a picture is cosmetic: initials, and the list still answers
+        log.warning("pictures not read: %s", type(e).__name__)
+        return {}
 
 
 async def with_faces(request: Request, people: list, key: str = "sub") -> list:

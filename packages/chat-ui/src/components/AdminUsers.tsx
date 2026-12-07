@@ -90,12 +90,7 @@ export function AdminUsers({ me, consoleUrl, onLostAdministration }: { me: strin
       <Ellipsis size={16} aria-hidden />
     </ActionMenu>
   );
-  const face = (u: Account) => (
-    <span className="user-cell" data-off={!u.enabled || undefined}>
-      <Avatar name={u.name} sub={u.sub} etag={u.avatar} admin={u.admin} adminLabel={m.administrator} size="small" />
-      <span className="user-names"><b>{u.name}</b><span className="overview-dim">{u.email || u.username}</span></span>
-    </span>
-  );
+  const face = (u: Account) => <AccountFace user={u} />;
   const columns: TableColumn<Account & { id: string }>[] = [
     { id: "user", label: m.colUser, rowHeader: true, render: face },
     { id: "admin", label: m.colAdministrator, render: (u) => (u.admin ? m.yes : <span className="overview-dim">{m.no}</span>) },
@@ -382,3 +377,15 @@ function ConfirmDialog({ confirm, me, onClose, onDone, onTemporary }: {
 }
 
 /** An error's text as a sentence of its own: a capital first, a full stop last (VM check of 28 October, finding 11). */
+
+/** A row's person: their picture (or initials) with the administrator's badge, their name and e-mail
+ * (suveryn-tracker#331: the picture as every other list of people shows it). */
+export function AccountFace({ user: u }: { user: Account }) {
+  const m = useT();
+  return (
+    <span className="user-cell" data-off={!u.enabled || undefined}>
+      <Avatar name={u.name} sub={u.sub} etag={u.avatar} admin={u.admin} adminLabel={m.administrator} size="small" />
+      <span className="user-names"><b>{u.name}</b><span className="overview-dim">{u.email || u.username}</span></span>
+    </span>
+  );
+}
