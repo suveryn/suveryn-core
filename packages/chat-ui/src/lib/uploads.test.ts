@@ -3,10 +3,10 @@ import { HttpError, type Job, type StoredDocument } from "../api";
 import en from "../i18n/en";
 import fr from "../i18n/fr";
 import nl from "../i18n/nl";
-import type { Attachment, Turn } from "../types";
+import type { Attachment } from "../types";
 import { failureText } from "./review";
 import { afterCheck, archiveCards, attachmentFromJob, cardForStored, checkJob, checkJobs, documentsChanged, readToChoose, removal, stillReading,
-         uploadsToCheck, usedAsSource } from "./uploads";
+         turnFiles, uploadsToCheck, usedAsSource } from "./uploads";
 
 const job = (id: string, status: Job["status"], extra: Partial<Job> = {}): Job =>
   ({ id, filename: `${id}.pdf`, status, document_id: status === "ready" ? `doc-${id}` : null, error: null, pages: 3,
@@ -65,10 +65,20 @@ describe("the composer's cards (App.tsx, now lib/uploads.ts)", () => {
   const read = (key: string, extra: Partial<Attachment> = {}): Attachment =>
     ({ key, filename: `${key}.pdf`, status: "ready", documentId: `doc-${key}`, ...extra });
 
-  it("asks about what is still with the server, in the composer and in the conversation", () => {
-    const turns: Turn[] = [{ id: "u", role: "user", text: "?", attachments: [card("earlier", "processing"), read("done")] }];
+  it("asks about what is still with the server, in a question box", () => {
     const pending = [card("new"), card("sending", "uploading"), read("ready")];
-    expect(uploadsToCheck(pending, turns).map((a) => a.key)).toEqual(["new", "earlier"]);
+    expect(uploadsToCheck(pending).map((a) => a.key)).toEqual(["new"]);
+  });
+
+  it("gives a playbook's turn the files that read, holds it for one still on its way, and keeps the rest in the box (#330)", () => {
+    const failed = { key: "pw", filename: "pw.pdf", status: "failed" as const, failure: { kind: "refused" as const, code: "document.password_protected", params: {} } };
+    const noticed = read("own", { status: "noticed" });
+    const files = [read("ok"), read("check", { status: "needs_review" }), failed, noticed];
+    expect(turnFiles(files)).toEqual({ documents: ["doc-ok", "doc-check"], keys: new Set(["ok", "check"]), wait: false });
+    expect(turnFiles([...files, card("reading", "processing")]).wait).toBe(true);
+    expect(turnFiles([...files, card("sending", "uploading")]).wait).toBe(true);
+    expect(turnFiles([failed]).documents).toEqual([]);              // a file that couldn't be read is never sent, and never holds it
+    expect(turnFiles([failed]).wait).toBe(false);
   });
 
   it("reads the documents again once a job finished or was lost, not while all are still waiting", () => {

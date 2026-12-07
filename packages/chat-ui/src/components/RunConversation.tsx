@@ -43,9 +43,9 @@ import {
 import { AssistantMark } from "./Brand";
 import { SourcePanel } from "./Messages";
 import { SentFiles, UploadCards } from "./Chips";
-import { stillReading } from "../lib/uploads";
+import { turnFiles } from "../lib/uploads";
 import { useBoxFiles } from "./useBoxFiles";
-import { isReady, type AssistantTurn, type Attachment } from "../types";
+import type { AssistantTurn, Attachment } from "../types";
 import { type Failure, FailureNotice, failureText, lookIcon, said } from "./FailureNotice";
 import { unlisted, worded } from "../lib/listed";
 import type { CheckOut, TermComputed } from "../generated/gateway";
@@ -683,11 +683,6 @@ function SummaryTurn({ run, kase, playbook, nameOf, title }: { run: Run; kase: C
 
 // ------------------------------------------------------------------ the composer, with the run's chip
 
-/** A file that goes with the person's turn: read into the case (well, or with something to check). */
-const sendable = (a: Attachment) => !!a.documentId && isReady(a);
-/** A file still on its way or being read: the person's turn waits for it (a playbook reads what it is given). */
-const onItsWay = (a: Attachment) => a.status === "uploading" || stillReading(a);
-
 function RunComposer({ run, kase, title, me, canAnswer, onChanged, onDocumentsChanged }: {
   run: Run; kase: Case; title: string; me?: string; canAnswer: boolean;
   onChanged: (run: Run) => void; onDocumentsChanged: () => void;
@@ -700,8 +695,7 @@ function RunComposer({ run, kase, title, me, canAnswer, onChanged, onDocumentsCh
   // regression e0f2e26, finding 2: sent apart they were two, and each moved the run on). The same piece and the same
   // cards as a conversation's question box (suveryn-tracker#330): one that couldn't be read keeps its card and says why.
   const box = useBoxFiles({ caseId: kase.id, onDocumentsChanged, onProblem: setError });
-  const ready = box.files.filter(sendable);
-  const stillReading = box.files.some(onItsWay);
+  const going = turnFiles(box.files);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
   const live = LIVE.includes(run.status);
@@ -733,13 +727,13 @@ function RunComposer({ run, kase, title, me, canAnswer, onChanged, onDocumentsCh
     void say({ text: held });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the run starts waiting with something held
   }, [waiting, held]);
-  const canSend = (waiting || reading) && !busy && !stillReading && (!!text.trim() || (waiting && ready.length > 0));
+  const canSend = (waiting || reading) && !busy && !going.wait && (!!text.trim() || (waiting && going.documents.length > 0));
   const send = () => {
     if (!canSend) return;
     if (reading) { setHeld((h) => (h ? `${h}\n` : "") + text.trim()); setText(""); return; }
-    const sent = new Set(ready.map((a) => a.key));
-    void say({ text: text.trim(), ...(ready.length ? { documents: ready.map((a) => a.documentId!) } : {}) })
-      .then((ok) => { if (ok) box.setFiles((f) => f.filter((a) => !sent.has(a.key))); });
+    const { documents, keys } = going;
+    void say({ text: text.trim(), ...(documents.length ? { documents } : {}) })
+      .then((ok) => { if (ok) box.setFiles((f) => f.filter((a) => !keys.has(a.key))); });   // a failed send keeps them
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }

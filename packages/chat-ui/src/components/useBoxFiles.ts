@@ -48,7 +48,7 @@ export function useBoxFiles({ caseId, onDocumentsChanged, onProblem }: {
   // The files still being read, checked until each is read, couldn't be read, or is cancelled. A job the server no
   // longer knows comes back as "lost": its card says the page lost track of it, instead of "reading" for ever.
   useEffect(() => {
-    const open = uploadsToCheck(files, []);
+    const open = uploadsToCheck(files);
     if (open.length === 0) return;
     const t = setTimeout(async () => {
       const checked = await checkJobs(open.map((a) => a.jobId!));
@@ -56,8 +56,7 @@ export function useBoxFiles({ caseId, onDocumentsChanged, onProblem }: {
       if (documentsChanged(checked)) changed();
     }, 1500);
     return () => clearTimeout(t);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- changed() reads the callback as it is now
-  }, [files, m]);
+  }, [files, m]);  // changed() reads the box's callback as it is now
 
   const attach = async (picked: File[]) => {
     for (const file of picked) {

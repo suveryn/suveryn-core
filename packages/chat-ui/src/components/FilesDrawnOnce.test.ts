@@ -15,14 +15,13 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
   return statSync(p).isDirectory() ? files(p) : p.endsWith(".tsx") && !/\.test\.tsx$/.test(p) ? [p] : [];
 });
 /** What only Chips.tsx may draw: a file's card or chip, their lists, and the line under sent files. */
-const DRAWN_ONLY_THERE = [/className="[^"]*\b(card-attachment|chip-attachment|attachment-cards|attachment-note)\b/, /<(AttachmentCard|AttachmentChip)\b/];
-/** Where a file may be drawn outside: the previews draw sample turns through the same pieces. */
+const DRAWN_ONLY_THERE = [/["'`][^"'`]*\b(card-attachment|chip-attachment|attachment-cards|attachment-note)\b/, /<(AttachmentCard|AttachmentChip)\b/];
 const ALLOWED = new Set(["components/Chips.tsx"]);
 
 describe("a file is drawn in one place", () => {
   it("only Chips.tsx draws a file's card or chip; the screens use UploadCards and SentFiles", () => {
     const outside = files(SRC).map((p) => relative(SRC, p).replaceAll("\\", "/"))
-      .filter((p) => !ALLOWED.has(p) && !p.startsWith("preview/"))
+      .filter((p) => !ALLOWED.has(p))
       .filter((p) => DRAWN_ONLY_THERE.some((re) => re.test(readFileSync(join(SRC, p), "utf8"))));
     expect(outside).toEqual([]);
   });

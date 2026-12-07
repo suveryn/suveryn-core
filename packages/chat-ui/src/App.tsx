@@ -42,7 +42,7 @@ import { AvatarDialog } from "./components/AvatarDialog";
 import { OfflineBar } from "./components/OfflineBar";
 import { BackupBar } from "./components/BackupBar";
 import { backupAttention, type BackupAttention } from "./lib/backups";
-import { afterCheck, cardForStored, checkJobs, documentsChanged, readToChoose, removal, uploadsToCheck } from "./lib/uploads";
+import { cardForStored, readToChoose, removal } from "./lib/uploads";
 import { useBoxFiles } from "./components/useBoxFiles";
 import { CaseState } from "./components/CaseState";
 import { factsCountText, RunPanel, RunSourcePanel, runStatusWord, RunThread, runChipText, lastRunLine, useRun, waitsFor, type RunPanelView } from "./components/RunConversation";
@@ -463,21 +463,6 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
     if (busy) return;
     getMyUsage(today(new Date()).start).then((r) => setTokensToday(r.totals.total_tokens)).catch(() => setTokensToday(null));
   }, [busy]);
-
-  // Poll the files of questions sent while they were still being read (the question box checks its own: useBoxFiles).
-  useEffect(() => {
-    const open = uploadsToCheck([], turns);
-    if (open.length === 0) return;
-    const t = setTimeout(async () => {
-      // A job the server no longer knows comes back as "lost": its card says the page lost track of the
-      // upload, instead of "reading" for ever (lib/uploads.ts).
-      const checked = await checkJobs(open.map((a) => a.jobId!));
-      const apply = (a: Attachment): Attachment => afterCheck(m, a, checked);
-      changeTurns((ts) => ts.map((t) => (t.role === "user" ? { ...t, attachments: t.attachments.map(apply) } : t)));
-      if (documentsChanged(checked)) refreshDocuments();
-    }, 1500);
-    return () => clearTimeout(t);
-  }, [turns, refreshDocuments, m]);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns]);
 
