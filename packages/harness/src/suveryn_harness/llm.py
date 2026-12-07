@@ -29,7 +29,7 @@ import httpx
 from .config import LLMSettings
 from .guard import neutralise
 from .schemas import ChatRequest, ChatResponse, ModelInfo, Usage
-from .thinking import THINKING_TOKENS, ThinkSplitter
+from .thinking import THINKING_SLACK, THINKING_TOKENS, ThinkSplitter
 from .usage import Kind, UsageRecord, UsageRecorder
 
 log = logging.getLogger("suveryn.harness")
@@ -186,7 +186,7 @@ class LlamaServerClient:
         payload = {
             "messages": [{**m.model_dump(), "content": neutralise(m.content)} for m in req.messages],
             # the reasoning comes on top of the answer's own length (thinking.THINKING_TOKENS)
-            "max_tokens": req.max_tokens + (THINKING_TOKENS if thinking else 0),
+            "max_tokens": req.max_tokens + (THINKING_TOKENS + THINKING_SLACK if thinking else 0),
             "temperature": req.temperature,
             "stream": True,  # always: a call stopped or broken off still has its counts (``stream``)
             # Router mode needs a model per request; a single-model server ignores the field.
@@ -200,6 +200,10 @@ class LlamaServerClient:
         if can_think(req.model or self.settings.default_model):
             # Per request, over the preset's own setting: *Thorough* thinks, *Fast* doesn't.
             payload["chat_template_kwargs"] = {"enable_thinking": thinking}
+        if thinking:
+            # llama-server ends the reasoning at this budget and the model answers from it (suveryn-tracker#320);
+            # a server that doesn't know the field ignores it, and ``service`` stops the reasoning itself.
+            payload["reasoning_budget_tokens"] = THINKING_TOKENS
         if req.json_schema is not None:
             # Grammar-constrained decoding (llama-server: ``response_format`` as OpenAI spells it, the schema
             # compiled to a grammar per request): the answer has the schema's shape by construction. A

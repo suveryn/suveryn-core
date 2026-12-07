@@ -19,8 +19,15 @@ OPEN, CLOSE = "<think>", "</think>"
 
 # Tokens the reasoning may use on top of the answer's own ``max_tokens``: Qwen3 reasons in about
 # 500 to 3,000 tokens on a notarial question, and an answer cut off by its own reasoning is worse
-# than a slower one.
+# than a slower one. Each thinking request hands it to llama-server (``reasoning_budget_tokens``, ``llm``), so the
+# number is here only: at the budget the server ends the reasoning with the manifest's sentence
+# (``--reasoning-budget-message``, the one Qwen's documentation gives for it) and the model answers from what it
+# thought. On a broad question about a whole case it never stopped by itself within any budget a chat can wait for
+# (suveryn-tracker#320: 4,096, 8,192 and 16,384 tokens, 6 December 2026).
 THINKING_TOKENS = 4096
+# The server's sentence and end tag, on top of the budget. Past budget and slack with no answer, the harness stops
+# the reasoning itself and asks again without it (``service``): a server that doesn't hold the budget.
+THINKING_SLACK = 256
 
 
 class ThinkSplitter:

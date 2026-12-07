@@ -23,7 +23,7 @@ from .grounding import (
 )
 from .guard import instruction_like
 from .llm import BackendError, EmptyAnswer, LlamaServerClient, UnreadableAnswer
-from .thinking import THINKING_TOKENS
+from .thinking import THINKING_SLACK, THINKING_TOKENS
 from .schemas import (
     Calculation,
     ChatMessage,
@@ -317,9 +317,11 @@ class ChatService:
                             yield Status("thinking")
                         thought.append(chunk.reasoning)
                         yield Thinking(chunk.reasoning)
-                        # each streamed piece of reasoning is about a token: past the allowance with no answer yet,
-                        # stop and ask again without thinking (VM regression 03c8f74, finding 1)
-                        if not parts and len(thought) > THINKING_TOKENS:
+                        # each streamed piece of reasoning is about a token. llama-server ends the reasoning at the
+                        # allowance and the model answers from it (suveryn-tracker#320); past the allowance and its
+                        # slack with no answer yet, a server that didn't: stop and ask again without thinking
+                        # (VM regression 03c8f74, finding 1)
+                        if not parts and len(thought) > THINKING_TOKENS + THINKING_SLACK:
                             cut = True
                             break
                     if chunk.text and began is not None and ended is None:

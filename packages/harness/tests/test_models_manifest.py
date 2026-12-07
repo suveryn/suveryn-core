@@ -52,11 +52,23 @@ def test_the_router_presets_are_written_from_the_manifest():
 
 def test_a_mistake_in_a_models_options_stops_the_presets():
     """An option is named once, short or long; a switch takes no value, and a word that is neither stops the writing
-    rather than becoming a setting llama-server would read wrongly."""
+    rather than becoming a setting llama-server would read wrongly. So does a value its presets reader would cut short."""
     options = _presets_module().options
     assert options("-c 65536 -kvu --flash-attn on -ngl 99") == [("c", "65536"), ("kvu", "true"), ("flash-attn", "on"),
                                                                  ("ngl", "99")]
     assert options("--kv-unified -fa on") == [("kv-unified", "true"), ("fa", "on")]
-    for wrong in ("65536", "--a=1", "-c 1 2"):
+    for wrong in ("65536", "--a=1", "-c 1 2", "--alias 'a; b'", "--alias a#b"):
         with pytest.raises(ValueError):
             options(wrong)
+
+
+def test_qwen_thinks_within_the_harness_allowance_and_answers_from_its_thinking():
+    """suveryn-tracker#320: at the budget each request gives (``THINKING_TOKENS``, the harness's only), llama-server
+    ends Qwen's reasoning with the sentence Qwen's documentation gives, written into the presets as one value. The
+    budget itself is not in the presets: one number, one place."""
+    ini = configparser.ConfigParser(interpolation=None)
+    ini.read_string(_presets_module().presets(MANIFEST, "/models"))
+    qwen = ini["qwen3.8-27b"]
+    assert "reasoning-budget" not in qwen
+    assert qwen["reasoning-budget-message"] == ("Considering the limited time by the user, I have to give the solution based on "
+                                                "the thinking directly now.")
