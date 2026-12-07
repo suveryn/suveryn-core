@@ -23,9 +23,10 @@ import { Tooltip as AriaTooltip, TooltipTrigger } from "react-aria-components";
 /** The open tooltip's way to close: a second one never shows beside it. */
 let closeOpen: (() => void) | null = null;
 
-/** Whether an element's text is cut off (an ellipsis): wider than the room it has. */
+/** Whether an element's text is cut off (an ellipsis): wider than the room it has, or, kept to its lines
+ *  (`-webkit-line-clamp`, a case's row), taller. */
 export function isCutOff(el: HTMLElement | null | undefined): boolean {
-  return !!el && el.scrollWidth > el.clientWidth;
+  return !!el && (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
 }
 
 /** Whether a tooltip may open: always, or with `cutOff` only while that element's text is cut off. */

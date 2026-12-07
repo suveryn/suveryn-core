@@ -3,7 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { isCutOff, mayOpen } from "./tooltip";
 
-const text = (scrollWidth: number, clientWidth: number) => ({ current: { scrollWidth, clientWidth } as HTMLElement });
+const text = (scrollWidth: number, clientWidth: number, scrollHeight = 16, clientHeight = 16) =>
+  ({ current: { scrollWidth, clientWidth, scrollHeight, clientHeight } as HTMLElement });
 
 describe("a tooltip", () => {
   it("of a control opens as before", () => {
@@ -17,9 +18,10 @@ describe("a tooltip", () => {
     expect(mayOpen({ current: null })).toBe(false);  // not on the screen: nothing cut off
   });
 
-  it("reads cut off as wider than its room", () => {
+  it("reads cut off as wider than its room, or taller when kept to its lines (a case's row)", () => {
     expect(isCutOff(text(181, 180).current)).toBe(true);
     expect(isCutOff(text(180, 180).current)).toBe(false);
+    expect(isCutOff(text(161, 161, 31, 16).current)).toBe(true);
     expect(isCutOff(null)).toBe(false);
   });
 });
