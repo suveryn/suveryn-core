@@ -6,7 +6,7 @@
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { Case, PlaybookInfo, Run, RunSummary } from "../api";
+import type { Case, PlaybookInfo, Run, RunSummary, StoredDocument } from "../api";
 import en from "../i18n/en";
 import { aCitation, aFact, aPlaybook, aStep, someWords } from "../test/run";
 import nl from "../i18n/nl";
@@ -405,3 +405,26 @@ describe("a failed run reads by its message (suveryn-tracker#156, the founder's 
     expect(withLink({ kind: "unavailable", code: "model.unavailable", params: {} }, false)).toContain("Try again in a moment");
   });
 });
+
+describe("the files a person sends in a playbook's conversation (suveryn-tracker#329)", () => {
+  const doc = (over: Record<string, unknown>) => ({ id: "d1", filename: "akte.pdf", pages: 4, ocr_pages: 0, status: "ok", warnings: [],
+    created_at: SUMMARY.started_at, origin: "uploaded", uploaded_by: "ines", source: true, provenance: null, ...over }) as StoredDocument;
+  const thread = (documentOf?: (id: string) => StoredDocument | undefined) =>
+    renderToStaticMarkup(<RunThread run={RUN} kase={KASE} playbook={PLAYBOOK} words={words} me="u-ines" canAnswer nameOf={names}
+                                    documentOf={documentOf} panel={null} onChanged={noop} onPanel={noop} onDocumentsChanged={noop} />);
+  const line = (html: string) => [...html.matchAll(/class="attachment-note">.*?<span>(.*?)<\/span>/g)].map((x) => x[1]);
+
+  it("say which need a check and why, as a question's do", () => {
+    const low = doc({ status: "needs_review", warnings: [{ kind: "warning", code: "document.page_coverage_low", params: { page: 2 }, detail: "" }] });
+    const html = thread((id) => (id === "d1" ? low : undefined));
+    expect(line(html)).toEqual([expect.stringMatching(/^akte\.pdf: .*page 2.*original\.$/)]);
+    expect(html).toContain("lucide-triangle-alert");
+  });
+  it("say nothing for a file that read well, or one the page doesn't know", () => {
+    expect(line(thread(() => doc({})))).toEqual([]);
+    const unknown = thread(() => undefined);
+    expect(line(unknown)).toEqual([]);
+    expect(unknown).toContain(">akte.pdf<");   // still named, as before
+  });
+});
+

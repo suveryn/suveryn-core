@@ -23,7 +23,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import {
   answerRun, confirmRun, getRun, isArchiveUpload, runAction, sayInRun, setRunFact, uploadDocument,
   type Case, type Job, type PlaybookInfo, type PlaybookStep, type Run, type RunFact, type RunStatus, type RunSummary, type RunTurn,
-  type Computed,
+  type Computed, type StoredDocument,
 } from "../api";
 import { useWatermark } from "../lib/watermark";
 import { LANGS, LOCALES, lang, tableFor, useT, type Lang } from "../i18n";
@@ -42,8 +42,8 @@ import {
   ActionMenu, Button, Card, Dialog, IconBadge, IconButton, InlineNotice, SourceRef, TextArea, TextButton, useFilePicker, type MenuEntry,
 } from "../ui";
 import { AssistantMark } from "./Brand";
-import { SourcePanel } from "./Messages";
-import type { AssistantTurn } from "../types";
+import { SentFiles, SourcePanel } from "./Messages";
+import type { AssistantTurn, Attachment } from "../types";
 import { type Failure, FailureNotice, failureText, lookIcon, said } from "./FailureNotice";
 import { unlisted, worded } from "../lib/listed";
 import type { CheckOut, TermComputed } from "../generated/gateway";
@@ -230,12 +230,14 @@ export function useRun(caseId: string | null, runId: string | null) {
 
 // ------------------------------------------------------------------ the conversation
 
-export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, panel, onChanged, onPanel, onRestart, onDocumentsChanged }: {
+export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, documentOf, panel, onChanged, onPanel, onRestart, onDocumentsChanged }: {
   run: Run; kase: Case; playbook: PlaybookInfo | null; words: PlaybookWords; me?: string;
   /** A contributor of an open case: answers, confirms, pauses (the gateway decides; this only hides). */
   canAnswer: boolean;
   /** A username as the case knows the person (the run records usernames). */
   nameOf: (username: string) => string;
+  /** The documents this page knows, by id: what a sent file's reading noticed (#329). */
+  documentOf?: (id: string) => StoredDocument | undefined;
   /** What the panel beside the conversation shows (null: closed). */
   panel: RunPanelView | null;
   onChanged: (run: Run) => void;
@@ -265,7 +267,7 @@ export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, p
         {run.turns.map((t, i) => (isEvent(t)
           ? <EventLine key={t.seq} turn={t} nameOf={nameOf} />
           : t.role === "user"
-            ? <PersonTurn key={t.seq} turn={t} nameOf={nameOf} words={words} />
+            ? <PersonTurn key={t.seq} turn={t} nameOf={nameOf} words={words} documentOf={documentOf} />
             : <PlaybookTurn key={t.seq} turn={t} title={title} showSpeaker={speaker(i)} words={words}
                             // a choice the playbook asks about: its options as buttons (Writing a playbook, "Choices, and steps that depend on them")
                             choices={t.meta.kind === "ask" && canAnswer && run.status === "waiting" && t.seq === openAsk
@@ -587,17 +589,16 @@ function AddEntryCard({ list, fields, count, words, canAnswer, onAdd, inline = f
   );
 }
 
-function PersonTurn({ turn, nameOf, words }: { turn: RunTurn; nameOf: (u: string) => string; words: PlaybookWords }) {
+function PersonTurn({ turn, nameOf, words, documentOf }: { turn: RunTurn; nameOf: (u: string) => string; words: PlaybookWords;
+                                                    documentOf?: (id: string) => StoredDocument | undefined }) {
   const m = useT();
   const said = personTurnText(turn, m, words);
-  const attachments = turn.meta.attachments ?? [];
+  // the files as a question's are drawn: stored, so what each reading noticed comes from the document (#329)
+  const attachments = (turn.meta.attachments ?? []).map((a): Attachment =>
+    ({ key: a.documentId, documentId: a.documentId, filename: a.filename, status: "ready", stored: true }));
   return (
     <div className="turn-user">
-      {attachments.length > 0 && (
-        <div className="attachments">
-          {attachments.map((a) => <span key={a.documentId} className="chip-attachment"><FileText size={13} aria-hidden /> {a.filename}</span>)}
-        </div>
-      )}
+      <SentFiles attachments={attachments} documentOf={documentOf} />
       {said && <div className="bubble">{said}</div>}
       <span className="caption">{nameOf(turn.by)} · {dayAndTime(turn.at)}</span>
     </div>

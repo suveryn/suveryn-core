@@ -1333,7 +1333,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
         ) : openRunId && currentCase ? (
           openRun ? (
             <RunThread run={openRun} kase={currentCase} playbook={runPlaybook} words={playbookWords(runPlaybook, language)} me={me.sub ?? undefined}
-                       canAnswer={contributes && !closed} nameOf={nameOfUsername} panel={runPanel}
+                       canAnswer={contributes && !closed} nameOf={nameOfUsername} documentOf={documentOf} panel={runPanel}
                        onChanged={runChanged} onPanel={showRunPanel} onDocumentsChanged={refreshDocuments}
                        onRestart={runPlaybook ? () => void startPlaybook(runPlaybook.slug) : undefined} />
           ) : (
