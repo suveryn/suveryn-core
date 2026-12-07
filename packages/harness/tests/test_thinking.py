@@ -61,6 +61,8 @@ async def _test_a_model_that_can_think_is_told_per_request(thinking):
     await client([{"content": "EUR 1."}], state).complete(ask(thinking=thinking, max_tokens=1000))
     assert state["payload"]["chat_template_kwargs"] == {"enable_thinking": thinking}
     assert state["payload"]["max_tokens"] == 1000 + (THINKING_TOKENS + THINKING_SLACK if thinking else 0)
+    # the server ends the reasoning at the harness's budget (suveryn-tracker#320); Fast sends none
+    assert state["payload"].get("reasoning_budget_tokens") == (THINKING_TOKENS if thinking else None)
 
 
 def test_a_model_that_cant_think_is_never_asked_to():
@@ -71,6 +73,7 @@ async def _test_a_model_that_cant_think_is_never_asked_to():
     state: dict = {}
     await client([{"content": "EUR 1."}], state, default="mistral-small-3.2-24b").complete(ask(thinking=True, max_tokens=1000))
     assert "chat_template_kwargs" not in state["payload"] and state["payload"]["max_tokens"] == 1000
+    assert "reasoning_budget_tokens" not in state["payload"]
 
 
 def test_the_reasoning_llama_server_sends_apart_stays_apart():

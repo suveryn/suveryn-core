@@ -200,6 +200,10 @@ class LlamaServerClient:
         if can_think(req.model or self.settings.default_model):
             # Per request, over the preset's own setting: *Thorough* thinks, *Fast* doesn't.
             payload["chat_template_kwargs"] = {"enable_thinking": thinking}
+        if thinking:
+            # llama-server ends the reasoning at this budget and the model answers from it (suveryn-tracker#320);
+            # a server that doesn't know the field ignores it, and ``service`` stops the reasoning itself.
+            payload["reasoning_budget_tokens"] = THINKING_TOKENS
         if req.json_schema is not None:
             # Grammar-constrained decoding (llama-server: ``response_format`` as OpenAI spells it, the schema
             # compiled to a grammar per request): the answer has the schema's shape by construction. A
