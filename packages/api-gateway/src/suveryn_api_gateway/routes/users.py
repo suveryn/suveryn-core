@@ -157,7 +157,7 @@ async def sign_out_account(sub: str, request: Request):
     """Signed out on every device; they can sign in again straight away."""
     accounts, token = await as_admin(request)
     await _do(accounts.sign_out(token, sub))
-    request.app.state.auth.drop_user(sub)  # this gateway's own sessions too, not only Keycloak's
+    await request.app.state.auth.drop_user(sub)  # this gateway's own sessions too, not only Keycloak's
 
 
 @router.put("/v1/admin/users/{sub}/enabled", response_model=Account, responses=refusals(404, 409, 422))
@@ -179,7 +179,7 @@ async def set_account_enabled(sub: str, body: EnabledIn, request: Request):
         if user.enabled != body.enabled:
             await _do(accounts.set_enabled(token, sub, body.enabled))
             if not body.enabled:
-                request.app.state.auth.drop_user(sub)  # signed out here too, at once
+                await request.app.state.auth.drop_user(sub)  # signed out here too, at once
     return user.model_copy(update={"enabled": body.enabled})
 
 
@@ -278,6 +278,6 @@ async def delete_account(sub: str, request: Request):
         log.warning("account %s: deletion stopped partway (%s); deleting again finishes it", sub, type(e).__name__)
         raise Problem("account.deletion_unfinished", "The deletion stopped partway: the account is still there, switched off, "
                       "and part of its own space may be gone. Delete it again to finish.") from None
-    request.app.state.auth.drop_user(sub)
+    await request.app.state.auth.drop_user(sub)
     flush_soon(request.app)
     log.info("account %s deleted by an administrator", sub)

@@ -374,6 +374,20 @@ def test_signing_out_everywhere_or_switching_off_ends_this_gateways_sessions_at_
         c.put(f"/v1/admin/users/{CAROL}/enabled", json={"enabled": True}, headers=admin)
 
 
+def test_deleting_an_account_ends_its_sessions_in_this_gateway_at_once(setup):
+    """suveryn-tracker#95, review: switching off ends the sessions, and deleting must too, on its own (a session that
+    is still there when the account goes, however it got there, ends with it)."""
+    c, kc, api, _ = setup
+    admin = as_user(kc, ALICE, admin=True)
+    assert c.put(f"/v1/admin/users/{CAROL}/enabled", json={"enabled": False}, headers=admin).status_code == 200
+    carol = TestClient(c.app)
+    kc.refresh_over = {"sub": CAROL, "name": "Carol Claes"}
+    sign_in(carol, kc, sub=CAROL, name="Carol Claes")  # a session after the switch-off (the fake lets it)
+    assert carol.get("/v1/admin/users").status_code == 403  # signed in
+    assert c.delete(f"/v1/admin/users/{CAROL}", headers=admin).status_code in (200, 204)
+    assert carol.get("/v1/admin/users").status_code == 401  # ended with the account
+
+
 def test_a_role_without_its_composites_says_the_rights_were_refused(setup):
     """VM check of 28 October, finding 11: a realm imported before Users answered "not available"."""
     c, kc, api, _ = setup
