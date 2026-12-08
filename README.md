@@ -31,7 +31,7 @@ Related repositories: [suveryn-docs](https://github.com/suveryn/suveryn-docs) (i
    python3 models/scripts/presets.py --models-dir /path/to/models > /path/to/presets.ini
    llama-server --models-preset /path/to/presets.ini --models-max 1 --host 127.0.0.1 --port 8080
    ```
-   `--models-max 1`: the GPU holds one of these models at a time. The minimum card is 32 GB (an RTX 5090, suveryn-tracker#338): Qwen4 with the document reader beside it takes about 26 GB. The presets are named by the models' ids (the chat shows each model's name from the manifest); the gateway's default model (`SUVERYN_LLM_DEFAULT_MODEL`) must be one of them. A single-model llama-server (`llama-server -m <file> …`) still works; the chat then shows just that model.
+   `--models-max 1`: the GPU holds one of these models at a time. The minimum card is 32 GB (an RTX 5090, suveryn-tracker#338): Qwen4 with the document reader beside it takes about 26 GiB. The presets are named by the models' ids (the chat shows each model's name from the manifest); the gateway's default model (`SUVERYN_LLM_DEFAULT_MODEL`) must be one of them. A single-model llama-server (`llama-server -m <file> …`) still works; the chat then shows just that model.
 2. If llama-server runs on a remote GPU box, forward its port to your machine:
    ```bash
    ssh -N -L 8080:127.0.0.1:8080 root@<gpu-host> -p <ssh-port>
