@@ -1,8 +1,8 @@
 """Async client for an OpenAI-compatible llama.cpp server (llama-server).
 
 The model server is a separate runtime (installed by suveryn-appliance); this client only
-talks HTTP to it. Nothing here is specific to one model: Qwen3.8-27B is the default and
-Mistral Small 3.2 24B works unchanged, because the served model is read from the server.
+talks HTTP to it. Nothing here is specific to one model: what a model is and can do is read from the manifest
+(``models``), and the served model from the server.
 
 Control tokens (suveryn-tracker#21): every message is sent ``guard.neutralise``d, so text from a
 document, a question, an earlier answer or a client's own system message can never become a turn
@@ -26,6 +26,7 @@ from typing import Literal
 import anyio
 import httpx
 
+from . import models
 from .config import LLMSettings
 from .guard import neutralise
 from .schemas import ChatRequest, ChatResponse, ModelInfo, Usage
@@ -76,14 +77,11 @@ class StreamChunk:
     usage: Usage | None = None
 
 
-THINKING_FAMILIES = ("qwen3",)  # model families that can think before answering (*Thorough*)
-
-
 def can_think(model_id: str) -> bool:
-    """Whether the model family can think before answering, by its name: the only thing the model
-    server tells us about a preset. The appliance's presets switch thinking off for speed
-    (models/manifest.json: enable_thinking false); a request turns it on for itself (``thinking.py``)."""
-    return any(f in model_id.lower() for f in THINKING_FAMILIES)
+    """Whether the model can think before answering (*Thorough*), as the manifest says (``models``). The appliance's
+    presets switch thinking off for speed; a request turns it on for itself (``thinking.py``)."""
+    m = models.find(model_id)
+    return bool(m and m.thinks)
 
 
 class LlamaServerClient:
@@ -141,11 +139,10 @@ class LlamaServerClient:
             if r.status_code == 200:
                 self._router = True
                 default = self.settings.default_model
-                return [ModelInfo(id=m["id"], loaded=(m.get("status") or {}).get("value") == "loaded",
-                                  default=m["id"] == default, thinks=can_think(m["id"])) for m in r.json()["data"]]
+                return [_info(m["id"], (m.get("status") or {}).get("value") == "loaded", m["id"] == default)
+                        for m in r.json()["data"]]
             self._router = False
-            name = await self.model_name()
-            return [ModelInfo(id=name, loaded=True, default=True, thinks=can_think(name))]
+            return [_info(await self.model_name(), True, True)]
         except httpx.HTTPError as e:
             raise BackendError(f"model backend unreachable: {type(e).__name__}") from e
         except (KeyError, TypeError, ValueError) as e:  # it answered, and not with a list of models (#164)
@@ -155,7 +152,7 @@ class LlamaServerClient:
         """Name of the model that answers: the requested one, else the served or default one.
 
         Router mode: the requested model, or ``settings.default_model``. Single-model mode: the
-        model file llama-server reports, e.g. 'Qwen3.8-27B-UD-Q4_K_M.gguf' (cached), falling back
+        model file llama-server reports (its file name, cached), falling back
         to ``settings.default_model``, so a response always names a model.
         """
         if requested:
@@ -197,9 +194,9 @@ class LlamaServerClient:
             # its retention/encryption is an open item (docs/architecture.md §6).
             "cache_prompt": True,
         }
-        if can_think(req.model or self.settings.default_model):
-            # Per request, over the preset's own setting: *Thorough* thinks, *Fast* doesn't.
-            payload["chat_template_kwargs"] = {"enable_thinking": thinking}
+        if (spec := models.find(req.model or self.settings.default_model)) and spec.thinking_switch:
+            # Per request, over the preset's own setting: *Thorough* thinks, *Fast* doesn't (the switch is the manifest's)
+            payload["chat_template_kwargs"] = {spec.thinking_switch: thinking}
         if thinking:
             # llama-server ends the reasoning at this budget and the model answers from it (suveryn-tracker#320);
             # a server that doesn't know the field ignores it, and ``service`` stops the reasoning itself.
@@ -332,3 +329,11 @@ class LlamaServerClient:
                 with anyio.CancelScope(shield=True):
                     await self._record(user, kind, req.model, Usage(prompt_tokens=prompt_n,
                                                                    completion_tokens=predicted_n or chunks))
+
+
+def _info(model_id: str, loaded: bool, default: bool) -> ModelInfo:
+    """A model as ``GET /v1/models`` lists it, with what the manifest says of it (``models``); one the manifest doesn't
+    know is listed by its id and can't think."""
+    m = models.find(model_id)
+    return ModelInfo(id=model_id, loaded=loaded, default=default, thinks=bool(m and m.thinks),
+                     name=m.name if m else model_id, files=list(m.files) if m else [])

@@ -26,7 +26,7 @@ Related repositories: [suveryn-docs](https://github.com/suveryn/suveryn-docs) (i
 
 ## Run locally
 
-1. Start llama-server on the GPU machine in **router mode**, so people can choose the model per conversation. Its presets are written from [models/manifest.json](models/manifest.json), which lists the model files with their sources, checksums and llama-server's options for each: Qwen3.8-27B (the default) and Mistral Small 3.2 24B, as validated in the [October 2026 benchmark](https://github.com/suveryn/suveryn-docs/blob/main/benchmarks/2026-10-hardware-benchmark.md), with Mistral's smaller file and 4-bit cache from the [round of 17 November](https://github.com/suveryn/suveryn-docs/blob/main/benchmarks/2026-11-real-documents.md):
+1. Start llama-server on the GPU machine in **router mode**, so people can choose the model per conversation. Its presets are written from [models/manifest.json](models/manifest.json), which is the only place a model is named: its files with their sources and checksums, its display name, whether and how it thinks, and llama-server's options. Today: Qwen4 35B-A3B (the default) and Mistral Small 3.2 24B ([models/README.md](models/README.md)). Swapping a model is a change to that file, not to the code:
    ```bash
    python3 models/scripts/presets.py --models-dir /path/to/models > /path/to/presets.ini
    llama-server --models-preset /path/to/presets.ini --models-max 1 --host 127.0.0.1 --port 8080
@@ -56,21 +56,21 @@ Related repositories: [suveryn-docs](https://github.com/suveryn/suveryn-docs) (i
 `GET /health` returns 200 when the model backend is ready, and 503 when it is loading or unreachable. It is public, so it gives states only, no addresses or error texts (those are in the server log):
 
 ```json
-{"status": "ok", "backend": {"reachable": true, "status": "ok", "url": null, "model": "qwen3.8-27b", "detail": null}, "documents": {"status": "ready", "detail": null}, "auth": {"status": "ready", "detail": null}, "history": {"status": "ready", "detail": null}, "usage": {"status": "ready", "detail": null}, "cases": {"status": "ready", "detail": null}, "directory": {"status": "ready", "detail": null}}
+{"status": "ok", "backend": {"reachable": true, "status": "ok", "url": null, "model": "qwen4-35b-a3b", "detail": null}, "documents": {"status": "ready", "detail": null}, "auth": {"status": "ready", "detail": null}, "history": {"status": "ready", "detail": null}, "usage": {"status": "ready", "detail": null}, "cases": {"status": "ready", "detail": null}, "directory": {"status": "ready", "detail": null}}
 ```
 
 `documents.status` is `ready`, `starting`, `failed` or `unavailable` (no database or `rag` not installed); it doesn't affect the status code. `auth.status` is `unavailable` while Keycloak doesn't answer or can't sign anyone in (its database down); both are asked again at most every 15 s.
 
 Every `/v1/...` request needs a signed-in user, and every `/v1/admin/...` request an administrator (403 before the body is read): the session cookie from `/auth/login` (a Keycloak access token as `Authorization: Bearer` only where `SUVERYN_AUTH_BEARER=on`, as in the end-to-end stack). Without one the answer is 401.
 
-`GET /v1/models` lists the installed models: `[{"id": "qwen3.8-27b", "loaded": true, "default": true, "thinks": true}, …]`; `thinks` says the model family can reason before it answers (Qwen3; the chat shows a brain on the model chip).
+`GET /v1/models` lists the installed models: `[{"id": "qwen4-35b-a3b", "name": "Qwen4 35B-A3B", "files": ["Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf", …], "loaded": true, "default": true, "thinks": true}, …]`; `name`, `files` and `thinks` come from the manifest; `thinks` says the model can reason before it answers (the chat shows a brain on the model chip).
 
 A question is asked in a conversation the server keeps (suveryn-tracker#251): `POST /v1/conversations/{id}/questions` under an id the client chose (a UUID), with `{"text": "...", "document_ids": ["<uuid>"], "model": "<id>", "thinking": false, "after": <seq>}`. `model` is optional (default: the appliance's default model); `document_ids` too: without it the answer is not grounded in any document. `after` is the number of the answer the question follows, needed once the conversation has one: the model reads the turns the server stored on the way to it.
 
 The answer comes as Server-Sent Events: one `stored` event with the question's number, one or more `status` events naming what the server is doing (`searching`, `loading_model`, `reading`, `writing`), for a grounded answer one `sources` event, `delta` events (`{"text": "..."}`) as the answer is generated, one more `stored` with the answer's number too, then one `done` event with the whole answer, or an `error` event: a message of the registry, `{kind, code, params}` and an English `detail` ([docs/design/messages.md](docs/design/messages.md)). The whole answer:
 
 ```json
-{"id": "...", "model": "Qwen3.8-27B-UD-Q4_K_M.gguf", "answer": "... [1] ...", "citations": [{"text": "...", "source": {"document_id": "...", "page": 3, "location": "p. 3 · Artikel 2"}}], "calculations": [], "finish_reason": "stop", "usage": {"prompt_tokens": 48, "completion_tokens": 62}}
+{"id": "...", "model": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf", "answer": "... [1] ...", "citations": [{"text": "...", "source": {"document_id": "...", "page": 3, "location": "p. 3 · Artikel 2"}}], "calculations": [], "finish_reason": "stop", "usage": {"prompt_tokens": 48, "completion_tokens": 62}}
 ```
 
 **Citations.** With `document_ids`, `citations` holds the passages the model was given, in order, and the marker `[n]` in `answer` refers to `citations[n-1]`; clients show only the cited ones. Without `document_ids`, `citations` is `[]`: the answer is unsourced and must be shown as unverified. A citation with `source: null` is unsourced too.

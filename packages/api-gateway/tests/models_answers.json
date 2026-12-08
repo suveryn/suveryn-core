@@ -3,14 +3,23 @@
   "body": [
    {
     "default": false,
-    "id": "mistral-small-3.2-24b",
+    "files": [
+     "Plain-8B-IQ4_XS.gguf"
+    ],
+    "id": "plain-8b",
     "loaded": false,
+    "name": "Plain 8B",
     "thinks": false
    },
    {
     "default": true,
-    "id": "qwen3.8-27b",
+    "files": [
+     "Thinker-12B-Q4_K_M-00001-of-00002.gguf",
+     "Thinker-12B-Q4_K_M-00002-of-00002.gguf"
+    ],
+    "id": "thinker-12b",
     "loaded": true,
+    "name": "Thinker 12B",
     "thinks": true
    }
   ],

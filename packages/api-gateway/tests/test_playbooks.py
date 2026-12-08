@@ -218,7 +218,7 @@ def test_deed_intake_asks_reads_asks_waits_for_a_person_and_stores_the_summary(o
     assert captured[-1]["response_format"]["json_schema"]["schema"]["required"][0] == "sellers"  # and the shape the server enforces
     # the model answered; the cadastral data wasn't in the documents, so the playbook asks for it, in Dutch, and waits
     run = wait_for(c, RUN.format(cid=cid, rid=rid), bob, "waiting")
-    assert run["step"] == "missing" and run["steps"]["agreement_read"]["status"] == "done" and run["model"] == "Qwen3.8-27B-UD-Q4_K_M.gguf"
+    assert run["step"] == "missing" and run["steps"]["agreement_read"]["status"] == "done" and run["model"] == "Thinker-12B-Q4_K_M-00001-of-00002.gguf"
     by = {f["id"]: f for f in run["facts"]}
     assert by["price"]["value"] == "EUR 412.500,00" and by["price"]["citations"][0]["filename"] == "akte.pdf" and by["price"]["source"] == "document"
     assert by["cadastral"]["found"] is False and by["cadastral"]["source"] == "none" and by["cadastral"]["confirmed"] is None

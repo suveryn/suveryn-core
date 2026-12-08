@@ -35,6 +35,7 @@ import {
 } from "./api";
 import { Lockup } from "./components/Brand";
 import { CloseCaseDialog, DeleteCaseDialog, NewCaseDialog } from "./components/CaseDialogs";
+import { rememberModels } from "./lib/model";
 import { caseTypeLabel, useCaseTypes } from "./lib/caseTypes";
 import { conversationMenu, MoveConversationDialog, RenameConversationDialog } from "./components/ConversationDialogs";
 import { AccessLogDialog, CaseFaces, MembersDialog, roleLabel } from "./components/CaseMembers";
@@ -367,7 +368,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       // when the server comes back or the list is still empty.
       if (h !== null && (Date.now() - modelsReadAt.current > MODELS_EVERY || !reachableRef.current)) {
         modelsReadAt.current = Date.now();  // tried: a failure waits for the next minute, never asks again at once
-        await refresh("models", listModels(), (m) => { if (alive) setModels(m); });
+        await refresh("models", listModels(), (m) => { if (alive) setModels(rememberModels(m)); });
       }
       reachableRef.current = h !== null;
     })();
@@ -641,7 +642,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
     } finally {
       setBusy(false);
       abort.current = null;
-      refresh("models", listModels(), setModels); // which model is loaded may have changed
+      refresh("models", listModels(), (m) => setModels(rememberModels(m))); // which model is loaded may have changed
     }
     refreshConversations();  // a new conversation is listed, a known one moves up
     // stopped (or cut off) before the server said the answer's number: it is stored as the connection closes, and

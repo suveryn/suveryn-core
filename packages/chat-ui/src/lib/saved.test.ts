@@ -11,12 +11,12 @@ const passage: KeptCitation = { text: "The price is EUR 300,000.", source: { doc
                             context: null, removed: false };
 const turn: AssistantTurn = {
   id: "turn-1", role: "assistant", text: "The price is EUR 300,000 [1].", citations: [passage], status: "done", grounded: true,
-  model: "Qwen3.8-27B", calculations: [], warnings: [],
+  model: "Thinker 12B", calculations: [], warnings: [],
 };
 
 /** An answer as the gateway saves it to its case, copied from the answer it stored (conversations.SavedAnswer, #251). */
 const saved: SavedAnswer = {
-  question: "What is the price?", answer: turn.text, answeredOn: "2026-10-19T10:00:00Z", model: "Qwen3.8-27B",
+  question: "What is the price?", answer: turn.text, answeredOn: "2026-10-19T10:00:00Z", model: "Thinker 12B",
   citations: [passage],
   calculations: [], warnings: [], supportSpans: [],
   filenames: { d1: "deed.pdf" }, turnId: "turn-1", caseRef: "2026/0611",

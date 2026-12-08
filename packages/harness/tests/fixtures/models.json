@@ -1,0 +1,31 @@
+{
+  "description": "Fictional language models for the tests (suveryn-tracker#335): no test names a real model, so models are replaced in models/manifest.json without touching a test.",
+  "models": [
+    {
+      "id": "thinker-12b",
+      "role": "llm",
+      "default": true,
+      "name": "Thinker 12B",
+      "source": "https://example.test/thinker",
+      "revision": "0000000000000000000000000000000000000001",
+      "files": [
+        {"file": "Thinker-12B-Q4_K_M-00001-of-00002.gguf", "size_bytes": 1, "sha256": "0000000000000000000000000000000000000000000000000000000000000001"},
+        {"file": "Thinker-12B-Q4_K_M-00002-of-00002.gguf", "size_bytes": 1, "sha256": "0000000000000000000000000000000000000000000000000000000000000002"}
+      ],
+      "license": "Apache-2.0",
+      "thinking": {"switch": "enable_thinking"},
+      "llama_server_args": "-ngl 99 --jinja --chat-template-kwargs '{\"enable_thinking\":false}'"
+    },
+    {
+      "id": "plain-8b",
+      "role": "llm",
+      "default": false,
+      "name": "Plain 8B",
+      "source": "https://example.test/plain",
+      "revision": "0000000000000000000000000000000000000002",
+      "files": [{"file": "Plain-8B-IQ4_XS.gguf", "size_bytes": 1, "sha256": "0000000000000000000000000000000000000000000000000000000000000003"}],
+      "license": "Apache-2.0",
+      "llama_server_args": "-ngl 99"
+    }
+  ]
+}

@@ -38,7 +38,7 @@ def server(events: list[dict], state: dict):
         if request.url.path == "/models":
             return httpx.Response(404)
         if request.url.path == "/v1/models":
-            return httpx.Response(200, json={"data": [{"id": state.get("model", "Qwen3.8-27B.gguf")}]})
+            return httpx.Response(200, json={"data": [{"id": state.get("model", "Thinker-12B-Q4_K_M-00001-of-00002.gguf")}]})
         state["payload"] = json.loads(request.content)
         body = "".join(f"data: {json.dumps({'choices': [{'delta': e, 'finish_reason': None}]})}\n\n" for e in events)
         body += f"data: {json.dumps({'choices': [{'delta': {}, 'finish_reason': 'stop'}]})}\n\ndata: [DONE]\n\n"
@@ -47,7 +47,7 @@ def server(events: list[dict], state: dict):
     return httpx.MockTransport(handler)
 
 
-def client(events, state, default="qwen3.8-27b") -> LlamaServerClient:
+def client(events, state, default="thinker-12b") -> LlamaServerClient:
     return LlamaServerClient(LLMSettings(base_url="http://llm", default_model=default), transport=server(events, state))
 
 
@@ -71,7 +71,7 @@ def test_a_model_that_cant_think_is_never_asked_to():
 
 async def _test_a_model_that_cant_think_is_never_asked_to():
     state: dict = {}
-    await client([{"content": "EUR 1."}], state, default="mistral-small-3.2-24b").complete(ask(thinking=True, max_tokens=1000))
+    await client([{"content": "EUR 1."}], state, default="plain-8b").complete(ask(thinking=True, max_tokens=1000))
     assert "chat_template_kwargs" not in state["payload"] and state["payload"]["max_tokens"] == 1000
     assert "reasoning_budget_tokens" not in state["payload"]
 
@@ -176,7 +176,7 @@ def _thinker(reasoning_pieces: int, finish: str = "length", answer: bool = False
     answers "EUR 1."."""
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path in ("/models", "/v1/models"):
-            return httpx.Response(404 if request.url.path == "/models" else 200, json={"data": [{"id": "Qwen3.8-27B.gguf"}]})
+            return httpx.Response(404 if request.url.path == "/models" else 200, json={"data": [{"id": "Thinker-12B-Q4_K_M-00001-of-00002.gguf"}]})
         payload = json.loads(request.content)
         thinking = payload.get("chat_template_kwargs", {}).get("enable_thinking")
         events = ([{"reasoning_content": "Secret "}] * reasoning_pieces + ([{"content": "EUR 1."}] if answer else [])
@@ -184,7 +184,7 @@ def _thinker(reasoning_pieces: int, finish: str = "length", answer: bool = False
         body = "".join(f"data: {json.dumps({'choices': [{'delta': e, 'finish_reason': None}]})}\n\n" for e in events)
         body += f"data: {json.dumps({'choices': [{'delta': {}, 'finish_reason': finish if thinking and not answer else 'stop'}]})}\n\ndata: [DONE]\n\n"
         return httpx.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"})
-    return LlamaServerClient(LLMSettings(base_url="http://llm", default_model="qwen3.8-27b"), transport=httpx.MockTransport(handler))
+    return LlamaServerClient(LLMSettings(base_url="http://llm", default_model="thinker-12b"), transport=httpx.MockTransport(handler))
 
 
 def test_thinking_to_the_length_limit_without_an_answer_is_asked_again_without_thinking(caplog):
@@ -257,7 +257,7 @@ def test_when_asking_again_gets_an_answer_that_cant_be_read_the_first_answer_sta
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path in ("/models", "/v1/models"):
-            return httpx.Response(200, json={"data": [{"id": "Qwen3.8-27B.gguf"}]})
+            return httpx.Response(200, json={"data": [{"id": "Thinker-12B-Q4_K_M-00001-of-00002.gguf"}]})
         calls.append(1)
         if len(calls) > 1:
             return httpx.Response(200, text="data: {not json\n\n", headers={"content-type": "text/event-stream"})
@@ -282,7 +282,7 @@ def test_an_answer_with_a_figure_it_worked_out_is_asked_again(stream):
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path in ("/models", "/v1/models"):
-            return httpx.Response(200, json={"data": [{"id": "Qwen3.8-27B.gguf"}]})
+            return httpx.Response(200, json={"data": [{"id": "Thinker-12B-Q4_K_M-00001-of-00002.gguf"}]})
         payload = json.loads(request.content)
         seen.append(payload["messages"][-1]["content"])
         text = replies[min(len(seen) - 1, 1)]
@@ -314,7 +314,7 @@ def _two_parties(replies: list[str], seen: list[str], schema: dict | None = None
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path in ("/models", "/v1/models"):
-            return httpx.Response(200, json={"data": [{"id": "Qwen3.8-27B.gguf"}]})
+            return httpx.Response(200, json={"data": [{"id": "Thinker-12B-Q4_K_M-00001-of-00002.gguf"}]})
         payload = json.loads(request.content)
         seen.append(payload["messages"][-1]["content"])
         if fail_after and len(seen) > fail_after:
@@ -406,7 +406,7 @@ def test_a_figure_retry_that_isnt_clean_leaves_the_first(second, caplog):
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path in ("/models", "/v1/models"):
-            return httpx.Response(200, json={"data": [{"id": "Qwen3.8-27B.gguf"}]})
+            return httpx.Response(200, json={"data": [{"id": "Thinker-12B-Q4_K_M-00001-of-00002.gguf"}]})
         seen.append(1)
         return streamed("Together 1.000 shares [1]." if len(seen) == 1 else second)
 

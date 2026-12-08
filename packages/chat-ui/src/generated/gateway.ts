@@ -2169,7 +2169,7 @@ export interface Usage {
 /**
  * A complete answer. Returned as JSON, or as the final ``done`` event of a stream.
  *
- * ``model`` is the model file llama-server reports (e.g. ``Qwen3.8-27B-UD-Q4_K_M.gguf``), so a
+ * ``model`` is the model file llama-server reports (one of the manifest's files), so a
  * reviewer can always tell which model produced an answer.
  *
  * Citation contract: in a grounded answer, the marker ``[n]`` in ``answer`` refers to
@@ -2524,8 +2524,10 @@ export interface Picture {
  */
 export interface ModelInfo {
   default: boolean;
+  files: string[];
   id: string;
   loaded: boolean;
+  name: string;
   thinks: boolean;
 }
 

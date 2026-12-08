@@ -379,7 +379,7 @@ Every conversation's turns are rows in the `turns` table; a playbook's are writt
   slower).
   - The choice applies to the conversation. The default lives under *Settings*, kept in this browser.
   - With a model that cannot think, *Thorough* is disabled and gives the reason. Whether a model can
-    think is decided by model family in the harness (`ModelInfo.thinks`).
+    think is in `models/manifest.json` (`ModelInfo.thinks`); the name shown is the manifest's too.
 - The chip shows the model and, when thinking is on, the ink `brain` icon and "· Thorough".
 - The presets switch thinking off by default, and a request turns it on for itself
   (`suveryn_harness/thinking.py`).

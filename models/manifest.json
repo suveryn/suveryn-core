@@ -1,28 +1,51 @@
 {
-  "description": "Models validated for suveryn-core: where to get them, the exact file and the publisher's revision that holds it (a publisher's `main` moves: downloads use the revision), and their licence. Metadata only; weights are never committed. The LLM files are served by llama-server (installed by https://github.com/suveryn/suveryn-appliance), each with its `llama_server_args`, llama-server's own options: on the command line as they are, and as router presets through `models/scripts/presets.py`; the other models are loaded by packages/rag from the local Hugging Face cache (HF_HOME), filled once with `uv run suveryn-fetch-models`. Revisions and checksums are those used in the October 2026 benchmark and development environment (https://github.com/suveryn/suveryn-docs/blob/main/benchmarks/2026-10-hardware-benchmark.md); Mistral's file and cache are those chosen on 17 November 2026 to fit a 24 GB card (suveryn-tracker#133).",
+  "description": "Models validated for suveryn-core, and the only place a model is named (suveryn-tracker#335): add, replace or remove one here, with its test, never in code. A language model has its `id` (the router preset's name and what a request sends), the `name` a person sees, its `files` (each with its size and sha256; llama-server is given the first, and finds the others beside it), the publisher's `revision` that holds them (a publisher's `main` moves: downloads use the revision), `thinking` when it can think before answering (`switch`: the chat template's switch a request sets; none: it can't), which one is the `default`, its licence, and `llama_server_args`, llama-server's own options: on the command line as they are, and as router presets through `models/scripts/presets.py`. The other models are loaded by packages/rag from the local Hugging Face cache (HF_HOME), filled once with `uv run suveryn-fetch-models`. Qwen4-35B-A3B in ggml-org's Q4_K_M is the default since 8 December 2026 (suveryn-tracker#335; measured on the round's VM); Mistral's file and cache are those chosen on 17 November 2026 to fit a 24 GB card (suveryn-tracker#133).",
   "models": [
     {
-      "id": "qwen3.8-27b",
+      "id": "qwen4-35b-a3b",
       "role": "llm",
       "default": true,
-      "source": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF",
-      "file": "Qwen3.8-27B-UD-Q4_K_M.gguf",
-      "revision": "43f522df59109a037f64f1e29ab1eff5c00e8e1e",
-      "sha256": "322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482",
-      "size_bytes": 16464440224,
-      "base_model": "https://huggingface.co/Qwen/Qwen3.8-27B",
+      "name": "Qwen4 35B-A3B",
+      "source": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF",
+      "revision": "a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11",
+      "files": [
+        {
+          "file": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+          "size_bytes": 10948032,
+          "sha256": "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c"
+        },
+        {
+          "file": "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+          "size_bytes": 27989660224,
+          "sha256": "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634"
+        },
+        {
+          "file": "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+          "size_bytes": 4897230240,
+          "sha256": "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7"
+        }
+      ],
+      "base_model": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
       "license": "Apache-2.0",
+      "thinking": {
+        "switch": "enable_thinking"
+      },
       "llama_server_args": "-ngl 99 -fa on -ctk q8_0 -ctv q8_0 -np 4 -kvu -c 65536 -cram 32768 --jinja --chat-template-kwargs '{\"enable_thinking\":false}' --reasoning-budget-message 'Considering the limited time by the user, I have to give the solution based on the thinking directly now.'"
     },
     {
       "id": "mistral-small-3.2-24b",
       "role": "llm",
       "default": false,
+      "name": "Mistral Small 3.2",
       "source": "https://huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF",
-      "file": "Mistral-Small-3.2-24B-Instruct-2506-IQ4_XS.gguf",
       "revision": "b750ec2299225e492f1bd27cab88a0a595fa848f",
-      "sha256": "d138036a144c55a39275429fb7a37c204fa2291814972768a400d810d6c4c5aa",
-      "size_bytes": 12779900448,
+      "files": [
+        {
+          "file": "Mistral-Small-3.2-24B-Instruct-2506-IQ4_XS.gguf",
+          "size_bytes": 12779900448,
+          "sha256": "d138036a144c55a39275429fb7a37c204fa2291814972768a400d810d6c4c5aa"
+        }
+      ],
       "base_model": "https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506",
       "license": "Apache-2.0",
       "llama_server_args": "-ngl 99 -fa on -ctk q4_0 -ctv q4_0 -np 4 -kvu -c 65536 -cram 32768"

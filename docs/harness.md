@@ -134,7 +134,8 @@ reader sees is unchanged. The control sequences are broken again in every messag
 ## 3. The model
 
 [`llm.py`](../packages/harness/src/suveryn_harness/llm.py) talks to llama-server on the same machine.
-Which model is served is read from the server, not written in the code. Answers stream word by word.
+No model is named in the code: the models, their display names and whether and how each thinks are read from
+`models/manifest.json` ([`models.py`](../packages/harness/src/suveryn_harness/models.py)), which one is loaded from the server. Answers stream word by word.
 **Stop** closes the connection, and llama-server stops generating. The tokens used are recorded per
 person, also for a stopped answer ([`usage.py`](../packages/harness/src/suveryn_harness/usage.py));
 no text is recorded.

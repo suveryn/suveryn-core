@@ -1996,7 +1996,7 @@
     "type": "object"
    },
    "ChatResponse": {
-    "description": "A complete answer. Returned as JSON, or as the final ``done`` event of a stream.\n\n``model`` is the model file llama-server reports (e.g. ``Qwen3.8-27B-UD-Q4_K_M.gguf``), so a\nreviewer can always tell which model produced an answer.\n\nCitation contract: in a grounded answer, the marker ``[n]`` in ``answer`` refers to\n``citations[n - 1]``. ``citations`` holds every passage the model was given, in that order;\na passage the answer never cites is still listed, so clients show only the cited ones.",
+    "description": "A complete answer. Returned as JSON, or as the final ``done`` event of a stream.\n\n``model`` is the model file llama-server reports (one of the manifest's files), so a\nreviewer can always tell which model produced an answer.\n\nCitation contract: in a grounded answer, the marker ``[n]`` in ``answer`` refers to\n``citations[n - 1]``. ``citations`` holds every passage the model was given, in that order;\na passage the answer never cites is still listed, so clients show only the cited ones.",
     "properties": {
      "answer": {
       "title": "Answer",
@@ -3802,6 +3802,13 @@
       "title": "Default",
       "type": "boolean"
      },
+     "files": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Files",
+      "type": "array"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -3809,6 +3816,11 @@
      "loaded": {
       "title": "Loaded",
       "type": "boolean"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
      },
      "thinks": {
       "default": false,
@@ -3820,7 +3832,9 @@
      "id",
      "loaded",
      "default",
-     "thinks"
+     "thinks",
+     "name",
+     "files"
     ],
     "title": "ModelInfo",
     "type": "object"

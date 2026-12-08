@@ -50,7 +50,7 @@ def response(answer=None, citations=PASSAGES) -> ChatResponse:
     if not isinstance(answer, str):
         answer = json.dumps(answer, ensure_ascii=False)
     source = "\n".join(c.text for c in citations)
-    return ChatResponse(id="x", answer=answer, model="Qwen", citations=citations,
+    return ChatResponse(id="x", answer=answer, model="thinker", citations=citations,
                         unverified_figures=unverified_figures(answer, [], source), citation_issues=citation_issues(answer, citations, []))
 
 

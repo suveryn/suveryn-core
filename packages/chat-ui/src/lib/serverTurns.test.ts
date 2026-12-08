@@ -22,7 +22,7 @@ const question = (seq: number, text: string, parent: number | null, more: Partia
   ({ seq, role: "user", by: "u-alice", at: AT, text, kind: "question", parent, document_ids: [], about: [], attached: [], model: null,
      thinking: false, ...more });
 const answer = (seq: number, text: string, parent: number, more: Partial<AnswerTurn> = {}): AnswerTurn =>
-  ({ seq, role: "assistant", by: "assistant", at: AT, text, kind: "answer", parent, outcome: "done", model: "Qwen3.8-27B", citations: [],
+  ({ seq, role: "assistant", by: "assistant", at: AT, text, kind: "answer", parent, outcome: "done", model: "Thinker 12B", citations: [],
      calculations: [], warnings: [], support_spans: [], reasoning: "", thought_seconds: null,
      thinking_cut: false, narrowed_to: null, complete: null, asked_again: false, finish_reason: "stop", failure: null, ...more });
 const stored = (...turns: StoredTurn[]) => turns;
@@ -53,7 +53,7 @@ describe("a turn the server stored, as the screen shows it", () => {
                                    answer(2, "€ 1 [1]", 1, { warnings: [FIGURE], narrowed_to: DEED, finish_reason: "length" })),
                             CID, () => "akte.pdf");
     expect(a).toMatchObject({ id: `${CID}/2`, seq: 2, role: "assistant", text: "€ 1 [1]", status: "done", grounded: true, thinking: true,
-                              warnings: [FIGURE], narrowedTo: "akte.pdf", truncated: true, model: "Qwen3.8-27B" });
+                              warnings: [FIGURE], narrowedTo: "akte.pdf", truncated: true, model: "Thinker 12B" });
   });
 
   it("an answer stopped keeps its words, unchecked; a failed one says why, in the reader's language", () => {

@@ -1,9 +1,12 @@
-"""What every gateway test shares."""
+"""What every gateway test shares. Its language models are the harness tests' fictional ones (suveryn-tracker#335)."""
 
 import json
+import os
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+os.environ.setdefault("SUVERYN_MODELS_MANIFEST", str(Path(__file__).parents[2] / "harness" / "tests" / "fixtures" / "models.json"))
 
 import pytest
 from suveryn_api_gateway.conversations import Conversation, ConversationSummary, cited_documents, readable_turns, redact

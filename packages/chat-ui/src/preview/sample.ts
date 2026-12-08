@@ -24,7 +24,7 @@ const ME: Me = { username: "test@kantoor.be", name: "Test Beheerder", sub: "u-te
 
 const HEALTH: Health = {
   status: "ok",
-  backend: { reachable: true, status: "ok", model: "Qwen3.8-27B", url: null, detail: null },
+  backend: { reachable: true, status: "ok", model: "qwen4-35b-a3b", url: null, detail: null },
   documents: { status: "ready", detail: null },
   auth: { status: "ready", detail: null },
   history: { status: "ready", detail: null },
@@ -32,7 +32,13 @@ const HEALTH: Health = {
   cases: { status: "ready", detail: null },
   directory: { status: "ready", detail: null },
 };
-const MODELS: ModelInfo[] = [{ id: "Qwen3.8-27B", loaded: true, default: true, thinks: true }, { id: "Gemma-4-12B", loaded: false, default: false, thinks: false }];
+// as models/manifest.json gives them today; a preview shows the product's models, the code never names one (suveryn-tracker#335)
+const MODELS: ModelInfo[] = [
+  { id: "qwen4-35b-a3b", loaded: true, default: true, thinks: true, name: "Qwen4 35B-A3B",
+    files: ["Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf", "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf", "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf"] },
+  { id: "mistral-small-3.2-24b", loaded: false, default: false, thinks: false, name: "Mistral Small 3.2",
+    files: ["Mistral-Small-3.2-24B-Instruct-2506-IQ4_XS.gguf"] },
+];
 
 // ---------- people ----------
 const account = (sub: string, name: string, email: string, admin: boolean, enabled: boolean, last: number | null): Account => ({
@@ -194,7 +200,7 @@ const SAVED: SavedConversation = served({
   turns: [
     { id: "t1", role: "user", text: "Welke opschortende voorwaarden staan er in het compromis, en tegen wanneer moet de financiering rond zijn?", attachments: [] },
     marked({
-      id: "t2", role: "assistant", status: "done", grounded: true, model: "Qwen3.8-27B", thinking: true,
+      id: "t2", role: "assistant", status: "done", grounded: true, model: "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf", thinking: true,
       text: "Het compromis bevat één opschortende voorwaarde: het verkrijgen van een hypothecair krediet door de kopers [1]. "
         + "De kopers moeten de toekenning of weigering van het krediet schriftelijk meedelen binnen vier weken na ondertekening, uiterlijk op [DATUM UIT HET DOCUMENT] [2].\n\n"
         + "Een voorwaarde over stedenbouwkundige vergunningen staat niet in het compromis.",
@@ -216,7 +222,7 @@ const SAVED_PERSONAL: SavedConversation = served({
   ...PERSONAL_CONVERSATIONS[1],
   turns: [
     { id: "p1", role: "user", text: "Wat is een huurkoopformule, in grote lijnen?", attachments: [] },
-    { id: "p2", role: "assistant", status: "done", grounded: false, model: "Qwen3.8-27B", citations: [],
+    { id: "p2", role: "assistant", status: "done", grounded: false, model: "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf", citations: [],
       text: "Bij huurkoop betaalt de koper periodiek een bedrag dat deels als huur en deels als afbetaling op de prijs geldt. De eigendom gaat pas over bij de laatste betaling." },
   ],
 });
@@ -317,7 +323,7 @@ const fact = (id: string, value: string, citations: RunFact["citations"], extra:
 const RUN_START = ago(70 * MIN);
 const RUN_SUMMARY: RunSummary = {
   id: "run-124", case_id: "c124", playbook_id: DEED_INTAKE.id, playbook_version: "1.4", status: "waiting", step_kind: "checkpoint", documents: ["d-compromis-124", "d-titel-124", "d-bodem-124"],
-  started_by: "mieke@kantoor.be", started_at: RUN_START, finished_at: null, confirmed_by: null, confirmed_at: null, model: "Qwen3.8-27B", failure: null,
+  started_by: "mieke@kantoor.be", started_at: RUN_START, finished_at: null, confirmed_by: null, confirmed_at: null, model: "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf", failure: null,
   result_document_id: null, out_of_date: false, step: "confirm", language: "nl", document_language: null, written_language: null, paused_by: null, paused_at: null, ended_by: null, ended_reason: null,
   starter: "u-mieke", conversation_id: "conv-run", title: { nl: "Akte-intake", en: "Deed intake", fr: "Intake de l'acte" },
 };
@@ -480,7 +486,7 @@ const SAVED_ABOUT: SavedConversation = served({
   turns: [
     { id: "a1", role: "user", text: "Wat is de verkoopprijs, en wanneer moet die betaald worden?", attachments: [],
       about: [{ documentId: "d-compromis", filename: "Compromis_Hoeveweg.pdf" }] },
-    marked({ id: "a2", role: "assistant", status: "done", grounded: true, model: "Qwen3.8-27B",
+    marked({ id: "a2", role: "assistant", status: "done", grounded: true, model: "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
       text: "De prijs bedraagt € 385.000, te betalen bij het verlijden van de akte [1]. Het voorschot van € 38.500 is betaald bij de ondertekening van het compromis [2].",
       citations: [
         { text: "De verkoop wordt toegestaan en aanvaard voor de prijs van € 385.000, te betalen bij het verlijden van de authentieke akte.",
@@ -496,7 +502,7 @@ const SAVED_MIXED: SavedConversation = served({
   ...conv("conv-erf", "Erfdienstbaarheden", 4 * HOUR, { case_id: "c123" }),
   turns: [
     { id: "e1", role: "user", text: "Welke erfdienstbaarheden rusten op het goed?", attachments: [] },
-    marked({ id: "e2", role: "assistant", status: "done", grounded: true, model: "Qwen3.8-27B",
+    marked({ id: "e2", role: "assistant", status: "done", grounded: true, model: "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
       text: "Op het goed rust een erfdienstbaarheid van doorgang over een strook van drie meter langs de oostelijke grens [1]. Het kadaster vermeldt daarnaast een recht van overgang voor nutsleidingen [2]. Het bodemattest noemt geen beperkingen [3].",
       citations: [
         { text: "Het goed is bezwaard met een erfdienstbaarheid van doorgang over een strook van drie meter langs de oostelijke perceelsgrens.",
@@ -582,7 +588,7 @@ const SAVED_TABLE: SavedConversation = served({
   ...CASE_CONVERSATIONS[1],
   turns: [
     { id: "b1", role: "user", text: "Zet de bedragen en termijnen uit het compromis in een tabel.", attachments: [] },
-    marked({ id: "b2", role: "assistant", status: "done", grounded: true, model: "Qwen3.8-27B",
+    marked({ id: "b2", role: "assistant", status: "done", grounded: true, model: "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
       text: "Het compromis noemt vier bedragen met hun termijn.\n\n"
         + "| Wat | Bedrag | Termijn | Bron |\n|---|---:|---|---|\n"
         + "| Prijs | € 385.000 | Bij het verlijden van de akte | [1] |\n"

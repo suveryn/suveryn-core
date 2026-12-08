@@ -5,7 +5,7 @@ import { cellValue, checkLines, segmentText, tableRows } from "./export";
 import {
   formatSource, formatSourceMarkdown, formatSources, safeFileName, sourceFileName,
 } from "./copy";
-import { modelName } from "./model";
+import { modelName, rememberModels } from "./model";
 import { pageList, reviewHint } from "./review";
 import { statusText } from "./status";
 import { conversationTitle, dayLabel, newConversationId, usesDocument } from "./conversations";
@@ -74,14 +74,28 @@ describe("answer rendering", () => {
   });
 });
 
+// The tests' models are fictional: a model is named only in models/manifest.json, and the gateway lists it with its name
+// and files (suveryn-tracker#335).
+const MODELS = [
+  { id: "plain-8b", loaded: false, default: false, thinks: false, name: "Plain 8B", files: ["Plain-8B-IQ4_XS.gguf"] },
+  { id: "thinker-12b", loaded: true, default: true, thinks: true, name: "Thinker 12B",
+    files: ["Thinker-12B-Q4_K_M-00001-of-00002.gguf", "Thinker-12B-Q4_K_M-00002-of-00002.gguf"] },
+];
+
 describe("model tag", () => {
-  it("names served models without vendor logos or quantisation noise", () => {
-    expect(modelName("Qwen3.8-27B-UD-Q4_K_M.gguf")).toEqual({ full: "Qwen3.8-27B", family: "Qwen" });
-    expect(modelName("Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf")).toEqual({ full: "Mistral Small 3.2", family: "Mistral" });
-    expect(modelName(null)).toBeNull();
-    // router-mode ids (suveryn-tracker#4)
-    expect(modelName("qwen3.8-27b")).toEqual({ full: "Qwen3.8-27B", family: "Qwen" });
-    expect(modelName("mistral-small-3.2-24b")).toEqual({ full: "Mistral Small 3.2", family: "Mistral" });
+  it("names a model by the name the manifest gives it, from its id or any of its files", () => {
+    expect(modelName("thinker-12b", MODELS)).toEqual({ full: "Thinker 12B", family: "Thinker" });
+    expect(modelName("/var/lib/suveryn/models/thinker-12b-q4_k_m-00002-of-00002.gguf", MODELS)).toEqual({ full: "Thinker 12B", family: "Thinker" });
+    expect(modelName("Plain-8B-IQ4_XS.gguf", MODELS)).toEqual({ full: "Plain 8B", family: "Plain" });
+    expect(modelName(null, MODELS)).toBeNull();
+  });
+  it("shows a model the list doesn't know (an earlier answer's) without file type or quantisation", () => {
+    expect(modelName("Gone-27B-UD-Q4_K_M.gguf", MODELS)).toEqual({ full: "Gone-27B", family: "Gone" });
+    expect(modelName("Gone-35B-Q4_K_M-00001-of-00003.gguf", MODELS)).toEqual({ full: "Gone-35B", family: "Gone" });
+  });
+  it("knows the models the gateway listed last", () => {
+    rememberModels(MODELS);
+    expect(modelName("plain-8b")?.full).toBe("Plain 8B");
   });
 });
 
@@ -152,18 +166,16 @@ describe("product name", () => {
 });
 
 describe("model picker", () => {
-  const models = [
-    { id: "mistral-small-3.2-24b", loaded: false, default: false, thinks: false },
-    { id: "qwen3.8-27b", loaded: true, default: true, thinks: true },
-  ];
+  const models = MODELS;
   it("answers with the default until another model is chosen", async () => {
     const { defaultModel } = await import("../components/ModelPicker");
-    expect(defaultModel(models)?.id).toBe("qwen3.8-27b");
+    expect(defaultModel(models)?.id).toBe("thinker-12b");
   });
   it("says when the chosen model has to load first, and that others wait too", async () => {
     const { loadingNote } = await import("../components/ModelPicker");
     expect(loadingNote(models, null)).toBeNull();
-    expect(loadingNote(models, "mistral-small-3.2-24b")).toBe("Mistral Small 3.2 is loading.");
+    rememberModels(models);
+    expect(loadingNote(models, "plain-8b")).toBe("Plain 8B is loading.");
   });
 });
 
@@ -173,8 +185,8 @@ describe("waiting status (suveryn-tracker#6)", () => {
     expect(statusText(st({ step: "searching" }))).toBe("Searching your documents…");
     expect(statusText(st({ step: "reading", passages: 6, complete: false }))).toBe("Reading the 6 passages that best match your question…");
     expect(statusText(st({ step: "reading", passages: 1, complete: true }))).toBe("Reading your documents (1 passage)…");
-    expect(statusText(st({ step: "loading_model", model: "mistral-small-3.2-24b" })))
-      .toBe("Mistral Small 3.2 is loading…");
+    rememberModels(MODELS);
+    expect(statusText(st({ step: "loading_model", model: "plain-8b" }))).toBe("Plain 8B is loading…");
     expect(statusText(st({ step: "writing" }))).toBe("Writing the answer…");
   });
   it("never says something vague", () => {

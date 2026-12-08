@@ -18,6 +18,7 @@ import pytest
 from suveryn_harness.config import LLMSettings
 from suveryn_harness.llm import BackendError, LlamaServerClient
 from suveryn_harness.schemas import ChatMessage, ChatRequest
+from suveryn_harness.models import language_models
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import llama_stub  # noqa: E402
@@ -50,8 +51,9 @@ def request(question: str, **kw) -> ChatRequest:
 async def _test_router_mode_lists_two_models():
     c = client()
     models = await c.list_models()
-    assert [m.id for m in models] == ["qwen3.8-27b", "mistral-small-3.2-24b"]
-    assert models[0].default and models[0].thinks and models[0].loaded
+    assert [m.id for m in models] == [m.id for m in language_models()]
+    default = next(m for m in models if m.default)
+    assert default.loaded and default.thinks == next(m.thinks for m in language_models() if m.default)
     assert (await c.health()).status == "ok"
 
 
@@ -77,8 +79,9 @@ async def _test_thinking_comes_as_reasoning_when_asked_and_not_otherwise():
     c = client()
     thought = await c.complete(request("Wat is de koopprijs?", thinking=True))
     assert thought.reasoning and "[1]" in thought.answer
-    plain = await c.complete(request("Wat is de koopprijs?", thinking=True, model="mistral-small-3.2-24b"))
-    assert plain.reasoning == ""  # a model that can't think
+    if (cant := next((m.id for m in language_models() if not m.thinks), None)):
+        plain = await c.complete(request("Wat is de koopprijs?", thinking=True, model=cant))
+        assert plain.reasoning == ""  # a model that can't think
 
 
 async def _test_think_too_long_gives_reasoning_and_no_answer():

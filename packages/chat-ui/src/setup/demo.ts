@@ -65,7 +65,7 @@ function state(): SetupState {
     language: null,
     appliance: { id: "7f3c9a2e-41b8-4d0e-9a6c-2e5d18b07f41",
                  fingerprint: "42a9e1f07c3d5b6a8e2f1c0d9b7a6e5f4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a" },
-    models: ["Qwen3.8-27B", "Mistral Small 3.2"],
+    models: ["Qwen4 35B-A3B", "Mistral Small 3.2"],
     usb_disks: variant("no-disk") ? [] : [{ id: "usb-SanDisk_Extreme_4C53000", name: "SanDisk Extreme", size_bytes: 1_000_204_886_016, bus: "USB 3" }],
     answers: structuredClone(answers),
     provisioning: progress && structuredClone(current()),

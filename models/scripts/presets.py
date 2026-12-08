@@ -47,7 +47,8 @@ def presets(manifest: dict, models_dir: str) -> str:
     folder = Path(models_dir).resolve()  # llama-server reads a relative path from where it runs: always absolute
     out = ["; Written by models/scripts/presets.py from suveryn-core's models/manifest.json; change the manifest.", ""]
     for model in (m for m in manifest["models"] if m.get("role") == "llm"):
-        out += [f"[{model['id']}]", f"model = {folder / model['file']}"]
+        # a model of several files: llama-server is given the first and finds the others beside it (suveryn-tracker#335)
+        out += [f"[{model['id']}]", f"model = {folder / model['files'][0]['file']}"]
         out += [f"{key} = {value}" for key, value in options(model["llama_server_args"])]
         if model.get("default"):
             out.append("load-on-startup = true")

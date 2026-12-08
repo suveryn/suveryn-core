@@ -82,7 +82,7 @@
      "complete": null,
      "finish_reason": "stop",
      "id": "chat-00000000000040008000000000000001",
-     "model": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+     "model": "Thinker-12B-Q4_K_M-00001-of-00002.gguf",
      "narrowed_to": null,
      "reasoning": "",
      "support_spans": [],
