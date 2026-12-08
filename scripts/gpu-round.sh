@@ -3,8 +3,8 @@
 # as root: a RunPod pod (Ubuntu 22.04 or 24.04, /workspace on the volume) or the regression round's Verda VM (Ubuntu
 # 26.04; WORK=/root/gpu-round there). From a clone of this repository:
 #
-#   bash scripts/gpu-round.sh                 # llama.cpp at the appliance's pin
-#   COMPARE=b12111 bash scripts/gpu-round.sh  # and again with a newer llama.cpp, the answers and the reads only
+#   bash scripts/gpu-round.sh                 # llama.cpp at LLAMA_TAG below
+#   COMPARE=<tag> bash scripts/gpu-round.sh   # and again with another llama.cpp (its commit in LLAMA_COMMIT below), the answers and the reads only
 #   LLAMA_TAG=b11223 bash scripts/gpu-round.sh  # only that llama.cpp; the summary keeps earlier runs' results
 #   COMPARE_REF=origin/main bash scripts/gpu-round.sh  # the answers again with our own code at that git ref (a branch,
 #                                             # a commit), in a checkout, environment and database of its own
@@ -47,7 +47,7 @@ set -euo pipefail
 
 CORE="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${WORK:-/workspace/gpu-round}"
-LLAMA_TAG="${LLAMA_TAG:-b12111}"            # suveryn-appliance provision/versions.json
+LLAMA_TAG="${LLAMA_TAG:-b12969}"            # the oldest that reads Qwen4; suveryn-appliance provision/versions.json moves to it (suveryn-tracker#337)
 COMPARE="${COMPARE:-}"                      # another llama.cpp tag to compare, or empty
 COMPARE_REF="${COMPARE_REF:-}"              # a git ref of this repository to answer the same questions with, or empty
 RUNS="${RUNS:-1}"                           # the playbook runs through the gateway (4. above)
@@ -64,7 +64,8 @@ KC_VERSION=26.8.1                           # suveryn-appliance provision/versio
 KC_SHA256=4e2740b181faa2ea623a1c2ecf00855935311e546046e2f857615a47ed24cbe8
 UV_VERSION=0.13.7
 UV_SHA256=c5221ff41b7892bfc223543883600125f6a47fe845093e0f5bdff4f359196d83
-declare -A LLAMA_COMMIT=([b11223]=4da6337767f973e2b4d0797e5b323d77d8565e4a [b12111]=52e53a76df0298d2c316ae7e704eeec03b0bf478)
+declare -A LLAMA_COMMIT=([b11223]=4da6337767f973e2b4d0797e5b323d77d8565e4a [b12111]=52e53a76df0298d2c316ae7e704eeec03b0bf478
+  [b12969]=74e7f44650e264c311e777cd894e24f9847dc050)
 PORT=8080
 DB=postgresql://postgres:postgres@127.0.0.1:5432/suveryn_test
 
