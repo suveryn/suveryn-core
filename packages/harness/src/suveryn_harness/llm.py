@@ -130,7 +130,7 @@ class LlamaServerClient:
         """The installed models and whether each is loaded.
 
         llama-server in router mode lists its presets at ``/models`` with a status, and loads a
-        model on the first request for it (one at a time on a 24 GB card). A single-model
+        model on the first request for it (one at a time, ``--models-max 1``). A single-model
         llama-server has no ``/models``; it serves exactly one model, always loaded.
         Raises ``BackendError`` if the server can't be asked, ``UnreadableAnswer`` if what it lists can't be read.
         """

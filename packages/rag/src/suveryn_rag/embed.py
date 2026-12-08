@@ -20,7 +20,7 @@ class Embedder:
     Thread-safe: calls are serialised with a lock, so the ingestion worker and the retrieval path
     can share one model (one copy in GPU memory). Embedding a question takes milliseconds.
 
-    When the GPU is full (on a 24 GB card it is shared with the chat model and the layout model), the texts are
+    When the GPU is full (the card is shared with the chat model and the layout model), the texts are
     embedded on the CPU instead: slower, but nothing fails for want of GPU memory: a document's passages, a
     question, a sentence marked by meaning. A safeguard (suveryn-tracker#133): on 17 November a document failed to
     read after the GPU ran out of memory over and over, and this step had no fallback; whether it was this step
