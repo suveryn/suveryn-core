@@ -4,7 +4,7 @@
  * compares each with its baseline in src/preview/baseline/, so a screen that drifts from its design board
  * is seen in the pull request that moves it (the handbook's decision of 6 November 2026).
  *
- *   npm run previews:check     every preview against its baseline, the focus rings of FOCUS and the tooltip of TOOLTIP (below); exits 1 and
+ *   npm run previews:check     every preview against its baseline, the focus rings of FOCUS, the tooltip of TOOLTIP and the rows' of ROW_TOOLTIPS (below); exits 1 and
  *                              writes .previews/ on a difference
  *   npm run previews:update    takes new baselines (after a change to a screen that its board agrees with)
  *   node scripts/previews-shoot.mjs --only g01-start,b08-settings     a few
@@ -194,6 +194,54 @@ async function tooltipFaults(page, origin, s) {
   return found;
 }
 
+/** A row in the column, a conversation in Recent, one under a case and a case, shows its title as a tooltip only
+ *  while the title is cut off, by hover and by keyboard focus (suveryn-tracker#332): a title that fits is on the
+ *  screen already, and its tooltip would cover the row above. On a preview with a pinned case. */
+const ROW_TOOLTIPS = "g02-case-conversation";
+const ROWS = [
+  { name: "a conversation in Recent", row: ".side-recent", text: ".side-text" },
+  { name: "a conversation under a case", row: ".side-sub", text: ".side-text" },
+  { name: "a case", row: ".side-case .ui-expander-label", text: ".ui-expander-text" },
+];
+
+async function rowTooltipFaults(page, origin, s) {
+  await page.setViewportSize({ width: s.width, height: 900 });
+  await page.clock.setFixedTime(FIXED_TIME);
+  const found = [];
+  const fresh = async () => {
+    await page.goto(`${origin}/${s.url}`);
+    await page.mouse.click(s.width - 4, 896);
+    await page.waitForSelector("html[data-preview-ready]", { timeout: 30_000 });
+    await page.mouse.move(s.width - 4, 896);
+  };
+  const tip = page.locator("[role=tooltip]");
+  const shows = async (how, row) => {
+    if (how === "hover") await row.hover();
+    else {  // a keyboard's focus: Tab until the row has it
+      await row.evaluate((el) => el.setAttribute("data-tab-to", ""));
+      for (let i = 0; i < 80 && !(await page.evaluate(() => document.activeElement?.hasAttribute("data-tab-to"))); i++) await page.keyboard.press("Tab");
+      if (!(await page.evaluate(() => document.activeElement?.hasAttribute("data-tab-to")))) { found.push("Tab never reached a row"); return null; }
+    }
+    try { await tip.waitFor({ timeout: 2000 }); return true; } catch { return false; }
+  };
+  for (const r of ROWS) {
+    for (const how of ["hover", "focus"]) {
+      await fresh();
+      const cut = await page.locator(`${r.row} ${r.text}`).evaluateAll((els) =>
+        els.map((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight));
+      if (!cut.length) { found.push(`no ${r.name} on this preview`); break; }
+      let fits = cut.indexOf(false);
+      if (fits < 0) { fits = 0; await page.locator(r.row).nth(0).locator(r.text).evaluate((el) => { el.textContent = "Kort"; }); }  // none fits here: one that does
+      if (await shows(how, page.locator(r.row).nth(fits))) found.push(`${r.name} whose title fits shows a tooltip on ${how}`);
+      await fresh();
+      let off = cut.indexOf(true);
+      if (off < 0) { off = 0; await page.locator(r.row).nth(0).locator(r.text).evaluate((el) => { el.style.maxWidth = "24px"; }); }
+      if (!(await shows(how, page.locator(r.row).nth(off)))) found.push(`${r.name} whose title is cut off shows no tooltip on ${how}`);
+    }
+  }
+  return found;
+}
+
 /** Pixels that differ between two PNG buffers, and the diff image; null when sizes differ. */
 function compare(a, b) {
   const pa = PNG.sync.read(a), pb = PNG.sync.read(b);
@@ -283,6 +331,13 @@ try {
       const faults = await tooltipFaults(await context.newPage(), origin, every.find((s) => s.id === TOOLTIP));
       await context.close();
       for (const f of faults) console.log(`tooltip  ${TOOLTIP}: ${f}`);
+      if (faults.length) process.exitCode = 1;
+    }
+    if (!only.length || only.includes(ROW_TOOLTIPS)) {
+      const context = await browser.newContext(settings);
+      const faults = await rowTooltipFaults(await context.newPage(), origin, every.find((s) => s.id === ROW_TOOLTIPS));
+      await context.close();
+      for (const f of faults) console.log(`tooltip  ${ROW_TOOLTIPS}: ${f}`);
       if (faults.length) process.exitCode = 1;
     }
     if (changed.length || missing.length) {

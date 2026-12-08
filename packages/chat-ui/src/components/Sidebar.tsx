@@ -26,7 +26,7 @@ import {
   FolderPlus, Languages, Lock, LogOut, MessageSquare, MessageSquareLock, MessagesSquare, PanelLeft, Pin, PinOff, Route,
   Plus, ScrollText, Search, Settings, Shield, SlidersHorizontal, Users, X
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import icon from "../brand/suveryn-icon.svg";
 import type { Case, ConversationSummary, Me, PlacedDocument } from "../api";
 import { LANGS, LANGUAGE_NAMES, lang, setLang, useT, type Lang } from "../i18n";
@@ -82,6 +82,13 @@ type Props = {
 export function Sidebar(p: Props) {
   const m = useT();
   const [open, setOpen] = useState<Record<string, boolean>>({ conversations: true });
+  // each row's title, so its tooltip shows only while the title is cut off (suveryn-tracker#332)
+  const titles = useRef(new Map<string, { current: HTMLElement | null }>());
+  const titleOf = (key: string) => {
+    let r = titles.current.get(key);
+    if (!r) titles.current.set(key, (r = { current: null }));
+    return r;
+  };
   const toggle = (key: string, v: boolean) => setOpen((o) => ({ ...o, [key]: v }));
   const byId = new Map(p.cases.map((c) => [c.id, c]));
   const ref = (caseId: string | null | undefined) => (caseId ? byId.get(caseId)?.reference ?? null : null);
@@ -184,13 +191,13 @@ export function Sidebar(p: Props) {
       <Button key={c.id} variant="plain" className={underCase ? "side-sub" : "side-recent"} data-guide={underCase || undefined}
               data-run={(underCase && !!c.run_id && !!runStateOf(c.run_id)) || undefined}
               onPress={() => p.onOpenConversation(c)} aria-current={current ? "page" : undefined}
-              title={c.shielded ? undefined : listedTitle(c)}>
+              title={c.shielded ? undefined : listedTitle(c)} titleWhenCut={titleOf(`${underCase ? "case" : "recent"}:${c.id}`)}>
         {underCase
           ? <span className="side-dot" data-current={current || undefined} aria-hidden />
           : c.shielded ? <MessageSquareLock size={14} aria-hidden /> : c.run_id ? <Route size={14} aria-hidden />
           : shared ? <Users size={14} aria-hidden /> : <MessageSquare size={14} aria-hidden />}
         {/* §11: a strictly confidential case's conversation, without its title */}
-        <span className="side-text" data-shielded={c.shielded || undefined}
+        <span className="side-text" ref={titleOf(`${underCase ? "case" : "recent"}:${c.id}`)} data-shielded={c.shielded || undefined}
               aria-label={c.shielded && r ? m.shieldedIn({ ref: r }) : undefined}>{listedTitle(c)}</span>
         {/* who can see it, for a screen reader; the icon says it to the eye (never in a tooltip, suveryn-tracker#309) */}
         <span className="visually-hidden">{hint}</span>

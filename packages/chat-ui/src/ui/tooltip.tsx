@@ -11,16 +11,32 @@
  * - Escape closes it and still does what it does on the screen (stops an answer, closes a dialog), in one press.
  *   React Aria's trigger would keep the key to itself while a tooltip is open (it stops it on the document);
  *   closing here first, on the window and at once, takes its listener away before the key gets there.
+ *
+ * A row whose text is its own label (a conversation or a case in the column) shows it only when that text is cut
+ * off (`cutOff`, the text's element): then it is the rest of the label; otherwise it would only repeat it, over the
+ * row above (suveryn-tracker#332).
  */
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { Tooltip as AriaTooltip, TooltipTrigger } from "react-aria-components";
 
 /** The open tooltip's way to close: a second one never shows beside it. */
 let closeOpen: (() => void) | null = null;
 
-/** `children` is one focusable React Aria control; without `text` it is returned as it is. */
-export function Tip({ text, children }: { text?: string | null; children: ReactElement }) {
+/** Whether an element's text is cut off (an ellipsis): wider than the room it has, or, kept to its lines
+ *  (`-webkit-line-clamp`, a case's row), taller. */
+export function isCutOff(el: HTMLElement | null | undefined): boolean {
+  return !!el && (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
+}
+
+/** Whether a tooltip may open: always, or with `cutOff` only while that element's text is cut off. */
+export function mayOpen(cutOff?: RefObject<HTMLElement | null>): boolean {
+  return !cutOff || isCutOff(cutOff.current);
+}
+
+/** `children` is one focusable React Aria control; without `text` it is returned as it is. With `cutOff`, it shows
+ *  only while that element's text is cut off. */
+export function Tip({ text, cutOff, children }: { text?: string | null; cutOff?: RefObject<HTMLElement | null>; children: ReactElement }) {
   const [open, setOpen] = useState(false);
   const tip = useRef<HTMLDivElement>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);  // where the pointer is, while the tooltip is open
@@ -31,6 +47,7 @@ export function Tip({ text, children }: { text?: string | null; children: ReactE
   };
   const change = (next: boolean) => {
     if (next) {
+      if (!mayOpen(cutOff)) return;  // the whole label is on the screen: nothing to add
       if (closeOpen && !open) closeOpen();
       leaving.current = false;
       setOpen(true);
