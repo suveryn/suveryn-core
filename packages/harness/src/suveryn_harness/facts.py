@@ -430,6 +430,7 @@ async def read_playbook(answer: Callable[[ChatRequest], Awaitable[ChatResponse]]
         suspicious = suspicious or bool(extra.instruction_like_sources)
     order = {f.id: i for i, f in enumerate(playbook.facts)}
     facts.sort(key=lambda f: order.get(root(f.id), len(order)))  # the playbook's order, entries in theirs (a stable sort)
+    facts = work_out_terms(playbook, facts)  # a term and its date found in different calls (suveryn-tracker#343)
     if suspicious and not response.instruction_like_sources:
         response = response.model_copy(update={"instruction_like_sources": [0]})  # a later call's: shown as one warning
     return facts, response

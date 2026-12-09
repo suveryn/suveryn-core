@@ -582,3 +582,26 @@ def test_a_read_that_thinks_asks_for_thinking_on_every_call():
         return response(ANSWER)
     asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE, thinking=True))
     assert seen and all(seen)
+
+
+def test_a_term_read_in_one_call_is_worked_out_from_a_date_found_in_the_next():
+    """suveryn-tracker#343: an agreement read in part. The first call finds the term but not the date it counts from
+    (the signing, at the end of a long agreement); the follow-up finds the date. The term is then worked out from it,
+    as it would be had both come in one call."""
+    calls = []
+    signed = [Citation(text="Opgemaakt te Gent op 12 oktober 2026.", source=SourceRef(document_id=DOC, page=9, location="p. 9"))]
+
+    async def answer(req):
+        calls.append(sorted(req.json_schema["properties"]))
+        if len(calls) == 1:
+            got = {**ANSWER, "agreement_date": leaf(None),
+                   "deed_deadline": leaf("uiterlijk binnen vier maanden na de ondertekening van deze overeenkomst", 3)}
+            return response(got, [*PASSAGES, TERM]).model_copy(update={"complete": False})
+        return response({"agreement_date": leaf("12 oktober 2026", 1)}, signed)
+
+    facts, _ = asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE, fact_ids={"agreement_date", "deed_deadline"}))
+    by = {f.id: f for f in facts}
+    assert calls[1] == ["agreement_date"]
+    assert by["agreement_date"].value == "12 oktober 2026"
+    assert (by["deed_deadline"].value, by["deed_deadline"].needs) == ("12 februari 2027", "computed")
+    assert by["deed_deadline"].computed.base == "2026-10-12"
