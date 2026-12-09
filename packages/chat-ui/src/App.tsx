@@ -84,6 +84,7 @@ import { thinkingDefault } from "./lib/thinking";
 import { Unreachable } from "./lib/gateway";
 import { afterRefresh, besideRetry, failureOf, messageKept } from "./lib/messages";
 import { type Failure, FailureBanner, FailureNotice, failureText, said } from "./components/FailureNotice";
+import { chooseLanguage, keepUnkept, openingLanguage } from "./lib/accountLanguage";
 import { worded } from "./lib/listed";
 import type { StoreStatus } from "./generated/gateway";
 
@@ -124,7 +125,13 @@ export default function App() {
     onSignedOut(() => { setEnded(true); setMe(null); });
     const cameBack = cameBackFailed();
     getMe().then(async (user) => {
-      if (user) { clearRedirect(); if (user.language) setLang(user.language); setMe(user); return; }  // drawn in it at once
+      if (user) {  // drawn at once in the language kept on the account (suveryn-tracker#128)
+        clearRedirect();
+        const opening = openingLanguage(user.sub, user.language);
+        if (opening) setLang(opening);
+        setMe(user);
+        return;
+      }
       // The sign-in service keeps its accounts in the same PostgreSQL: with that down, its login page
       // only shows an error of its own. Said here instead, in the person's language (Pod check of cbccd38).
       // The words beside the screen's own Try again button, which says that part (suveryn-tracker#312).
@@ -226,15 +233,22 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
   const refresh = <T,>(name: string, read: Promise<T>, use: (value: T) => void): Promise<void> =>
     read.then(use).then(() => refreshed(name, null),
                         (e: unknown) => refreshed(name, e instanceof Error ? e : new Error(String(e))));
-  // The language kept on the account (suveryn-tracker#128): the page opens in it on any computer, and follows a choice
-  // made elsewhere when /auth/me is read again. Nothing changes for an account that has none.
-  useEffect(() => { if (me.language) setLang(me.language); }, [me.language]);
+  // The language kept on the account (suveryn-tracker#128, lib/accountLanguage.ts): the page follows it, also a choice
+  // made on another computer once who is signed in is read again; a choice this browser holds that the account didn't
+  // keep stays, and is given to the account again once.
+  const meNow = useRef(me);
+  meNow.current = me;
+  useEffect(() => { const opening = openingLanguage(me.sub, me.language); if (opening) setLang(opening); }, [me.sub, me.language]);
+  useEffect(() => {
+    keepUnkept(me.sub, keepMyLanguage).then((kept) => { if (kept) onMe({ ...meNow.current, language: kept }); });
+  }, [me.sub]);
   /** The account menu's language: switched here at once, then kept on the account; if that fails, the page has still
    *  switched for this browser and says the account didn't keep it. */
-  const chooseLanguage = (language: Lang) => {
-    setLang(language);
-    keepMyLanguage(language).then(() => onMe({ ...me, language }),
-      (e: Error) => setProblem(said(e, t().languageNotKept({ why: e.message }))));
+  const onLanguage = (language: Lang) => {
+    chooseLanguage(me.sub, language, keepMyLanguage).then((outcome) => {
+      if (outcome?.kept) onMe({ ...meNow.current, language });
+      else if (outcome) setProblem(said(outcome.error, t().languageNotKept({ why: outcome.error.message })));
+    });
   };
   // Who the person is changed on the appliance (the office's name, saved in Administration › Settings): read again.
   useEffect(() => {
@@ -717,7 +731,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
                onCaseAction={closing(caseAction)} onConversationAction={conversationAction}
                pinHint={pinHint} tokensToday={tokensToday} activePlaybooks={activePlaybooks} onOpenUsage={closing(() => setView("usage"))}
                onOpenAdmin={closing((page) => { setAdminPage(page); setView("admin"); })} onOpenSettings={closing(() => setShowSettings(true))}
-               onOpenAvatar={closing(() => setShowAvatar(true))} onLanguage={chooseLanguage} onSignOut={closing(requestSignOut)} runState={runState} />
+               onOpenAvatar={closing(() => setShowAvatar(true))} onLanguage={onLanguage} onSignOut={closing(requestSignOut)} runState={runState} />
   );
 
   // The open case's one menu: in its header, or in the top bar on a narrow screen.

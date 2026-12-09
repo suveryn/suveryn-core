@@ -115,7 +115,7 @@ const fr: Messages = {
     "user.picture_unreadable": "Ce n'est pas une photo que sūveryn peut lire. Utilisez un fichier PNG, JPEG ou WebP.",
     "user.pictures_unavailable": "Les photos ne sont pas disponibles pour le moment. Réessayez dans une minute.",
     "account.email_exists": "Un compte existe déjà avec cette adresse e-mail.",
-    "account.language_refused": "Le service de connexion a refusé. Adressez-vous à votre administrateur.",
+    "account.language_refused": "Le service de connexion l'a refusé. Si cela se reproduit, contactez le support.",
     "account.last_administrator": "Il doit toujours y avoir un administrateur. Nommez d'abord un autre administrateur.",
     "account.own_account": "Vous ne pouvez pas désactiver ni supprimer votre propre compte. Adressez-vous à un autre administrateur.",
     "account.manages_cases": m("{n, plural, one {Ce compte gère encore # dossier. Transmettez-le d''abord.} other {Ce compte gère encore # dossiers. Transmettez-les d''abord.}}"),

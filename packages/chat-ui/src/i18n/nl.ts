@@ -115,7 +115,7 @@ const nl: Messages = {
     "user.picture_unreadable": "Dat is geen foto die sūveryn kan lezen. Gebruik een PNG-, JPEG- of WebP-bestand.",
     "user.pictures_unavailable": "Foto's zijn nu niet beschikbaar. Probeer het over een minuut opnieuw.",
     "account.email_exists": "Er bestaat al een account met dit e-mailadres.",
-    "account.language_refused": "De aanmeldservice weigerde. Vraag het uw beheerder.",
+    "account.language_refused": "De aanmeldservice weigerde het. Gebeurt het opnieuw, vraag dan ondersteuning.",
     "account.last_administrator": "Er moet altijd één beheerder zijn. Maak eerst iemand anders beheerder.",
     "account.own_account": "U kunt uw eigen account niet uitschakelen of verwijderen. Vraag het aan een andere beheerder.",
     "account.manages_cases": m("{n, plural, one {Dit account beheert nog # dossier. Draag het eerst over.} other {Dit account beheert nog # dossiers. Draag ze eerst over.}}"),
