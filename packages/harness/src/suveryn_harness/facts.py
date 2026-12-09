@@ -39,9 +39,6 @@ from .values import Style, as_date, as_number, first_amount, numbers_in
 
 MAX_VALUE = 2000        # characters of one fact's value, as read or as confirmed
 READ_TOKENS = 6144      # the JSON: a dozen values with their sources, with room for a list of parties
-# With ``quotes`` (suveryn-tracker#343): the words before the value, so the model points at its source first.
-QUOTES = ("\n\nEvery value object starts with \"quote\": the words of the excerpt the value is in, copied exactly "
-          "(a sentence or less), or null when the excerpts don't contain it. Then the value, read from that quote.")
 STRICTER = ("\n\nYour previous answer could not be read as the JSON object described. Answer with that JSON object only: "
             "every fact id as a key, exactly as written, each with \"value\" and \"sources\"; a list as an array of entries. "
             "No text, no code fence, nothing before or after the object.")
@@ -407,24 +404,21 @@ def search_for(playbook: Playbook, facts) -> list[str]:
 
 async def read_playbook(answer: Callable[[ChatRequest], Awaitable[ChatResponse]], playbook: Playbook, filenames: dict[str, str],
                         case_id: str | None, on_retry: Callable[[int, dict], None] | None = None,
-                        fact_ids: set[str] | None = None, *, thinking: bool = False,
-                        quotes: bool = False) -> tuple[list[RunFact], ChatResponse]:
+                        fact_ids: set[str] | None = None) -> tuple[list[RunFact], ChatResponse]:
     """Ask the model for the playbook's facts over the documents ``filenames`` (id -> file name) and
     read them. The request carries the answer's schema (``read_schema``), which the server enforces;
     an answer that still can't be read (no grammar support, or an object that isn't the one asked for)
     is asked for once more, with a stricter reminder (review 2026-10-17: a retry is cheaper than a
     person's); then ``Unreadable``. ``answer`` is the grounded call (the caller binds its user); its
     errors pass through. ``on_retry(attempt, shape)`` is told when an answer couldn't be read, with its
-    shape (``answer_shape``: counts only). ``fact_ids``: the read step's facts; None for all. ``thinking``: the
-    model reasons before it answers; ``quotes``: each value comes after the words it is read from
-    (suveryn-tracker#343, measured by ``test_read_variants_e2e.py``).
+    shape (``answer_shape``: counts only). ``fact_ids``: the read step's facts; None for all.
 
     When the documents were longer than one reading takes (``complete`` False), the facts still not found are
     looked for again, one document at a time in the order given, searched for those facts alone
     (``follow_up``). A fact found stays as found: a later document never replaces it. The response returned
     is the first one (what was read in part), with the passages addressing an AI of every call."""
     wanted = {f.id for f in playbook.facts if fact_ids is None or f.id in fact_ids}
-    facts, response = await _read_once(answer, playbook, filenames, case_id, on_retry, wanted, thinking, quotes)
+    facts, response = await _read_once(answer, playbook, filenames, case_id, on_retry, wanted)
     if response.complete is not False:
         return facts, response
     suspicious = bool(response.instruction_like_sources)
@@ -432,7 +426,7 @@ async def read_playbook(answer: Callable[[ChatRequest], Awaitable[ChatResponse]]
         missing = {f.id for f in facts if not f.found and "[" not in f.id and "." not in f.id}
         if not missing:
             break
-        more, extra = await _read_once(answer, playbook, {document_id: name}, case_id, on_retry, missing, thinking, quotes)
+        more, extra = await _read_once(answer, playbook, {document_id: name}, case_id, on_retry, missing)
         found = {root(f.id) for f in more if f.found}
         facts = [f for f in facts if root(f.id) not in found] + [f for f in more if root(f.id) in found]
         suspicious = suspicious or bool(extra.instruction_like_sources)
@@ -444,17 +438,15 @@ async def read_playbook(answer: Callable[[ChatRequest], Awaitable[ChatResponse]]
     return facts, response
 
 
-async def _read_once(answer, playbook: Playbook, filenames: dict[str, str], case_id: str | None, on_retry, wanted: set[str],
-                     thinking: bool = False, quotes: bool = False) -> tuple[list[RunFact], ChatResponse]:
+async def _read_once(answer, playbook: Playbook, filenames: dict[str, str], case_id: str | None, on_retry, wanted: set[str]
+                     ) -> tuple[list[RunFact], ChatResponse]:
     """One read: asked, and asked once more with a stricter reminder when the answer can't be read."""
     facts = tuple(f for f in playbook.facts if f.id in wanted)
-    schema = read_schema(facts, quotes)
+    schema = read_schema(facts)
     only = "" if len(facts) == len(playbook.facts) else "\n\nThis time only these facts, as keys: " + ", ".join(f.id for f in facts) + "."
-    only += QUOTES if quotes else ""
     for attempt, instructions in enumerate((playbook.instructions + only, playbook.instructions + only + STRICTER)):
         req = ChatRequest(messages=[ChatMessage(role="user", content=instructions)], document_ids=list(filenames),
-                          case_id=case_id, max_tokens=READ_TOKENS, json_schema=schema, search=search_for(playbook, facts),
-                          thinking=thinking)
+                          case_id=case_id, max_tokens=READ_TOKENS, json_schema=schema, search=search_for(playbook, facts))
         response = await answer(req)
         facts_read = read_facts(playbook, response, filenames, None if len(facts) == len(playbook.facts) else wanted)
         if facts_read is not None:

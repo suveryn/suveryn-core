@@ -29,10 +29,9 @@
 #                                             # and a playbook, and what fails. PEOPLE_SPEC=<a run spec>: on that
 #                                             # run's documents and playbook (your own, say) instead of core's deed
 #                                             # intake; ONLY_PEOPLE=1: nothing but that step
-#   READS="plain think quote think+quote" bash scripts/gpu-round.sh  # the sixteen fictional agreements read each of
-#                                             # these ways (test_read_variants_e2e.py, suveryn-tracker#343; default:
-#                                             # the way read_playbook reads); READ_REPEATS=3: each three times;
-#                                             # ONLY_VARIANTS=1: nothing but that step
+#   READ_REPEATS=3 bash scripts/gpu-round.sh  # the sixteen fictional agreements (test_read_variants_e2e.py,
+#                                             # suveryn-tracker#343) read three times, not once; ONLY_VARIANTS=1:
+#                                             # nothing but that step
 #   ONLY_RUNS=1 bash scripts/gpu-round.sh     # only the playbook runs (and PEOPLE, if given); SHOW_FACTS=1: what every
 #                                             # run read, the fictional ones too, in results/facts/<run>.txt
 #
@@ -64,8 +63,7 @@ PEOPLE_SPEC="${PEOPLE_SPEC:-}"              # the run spec they work on; empty: 
 ONLY_RUNS="${ONLY_RUNS:-0}"                 # 1: only the playbook runs
 SHOW_FACTS="${SHOW_FACTS:-0}"               # 1: write what every run read, not only the runs that ask for it
 ONLY_PEOPLE="${ONLY_PEOPLE:-0}"             # 1: only the several-people step
-READS="${READS:-}"                          # ways of reading the agreement variants, as "plain quote"; empty: the default way
-READ_REPEATS="${READ_REPEATS:-1}"           # how many times each
+READ_REPEATS="${READ_REPEATS:-1}"           # how many times the agreement variants are read
 ONLY_VARIANTS="${ONLY_VARIANTS:-0}"         # 1: only the agreement variants
 OWN_QUESTIONS="${OWN_QUESTIONS:-}"          # a folder of your own files with questions about them (never in a repository)
 KC_VERSION=26.8.1                           # suveryn-appliance provision/versions.json
@@ -210,10 +208,9 @@ run_test() {  # a name, a test file, extra environment
   set -e
 }
 
-variants() {  # a tag: the agreement variants, read each way in READS
+variants() {  # a tag: the agreement variants, read READ_REPEATS times
   rm -f "$RESULTS/variants-$1.json"
-  run_test "variants-$1" test_read_variants_e2e.py SUVERYN_EVAL_READ_CONFIGS="$READS" \
-    SUVERYN_EVAL_READ_REPEATS="$READ_REPEATS" SUVERYN_EVAL_REPORT_VARIANTS="$RESULTS/variants-$1.json"
+  run_test "variants-$1" test_read_variants_e2e.py SUVERYN_EVAL_READ_REPEATS="$READ_REPEATS" SUVERYN_EVAL_REPORT_VARIANTS="$RESULTS/variants-$1.json"
 }
 
 answers_on_ref() {  # a tag: the answer test once more, by the code at COMPARE_REF, with the same model server and questions
@@ -379,13 +376,10 @@ for l in r['levels']:
   for j in "$RESULTS"/variants-*.json; do
     [ -f "$j" ] && uv run python -c "
 import json, sys
-r = json.load(open(sys.argv[1]))
-print(f\"{sys.argv[1].split('/')[-1]}: {r['playbook']}, each way {r['repeats']} time(s)\")
-for name, w in r['ways'].items():
-    s = w['summary']
-    print(f\"  {name}: {s['all_right']}/{s['reads']} agreements all right, {s['seconds']} s; per fact \"
-          + ', '.join(f'{k} {v}' for k, v in s['per_fact'].items()))
-    print(f\"    all right, of {s['reads'] // 2} each, by \" + '; '.join(f'{d}: ' + ', '.join(f'{f} {n}' for f, n in v.items()) for d, v in s['all_right_by'].items()))" "$j"
+r = json.load(open(sys.argv[1])); s = r['summary']
+print(f\"{sys.argv[1].split('/')[-1]}: {r['playbook']}, {s['all_right']}/{s['reads']} agreements read right, {s['seconds']} s; \"
+      + 'per fact ' + ', '.join(f'{k} {v}' for k, v in s['per_fact'].items()))
+print(f\"  all right, of {s['reads'] // 2} each, by \" + '; '.join(f'{d}: ' + ', '.join(f'{f} {n}' for f, n in v.items()) for d, v in s['all_right_by'].items()))" "$j"
   done
 } | tee "$RESULTS/summary.txt"
 echo
