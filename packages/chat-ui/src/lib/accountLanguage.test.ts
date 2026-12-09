@@ -35,7 +35,7 @@ describe("the language kept on the account (suveryn-tracker#128)", () => {
   it("switches at once, keeps the choice on the account, and then follows the account again", async () => {
     const { chooseLanguage, openingLanguage, lang } = await load();
     const kc = account();
-    const done = chooseLanguage("anne", "fr", kc.keep);
+    const done = chooseLanguage("anne", "fr", kc.keep, "en");
     expect(lang()).toBe("fr");  // before the account has answered
     await kc.answer();
     expect(await done).toEqual({ kept: true });
@@ -46,19 +46,19 @@ describe("the language kept on the account (suveryn-tracker#128)", () => {
   it("a choice the account didn't keep stays on this browser, is said, and is given to the account again later", async () => {
     const { chooseLanguage, keepUnkept, openingLanguage, lang } = await load();
     const kc = account(true);
-    const done = chooseLanguage("anne", "nl", kc.keep);
+    const done = chooseLanguage("anne", "nl", kc.keep, "en");
     await kc.answer();
     const outcome = await done;
     expect(outcome && !outcome.kept && outcome.error.message).toBe("The sign-in service refused it.");
     expect(lang()).toBe("nl");
-    // the next opening: the account still says English, the page keeps Nederlands and tries again
-    expect(openingLanguage("anne", "en")).toBeNull();
-    const again = keepUnkept("anne", kc.keep);
+    // the next opening: the account still says English, the page opens in Nederlands and tries again
+    expect(openingLanguage("anne", "en")).toBe("nl");
+    const again = keepUnkept("anne", kc.keep, "en");
     await kc.answer();
     expect(await again).toBeNull();  // still refused: nothing said again, the page keeps it
-    expect(openingLanguage("anne", "en")).toBeNull();
+    expect(openingLanguage("anne", "en")).toBe("nl");
     kc.refusing = false;
-    const third = keepUnkept("anne", kc.keep);
+    const third = keepUnkept("anne", kc.keep, "en");
     await kc.answer();
     expect(await third).toBe("nl");
     expect(kc.kept).toEqual(["nl"]);
@@ -68,18 +68,43 @@ describe("the language kept on the account (suveryn-tracker#128)", () => {
   it("what this browser notes for one person doesn't hold back someone else's account", async () => {
     const { chooseLanguage, keepUnkept, openingLanguage } = await load();
     const kc = account(true);
-    const done = chooseLanguage("anne", "nl", kc.keep);
+    const done = chooseLanguage("anne", "nl", kc.keep, "en");
     await kc.answer();
     await done;
     expect(openingLanguage("bob", "fr")).toBe("fr");
-    expect(await keepUnkept("bob", kc.keep)).toBeNull();  // nothing of Bob's to give again: Anne's is never sent for him
+    expect(await keepUnkept("bob", kc.keep, "fr")).toBeNull();  // nothing of Bob's to give again: Anne's is never sent for him
+  });
+
+  it("a choice not kept here gives way to one the account kept since, on another computer or the sign-in page", async () => {
+    const { chooseLanguage, keepUnkept, openingLanguage } = await load();
+    const kc = account(true);
+    const done = chooseLanguage("anne", "fr", kc.keep, "en");  // Keycloak away on this computer
+    await kc.answer();
+    await done;
+    // Nederlands chosen on another computer and kept: the account says nl now
+    expect(openingLanguage("anne", "nl")).toBe("nl");
+    kc.refusing = false;
+    expect(await keepUnkept("anne", kc.keep, "nl")).toBeNull();
+    expect(kc.kept).toEqual([]);  // the old choice is never sent over the newer one
+    expect(openingLanguage("anne", "en")).toBe("en");  // and the note is gone
+  });
+
+  it("on a shared browser, a person opens in their own unkept choice, not in the last person's language", async () => {
+    const { chooseLanguage, openingLanguage, setLang, lang } = await load();
+    const kc = account(true);
+    const done = chooseLanguage("anne", "nl", kc.keep, "en");
+    await kc.answer();
+    await done;
+    setLang(openingLanguage("bob", "fr")!);  // Bob signs in here: his account's French
+    expect(lang()).toBe("fr");
+    expect(openingLanguage("anne", "en")).toBe("nl");  // Anne again: her own choice, still not kept
   });
 
   it("two choices in a row: the account ends with the last one, and only its outcome is said", async () => {
     const { chooseLanguage, lang } = await load();
     const kc = account();
-    const first = chooseLanguage("anne", "nl", kc.keep);
-    const second = chooseLanguage("anne", "fr", kc.keep);
+    const first = chooseLanguage("anne", "nl", kc.keep, "en");
+    const second = chooseLanguage("anne", "fr", kc.keep, "en");
     expect(lang()).toBe("fr");
     await kc.answer();
     expect([await first, await second]).toEqual([null, { kept: true }]);
@@ -91,7 +116,7 @@ describe("the language kept on the account (suveryn-tracker#128)", () => {
     vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked, removeItem: blocked });
     const { chooseLanguage, openingLanguage, lang } = await load();
     const kc = account();
-    const done = chooseLanguage("anne", "fr", kc.keep);
+    const done = chooseLanguage("anne", "fr", kc.keep, "en");
     await kc.answer();
     expect([lang(), await done, openingLanguage("anne", "fr")]).toEqual(["fr", { kept: true }, "fr"]);
   });

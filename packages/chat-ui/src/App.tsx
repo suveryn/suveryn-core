@@ -235,17 +235,17 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
                         (e: unknown) => refreshed(name, e instanceof Error ? e : new Error(String(e))));
   // The language kept on the account (suveryn-tracker#128, lib/accountLanguage.ts): the page follows it, also a choice
   // made on another computer once who is signed in is read again; a choice this browser holds that the account didn't
-  // keep stays, and is given to the account again once.
+  // keep stays, and is given to the account again, unless the account's language changed since.
   const meNow = useRef(me);
   meNow.current = me;
   useEffect(() => { const opening = openingLanguage(me.sub, me.language); if (opening) setLang(opening); }, [me.sub, me.language]);
   useEffect(() => {
-    keepUnkept(me.sub, keepMyLanguage).then((kept) => { if (kept) onMe({ ...meNow.current, language: kept }); });
+    keepUnkept(me.sub, keepMyLanguage, me.language).then((kept) => { if (kept) onMe({ ...meNow.current, language: kept }); });
   }, [me.sub]);
   /** The account menu's language: switched here at once, then kept on the account; if that fails, the page has still
    *  switched for this browser and says the account didn't keep it. */
   const onLanguage = (language: Lang) => {
-    chooseLanguage(me.sub, language, keepMyLanguage).then((outcome) => {
+    chooseLanguage(me.sub, language, keepMyLanguage, meNow.current.language).then((outcome) => {
       if (outcome?.kept) onMe({ ...meNow.current, language });
       else if (outcome) setProblem(said(outcome.error, t().languageNotKept({ why: outcome.error.message })));
     });
