@@ -356,3 +356,23 @@ def test_a_chunks_neighbours_are_read_for_the_text_around_a_passage():
     finally:
         store.delete_document(doc)
         store.close()
+
+
+def test_several_searches_each_bring_their_best_passage():
+    """suveryn-tracker#343: a read searches per fact. Two passages each match one fact only (the parties, the date);
+    eight general clauses match both a little. One search blending both facts takes the clauses and leaves both
+    passages out; searching per fact takes each fact's best first."""
+    store = Store(URL, DIM)
+    both = (unit(0) + unit(1)) / np.sqrt(2)
+    vecs = [unit(0), unit(1), *[(both + 0.01 * unit(10 + i)) / np.linalg.norm(both + 0.01 * unit(10 + i)) for i in range(8)]]
+    chunks = [Chunk(i, f"passage number {i} of the agreement", "", i + 1, i + 1, []) for i in range(10)]
+    doc = store.add_document("agreement.pdf", f"sha-{os.getpid()}-{np.random.randint(1 << 30)}", 10, 0, chunks, np.stack(vecs))
+    try:
+        def best(query, question):
+            return {c.chunk_index for c in store.best_chunks(query, question, [doc], max_chars=10**9, max_chunks=2, min_chunks=2)}
+        assert best(both, "") & {0, 1} == set()  # blended: neither
+        assert best([unit(0), unit(1)], ["", ""]) == {0, 1}  # per fact: both
+        assert best([unit(0)], [""]) == best(unit(0), "")  # one search in a list ranks as one search alone
+    finally:
+        store.delete_document(doc)
+        store.close()

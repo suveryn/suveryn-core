@@ -927,7 +927,7 @@ class DocumentService:
         ids = [uuid.UUID(d) for d in document_ids]
         return self._with_search(lambda rag: rag.store.in_scope(ids, scope, sources_only)) == set(ids)
 
-    def retrieve(self, question: str, document_ids: list[str], k: int,
+    def retrieve(self, question: str | list[str], document_ids: list[str], k: int,
                  scope: Scope) -> tuple[list[tuple[Citation, str]], bool, str | None]:
         """Passages to answer from, as (citation, file name), whether they are the complete documents, and the
         file name of the one document read when the question named it (else None).
@@ -944,7 +944,7 @@ class DocumentService:
             if rag.store.in_scope(ids, scope, sources_only=True) != set(ids):
                 raise DocumentNotFound("unknown document")
             narrowed = None
-            if len(ids) > 1:
+            if len(ids) > 1 and isinstance(question, str):  # a read's searches name facts, never a document
                 samples = rag.store.document_samples(ids)
                 if (named := named_document(question, samples)) is not None:
                     narrowed = samples[named][0]

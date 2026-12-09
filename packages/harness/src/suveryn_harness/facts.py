@@ -383,18 +383,26 @@ def answer_shape(playbook: Playbook, response: ChatResponse) -> dict[str, int | 
             "finish": response.finish_reason, "reasoning_chars": len(response.reasoning or "")}
 
 
-def search_for(playbook: Playbook, facts) -> str:
-    """What a read searches the documents for, when they are longer than one reading takes: each fact's question and
-    its label in every language the pack has ("the sale price", "Prijs", "Prix"), and a list's fields the same way. The
+def search_for(playbook: Playbook, facts) -> list[str]:
+    """What a read searches the documents for, when they are longer than one reading takes: one search per fact and per
+    field of a list, each its question and its label in every language the pack has ("the sale price · Prijs · Prix").
+    The documents' best passages for any one of them are read (``Store.best_chunks``): one search blending every fact
+    matched none well, and a long agreement's opening, its parties and date, was left out (suveryn-tracker#343). The
     instructions are no search: they name no fact, and in a long file the passages that matched them best were the
     general clauses (the GPU round of 10 November 2026: a 25-page title deed filled the reading, and today's parties
-    and price were not seen)."""
+    and price were not seen). At most 64 searches and 8,000 characters, as ``ChatRequest`` takes them."""
     lines: list[str] = []
     for f in facts:
         for fid, ask in ((f.id, f.ask), *((f"{f.id}.{x.id}", x.ask) for x in f.fields)):
             labels = dict.fromkeys(playbook.wording(lang).label(fid) for lang in playbook.text)
             lines.append(" · ".join([ask, *(label for label in labels if label and label != fid)]))
-    return "\n".join(lines)[:8000]
+    out, size = [], 0
+    for line in lines[:64]:
+        if size + len(line) > 8000:
+            break
+        out.append(line)
+        size += len(line)
+    return out
 
 
 async def read_playbook(answer: Callable[[ChatRequest], Awaitable[ChatResponse]], playbook: Playbook, filenames: dict[str, str],

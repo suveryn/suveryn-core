@@ -144,8 +144,8 @@ def test_a_read_searches_the_documents_for_its_facts_in_every_language():
         seen.append(req.search)
         return response({"price": leaf("EUR 412.500,00", 1), "deposit": leaf(None)})
     asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "a.pdf"}, CASE, fact_ids={"price", "deposit"}))
-    assert "the sale price · Price · Prijs · Prix" in seen[0] and "Voorschot of waarborg" in seen[0]
-    assert "Verkoper" not in seen[0] and "never guess" not in seen[0]
+    assert seen[0][0] == "the sale price · Price · Prijs · Prix" and "Voorschot of waarborg" in seen[0][1]  # one search per fact
+    assert len(seen[0]) == 2 and not any("Verkoper" in x or "never guess" in x for x in seen[0])
 
 
 def test_a_read_in_part_looks_again_for_what_it_missed_one_document_at_a_time():
@@ -169,7 +169,7 @@ def test_a_read_in_part_looks_again_for_what_it_missed_one_document_at_a_time():
     facts, got = asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf", other: "titel.pdf"}, CASE))
     assert [c[0] for c in calls] == [[DOC, other], [DOC], [other]]
     assert calls[1][1] == ["buyers", "price", "sellers"] and calls[2][1] == ["buyers"]  # only what is still missing
-    assert "the sale price" in calls[1][2] and "the sale price" not in calls[2][2]
+    assert "the sale price · Price · Prijs · Prix" in calls[1][2] and not any("the sale price" in x for x in calls[2][2])
     by = {f.id: f for f in facts}
     assert by["sellers[1].name"].value == "Jan Peeters" and "sellers[2].name" not in by  # the earlier deed's never comes in
     assert by["buyers[1].name"].value == "Tom Janssens" and by["price"].value == "EUR 412.500,00"

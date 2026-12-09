@@ -77,7 +77,17 @@ class ChatRequest(BaseModel):
     json_schema: dict[str, Any] | None = None
     # What to search the documents for, when it isn't the question (a playbook's read: its facts' questions and labels,
     # not its instructions, which name no fact the documents contain). None: the question, as ``search_text`` takes it.
-    search: str | None = Field(default=None, max_length=8000)
+    # A list: several searches, each document's best passages for any of them (a read searches per fact,
+    # suveryn-tracker#343). At most 8,000 characters in all, and 64 searches.
+    search: str | list[str] | None = Field(default=None)
+
+    @field_validator("search")
+    @classmethod
+    def _search_size(cls, v: str | list[str] | None) -> str | list[str] | None:
+        parts = [v] if isinstance(v, str) else v or []
+        if sum(len(p) for p in parts) > 8000 or len(parts) > 64 or (isinstance(v, list) and not all(p.strip() for p in v)):
+            raise ValueError("search is too large: at most 8,000 characters and 64 searches, none empty")
+        return v
 
     @field_validator("json_schema")
     @classmethod
