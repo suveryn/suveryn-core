@@ -11,7 +11,8 @@ import time
 
 from playwright.sync_api import expect
 from suveryn_harness.models import default_id, find
-from conftest import COLLEAGUE, PUBLIC_URL, RUN, administration, ask, dialog, new_case, open_case, sign_in, sign_out, upload
+from conftest import (COLLEAGUE, PUBLIC_URL, RUN, account_menu, administration, ask, dialog, new_case, open_case, sign_in, sign_out,
+                      upload)
 
 CASE = f"E2E/{int(time.time()) % 100000:05d}"  # new on every run: a reference is unique in the office
 
@@ -430,6 +431,32 @@ def test_a_new_account_signs_in_with_a_temporary_password(page, browser):
     new.wait_for_url(f"{PUBLIC_URL}/**")
     new.get_by_role("button", name="Account: Pieter Proef").wait_for()
     other.close()
+
+
+def choose_language(page, menu_item: str, language: str) -> None:
+    account_menu(page).get_by_role("menuitem", name=re.compile(f"^{menu_item}")).click()
+    with page.expect_response(lambda r: r.url.endswith("/v1/me/language")) as kept:
+        page.get_by_role("menuitemradio", name=language).click()  # the languages: a single choice
+    assert kept.value.status == 204  # kept on the account, through Keycloak's own account API
+
+
+def test_the_language_chosen_in_the_menu_follows_the_person_to_another_browser(page, browser):
+    """suveryn-tracker#128: chosen in the account menu, the language is kept on the account (Keycloak's ``locale``), so
+    another browser, whose own languages are English, opens in it once signed in. Set back to English at the end: the
+    other scenarios read the colleague's screens in English."""
+    sign_in(page, COLLEAGUE)
+    choose_language(page, "Language", "Nederlands")
+    expect(page.locator("html")).to_have_attribute("lang", "nl-BE")
+    other = browser.new_context(locale="en-GB", base_url=PUBLIC_URL)
+    try:
+        elsewhere = other.new_page()
+        sign_in(elsewhere, COLLEAGUE)
+        expect(elsewhere.locator("html")).to_have_attribute("lang", "nl-BE")
+        assert elsewhere.request.get("/auth/me").json()["language"] == "nl"
+    finally:
+        other.close()
+        choose_language(page, "Taal", "English")
+    expect(page.locator("html")).to_have_attribute("lang", "en-GB")
 
 
 def test_a_sign_in_that_fails_on_the_way_back_lands_on_the_sign_in_screen(page):

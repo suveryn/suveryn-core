@@ -1,4 +1,22 @@
 {
+ "language_kept": {
+  "body": null,
+  "media_type": null,
+  "status": 204
+ },
+ "language_refused": {
+  "body": {
+   "code": "account.language_refused",
+   "detail": "The sign-in service wouldn't keep the language on your account.",
+   "kind": "unavailable",
+   "params": {},
+   "status": 503,
+   "title": "The sign-in service wouldn't keep the person's interface language on their account (the chat client's scope lacks the account's manage-account, or the account failed its profile's rules).",
+   "type": "urn:suveryn:problem:account.language_refused"
+  },
+  "media_type": "application/problem+json",
+  "status": 503
+ },
  "me": {
   "body": {
    "account_url": "http://keycloak.test/realms/suveryn/account",
@@ -6,6 +24,7 @@
    "admin_console_url": null,
    "avatar": null,
    "cases_keep": "manual",
+   "language": null,
    "name": "Test Notaris",
    "office_name": null,
    "office_wide": false,

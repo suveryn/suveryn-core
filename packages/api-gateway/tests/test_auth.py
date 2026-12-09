@@ -56,6 +56,12 @@ class FakeKeycloak:
         self.expires_in = 300
         self.refresh_allowed = True
         self.token_calls: list[dict] = []
+        # Keycloak's account API (suveryn-tracker#128): the person's account as it answers it, what was sent back
+        self.account = {"id": "user-1", "username": "notaris.test", "firstName": "Test", "lastName": "Notaris",
+                        "email": "notaris@example.test", "emailVerified": True, "attributes": {"department": ["deeds"]},
+                        "userProfileMetadata": {"attributes": []}}
+        self.account_sent: list[dict] = []
+        self.account_status = 204  # 401 or 403: a realm without manage-account in the chat client's scope
 
     def sign(self, claims: dict, key=None, alg="RS256", kid="k1") -> str:
         return jwt.encode(claims, key or self.key, algorithm=alg, headers={"kid": kid})
@@ -79,6 +85,16 @@ class FakeKeycloak:
             return httpx.Response(200, json={"issuer": ISSUER, "authorization_endpoint": f"{base}/auth",
                                              "token_endpoint": f"{base}/token", "jwks_uri": f"{base}/certs",
                                              "end_session_endpoint": f"{base}/logout"})
+        if path == "/realms/suveryn/account":
+            if not request.headers.get("authorization", "").startswith("Bearer ") or self.account_status in (401, 403):
+                return httpx.Response(self.account_status if self.account_status in (401, 403) else 401)
+            if request.method == "GET":
+                return httpx.Response(200, json=self.account)
+            sent = json.loads(request.content)
+            self.account_sent.append(sent)
+            if self.account_status == 204:
+                self.account = {**sent, "userProfileMetadata": self.account["userProfileMetadata"]}
+            return httpx.Response(self.account_status, json={"errors": []} if self.account_status == 400 else None)
         if path.endswith("/certs"):
             jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(self.key.public_key()))
             keys = getattr(self, "keys_override", None) or [{**jwk, "kid": "k1", "alg": "RS256", "use": "sig"}]
@@ -164,15 +180,64 @@ def test_api_needs_sign_in_and_health_stays_public(client):
     assert client.get("/auth/me").status_code == 401
 
 
-def test_the_language_picked_on_the_sign_in_page_is_handed_to_the_page(client, kc):
-    """Pod round of aebf5bc, finding 10: Nederlands chosen on the sign-in page, and the app stayed English."""
-    r = sign_in(client, kc, locale="nl")
-    assert r.cookies.get("suveryn_sign_in_lang") == "nl"
-    lang_cookie = next(h for h in r.headers.get_list("set-cookie") if h.startswith("suveryn_sign_in_lang="))
-    assert "httponly" not in lang_cookie.lower() and "max-age=60" in lang_cookie.lower()  # for the page to read, briefly
+def test_the_language_kept_on_the_account_reaches_the_page(client, kc):
+    """suveryn-tracker#128: the account's language (Keycloak's ``locale``, set on its sign-in page or by the chat's
+    menu) is what /auth/me says, on any computer. Before it, the pod round of aebf5bc (finding 10): Nederlands chosen on
+    the sign-in page, and the app stayed English."""
+    sign_in(client, kc, locale="nl")
+    assert client.get("/auth/me").json()["language"] == "nl"
     other = TestClient(client.app)
-    assert "suveryn_sign_in_lang" not in sign_in(other, kc, locale="de").cookies  # not one of the interface's
-    assert "suveryn_sign_in_lang" not in sign_in(TestClient(client.app), kc).cookies  # none chosen
+    sign_in(other, kc, locale="de")  # not one of the interface's
+    assert other.get("/auth/me").json()["language"] is None
+    none = TestClient(client.app)
+    sign_in(none, kc)  # none chosen
+    assert none.get("/auth/me").json()["language"] is None
+
+
+def test_a_language_chosen_on_another_computer_arrives_with_the_next_renewal(client, kc):
+    kc.expires_in = 10  # within the refresh margin: every request renews
+    sign_in(client, kc, locale="nl")
+    kc.refresh_over = {"locale": "fr"}  # kept on the account elsewhere meanwhile
+    client.get("/v1/documents")
+    assert client.get("/auth/me").json()["language"] == "fr"
+
+
+def keep(c: TestClient, language: str) -> httpx.Response:
+    return c.put("/v1/me/language", json={"language": language}, headers={"Origin": PUBLIC})
+
+
+def test_the_language_menu_keeps_the_choice_on_the_account(client, kc):
+    """suveryn-tracker#128: through Keycloak's account API with the person's own token; the account is sent back whole,
+    with only its ``locale`` changed (Keycloak refuses a body without the name and e-mail)."""
+    sign_in(client, kc, locale="nl")
+    before = {k: v for k, v in kc.account.items() if k != "userProfileMetadata"}
+    assert keep(client, "fr").status_code == 204
+    [sent] = kc.account_sent
+    assert sent == {**before, "attributes": {"department": ["deeds"], "locale": ["fr"]}}
+    assert client.get("/auth/me").json()["language"] == "fr"  # the next page opened here, without a renewal
+
+
+def test_a_language_the_account_wont_keep_is_said_and_nothing_else_changes(client, kc, caplog):
+    sign_in(client, kc, locale="nl")
+    kc.refresh_over = {"locale": "nl"}  # as Keycloak renews it: the account still has nl
+    for status in (403, 401, 400):  # a realm imported before #128; a token refused; the account's own rules
+        kc.account_status = status
+        r = keep(client, "fr")
+        assert (r.status_code, r.json()["code"]) == (503, "account.language_refused")
+        assert client.get("/auth/me").json()["language"] == "nl"
+    assert "wasn't kept on the account" in caplog.text
+    kc.account_status = 204
+    kc.stopped = True  # Keycloak not running
+    r = keep(client, "fr")
+    assert (r.status_code, r.json()["code"]) == (503, "auth.unavailable")
+
+
+def test_only_an_interface_language_is_kept_and_only_for_someone_signed_in(client, kc):
+    assert keep(client, "fr").status_code == 401
+    sign_in(client, kc)
+    r = keep(client, "de")
+    assert r.status_code == 422 and not kc.account_sent
+    assert client.put("/v1/me/language", json={"language": "fr"}).status_code == 403  # not from the chat's own page
 
 
 def test_login_redirects_to_keycloak_with_pkce_state_and_nonce(client):
@@ -214,7 +279,8 @@ def test_full_sign_in_gives_an_httponly_session_and_opens_the_api(client, kc):
     assert client.get("/v1/documents").status_code == 200
     assert client.get("/auth/me").json() == {"username": "notaris.test", "name": "Test Notaris", "sub": "user-1", "admin": False, "office_wide": False, "cases_keep": "manual", "avatar": None,
                                               "account_url": f"{SETTINGS.issuer}/account",  # the settings dialog's password link (chat-ui.md)
-                                              "office_name": None, "admin_console_url": None}  # not set; not an administrator
+                                              "office_name": None, "admin_console_url": None,  # not set; not an administrator
+                                              "language": None}  # none kept on the account
     assert "token" not in client.get("/auth/me").text  # no token ever reaches the browser
 
 
@@ -505,7 +571,9 @@ def test_dev_realm_allows_only_local_accounts_and_the_safe_flow():
     # this mapping the token has no roles and Keycloak's admin API refuses the user list (403; the Pod
     # check of 5e9a539 found it on a fresh install).
     assert directory["fullScopeAllowed"] is False
-    assert realm["clientScopeMappings"] == {"realm-management": [{"client": "suveryn-directory", "roles": ["view-users", "view-realm"]}]}
+    # and the chat client may use the person's own manage-account, to keep their language on their account (#128)
+    assert realm["clientScopeMappings"] == {"realm-management": [{"client": "suveryn-directory", "roles": ["view-users", "view-realm"]}],
+                                            "account": [{"client": "suveryn-chat", "roles": ["manage-account"]}]}
     # suveryn-tracker#7: the administrator role exists, nobody has it by default, and it reaches the
     # chat client's access token (the client has fullScopeAllowed false, so it must be mapped).
     from suveryn_api_gateway.app import ADMIN_ROLE
@@ -730,6 +798,15 @@ def test_every_answer_of_auth_is_what_the_description_says(client, kc):
     kc.down = True  # the sign-in service can't be asked: that is said, and nobody is signed out for it
     assert check("GET", "/auth/me", 503, keep="sign_in_away").json()["code"] == "auth.unavailable"
     kc.down = False
+    # the language menu (suveryn-tracker#128): kept on the account, only from the gateway's own pages, only a language
+    # of the interface's; a sign-in service that won't keep it is said
+    language = "/v1/me/language"
+    assert check("PUT", language, 403, json={"language": "fr"}, headers={"Origin": "http://elsewhere.test"}).json()["code"] == "request.forbidden"
+    assert check("PUT", language, 422, json={"language": "de"}, headers={"Origin": PUBLIC}).json()["code"] == "request.invalid"
+    assert check("PUT", language, 204, keep="language_kept", json={"language": "fr"}, headers={"Origin": PUBLIC}).content == b""
+    kc.account_status = 403
+    assert check("PUT", language, 503, keep="language_refused", json={"language": "nl"}, headers={"Origin": PUBLIC}).json()["code"] == "account.language_refused"
+    kc.account_status = 204
     # signing out: only from the gateway's own pages; it answers where the sign-in service ends its session too
     assert check("POST", "/auth/logout", 403, headers={"Origin": "http://elsewhere.test"}).json()["code"] == "request.forbidden"
 
@@ -740,5 +817,6 @@ def test_every_answer_of_auth_is_what_the_description_says(client, kc):
     assert "/protocol/openid-connect/logout" in out["logout_url"]
     assert check("POST", "/auth/logout", 200, headers={"Origin": PUBLIC}).json()["logout_url"]  # again: nothing to end here
     assert check("GET", "/auth/me", 401).json()["code"] == "auth.signed_out"
+    assert check("PUT", language, 401, json={"language": "fr"}, headers={"Origin": PUBLIC}).json()["code"] == "auth.signed_out"
     check.kept.check()
     assert {status for _, _, status in check.not_seen()} == {500}  # what nobody planned for

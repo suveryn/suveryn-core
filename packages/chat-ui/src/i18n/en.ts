@@ -127,6 +127,7 @@ const en = {
     "user.picture_unreadable": "That isn't a picture sūveryn can read. Use a PNG, JPEG or WebP file.",
     "user.pictures_unavailable": "Pictures aren't available right now. Try again in a minute.",
     "account.email_exists": "An account with this e-mail address exists.",
+    "account.language_refused": "The sign-in service refused. Ask your administrator.",
     "account.last_administrator": "There must always be one administrator. Make someone else an administrator first.",
     "account.own_account": "You can't switch off or delete your own account. Ask another administrator.",
     "account.manages_cases": m("{n, plural, one {This account still manages # case. Hand it over first.} other {This account still manages # cases. Hand them over first.}}", "n"),
@@ -1220,6 +1221,8 @@ const en = {
   playbooksEmpty: "No playbooks are installed.",
   playbookChangeFailed: m("The playbook couldn''t be changed. {why}", "why"),
   pinFailed: m("The case couldn''t be pinned. {why}", "why"),
+  // The language menu, signed in (suveryn-tracker#128): the language is kept on the account; when that fails
+  languageNotKept: m("The language is changed on this computer only: your account couldn''t keep it. {why}", "why"),
   refreshFailed: m("The screen couldn''t be brought up to date. {why}", "why"),
   rename: "Rename",
   moveToCase: "Move to a case",

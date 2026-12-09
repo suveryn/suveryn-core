@@ -1,4 +1,5 @@
-"""Sign-in: the OIDC login with the local Keycloak (``auth.py``), who is signed in, and logout.
+"""Sign-in: the OIDC login with the local Keycloak (``auth.py``), who is signed in, their interface language, and
+logout.
 
 Public (no session needed): these are how one gets a session. The middleware that gates ``/v1``
 is in ``app.py``.
@@ -11,22 +12,24 @@ address: too many attempts (429) and the sign-in service down or answering what 
 
 import logging
 import re
+from typing import Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel
 from suveryn_harness.messages import Problem
 from fastapi.responses import JSONResponse, RedirectResponse
 from suveryn_playbooks import LANGUAGES
 
-from ..auth import LOGIN_COOKIE, LOGIN_COOKIE_S, Authenticator, AuthError, LoginExpired
+from ..auth import LOGIN_COOKIE, LOGIN_COOKIE_S, Authenticator, AuthError, LanguageRefused, LoginExpired
 from ..sessions import SessionsUnavailable
 from ..cases import KeepPeriod
 from ..description import Answer
 from ..problems import refusals
 from .common import ADMIN_ROLE, LOCAL_OWNER, case_settings
 
-SIGN_IN_LANG_COOKIE = "suveryn_sign_in_lang"  # the language chosen on the sign-in page, for the page to take once
 UI_LANGUAGES = set(LANGUAGES)  # the interface languages (docs/translations.md), passed on to Keycloak's login page
+Language = Literal[LANGUAGES]  # type: ignore[valid-type]  # the same, as a type for what is asked and answered
 # Set while a login that came back too late is started again by itself: a second one in a row isn't (no loop).
 AGAIN_COOKIE = "suveryn_sign_in_again"
 AGAIN_S = 120
@@ -52,6 +55,9 @@ class Me(Answer):
     account_url: str | None = None  # Keycloak's account console (password, second factor): the settings dialog links to it
     office_name: str | None = None  # the office's name (Administration › Settings), after the person's name in the column
     admin_console_url: str | None = None  # administrators: the sign-in service's own console (Users, "Advanced")
+    # The interface language kept on the account (suveryn-tracker#128): the page opens in it on any computer. None
+    # while the person has chosen none, and with sign-in off.
+    language: Language | None = None
 
 
 def _auth(request: Request) -> Authenticator:
@@ -112,12 +118,6 @@ async def callback(request: Request, code: str | None = None, state: str | None 
     response = RedirectResponse(return_to, status_code=303)
     response.delete_cookie(LOGIN_COOKIE, path="/")
     response.delete_cookie(AGAIN_COOKIE, path="/")
-    if session.sign_in_locale in UI_LANGUAGES:
-        # The language picked on the sign-in page carries into the app, which reads this once (i18n/languages.ts;
-        # pod round of aebf5bc, finding 10: Nederlands chosen there, and the app stayed English). Not a secret, so
-        # readable by the page; gone in a minute either way.
-        response.set_cookie(SIGN_IN_LANG_COOKIE, session.sign_in_locale, max_age=60, path="/", httponly=False,
-                            samesite="lax", secure=_auth(request).settings.secure_cookies)
     _cookie(request, response, _auth(request).settings.session_cookie, session.id, None)  # a browser-session cookie
     return response
 
@@ -144,7 +144,33 @@ async def get_me(request: Request):
     return Me(username=user.username, name=user.name, sub=user.sub, admin=admin, office_wide=cases.office_wide,
               cases_keep=cases.keep, avatar=await _avatar_etag(request, user.sub),
               account_url=f"{issuer}/account" if issuer else None, office_name=cases.office_name or None,
-              admin_console_url=admin_console(issuer) if admin else None)
+              admin_console_url=admin_console(issuer) if admin else None, language=user.language)
+
+
+class LanguageIn(BaseModel):
+    """Body of ``PUT /v1/me/language``."""
+
+    language: Language
+
+
+@router.put("/v1/me/language", status_code=204, responses=refusals(503))
+async def set_my_language(body: LanguageIn, request: Request):
+    """Keep the caller's interface language on their account (suveryn-tracker#128): Keycloak's ``locale``, which its
+    own sign-in page sets too, so a choice in either menu follows the person to any computer (``/auth/me`` says it).
+    With sign-in off there is no account: nothing is kept but what the page keeps in its browser.
+
+    ``account.language_refused`` when the sign-in service answers no (a realm imported before this, without the scope it
+    needs); ``auth.unavailable`` when it can't be reached. Either way the page has switched for this browser."""
+    authenticator = _auth(request)
+    if authenticator.enabled:
+        try:
+            await authenticator.set_language(request.cookies.get(authenticator.settings.session_cookie), body.language)
+        except AuthError as e:
+            raise Problem("auth.signed_out", "Sign in to continue.") from e
+        except LanguageRefused as e:
+            log.warning("the language wasn't kept on the account: %s", e)
+            raise Problem("account.language_refused", "The sign-in service wouldn't keep the language on your account.") from e
+    return Response(status_code=204)
 
 
 def admin_console(issuer: str) -> str | None:

@@ -5,7 +5,7 @@
 import { clearDraft } from "./lib/draft";
 import { createSSEParser } from "./lib/sse";
 import { RateLimited } from "./lib/turns";
-import { lang, t } from "./i18n";
+import { lang, t, type Lang } from "./i18n";
 import { messageText, problemOf, type Message } from "./lib/messages";
 import * as gateway from "./generated/gateway";
 import { reach, unreachable, type Answer } from "./lib/gateway";
@@ -523,6 +523,9 @@ export const setMyAvatar = async (image: Blob): Promise<string> => (await answer
 
 /** Removes the caller's picture: their initials are shown again. */
 export const removeMyAvatar = (): Promise<void> => answered(gateway.deleteMyPicture());
+
+/** Keeps the caller's interface language on their account, so it follows them to any computer (suveryn-tracker#128). */
+export const keepMyLanguage = (language: Lang): Promise<void> => answered(gateway.setMyLanguage({ language }));
 
 /** The cases (suveryn-tracker#244). The types this appliance offers. */
 export const listCaseTypes = () => answered(gateway.listCaseTypes());

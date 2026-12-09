@@ -3514,6 +3514,25 @@
     "title": "KeyTest",
     "type": "object"
    },
+   "LanguageIn": {
+    "description": "Body of ``PUT /v1/me/language``.",
+    "properties": {
+     "language": {
+      "enum": [
+       "en",
+       "nl",
+       "fr"
+      ],
+      "title": "Language",
+      "type": "string"
+     }
+    },
+    "required": [
+     "language"
+    ],
+    "title": "LanguageIn",
+    "type": "object"
+   },
    "LateIn": {
     "description": "Body of ``POST …/runs/{run}/documents``: documents that came after their request was answered (decision of\n10 November 2026). ``step_id`` names the request they belong to (a named one: the bank certificate);\n``documents`` are ids in the case; ``text`` is what the person wrote with them, if anything.",
     "properties": {
@@ -3598,6 +3617,22 @@
       "title": "Cases Keep",
       "type": "string"
      },
+     "language": {
+      "anyOf": [
+       {
+        "enum": [
+         "en",
+         "nl",
+         "fr"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -3638,7 +3673,8 @@
      "avatar",
      "account_url",
      "office_name",
-     "admin_console_url"
+     "admin_console_url",
+     "language"
     ],
     "title": "Me",
     "type": "object"
@@ -16365,6 +16401,81 @@
     "summary": "Set My Picture",
     "tags": [
      "users"
+    ]
+   }
+  },
+  "/v1/me/language": {
+   "put": {
+    "description": "Keep the caller's interface language on their account (suveryn-tracker#128): Keycloak's ``locale``, which its\nown sign-in page sets too, so a choice in either menu follows the person to any computer (``/auth/me`` says it).\nWith sign-in off there is no account: nothing is kept but what the page keeps in its browser.\n\n``account.language_refused`` when the sign-in service answers no (a realm imported before this, without the scope it\nneeds); ``auth.unavailable`` when it can't be reached. Either way the page has switched for this browser.",
+    "operationId": "set_my_language",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LanguageIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "422": {
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "500": {
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      },
+      "description": "Internal Server Error"
+     },
+     "503": {
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Set My Language",
+    "tags": [
+     "auth"
     ]
    }
   },

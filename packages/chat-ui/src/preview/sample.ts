@@ -20,7 +20,7 @@ const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 // ---------- who is signed in ----------
 const ME: Me = { username: "test@kantoor.be", name: "Test Beheerder", sub: "u-test", admin: true, office_wide: true,
                         cases_keep: "5y", avatar: null, account_url: null,
-                        office_name: "Notarissen Lindenhof", admin_console_url: "https://kantoor.local/idp/admin/suveryn/console/" };
+                        office_name: "Notarissen Lindenhof", admin_console_url: "https://kantoor.local/idp/admin/suveryn/console/", language: null };
 
 const HEALTH: Health = {
   status: "ok",

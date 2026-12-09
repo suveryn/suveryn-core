@@ -27,6 +27,7 @@ from collections import Counter
 import psycopg
 
 from fastapi import APIRouter, Request
+from anyio import from_thread
 from fastapi.concurrency import run_in_threadpool
 from suveryn_harness import BackendError, DocumentsUnavailable
 from suveryn_harness.messages import Problem, message, unplanned
@@ -34,6 +35,7 @@ from suveryn_harness.facts import Unreadable, map_answer, read_playbook, said_un
 from suveryn_playbooks import PLAYBOOKS, Playbook, Step, by_slug, find, for_case_type, root
 
 from ..cases import Case
+from ..directory import DirectoryUnavailable
 from ..playbook_runtime import Runtime
 from ..problems import refusals
 from ..playbooks import (
@@ -139,8 +141,24 @@ def _uploaded_in(request: Request):
     return uploaded
 
 
-def _runtime(request: Request) -> Runtime:
-    return Runtime(runs_or_503(request), docs_or_503(request), _uploaded_in(request))
+def _manager_language(request: Request, case: Case):
+    """A function the runtime calls, from the thread pool, for the case manager's interface language kept on their
+    account (suveryn-tracker#128): asked of the office's accounts only when a document's language needs it. None when
+    the manager has none, or the accounts can't be asked: the run's starter's is used then, as before #128."""
+    directory = request.app.state.directory
+
+    def language() -> str | None:
+        try:
+            return from_thread.run(directory.language, case.manager)
+        except DirectoryUnavailable as e:
+            log.warning("the case manager's language couldn't be read, the run's starter's is used: %s", e)
+            return None
+
+    return language
+
+
+def _runtime(request: Request, case: Case) -> Runtime:
+    return Runtime(runs_or_503(request), docs_or_503(request), _uploaded_in(request), _manager_language(request, case))
 
 
 def _named(run):
@@ -259,7 +277,7 @@ def _accepted_language(request: Request) -> str:
 
 async def _walk(request: Request, run: Run, pb: Playbook, case: Case) -> Run:
     """Advance the run as far as it goes without a person; start the model call if it reaches a read."""
-    runtime, store, cid = _runtime(request), runs_or_503(request), uuid.UUID(case.id)
+    runtime, store, cid = _runtime(request, case), runs_or_503(request), uuid.UUID(case.id)
     step = await run_in_threadpool(runtime.advance, run, pb, case.reference)
     if step is not None:
         await _start_read(request, runtime, store, run, pb, step, case)
@@ -416,7 +434,7 @@ async def answer_run(case_id: str, run_id: str, body: AnswerIn, request: Request
     case, store, run, pb = await _live_run(request, case_id, run_id, "contribute")
     step = _waiting_on(run, pb, body.step_id, ("ask", "request"))
     username = who(request)[0]
-    runtime, cid = _runtime(request), uuid.UUID(case.id)
+    runtime, cid = _runtime(request, case), uuid.UUID(case.id)
     if step.kind == "ask":
         asked = set(await run_in_threadpool(runtime.unanswered, run, step))  # only what the playbook asked about
         given = {k: v for k, v in (body.facts or {}).items() if k in asked or (root(k) in asked and pb.leaf(k) is not None)}
@@ -455,7 +473,7 @@ async def say_in_run(case_id: str, run_id: str, body: SayIn, request: Request):
     step = pb.step(run.step)
     if step is None or step.kind not in ("request", "ask", "checkpoint"):
         raise Problem("run.moved_on", "This step doesn't take an answer.")
-    username, cid, runtime = who(request)[0], uuid.UUID(case.id), _runtime(request)
+    username, cid, runtime = who(request)[0], uuid.UUID(case.id), _runtime(request, case)
     meta: dict = {}
     if body.documents:
         uploaded = await run_in_threadpool(_uploaded_in(request), cid)
@@ -539,7 +557,7 @@ async def add_run_documents(case_id: str, run_id: str, body: LateIn, request: Re
     uploaded = await run_in_threadpool(_uploaded_in(request), cid)
     if any(d not in uploaded for d in body.documents):
         raise Problem("request.not_found", "Unknown document.")
-    username, runtime = who(request)[0], _runtime(request)
+    username, runtime = who(request)[0], _runtime(request, case)
     await run_in_threadpool(store.say, run, "user", username, body.text.strip(), step.id,
                             {"attachments": [{"documentId": d, "filename": uploaded[d]} for d in body.documents], "late": True})
     try:
@@ -562,7 +580,7 @@ async def set_run_fact(case_id: str, run_id: str, fact_id: str, body: FactIn, re
     current = {f.id: f.value for f in run.facts}
     if fact_id not in current and not (pb.leaf(fact_id) is not None and fact_id != root(fact_id)):
         raise Problem("request.not_found", "A fact that isn't in this run.")  # a path into a list is new ground: an entry a person adds
-    runtime = _runtime(request)
+    runtime = _runtime(request, case)
     value, username = runtime.normalise(pb, fact_id, body.value, run.language), who(request)[0]
     if not value:  # a choice takes an option id or its words; nothing at all is no value
         raise Problem("run.value_invalid", "Not one of the options.") if body.value.strip() else Problem("request.invalid", "No value.")
@@ -626,7 +644,7 @@ async def confirm_run_facts(case_id: str, run_id: str, body: ConfirmIn, request:
         raise Problem("request.invalid", "A fact that isn't in this run.")
     username = who(request)[0]
     try:
-        run = await run_in_threadpool(_runtime(request).confirm, run, pb, step, {f.id: f.confirmed for f in body.facts}, username,
+        run = await run_in_threadpool(_runtime(request, case).confirm, run, pb, step, {f.id: f.confirmed for f in body.facts}, username,
                                       body.seen)
     except StaleFacts:
         # A colleague changed a fact after this person's screen was drawn: nothing is confirmed, the screen reads the

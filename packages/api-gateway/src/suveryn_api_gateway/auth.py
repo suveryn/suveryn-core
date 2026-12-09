@@ -73,6 +73,8 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from jwt import PyJWK
 from starlette.concurrency import run_in_threadpool
 
+from suveryn_playbooks import LANGUAGES
+
 from .sessions import MemorySessions, Session, SessionsUnavailable, User
 
 log = logging.getLogger("suveryn.gateway")
@@ -106,6 +108,12 @@ class LoginExpired(AuthError):
 
 class AuthUnavailable(Exception):
     """Keycloak can't be reached or isn't configured."""
+
+
+class LanguageRefused(Exception):
+    """Keycloak answered, but wouldn't keep the person's language on their account (suveryn-tracker#128): the chat
+    client lacks account's ``manage-account`` in its scope (a realm imported before), or the account failed its
+    profile's rules. The message names the status only."""
 
 
 @dataclass(frozen=True)
@@ -350,6 +358,27 @@ class OIDCProvider:
     async def refresh(self, refresh_token: str) -> dict:
         return await self._token_request({"grant_type": "refresh_token", "refresh_token": refresh_token})
 
+    async def set_locale(self, access_token: str, language: str) -> None:
+        """Keep ``language`` on the signed-in person's own account, as Keycloak's ``locale`` (suveryn-tracker#128),
+        through Keycloak's account API with their own access token: the chat client's scope carries account's
+        ``manage-account`` for this (``keycloak/suveryn-realm.json``). The API replaces what it is sent, so the
+        account is read first and sent back whole with the one attribute changed (checked against Keycloak 26.8.1,
+        9 December 2026: a body with the attribute alone is refused for the missing name and e-mail). Raises
+        ``AuthUnavailable`` when Keycloak can't be reached, ``LanguageRefused`` when it answers no."""
+        url = f"{self.settings.issuer}/account"
+        headers = {"Authorization": f"Bearer {access_token}", "Accept": "application/json"}
+        try:
+            r = await self._http.get(url, headers=headers)
+            if r.status_code != 200:
+                raise LanguageRefused(f"the sign-in service refused to read the account (HTTP {r.status_code})")
+            account = {k: v for k, v in r.json().items() if k != "userProfileMetadata"}
+            account["attributes"] = {**(account.get("attributes") or {}), "locale": [language]}
+            r = await self._http.post(url, json=account, headers=headers)
+        except httpx.HTTPError as e:
+            raise AuthUnavailable(f"sign-in service unreachable: {type(e).__name__}") from e
+        if r.status_code not in (200, 204):
+            raise LanguageRefused(f"the sign-in service refused to keep the language (HTTP {r.status_code})")
+
     async def end_session_url(self, id_token: str | None) -> str | None:
         meta = await self.metadata()
         endpoint = meta.get("end_session_endpoint")
@@ -365,11 +394,14 @@ def user_from_claims(claims: dict, roles_from: dict | None = None) -> User:
     """The signed-in user, from ID or access token claims (Keycloak's standard claim names).
 
     Realm roles are read from ``roles_from`` when given: Keycloak puts ``realm_access`` in the
-    access token only, not in the ID token.
+    access token only, not in the ID token. The interface language is the account's ``locale``, which Keycloak puts in
+    both (the ``profile`` scope), when it is one of the product's languages.
     """
     roles = tuple(sorted(((roles_from or claims).get("realm_access") or {}).get("roles") or []))
     username = claims.get("preferred_username") or claims["sub"]
-    return User(sub=claims["sub"], username=username, name=claims.get("name") or username, roles=roles)
+    locale = claims.get("locale")
+    return User(sub=claims["sub"], username=username, name=claims.get("name") or username, roles=roles,
+                language=locale if locale in LANGUAGES else None)
 
 
 class Authenticator:
@@ -517,7 +549,6 @@ class Authenticator:
         claims = await provider.verify(tokens.get("id_token", ""), kind="id", nonce=pending.nonce)
         access = await provider.verify(tokens.get("access_token", ""), kind="access")
         session = await self._new_session(user_from_claims(claims, roles_from=access), tokens)
-        session.sign_in_locale = claims.get("locale") if isinstance(claims.get("locale"), str) else None
         return session, pending.return_to
 
     async def _new_session(self, user: User, tokens: dict) -> Session:
@@ -538,7 +569,8 @@ class Authenticator:
         if tokens.get("refresh_expires_in"):
             session.refresh_expires = now + int(tokens["refresh_expires_in"])
         session.id_token = tokens.get("id_token", session.id_token)
-        session.user = replace(session.user, roles=user_from_claims(claims).roles)
+        renewed = user_from_claims(claims)  # roles and language as the account has them now (another computer's choice)
+        session.user = replace(session.user, roles=renewed.roles, language=renewed.language)
 
     # ------------------------------------------------------------------ requests
     async def session_user(self, session_id: str | None) -> User | None:
@@ -605,6 +637,21 @@ class Authenticator:
             await self._store(self.sessions.save, session)
             self._remember(session)
             return tokens["access_token"]
+
+    async def set_language(self, session_id: str | None, language: str) -> None:
+        """Keep ``language`` on the account of this browser's person (suveryn-tracker#128), with a fresh access token
+        of their own, and in their session, so the next page opened here and every session they open after it starts
+        in it. Raises ``AuthError`` when the session has ended, ``AuthUnavailable`` or ``LanguageRefused``."""
+        if language not in LANGUAGES:
+            raise ValueError(f"not an interface language: {language!r}")
+        token = await self.fresh_access_token(session_id)
+        await self._require_provider().set_locale(token, language)
+        async with self._lock(session_id):
+            session = await self._read(session_id)
+            if session is not None:  # signed out meanwhile: nothing to keep here; the account has it
+                session.user = replace(session.user, language=language)
+                await self._store(self.sessions.save, session)
+                self._remember(session)
 
     async def bearer_user(self, token: str) -> User:
         """The user of a bearer access token. Raises ``AuthError``, also when bearer tokens aren't accepted here

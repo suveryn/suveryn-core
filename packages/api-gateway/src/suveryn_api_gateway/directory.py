@@ -7,8 +7,9 @@ whose only right is ``view-users`` on this realm (the realm files: the gateway's
 realm, and suveryn-appliance's production realm). The chat client ``suveryn-chat`` keeps no
 service account, as before.
 
-What is read: user id (``sub``), username, display name, and whether the account is enabled;
-nothing else, and nothing is written. Disabled accounts aren't offered. Results are cached for
+What is read: user id (``sub``), username, display name, and whether the account is enabled; and one
+person's interface language (Keycloak's ``locale``, suveryn-tracker#128), for a playbook's document when nothing
+else settles its language. Nothing else, and nothing is written. Disabled accounts aren't offered. Results are cached for
 ``CACHE_S`` so a search as you type doesn't hit Keycloak on every keystroke.
 
 Without the client's secret (``SUVERYN_DIRECTORY_CLIENT_SECRET``) the directory is unavailable
@@ -22,6 +23,8 @@ import time
 from dataclasses import dataclass
 
 import httpx
+from suveryn_playbooks import LANGUAGES
+
 from .description import Answer
 
 log = logging.getLogger("suveryn.gateway")
@@ -136,6 +139,24 @@ class Directory:
             raise DirectoryUnavailable(f"the sign-in service refused the user lookup (HTTP {r.status_code})")
         return _person(r.json())
 
+    async def language(self, sub: str) -> str | None:
+        """The interface language kept on an account (Keycloak's ``locale``, suveryn-tracker#128), when it is one of
+        the product's languages; None when it has none, or the account is gone or switched off."""
+        if not self.configured:
+            raise DirectoryUnavailable("the directory isn't configured on this server")
+        if not sub or "/" in sub or len(sub) > 200:
+            return None
+        r = await self._admin_get(f"/users/{sub}")
+        if r.status_code == 404:
+            return None
+        if r.status_code != 200:
+            raise DirectoryUnavailable(f"the sign-in service refused the user lookup (HTTP {r.status_code})")
+        u = r.json()
+        if _person(u) is None:
+            return None
+        locale = ((u.get("attributes") or {}).get("locale") or [None])[0]
+        return locale if locale in LANGUAGES else None
+
     async def admins(self) -> set[str]:
         """The ids of the accounts holding the realm role ``suveryn-admin``, for the badge on their
         avatar; cached ``CACHE_S``. Keycloak answers this through ``/roles/{role}/users``, which needs
@@ -242,6 +263,9 @@ class LocalDirectory:
 
     async def admins(self) -> set[str]:
         return {p.sub for p in self._people}  # with sign-in off, the one local user administers
+
+    async def language(self, sub: str) -> str | None:
+        return None  # with sign-in off there is no account to keep one on
 
     async def holds_admin(self, sub: str) -> bool | None:
         return any(p.sub == sub for p in self._people)
