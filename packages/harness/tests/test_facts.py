@@ -553,3 +553,32 @@ def test_a_facts_passages_are_marked_by_the_server():
     # nothing cited, nothing marked; a value in no sentence marks none
     assert marked(RunFact(id="epc", value="B", source="person")).citations == []
     assert marked(RunFact(id="x", value="Vrij van huur", citations=[cite])).citations[0].ranges == []
+
+
+def test_a_read_with_quotes_asks_for_the_words_before_each_value_and_reads_the_values():
+    """suveryn-tracker#343: the model points at its source before it answers. The quote comes first in the schema the
+    server holds it to (a list's entries' fields too), the instructions say so, and the values are read as always."""
+    seen = []
+
+    async def answer(req):
+        seen.append(req)
+        return response({"price": {"quote": "voor de prijs van EUR 412.500,00", **leaf("EUR 412.500,00", 1)},
+                         "deposit": {"quote": None, **leaf(None)}})
+    facts, _ = asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "a.pdf"}, CASE, fact_ids={"price", "deposit"}, quotes=True))
+    price = seen[0].json_schema["properties"]["price"]
+    assert list(price["properties"])[0] == "quote" and price["required"][0] == "quote"
+    assert '"quote"' in seen[0].messages[-1].content and not seen[0].thinking
+    assert [(f.id, f.found, f.value) for f in facts] == [("price", True, "EUR 412.500,00"), ("deposit", False, "")]
+    sellers = read_schema(DEED_INTAKE.facts, quotes=True)["properties"]["sellers"]["items"]["properties"]["name"]
+    assert list(sellers["properties"])[0] == "quote"
+    assert "quote" not in read_schema(DEED_INTAKE.facts)["properties"]["price"]["properties"]  # the default is unchanged
+
+
+def test_a_read_that_thinks_asks_for_thinking_on_every_call():
+    seen = []
+
+    async def answer(req):
+        seen.append(req.thinking)
+        return response(ANSWER)
+    asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE, thinking=True))
+    assert seen and all(seen)

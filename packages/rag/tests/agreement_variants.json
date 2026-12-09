@@ -1,0 +1,135 @@
+{
+ "_about": "The words of the fictional sale agreements agreement_variants.py writes, per language, for measuring how reliably a model reads a playbook's facts (suveryn-tracker#343). Templates take {named} fields. Every name, place and clause is made up, written for this test.",
+ "nl": {
+  "title": "Onderhandse verkoopovereenkomst",
+  "months": [
+   "januari",
+   "februari",
+   "maart",
+   "april",
+   "mei",
+   "juni",
+   "juli",
+   "augustus",
+   "september",
+   "oktober",
+   "november",
+   "december"
+  ],
+  "numbers": {
+   "3": "drie",
+   "4": "vier",
+   "6": "zes"
+  },
+  "amount": "EUR {whole},00",
+  "places": [
+   "Testdorp",
+   "Proefbeke",
+   "Oudland"
+  ],
+  "streets": [
+   "Kerkweg",
+   "Molenstraat",
+   "Beekstraat",
+   "Stationsstraat"
+  ],
+  "opening_start": "Op {when} werd te {place} tussen ondergetekenden het volgende overeengekomen.",
+  "opening_end": "Tussen ondergetekenden werd het volgende overeengekomen.",
+  "closings_end": [
+   "Opgemaakt te {place} op {when}, in drie exemplaren.",
+   "Getekend te {place} op {when}.",
+   "Gedaan te {place}, de {when}, in twee exemplaren."
+  ],
+  "closing_start": "Elke partij erkent een exemplaar van deze overeenkomst te hebben ontvangen.",
+  "sellers": "1. {a} en {b}, samen wonende te {place}, {street} {number}. Hierna samen de verkoper.",
+  "buyers": "2. {a} en {b}, samen wonende te {place}, {street} {number}. Hierna samen de koper.",
+  "property_heading": "Het goed",
+  "property": "Een woning met tuin, gelegen te {place}, {street} {number}.",
+  "price_heading": "Prijs",
+  "price": "De verkoop wordt toegestaan en aanvaard voor de prijs van {amount}.",
+  "deed_heading": "Waarborg en akte",
+  "deposit": "Bij de ondertekening betaalt de koper een waarborg van {amount} op de derdenrekening van de notaris.",
+  "deadline_term": "De authentieke akte wordt verleden binnen {months} maanden na de ondertekening van deze overeenkomst.",
+  "deadline_date": "De authentieke akte wordt verleden uiterlijk op {date}.",
+  "article": "Artikel {n}.",
+  "clauses": [
+   "Het goed wordt verkocht in de staat waarin het zich bevindt, goed gekend door de koper, die verklaart het te hebben bezichtigd. Verschillen in oppervlakte geven geen aanleiding tot verhoging of vermindering van de prijs.",
+   "De koper neemt het goed over met alle zichtbare en verborgen erfdienstbaarheden die het kunnen bezwaren of bevoordelen, zonder verhaal op de verkoper.",
+   "De meters en de contracten voor water, gas en elektriciteit worden door de koper overgenomen op de dag van de ingenottreding; de meterstanden worden samen opgenomen.",
+   "De onroerende voorheffing van het lopende jaar wordt tussen partijen verdeeld naar rata van de tijd dat elk van hen het genot van het goed heeft gehad.",
+   "Er werd voor het goed geen stedenbouwkundige vergunning afgeleverd die nog niet werd uitgevoerd, voor zover de verkoper weet; er werd geen bouwmisdrijf vastgesteld.",
+   "Het goed ligt niet in een overstromingsgevoelig gebied volgens de kaarten die op de dag van de ondertekening beschikbaar waren.",
+   "De elektrische installatie werd onderzocht; het proces-verbaal werd aan de koper overhandigd, die de vastgestelde inbreuken binnen achttien maanden na de akte laat herstellen.",
+   "Het goed wordt verkocht voor vrij en onbelast van alle schulden, voorrechten en hypotheken; de verkoper laat de bestaande inschrijvingen op eigen kosten doorhalen.",
+   "Alle kosten, rechten en erelonen van de akte zijn voor rekening van de koper, behalve de kosten van doorhaling, die voor rekening van de verkoper zijn.",
+   "Indien een partij haar verplichtingen niet nakomt, kan de andere partij na een ingebrekestelling die vijftien dagen zonder gevolg blijft de uitvoering of de ontbinding vorderen."
+  ],
+  "aside": "Deze bepaling werd door partijen besproken op {date} en doet geen afbreuk aan artikel {n} van de bijzondere voorwaarden."
+ },
+ "fr": {
+  "title": "Compromis de vente",
+  "months": [
+   "janvier",
+   "février",
+   "mars",
+   "avril",
+   "mai",
+   "juin",
+   "juillet",
+   "août",
+   "septembre",
+   "octobre",
+   "novembre",
+   "décembre"
+  ],
+  "numbers": {
+   "3": "trois",
+   "4": "quatre",
+   "6": "six"
+  },
+  "amount": "{whole},00 EUR",
+  "places": [
+   "Essaiville",
+   "Testmont",
+   "Vieuxpré"
+  ],
+  "streets": [
+   "rue de l'Église",
+   "rue du Moulin",
+   "avenue de la Gare",
+   "chemin du Bief"
+  ],
+  "opening_start": "Le {when}, à {place}, il a été convenu entre les soussignés ce qui suit.",
+  "opening_end": "Entre les soussignés, il a été convenu ce qui suit.",
+  "closings_end": [
+   "Fait à {place} le {when}, en trois exemplaires.",
+   "Signé à {place} le {when}.",
+   "Établi à {place}, le {when}, en deux exemplaires."
+  ],
+  "closing_start": "Chaque partie reconnaît avoir reçu un exemplaire du présent compromis.",
+  "sellers": "1. {a} et {b}, domiciliés ensemble à {place}, {street} {number}. Ci-après ensemble le vendeur.",
+  "buyers": "2. {a} et {b}, domiciliés ensemble à {place}, {street} {number}. Ci-après ensemble l'acquéreur.",
+  "property_heading": "Le bien",
+  "property": "Une maison avec jardin, située à {place}, {street} {number}.",
+  "price_heading": "Prix",
+  "price": "La vente est consentie et acceptée pour le prix de {amount}.",
+  "deed_heading": "Garantie et acte",
+  "deposit": "À la signature, l'acquéreur verse une garantie de {amount} sur le compte de tiers du notaire.",
+  "deadline_term": "L'acte authentique sera passé dans les {months} mois de la signature du présent compromis.",
+  "deadline_date": "L'acte authentique sera passé au plus tard le {date}.",
+  "article": "Article {n}.",
+  "clauses": [
+   "Le bien est vendu dans l'état où il se trouve, bien connu de l'acquéreur qui déclare l'avoir visité. Les différences de contenance ne donnent lieu à aucune augmentation ni diminution du prix.",
+   "L'acquéreur reprend le bien avec toutes les servitudes apparentes et occultes qui peuvent le grever ou l'avantager, sans recours contre le vendeur.",
+   "Les compteurs et les contrats d'eau, de gaz et d'électricité sont repris par l'acquéreur au jour de l'entrée en jouissance; les index sont relevés ensemble.",
+   "Le précompte immobilier de l'année en cours est réparti entre les parties au prorata du temps pendant lequel chacune a eu la jouissance du bien.",
+   "Aucun permis d'urbanisme non exécuté n'a été délivré pour le bien, à la connaissance du vendeur, et aucune infraction urbanistique n'a été constatée.",
+   "Le bien n'est pas situé en zone inondable selon les cartes disponibles au jour de la signature.",
+   "L'installation électrique a été contrôlée; le procès-verbal a été remis à l'acquéreur, qui fera remédier aux manquements constatés dans les dix-huit mois de l'acte.",
+   "Le bien est vendu pour quitte et libre de toutes dettes, privilèges et hypothèques; le vendeur fera radier à ses frais les inscriptions existantes.",
+   "Tous les frais, droits et honoraires de l'acte sont à charge de l'acquéreur, à l'exception des frais de radiation, qui sont à charge du vendeur.",
+   "Si une partie ne respecte pas ses obligations, l'autre peut, après une mise en demeure restée sans suite pendant quinze jours, poursuivre l'exécution ou la résolution."
+  ],
+  "aside": "Cette clause a été discutée par les parties le {date} et ne déroge pas à l'article {n} des conditions particulières."
+ }
+}

@@ -339,30 +339,40 @@ LEAF_SCHEMA: dict[str, Any] = {
 }
 
 
-def _leaf_schema(f: Fact) -> dict[str, Any]:
-    """A plain value's schema; a choice is held to its options (or null)."""
-    if f.kind != "choice" and f.item_kind != "choice":
-        return LEAF_SCHEMA
-    return {**LEAF_SCHEMA, "properties": {**LEAF_SCHEMA["properties"], "value": {"enum": [*f.options, None]}}}
+# The words a value is read from, copied before the value (``read_schema(…, quotes=True)``): the model points at its
+# source before it answers. Kept short: a sentence, not a page.
+QUOTE_SCHEMA: dict[str, Any] = {"type": ["string", "null"], "maxLength": 400}
 
 
-def _fact_schema(f: Fact) -> dict[str, Any]:
+def _leaf_schema(f: Fact | None, quotes: bool = False) -> dict[str, Any]:
+    """A plain value's schema; a choice is held to its options (or null). With ``quotes`` the leaf first holds the
+    quote its value is read from (the schema's order is the order the model writes in)."""
+    leaf = LEAF_SCHEMA
+    if f is not None and (f.kind == "choice" or f.item_kind == "choice"):
+        leaf = {**LEAF_SCHEMA, "properties": {**LEAF_SCHEMA["properties"], "value": {"enum": [*f.options, None]}}}
+    if not quotes:
+        return leaf
+    return {**leaf, "properties": {"quote": QUOTE_SCHEMA, **leaf["properties"]}, "required": ["quote", *leaf["required"]]}
+
+
+def _fact_schema(f: Fact, quotes: bool = False) -> dict[str, Any]:
     if f.kind != "list":
-        return _leaf_schema(f)
+        return _leaf_schema(f, quotes)
     if f.fields:
-        item: dict[str, Any] = {"type": "object", "properties": {x.id: _leaf_schema(x) for x in f.fields},
+        item: dict[str, Any] = {"type": "object", "properties": {x.id: _leaf_schema(x, quotes) for x in f.fields},
                                 "required": [x.id for x in f.fields], "additionalProperties": False}
     else:
-        item = LEAF_SCHEMA
+        item = _leaf_schema(None, quotes)
     return {"type": "array", "items": item, "maxItems": MAX_ENTRIES}
 
 
-def read_schema(facts: tuple[Fact, ...]) -> dict[str, Any]:
+def read_schema(facts: tuple[Fact, ...], quotes: bool = False) -> dict[str, Any]:
     """The JSON Schema of a read step's answer, the shape the model server holds the model to: one key
     per fact, in the playbook's order; a plain fact is ``{"value": "as written" | null, "sources": [n, …]}``;
-    a list is an array of entries, each a record of its fields' values, or one value. A manifest never
-    writes this itself; the harness reads the answer by it (``suveryn_harness.facts``)."""
-    return {"type": "object", "properties": {f.id: _fact_schema(f) for f in facts},
+    a list is an array of entries, each a record of its fields' values, or one value. With ``quotes`` every
+    value is preceded by ``"quote"``, the words of the excerpt it is read from (suveryn-tracker#343). A manifest
+    never writes this itself; the harness reads the answer by it (``suveryn_harness.facts``)."""
+    return {"type": "object", "properties": {f.id: _fact_schema(f, quotes) for f in facts},
             "required": [f.id for f in facts], "additionalProperties": False}
 
 
