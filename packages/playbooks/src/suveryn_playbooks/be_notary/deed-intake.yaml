@@ -32,11 +32,18 @@
 # 1.7 (November 2026): a party's register number is checked by its check digits (format person_or_company): a
 # national register or an enterprise number that can't be right, a typo or a scan's misreading, goes under Check.
 # The facts, the instructions, the routine and the words are 1.6's.
+# 1.8 (December 2026): two questions say what the documents write, not only "signed" (suveryn-tracker#343). The
+# agreement's date: signed or drawn up, usually in its closing line, not a date of birth, of an earlier deed or of a
+# certificate; asked as "signed", Qwen4 found "Opgemaakt te … op 12 september 2026", the last passage of a long
+# agreement among a dozen other dates, in none of five reads, and in five of five asked so. The deed's deadline: the
+# authentic deed signed or passed ("verleden"), or the term the agreement gives; asked as "signed", it missed "wordt
+# verleden binnen zes maanden na de ondertekening" in six of six reads of one variant, and found it in five of five.
+# The other facts, the instructions, the routine and the words are 1.7's.
 
 manifest: 3
 id: playbook/be-notary/deed-intake
 pack: pack/be-notary
-version: "1.7"
+version: "1.8"
 name: Deed intake
 case_types: [sale]
 
@@ -75,10 +82,10 @@ facts:
     kind: amount
     share_of: price
   - id: agreement_date
-    ask: the date the private agreement was signed
+    ask: "the date the private agreement was signed or drawn up: usually in its closing line, with the place (not a date of birth, of an earlier deed or of a certificate)"
     kind: date
   - id: deed_deadline
-    ask: the date by which the notarial deed must be signed
+    ask: "the date by which the notarial (authentic) deed must be signed or passed, or the term the agreement gives for it (within some months of the signing)"
     kind: date
     counts_from: agreement_date
   - id: conditions

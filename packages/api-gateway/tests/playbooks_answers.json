@@ -19,7 +19,7 @@
     "paused_at": null,
     "paused_by": null,
     "playbook_id": "playbook/be-notary/deed-intake",
-    "playbook_version": "1.7",
+    "playbook_version": "1.8",
     "result_document_id": null,
     "started_at": "2026-11-23T09:00:00Z",
     "started_by": "notaris.test",
@@ -924,10 +924,10 @@
       "title": "Akte-intake"
      }
     },
-    "version": "1.7"
+    "version": "1.8"
    },
    "playbook_id": "playbook/be-notary/deed-intake",
-   "playbook_version": "1.7",
+   "playbook_version": "1.8",
    "requested": {
     "agreement": [
      "11111111-1111-1111-1111-111111111111"
@@ -1570,10 +1570,10 @@
       "title": "Akte-intake"
      }
     },
-    "version": "1.7"
+    "version": "1.8"
    },
    "playbook_id": "playbook/be-notary/deed-intake",
-   "playbook_version": "1.7",
+   "playbook_version": "1.8",
    "requested": {},
    "result_document_id": null,
    "started_at": "2026-11-23T09:00:00Z",
@@ -2616,10 +2616,10 @@
       "title": "Akte-intake"
      }
     },
-    "version": "1.7"
+    "version": "1.8"
    },
    "playbook_id": "playbook/be-notary/deed-intake",
-   "playbook_version": "1.7",
+   "playbook_version": "1.8",
    "requested": {
     "agreement": [
      "11111111-1111-1111-1111-111111111111"
@@ -3318,7 +3318,7 @@
       "title": "Akte-intake"
      }
     },
-    "version": "1.7"
+    "version": "1.8"
    }
   ],
   "media_type": "application/json",
@@ -3383,7 +3383,7 @@
     "paused_at": null,
     "paused_by": null,
     "playbook_id": "playbook/be-notary/deed-intake",
-    "playbook_version": "1.7",
+    "playbook_version": "1.8",
     "result_document_id": null,
     "started_at": "2026-11-23T09:00:00Z",
     "started_by": "notaris.test",
@@ -3807,10 +3807,10 @@
       "title": "Akte-intake"
      }
     },
-    "version": "1.7"
+    "version": "1.8"
    },
    "playbook_id": "playbook/be-notary/deed-intake",
-   "playbook_version": "1.7",
+   "playbook_version": "1.8",
    "requested": {},
    "result_document_id": null,
    "started_at": "2026-11-23T09:00:00Z",
