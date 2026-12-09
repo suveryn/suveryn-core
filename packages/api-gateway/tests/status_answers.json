@@ -172,7 +172,7 @@
    },
    "backend": {
     "detail": null,
-    "model": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+    "model": "Thinker-12B-Q4_K_M-00001-of-00002.gguf",
     "reachable": true,
     "status": "ok",
     "url": null

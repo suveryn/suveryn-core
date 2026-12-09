@@ -118,7 +118,7 @@ class FakeDocuments:
 
 def llm_transport(request: httpx.Request) -> httpx.Response:
     if request.url.path == "/v1/models":
-        return httpx.Response(200, json={"data": [{"id": "Qwen3.8-27B-UD-Q4_K_M.gguf"}]})
+        return httpx.Response(200, json={"data": [{"id": "Thinker-12B-Q4_K_M-00001-of-00002.gguf"}]})
     if request.url.path == "/health":
         return httpx.Response(200, json={"status": "ok"})
     return streamed("Een akte.")

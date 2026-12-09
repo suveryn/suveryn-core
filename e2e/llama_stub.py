@@ -42,13 +42,12 @@ from collections.abc import AsyncIterator
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
+from suveryn_harness.models import language_models
 
 log = logging.getLogger("e2e.llama_stub")
 
-MODELS = [
-    {"id": "qwen3.8-27b", "loaded": True},        # the default (LLMSettings.default_model), thinks
-    {"id": "mistral-small-3.2-24b", "loaded": False},
-]
+# The manifest's language models, as a router lists its presets; the default one loaded (suveryn-tracker#335)
+MODELS = [{"id": m.id, "loaded": m.default} for m in language_models()]
 
 # A fact's keyword in the documents the stack uploads (the fictional trap deed is Dutch); matched case-insensitively
 # against each excerpt's sentences. Facts without a keyword here, or whose keyword no excerpt has, are "not found".
@@ -175,7 +174,7 @@ async def chat(request: Request):
     body = await request.json()
     messages = body.get("messages") or []
     model = body.get("model") or MODELS[0]["id"]
-    thinking = bool((body.get("chat_template_kwargs") or {}).get("enable_thinking"))
+    thinking = any(bool(v) for v in (body.get("chat_template_kwargs") or {}).values())  # the model's own switch, set
     stream = bool(body.get("stream"))
     question = (messages[-1].get("content", "") if messages else "").lower()
     log.info("completion: model=%s stream=%s thinking=%s messages=%d", model, stream, thinking, len(messages))

@@ -51,11 +51,11 @@ describe("a question's documents (App.tsx send, now lib/ask.ts)", () => {
 });
 
 describe("an answer", () => {
-  const done = { answer: "De prijs is EUR 1.275.000,00 [1].", citations: [{ n: 1 }], model: "qwen" } as unknown as ChatResponse;
+  const done = { answer: "De prijs is EUR 1.275.000,00 [1].", citations: [{ n: 1 }], model: "thinker-12b" } as unknown as ChatResponse;
 
   it("finished: its text, citations and model, and nothing it didn't have", () => {
     const p = answerPatch(done, { thought: "", partial: false });
-    expect(p).toMatchObject({ text: done.answer, status: "done", model: "qwen", calculations: [], warnings: [] });
+    expect(p).toMatchObject({ text: done.answer, status: "done", model: "thinker-12b", calculations: [], warnings: [] });
     expect(p).not.toHaveProperty("reasoning");
     expect(p).not.toHaveProperty("partial");
     expect(p).not.toHaveProperty("truncated");

@@ -45,11 +45,11 @@ def service(*answers: str, retriever=None) -> tuple[ChatService, list[dict]]:
         if request.url.path == "/models":
             return httpx.Response(404)
         if request.url.path == "/v1/models":
-            return httpx.Response(200, json={"data": [{"id": "Qwen3.8-27B.gguf"}]})
+            return httpx.Response(200, json={"data": [{"id": "Thinker-12B-Q4_K_M-00001-of-00002.gguf"}]})
         asked.append(json.loads(request.content))
         return httpx.Response(200, content=left.pop(0).encode(), headers={"content-type": "text/event-stream"})
 
-    llm = LlamaServerClient(LLMSettings(base_url="http://llm", default_model="qwen3.8-27b"), transport=httpx.MockTransport(handler))
+    llm = LlamaServerClient(LLMSettings(base_url="http://llm", default_model="thinker-12b"), transport=httpx.MockTransport(handler))
     return ChatService(llm, retriever) if retriever else ChatService(llm), asked
 
 

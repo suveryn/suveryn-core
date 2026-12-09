@@ -1,4 +1,4 @@
-"""What every gateway test shares."""
+"""What every gateway test shares. Its language models are the harness tests' fictional ones (suveryn-tracker#335)."""
 
 import json
 import uuid
@@ -7,6 +7,12 @@ from pathlib import Path
 
 import pytest
 from suveryn_api_gateway.conversations import Conversation, ConversationSummary, cited_documents, readable_turns, redact
+
+
+@pytest.fixture(autouse=True)
+def fictional_models(monkeypatch):
+    """The harness tests' fictional models, for each gateway test only (as there: the GPU tests see the real ones)."""
+    monkeypatch.setenv("SUVERYN_MODELS_MANIFEST", str(Path(__file__).parents[2] / "harness" / "tests" / "fixtures" / "models.json"))
 
 
 @pytest.fixture(autouse=True)

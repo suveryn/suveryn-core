@@ -14,7 +14,7 @@ from suveryn_harness import LlamaServerClient, LLMSettings
 
 from conftest import ask
 
-MODEL = "Qwen3.8-27B-UD-Q4_K_M.gguf"
+MODEL = "Thinker-12B-Q4_K_M-00001-of-00002.gguf"
 
 
 def fake_backend(health_status: int = 200, chat_status: int = 200, garbled: bool | str = False, cut_short: str | None = None,

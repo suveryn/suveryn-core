@@ -113,7 +113,7 @@
     "caseRef": "2026/0417",
     "citations": [],
     "filenames": {},
-    "model": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+    "model": "Thinker-12B-Q4_K_M-00001-of-00002.gguf",
     "question": "What is the price?",
     "supportSpans": [],
     "turnId": "00000000-0000-4000-8000-0000000000a2/2",

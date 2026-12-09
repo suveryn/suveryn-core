@@ -10,6 +10,7 @@ import re
 import time
 
 from playwright.sync_api import expect
+from suveryn_harness.models import default_id, find
 from conftest import COLLEAGUE, PUBLIC_URL, RUN, administration, ask, dialog, new_case, open_case, sign_in, sign_out, upload
 
 CASE = f"E2E/{int(time.time()) % 100000:05d}"  # new on every run: a reference is unique in the office
@@ -22,7 +23,7 @@ def test_sign_in_lands_on_the_welcome_screen(page):
         sign_in(page)
     assert reported.value.status == 204 and set(reported.value.request.post_data_json) == {"offset_ms", "rtt_ms"}
     expect(page.get_by_role("heading", name=re.compile("Welcome, Nora"))).to_be_visible()
-    expect(page.get_by_role("button", name=re.compile("Model and thinking: Qwen3.8-27B"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("Model and thinking: " + re.escape(find(default_id()).name)))).to_be_visible()
 
 
 def test_a_document_is_read_and_an_answer_cites_it(page, deed):

@@ -3,8 +3,8 @@
 # as root: a RunPod pod (Ubuntu 22.04 or 24.04, /workspace on the volume) or the regression round's Verda VM (Ubuntu
 # 26.04; WORK=/root/gpu-round there). From a clone of this repository:
 #
-#   bash scripts/gpu-round.sh                 # llama.cpp at the appliance's pin
-#   COMPARE=b12111 bash scripts/gpu-round.sh  # and again with a newer llama.cpp, the answers and the reads only
+#   bash scripts/gpu-round.sh                 # llama.cpp at LLAMA_TAG below
+#   COMPARE=<tag> bash scripts/gpu-round.sh   # and again with another llama.cpp (its commit in LLAMA_COMMIT below), the answers and the reads only
 #   LLAMA_TAG=b11223 bash scripts/gpu-round.sh  # only that llama.cpp; the summary keeps earlier runs' results
 #   COMPARE_REF=origin/main bash scripts/gpu-round.sh  # the answers again with our own code at that git ref (a branch,
 #                                             # a commit), in a checkout, environment and database of its own
@@ -47,7 +47,7 @@ set -euo pipefail
 
 CORE="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${WORK:-/workspace/gpu-round}"
-LLAMA_TAG="${LLAMA_TAG:-b12111}"            # suveryn-appliance provision/versions.json
+LLAMA_TAG="${LLAMA_TAG:-b12969}"            # the oldest that reads Qwen4; suveryn-appliance provision/versions.json moves to it (suveryn-tracker#337)
 COMPARE="${COMPARE:-}"                      # another llama.cpp tag to compare, or empty
 COMPARE_REF="${COMPARE_REF:-}"              # a git ref of this repository to answer the same questions with, or empty
 RUNS="${RUNS:-1}"                           # the playbook runs through the gateway (4. above)
@@ -64,7 +64,8 @@ KC_VERSION=26.8.1                           # suveryn-appliance provision/versio
 KC_SHA256=4e2740b181faa2ea623a1c2ecf00855935311e546046e2f857615a47ed24cbe8
 UV_VERSION=0.13.7
 UV_SHA256=c5221ff41b7892bfc223543883600125f6a47fe845093e0f5bdff4f359196d83
-declare -A LLAMA_COMMIT=([b11223]=4da6337767f973e2b4d0797e5b323d77d8565e4a [b12111]=52e53a76df0298d2c316ae7e704eeec03b0bf478)
+declare -A LLAMA_COMMIT=([b11223]=4da6337767f973e2b4d0797e5b323d77d8565e4a [b12111]=52e53a76df0298d2c316ae7e704eeec03b0bf478
+  [b12969]=74e7f44650e264c311e777cd894e24f9847dc050)
 PORT=8080
 DB=postgresql://postgres:postgres@127.0.0.1:5432/suveryn_test
 
@@ -140,16 +141,21 @@ build_llama() {  # a tag: clone at its pinned commit, build llama-server for thi
 for tag in $LLAMA_TAG $COMPARE; do step "llama.cpp $tag"; build_llama "$tag"; done
 
 manifest() { uv run python -c "import json,sys; m=next(m for m in json.load(open('models/manifest.json'))['models'] if m.get('default') and m['role']=='llm'); print(m[sys.argv[1]])" "$1"; }
-MODEL_FILE="$(manifest file)"; MODEL_SHA="$(manifest sha256)"; MODEL_SRC="$(manifest source)"; MODEL_ARGS="$(manifest llama_server_args)"
-MODEL_REV="$(manifest revision)"   # the publisher's commit that holds this file: `main` moves (suveryn-tracker#134)
-MODEL="$WORK/models/$MODEL_FILE"
-step "model $MODEL_FILE"
+# the default model's files, one per line: name, sha256 (a model may be several files, suveryn-tracker#335)
+model_files() { uv run python -c "import json; m=next(m for m in json.load(open('models/manifest.json'))['models'] if m.get('default') and m['role']=='llm'); print('\n'.join(f['file'] + ' ' + f['sha256'] for f in m['files']))"; }
+MODEL_SRC="$(manifest source)"; MODEL_ARGS="$(manifest llama_server_args)"
+MODEL_REV="$(manifest revision)"   # the publisher's commit that holds these files: `main` moves (suveryn-tracker#134)
 mkdir -p "$WORK/models"
-if [ ! -f "$MODEL.ok" ]; then
-  curl -fL --retry 5 -C - -o "$MODEL" "$MODEL_SRC/resolve/$MODEL_REV/$MODEL_FILE"
-  echo "$MODEL_SHA  $MODEL" | sha256sum -c --quiet || die "the model doesn't match the manifest's checksum (delete $MODEL and run again)"
-  touch "$MODEL.ok"
-fi
+MODEL=""
+while read -r file sha; do
+  step "model file $file"
+  if [ ! -f "$WORK/models/$file.ok" ]; then
+    curl -fL --retry 5 -C - -o "$WORK/models/$file" "$MODEL_SRC/resolve/$MODEL_REV/$file"
+    echo "$sha  $WORK/models/$file" | sha256sum -c --quiet || die "$file doesn't match the manifest's checksum (delete it and run again)"
+    touch "$WORK/models/$file.ok"
+  fi
+  [ -n "$MODEL" ] || MODEL="$WORK/models/$file"   # llama-server is given the first file and finds the others beside it
+done < <(model_files)
 
 step "Docling and bge-m3"
 SUVERYN_RAG_DEVICE=cuda uv run suveryn-fetch-models
@@ -283,7 +289,7 @@ step "summary"
   echo "GPU round $(date -u +%Y-%m-%dT%H:%MZ)"
   nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader | sed 's/^/card: /'
   echo "suveryn-core: $(git -C "$CORE" rev-parse --short HEAD) ($(git -C "$CORE" rev-parse --abbrev-ref HEAD))"
-  echo "model: $MODEL_FILE"
+  echo "model: $(basename "$MODEL")"
   for csv in "$RESULTS"/memory-*.csv; do   # this run's and any earlier run's kept in $WORK
     tag="$(basename "$csv" .csv)"; tag="${tag#memory-}"
     echo "llama.cpp $tag (${LLAMA_COMMIT[$tag]:0:7}): peak $(sort -n "$csv" | tail -1) MiB used"

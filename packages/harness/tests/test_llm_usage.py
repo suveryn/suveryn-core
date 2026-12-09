@@ -18,7 +18,7 @@ USAGE = {"prompt_tokens": 1200, "completion_tokens": 85}
 def server():
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v1/models":
-            return httpx.Response(200, json={"data": [{"id": "Qwen3.8-27B-UD-Q4_K_M.gguf"}]})
+            return httpx.Response(200, json={"data": [{"id": "Thinker-12B-Q4_K_M-00001-of-00002.gguf"}]})
         if request.url.path == "/models":
             return httpx.Response(404)
         body = json.loads(request.content)
@@ -54,8 +54,8 @@ def test_complete_and_stream_report_counts_for_the_user():
 
     run(go())
     assert [(r.user, r.kind, r.model, r.prompt_tokens, r.completion_tokens, r.total_tokens) for r in seen] == [
-        ("user-a", "chat", "Qwen3.8-27B-UD-Q4_K_M.gguf", 1200, 85, 1285),
-        ("user-b", "summary", "Qwen3.8-27B-UD-Q4_K_M.gguf", 1200, 85, 1285),
+        ("user-a", "chat", "Thinker-12B-Q4_K_M-00001-of-00002.gguf", 1200, 85, 1285),
+        ("user-b", "summary", "Thinker-12B-Q4_K_M-00001-of-00002.gguf", 1200, 85, 1285),
     ]
     assert set(vars(seen[0])) == {"user", "kind", "model", "prompt_tokens", "completion_tokens"}  # counts only, no text
 

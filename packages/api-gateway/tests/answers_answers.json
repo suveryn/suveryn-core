@@ -102,7 +102,7 @@
      "complete": true,
      "finish_reason": "stop",
      "id": "chat-00000000000040008000000000000002",
-     "model": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+     "model": "Thinker-12B-Q4_K_M-00001-of-00002.gguf",
      "narrowed_to": null,
      "reasoning": "",
      "support_spans": [
@@ -268,7 +268,7 @@
      "complete": true,
      "finish_reason": "stop",
      "id": "chat-00000000000040008000000000000003",
-     "model": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+     "model": "Thinker-12B-Q4_K_M-00001-of-00002.gguf",
      "narrowed_to": null,
      "reasoning": "Article 2 gives the price.",
      "support_spans": [

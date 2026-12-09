@@ -1,6 +1,9 @@
 # Models
 
-- [`manifest.json`](manifest.json): the models sūveryn is validated with: where each comes from, the publisher's
-  commit, the file's size and checksum, its licence and, for a language model, llama-server's options.
+- [`manifest.json`](manifest.json): the models sūveryn is validated with, and the only place a model is named: where
+  each comes from, the publisher's commit, each file's size and checksum (a large model comes in several files; the
+  first is the one llama-server opens), its licence and, for a language model, its display name, whether it is the
+  default, its chat template's thinking switch (`thinking.switch`, absent for a model that doesn't think) and
+  llama-server's options. Swapping a model is a change here; the code reads it all (`suveryn_harness.models`).
 - [`scripts/presets.py`](scripts/presets.py): writes llama-server's router presets from the manifest, so a model's
   settings are written in one place (suveryn-tracker#133). How to run it: the repository's README, *Run locally*.

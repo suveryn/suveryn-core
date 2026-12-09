@@ -9,7 +9,7 @@ import { Button as AriaButton, Dialog as AriaDialog, DialogTrigger, Heading, Mod
 import { cx } from "./Button";
 
 export function ChipDialog({ trigger, triggerLabel, title, hideTitle = false, narrow = false, doneLabel, className, children }: {
-  /** The chip's content, and its accessible name ("Model and thinking: Qwen3.8-27B, Thorough"). */
+  /** The chip's content, and its accessible name ("Model and thinking: Qwen4 35B-A3B, Thorough"). */
   trigger: ReactNode;
   triggerLabel: string;
   /** The dialog's heading. */

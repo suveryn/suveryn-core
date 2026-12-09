@@ -20,11 +20,19 @@ def test_every_model_names_the_publishers_commit():
         assert COMMIT.search(model.get("revision", "")), f"{model['id']}: no revision (a commit of {model['source']})"
 
 
-def test_every_model_file_has_its_size_and_checksum():
-    files = [m for m in MANIFEST["models"] if "file" in m]
-    assert files, "no model file in the manifest"
-    for model in files:
-        assert re.fullmatch(r"[0-9a-f]{64}", model["sha256"]) and model["size_bytes"] > 0, model["id"]
+LLMS = [m for m in MANIFEST["models"] if m["role"] == "llm"]
+
+
+def test_every_language_model_is_described_in_full():
+    """The manifest is the only place a model is named (suveryn-tracker#335): each language model has its name, its files
+    (each with its size and checksum, a model may be several), and exactly one is the default."""
+    assert LLMS, "no language model in the manifest"
+    for model in LLMS:
+        assert model.get("name"), model["id"]
+        assert model["files"], model["id"]
+        for f in model["files"]:
+            assert re.fullmatch(r"[0-9a-f]{64}", f["sha256"]) and f["size_bytes"] > 0 and f["file"].endswith(".gguf"), (model["id"], f)
+    assert sum(bool(m.get("default")) for m in LLMS) == 1
 
 
 def _presets_module():
@@ -35,19 +43,15 @@ def _presets_module():
 
 
 def test_the_router_presets_are_written_from_the_manifest():
-    """One place for a model's file and settings (suveryn-tracker#133): models/scripts/presets.py writes llama-server's
-    presets from each model's options, so Mistral gets its smaller file and its 4-bit cache, and Qwen its template."""
+    """One place for a model's files and settings (suveryn-tracker#133, #335): models/scripts/presets.py writes llama-server's
+    presets from each model's options; a model of several files is given its first file."""
     ini = configparser.ConfigParser(interpolation=None)
     ini.read_string(_presets_module().presets(MANIFEST, "/models"))
-    llms = [m for m in MANIFEST["models"] if m["role"] == "llm"]
-    assert ini.sections() == [m["id"] for m in llms]
-    for model in llms:
+    assert ini.sections() == [m["id"] for m in LLMS]
+    for model in LLMS:
         preset = ini[model["id"]]
-        assert preset["model"] == f"/models/{model['file']}"
+        assert preset["model"] == f"/models/{model['files'][0]['file']}"
         assert (preset.get("load-on-startup") == "true") == bool(model.get("default")), model["id"]
-    assert ini["mistral-small-3.2-24b"]["ctk"] == ini["mistral-small-3.2-24b"]["ctv"] == "q4_0"
-    assert ini["qwen3.8-27b"]["chat-template-kwargs"] == '{"enable_thinking":false}'
-    assert ini["qwen3.8-27b"]["jinja"] == "true"
 
 
 def test_a_mistake_in_a_models_options_stops_the_presets():
@@ -62,13 +66,19 @@ def test_a_mistake_in_a_models_options_stops_the_presets():
             options(wrong)
 
 
-def test_qwen_thinks_within_the_harness_allowance_and_answers_from_its_thinking():
-    """suveryn-tracker#320: at the budget each request gives (``THINKING_TOKENS``, the harness's only), llama-server
-    ends Qwen's reasoning with the sentence Qwen's documentation gives, written into the presets as one value. The
-    budget itself is not in the presets: one number, one place."""
+def test_a_model_that_thinks_is_fast_by_default_and_ends_its_thinking_at_the_budget():
+    """A model that can think (its ``thinking.switch``) starts *Fast*: its presets set the switch off, and a request turns
+    it on (``llm``). At the budget each request gives (``THINKING_TOKENS``, the harness's only, suveryn-tracker#320),
+    llama-server ends its reasoning with the manifest's sentence, one value in the presets; the budget itself is not in
+    the presets. A model that can't think has no switch set."""
     ini = configparser.ConfigParser(interpolation=None)
     ini.read_string(_presets_module().presets(MANIFEST, "/models"))
-    qwen = ini["qwen3.8-27b"]
-    assert "reasoning-budget" not in qwen
-    assert qwen["reasoning-budget-message"] == ("Considering the limited time by the user, I have to give the solution based on "
-                                                "the thinking directly now.")
+    for model in LLMS:
+        preset = ini[model["id"]]
+        assert "reasoning-budget" not in preset
+        switch = (model.get("thinking") or {}).get("switch")
+        if switch:
+            assert json.loads(preset["chat-template-kwargs"]) == {switch: False}, model["id"]
+            assert preset["jinja"] == "true" and preset["reasoning-budget-message"].strip(), model["id"]
+        else:
+            assert "reasoning-budget-message" not in preset, model["id"]

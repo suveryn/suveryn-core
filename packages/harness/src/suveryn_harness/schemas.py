@@ -140,7 +140,9 @@ class ModelInfo(BaseModel):
     id: str                 # what to send as ``ChatRequest.model``
     loaded: bool            # in GPU memory now; otherwise the first answer waits for it to load
     default: bool = False   # the appliance's default model
-    thinks: bool = False    # the model family can think before answering: *Thorough* is possible (docs/design/chat-ui.md §5)
+    thinks: bool = False    # the model can think before answering: *Thorough* is possible (docs/design/chat-ui.md §5)
+    name: str = ""          # the name a person sees (the manifest's; the id for a model it doesn't know)
+    files: list[str] = Field(default_factory=list)  # its files, the first served: an earlier answer may name a file
 
 
 class Message(Answer):
@@ -209,7 +211,7 @@ class SupportSpan(Answer):
 class ChatResponse(Answer):
     """A complete answer. Returned as JSON, or as the final ``done`` event of a stream.
 
-    ``model`` is the model file llama-server reports (e.g. ``Qwen3.8-27B-UD-Q4_K_M.gguf``), so a
+    ``model`` is the model file llama-server reports (one of the manifest's files), so a
     reviewer can always tell which model produced an answer.
 
     Citation contract: in a grounded answer, the marker ``[n]`` in ``answer`` refers to

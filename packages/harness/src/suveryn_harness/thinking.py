@@ -1,9 +1,8 @@
 """Thinking before answering (docs/design/chat-ui.md §5, *Fast* and *Thorough*).
 
-A model that can think (``llm.can_think``) reasons first when a request asks for it
-(``ChatRequest.thinking``). The appliance's presets switch thinking off for speed
-(models/manifest.json: ``enable_thinking`` false); a request turns it on for itself through
-llama-server's ``chat_template_kwargs``.
+A model that can think (the manifest's ``thinking``, ``llm.can_think``) reasons first when a request asks for it
+(``ChatRequest.thinking``). The appliance's presets switch thinking off for speed (each model's own switch in
+models/manifest.json); a request turns it on for itself through llama-server's ``chat_template_kwargs``.
 
 llama-server hands the reasoning back apart from the answer, as ``reasoning_content`` (its default
 ``--reasoning-format``). A server that leaves it in the text writes it between ``<think>`` and
