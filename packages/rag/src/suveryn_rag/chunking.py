@@ -158,26 +158,21 @@ class Chunker:
     @staticmethod
     def _put_back(document, page_texts: list[str], page_boxes: list) -> dict[int, int]:
         """Move lines the layout put in the wrong paragraph back to the paragraph the PDF has them in (``put_back``), in
-        the document's own items; per page, how many lines were moved. A paragraph that runs across
-        a page break holds its lines on each page, but nothing is moved into or out of it."""
+        the document's own items; per page, how many lines were moved. A paragraph that runs across a page break takes
+        part on each of its pages, like any other."""
         from docling_core.types.doc import ContentLayer
 
         items: dict[int, list] = {}
-        running_on: dict[int, list[str]] = {}
         for item, _ in document.iterate_items(included_content_layers={ContentLayer.BODY}):
-            pages = {prov.page_no for prov in (getattr(item, "prov", None) or [])}
             if item.label.value in ("table", "picture") or not getattr(item, "text", None):
                 continue
-            for page in pages:
-                if len(pages) == 1:
-                    items.setdefault(page, []).append(item)
-                else:
-                    running_on.setdefault(page, []).append(item.text)
+            for page in {prov.page_no for prov in (getattr(item, "prov", None) or [])}:
+                items.setdefault(page, []).append(item)
         moved: dict[int, int] = {}
         for page, own in items.items():
             if not 0 < page <= min(len(page_texts), len(page_boxes)):
                 continue
-            texts, count = put_back(page_texts[page - 1], page_boxes[page - 1], [it.text for it in own], running_on.get(page, []))
+            texts, count = put_back(page_texts[page - 1], page_boxes[page - 1], [it.text for it in own])
             if count:
                 for item, text in zip(own, texts):
                     item.text = text

@@ -168,16 +168,29 @@ def test_boilerplate_found_in_two_paragraphs_proves_nothing():
     assert misplaced_lines(layer, drawn(3), paragraphs) == []
 
 
-def test_a_paragraph_running_on_from_another_page_holds_its_own_lines():
-    """The page's first lines belong to a paragraph that started on the page before; the same boilerplate words are
-    in a later paragraph. Without knowing the running-on paragraph, its lines were taken for the later one's."""
+def test_a_paragraph_running_on_from_another_page_holds_its_own_lines_and_takes_part():
+    """A paragraph that runs on from the page before takes part like any other (Clauseau's follow-up review: a
+    misplaced line in such a paragraph was left, with no note). Here the sellers' paragraph began on the page before:
+    its text holds more than this page, and the buyers' line glued into it still goes back."""
+    running = "Suite de la page précédente, convenue entre les parties. " + GLUED[1]
+    texts, moved = put_back(PARTIES, drawn(8), [GLUED[0], running, GLUED[2]])
+    assert moved == 1 and texts[2] == AS_WRITTEN[3] and texts[1].endswith("Ci-après ensemble le vendeur.")
     layer = ("verklaren dat mededelingen schriftelijk geschieden aan het adres.\n"
-             "Artikel 7 - Algemene bepalingen\n"
+             "Artikel 7 - Algemene bepalingen gelden voor alle partijen\n"
              "De koper betaalt de prijs op de dag van de akte en niet later.\n"
              "Partijen verklaren dat mededelingen schriftelijk geschieden aan het adres.")
-    later = "De koper betaalt de prijs op de dag van de akte en niet later. Partijen verklaren dat mededelingen schriftelijk geschieden aan het adres."
-    assert not misplaced_lines(layer, drawn(4), ["Artikel 7 - Algemene bepalingen", later],
-                               running_on=["... Partijen verklaren dat mededelingen schriftelijk geschieden aan het adres."])
+    lines = layer.splitlines()
+    whole = ["Artikel 6. ... " + lines[0], lines[1], lines[2] + " " + lines[3]]
+    assert put_back(layer, drawn(4), whole) == (whole, 0)  # its boilerplate isn't taken for another paragraph's
+
+
+def test_a_line_in_order_but_drawn_in_another_column_is_not_moved():
+    """The text layer has the line right after the other paragraph's, but it is drawn in another column: no move
+    (without the column check, this would move)."""
+    boxes = [(60, b, 280, t) for _, b, _, t in drawn(8)]
+    assert misplaced_lines(PARTIES, boxes, GLUED)  # same column: moved
+    boxes[6] = (300, boxes[6][1], 540, boxes[6][3])  # the glued line drawn in the right-hand column
+    assert misplaced_lines(PARTIES, boxes, GLUED) == []
 
 
 def test_no_positions_no_move():

@@ -275,8 +275,7 @@ def _within(run: list[Box], block: list[Box]) -> bool:
         max(b[3] for b in run) <= max(b[3] for b in block) + 1.5 * line
 
 
-def misplaced_lines(page_text: str, boxes: list[Box | None], paragraphs: list[str],
-                    running_on: list[str] = ()) -> list[Move]:
+def misplaced_lines(page_text: str, boxes: list[Box | None], paragraphs: list[str]) -> list[Move]:
     """Lines the layout put in the wrong paragraph of a page (suveryn-tracker#349: a buyers' line inside the sellers'
     paragraph), found against the PDF's own text (``page_text``, the text layer, one line per line) and where each
     line is drawn (``boxes``, one per line or None).
@@ -289,12 +288,11 @@ def misplaced_lines(page_text: str, boxes: list[Box | None], paragraphs: list[st
     always the reading order (a margin note stored mid-paragraph), and only where the page's geometry agrees is it
     taken as the order. Only lines of some length held by exactly one paragraph count: a deed repeats its
     boilerplate word for word, and a line found twice, or nowhere (a header the layout dropped), proves nothing.
-    ``running_on``: paragraphs that run on from or to another page; they hold their lines, but neither lose nor
-    gain any here."""
+    ``paragraphs`` are every paragraph with text on the page, those that run on from or to another page too."""
     lines = [_sequence(_LIST_MARK.sub("", line.replace("\ufffe", ""))) for line in page_text.splitlines()]
     if len(lines) != len(boxes):
         return []  # positions that don't match the lines: nothing can be said
-    haves = [_sequence(p) for p in [*paragraphs, *running_on]]
+    haves = [_sequence(p) for p in paragraphs]
     owner: dict[int, int] = {}  # line -> the one paragraph that holds it
     for i, line in enumerate(lines):
         if len(line.split()) >= MIN_LINE_WORDS and lines.count(line) == 1:
@@ -302,7 +300,7 @@ def misplaced_lines(page_text: str, boxes: list[Box | None], paragraphs: list[st
             if len(holders) == 1:
                 owner[i] = holders[0]
     moves: list[Move] = []
-    for j in sorted(set(owner.values()) & set(range(len(paragraphs)))):
+    for j in sorted(set(owner.values())):
         mine = sorted(i for i, o in owner.items() if o == j)
         runs: list[list[int]] = [[mine[0]]]
         for a, b in zip(mine, mine[1:]):
@@ -320,7 +318,7 @@ def misplaced_lines(page_text: str, boxes: list[Box | None], paragraphs: list[st
                 continue
             k = owner[max(near) if after else min(near)]
             block = sorted({anchor, *(i for i, o in owner.items() if o == k)})  # the anchor is that paragraph's too
-            if k >= len(paragraphs) or lines[anchor] not in haves[k] or any(boxes[i] is None for i in [*run, *block]):
+            if lines[anchor] not in haves[k] or any(boxes[i] is None for i in [*run, *block]):
                 continue
             first, last = boxes[run[0]], boxes[run[-1]]
             in_order = boxes[anchor][3] > first[3] if after else boxes[anchor][3] < last[3]
@@ -350,14 +348,14 @@ def move_lines(source: str, target: str, run: list[str], anchor: str, before: bo
     return rest, re.sub(r" {2,}", " ", joined).strip()
 
 
-def put_back(page_text: str, boxes: list[Box | None], paragraphs: list[str], running_on: list[str] = ()) -> tuple[list[str], int]:
+def put_back(page_text: str, boxes: list[Box | None], paragraphs: list[str]) -> tuple[list[str], int]:
     """A page's paragraphs with the lines the layout misplaced moved back (``misplaced_lines``, ``move_lines``), and how
     many lines were moved. One move at a time: of the moves found, the one that leaves the fewest misplaced runs, and
     only when it leaves fewer than before (a line glued into the clause before makes both clauses look interrupted;
     moving it back mends both, moving the other way mends neither). Nothing is moved on a guess."""
     texts, moved, lines = list(paragraphs), 0, page_text.splitlines()
     for _ in range(len(lines)):
-        moves = misplaced_lines(page_text, boxes, texts, running_on)
+        moves = misplaced_lines(page_text, boxes, texts)
         best = None
         for m in moves:
             pair = move_lines(texts[m.source], texts[m.target], [lines[i] for i in m.lines], lines[m.anchor], m.before)
@@ -365,7 +363,7 @@ def put_back(page_text: str, boxes: list[Box | None], paragraphs: list[str], run
                 continue
             after = texts.copy()
             after[m.source], after[m.target] = pair
-            left = len(misplaced_lines(page_text, boxes, after, running_on))
+            left = len(misplaced_lines(page_text, boxes, after))
             if left < len(moves) and (best is None or left < best[0]):
                 best = (left, after, len(m.lines))
         if best is None:
