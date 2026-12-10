@@ -107,3 +107,26 @@ def test_trap_deed(rag, tmp_path, kind):
         assert rag.store.delete_document(r.document_id)
         assert rag.store.document_status(r.document_id) is None
         assert rag.store._conn.execute("SELECT 1 FROM originals WHERE document_id = %s", (r.document_id,)).fetchone() is None
+
+
+def test_a_paragraph_the_layout_glues_together_is_read_in_the_pdfs_order(rag, tmp_path):
+    """suveryn-tracker#349: in a fictional agreement the layout model put the buyers' second line inside the sellers'
+    paragraph, and Qwen4 read the buyers as sellers. The line is moved back to the buyers' paragraph, where the PDF
+    has it, with a note; everything else stays as the layout read it."""
+    import agreement_variants
+
+    agreement = next(v for v in agreement_variants.variants() if v.name.startswith("fr-start-words-whole"))
+    sellers, buyers = (" et ".join(agreement.expect[side]) for side in ("sellers", "buyers"))
+    r = rag.ingest(agreement.build(tmp_path))
+    try:
+        rows = rag.store._conn.execute("SELECT text, page_start, page_end, origin FROM chunks WHERE document_id = %s "
+                                       "ORDER BY chunk_index", (r.document_id,)).fetchall()
+        hers = [t for t, *_ in rows if norm(sellers.split(" et ")[0]) in norm(t)]
+        assert hers and norm("ci-après ensemble le vendeur") in norm(hers[0])
+        theirs = [t for t, *_ in rows if norm(buyers.split(" et ")[0]) in norm(t)]
+        assert theirs and re.search(norm(buyers.split(" et ")[0]) + r".*1965, domiciliés ensemble.*l'acquéreur", norm(theirs[0]))
+        assert not re.search(r"le vendeur\. 1965", norm(" ".join(t for t, *_ in rows))), "a buyer's line inside the sellers'"
+        assert [w["params"]["page"] for w in r.warnings if w["code"] == "document.reading_order_recovered"] == [1]
+        assert {o for *_, o in rows} == {"chunker"} and r.status == "ok"  # the layout's own passages, nothing recovered
+    finally:
+        rag.store.delete_document(r.document_id)

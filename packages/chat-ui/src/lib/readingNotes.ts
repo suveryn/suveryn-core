@@ -3,7 +3,8 @@
  * document. One kind puts it on "To check": text addressed to an AI (``instruction_like_text``, "ignore
  * the instructions": possibly put there to steer an AI). Text that was recovered is a note, never "To check":
  * body text the layout reading missed, taken from the PDF without its layout (``text_layer_recovered``,
- * ``text_recovered``), and a recovered header or footer (``header_footer_recovered``). Nothing is missing then, and
+ * ``text_recovered``), a recovered header or footer (``header_footer_recovered``), and a line the layout put in
+ * another paragraph, moved back (``reading_order_recovered``, suveryn-tracker#349). Nothing is missing then, and
  * nearly every real PDF has some: flagged, every document was "To check" and the mark said nothing
  * (suveryn-tracker#93). The server's own review warnings (``reviewPages``: text may be missing) are unchanged.
  */
@@ -12,14 +13,15 @@ import type { Messages } from "../i18n";
 import { pagesOf as pagesValue } from "./lists";
 import { messageText } from "./messages";
 
-type ReadingNotes = { ai: boolean; aiPages: number[]; recovered: number[]; headers: number[] };
+type ReadingNotes = { ai: boolean; aiPages: number[]; recovered: number[]; headers: number[]; moved: number[] };
 
 const AI = "document.instruction_like_text", RECOVERED = ["document.text_layer_recovered", "document.text_recovered"];
-const HEADERS = "document.header_footer_recovered", REVIEW = ["document.page_coverage_low", "document.layout_failed"];
+const HEADERS = "document.header_footer_recovered", MOVED = "document.reading_order_recovered", REVIEW = ["document.page_coverage_low", "document.layout_failed"];
 
 export function readingNotes(warnings: Warning[] | undefined): ReadingNotes {
   const ws = warnings ?? [];
-  return { ai: ws.some((w) => w.code === AI), aiPages: pagesWith(ws, [AI]), recovered: pagesWith(ws, RECOVERED), headers: pagesWith(ws, [HEADERS]) };
+  return { ai: ws.some((w) => w.code === AI), aiPages: pagesWith(ws, [AI]), recovered: pagesWith(ws, RECOVERED), headers: pagesWith(ws, [HEADERS]),
+           moved: pagesWith(ws, [MOVED]) };
 }
 
 /** Whether the notes put the document on "To check": text addressed to an AI does, recovered text doesn't. */
@@ -28,7 +30,7 @@ export const toCheck = (n: ReadingNotes) => n.ai;
 /** Whether there is anything to show under "Reading notes". */
 export const hasNotes = (warnings: Warning[] | undefined) => {
   const n = readingNotes(warnings);
-  return n.ai || n.recovered.length > 0 || n.headers.length > 0 || reviewPages(warnings).length > 0 || newer(warnings).length > 0;
+  return n.ai || n.recovered.length > 0 || n.headers.length > 0 || n.moved.length > 0 || reviewPages(warnings).length > 0 || newer(warnings).length > 0;
 };
 
 /** Why the pages need checking, for the upload card (board G13): the first warning that put them there, by the
@@ -46,7 +48,7 @@ export const checkPages = (warnings: Warning[] | undefined) => {
  *  its kind's words (the decision of 12 November, rule 4). What has no code isn't a message: a document stored before
  *  the warnings were codes shows no note. */
 const newer = (warnings: Warning[] | undefined) =>
-  (warnings ?? []).filter((w) => typeof w.code === "string" && ![AI, HEADERS, ...RECOVERED, ...REVIEW].includes(w.code));
+  (warnings ?? []).filter((w) => typeof w.code === "string" && ![AI, HEADERS, MOVED, ...RECOVERED, ...REVIEW].includes(w.code));
 
 /** What the document's row says to a screen reader beside its name and status. */
 export function rowNotes(m: Messages, warnings: Warning[] | undefined): string[] {
@@ -63,6 +65,7 @@ export function noteDetails(m: Messages, warnings: Warning[] | undefined): strin
   return [...(n.ai ? [n.aiPages.length ? said[AI](pagesValue(n.aiPages, m)) : bare[AI]] : []),
           ...(review.length ? [said["document.page_coverage_low"](pagesValue(review, m))] : []),
           ...(n.recovered.length ? [said["document.text_recovered"](pagesValue(n.recovered, m))] : []),
+          ...(n.moved.length ? [said[MOVED](pagesValue(n.moved, m))] : []),
           ...(n.headers.length ? [said[HEADERS](pagesValue(n.headers, m))] : []),
           ...new Set(newer(warnings).map((w) => messageText(w, m)))];
 }

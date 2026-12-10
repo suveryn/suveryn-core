@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from .integrity import (
     MIN_MISSING_WORDS,
     IntegrityWarning,
+    put_back,
     lines_with,
     missing_words,
     norm,
@@ -82,7 +83,7 @@ class Chunker:
         tok = HuggingFaceTokenizer(tokenizer=AutoTokenizer.from_pretrained(embedding_model), max_tokens=max_tokens)
         self._chunker = HybridChunker(tokenizer=tok)
 
-    def chunk(self, document, page_texts: list[str]) -> ChunkResult:
+    def chunk(self, document, page_texts: list[str], page_boxes: list | None = None) -> ChunkResult:
         """Chunk a Docling document; guarantee that no body text or real content is silently lost.
 
         ``page_texts`` is the PDF text layer per page (``Extraction.page_texts``), used as the
@@ -90,9 +91,18 @@ class Chunker:
         after the regular ones; at the end every chunk is numbered again in reading order (by first page,
         then as made), so a chunk's index is its place in the document (``in_reading_order``; VM regression
         9c97d76, finding 10: page 1's recovered text had the highest index).
+
+        Before chunking, lines the layout put in the wrong paragraph are moved back to the paragraph the PDF has them
+        in, where the page's geometry agrees (``misplaced_lines``, with ``page_boxes``, where each text-layer line is
+        drawn; suveryn-tracker#349: a buyers' line inside the sellers' paragraph), with the note
+        ``document.reading_order_recovered``. Everything else stays as the layout read it.
         """
         from docling_core.types.doc import ContentLayer
 
+        warnings: list[IntegrityWarning] = []
+        for page, moved in self._put_back(document, page_texts, page_boxes or []).items():
+            warnings.append(IntegrityWarning(page, "document.reading_order_recovered",
+                                             f"{moved} line(s) the layout put in another paragraph moved back to where the PDF has them"))
         raw = list(self._chunker.chunk(dl_doc=document))
         chunks: list[Chunk] = []
         for c in raw:
@@ -119,7 +129,6 @@ class Chunker:
         dropped, restored = split_furniture(furniture, max(len(page_texts), 1))
         leftovers += [(p, t, "header_footer_recovered", "document.header_footer_recovered") for p, t in restored]
 
-        warnings: list[IntegrityWarning] = []
         for page, text, kind, note in leftovers:
             chunks.append(Chunk(index=len(chunks), text=text, embed_text=text, page_start=page, page_end=page,
                                 headings=[], origin=kind))
@@ -145,3 +154,27 @@ class Chunker:
         # 4. Page coverage: anything still missing after recovery means the document needs review.
         warnings += page_coverage(page_texts, stored(), dropped)
         return ChunkResult(in_reading_order(chunks), warnings)
+
+    @staticmethod
+    def _put_back(document, page_texts: list[str], page_boxes: list) -> dict[int, int]:
+        """Move lines the layout put in the wrong paragraph back to the paragraph the PDF has them in (``put_back``), in
+        the document's own items; per page, how many lines were moved. A paragraph that runs across a page break takes
+        part on each of its pages, like any other."""
+        from docling_core.types.doc import ContentLayer
+
+        items: dict[int, list] = {}
+        for item, _ in document.iterate_items(included_content_layers={ContentLayer.BODY}):
+            if item.label.value in ("table", "picture") or not getattr(item, "text", None):
+                continue
+            for page in {prov.page_no for prov in (getattr(item, "prov", None) or [])}:
+                items.setdefault(page, []).append(item)
+        moved: dict[int, int] = {}
+        for page, own in items.items():
+            if not 0 < page <= min(len(page_texts), len(page_boxes)):
+                continue
+            texts, count = put_back(page_texts[page - 1], page_boxes[page - 1], [it.text for it in own])
+            if count:
+                for item, text in zip(own, texts):
+                    item.text = text
+                moved[page] = count
+        return moved

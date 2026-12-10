@@ -186,7 +186,8 @@ files the gateway reads (suveryn-tracker#154). They keep no list of their own: t
   exception's type for anything else, whose message may quote the document.
 - **What a reading noticed is a warning of the registry** (#152). The document was read and something should be
   checked: `document.page_coverage_low`, `document.layout_failed`, `document.instruction_like_text`,
-  `document.text_recovered`, `document.text_layer_recovered`, `document.header_footer_recovered`, each with its `page`.
+  `document.text_recovered`, `document.text_layer_recovered`, `document.reading_order_recovered` (a line the layout put in
+  another paragraph, moved back: #349), `document.header_footer_recovered`, each with its `page`.
   They are stored with the document and sent as `{kind, code, params}` (and `detail`, English, for developers),
   as every message is. The page says each code once for all its pages, in the code's own sentence; the card and
   the overview have shorter forms of their own, and a warning newer than the page is still said, by its kind's

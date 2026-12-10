@@ -1,6 +1,6 @@
 """Checks that no document text is silently lost between the PDF and the stored chunks.
 
-Four safeguards, prompted by losses seen on real documents:
+Five safeguards, prompted by losses seen on real documents (the fourth by a fictional one, suveryn-tracker#349):
 
 1. Furniture rule: layout models label some text as page header/footer ("furniture") and
    drop it. Only text that really repeats (page numbers, a running title on most pages) may
@@ -11,7 +11,10 @@ Four safeguards, prompted by losses seen on real documents:
 3. Text-layer recovery (``missing_words``, ``lines_with``): lines of a page's PDF text layer that
    hold words no stored chunk contains (e.g. table cells the table model couldn't place) are
    kept verbatim as a chunk of their own.
-4. Page coverage: the words of each page's PDF text layer are compared with the stored
+4. Reading order (``misplaced_lines``): a line the layout put in another paragraph than the PDF has it in,
+   where the page's geometry agrees, is moved back (suveryn-tracker#349: a buyers' line inside the sellers'
+   paragraph), with a note.
+5. Page coverage: the words of each page's PDF text layer are compared with the stored
    chunks for that page. A shortfall that remains after recovery is reported as a warning and
    puts the document in ``needs_review``, because then text was lost in a way we don't
    recognise yet.
@@ -231,6 +234,142 @@ def lines_with(page_text: str, missing: set[str]) -> str:
     """
     keep = [line.strip() for line in page_text.splitlines() if line.strip() and words(line) & missing]
     return "\n".join(dict.fromkeys(keep))  # drop repeated lines, keep order
+
+
+# A line counts for the reading-order check with this many words: shorter ones ("vendeur.") can be anywhere.
+MIN_LINE_WORDS = 4
+# A list's number or bullet at the start of a line: the layout keeps it apart from the item's text.
+_LIST_MARK = re.compile(r"^\s*(?:\(?\d{1,3}[.)]|[-•–·*])\s+")
+
+
+def _sequence(text: str) -> str:
+    """The words of a text, in order, one space apart, padded: so a line is found in a paragraph word for word."""
+    return " " + " ".join(re.findall(r"\w+", norm(text))) + " "
+
+
+@dataclass
+class Move:
+    """Lines of the text layer the layout put in the wrong paragraph (``misplaced_lines``): from paragraph
+    ``source`` to paragraph ``target``, next to the target's line ``anchor`` (after it, or before it when ``before``)."""
+
+    source: int
+    target: int
+    lines: list[int]
+    anchor: int
+    before: bool = False
+
+
+Box = tuple[float, float, float, float]  # left, bottom, right, top, in PDF points (y up)
+
+
+def _within(run: list[Box], block: list[Box]) -> bool:
+    """Whether lines are drawn in a block of lines: in its column (their widths overlap by half the narrower at least)
+    and within its height give or take one line."""
+    left, right = min(b[0] for b in run), max(b[2] for b in run)
+    b_left, b_right = min(b[0] for b in block), max(b[2] for b in block)
+    overlap = min(right, b_right) - max(left, b_left)
+    if overlap < 0.5 * min(right - left, b_right - b_left):
+        return False
+    line = max(b[3] - b[1] for b in [*run, *block])
+    return min(b[1] for b in run) >= min(b[1] for b in block) - 1.5 * line and \
+        max(b[3] for b in run) <= max(b[3] for b in block) + 1.5 * line
+
+
+def misplaced_lines(page_text: str, boxes: list[Box | None], paragraphs: list[str]) -> list[Move]:
+    """Lines the layout put in the wrong paragraph of a page (suveryn-tracker#349: a buyers' line inside the sellers'
+    paragraph), found against the PDF's own text (``page_text``, the text layer, one line per line) and where each
+    line is drawn (``boxes``, one per line or None).
+
+    A paragraph should hold a run of lines that are next to each other in the text layer. One holding a second run,
+    with another paragraph's line between, has had lines glued in. The run it holds most of stays; another run moves
+    to the paragraph whose line it follows (or precedes) in the text layer, put right after the line just before it
+    in the PDF (or before the line just after it), which that paragraph must hold; and only when it is drawn in that
+    paragraph's block, below (or above) that line: the text layer is in the order the PDF was made, which is not
+    always the reading order (a margin note stored mid-paragraph), and only where the page's geometry agrees is it
+    taken as the order. Only lines of some length held by exactly one paragraph count: a deed repeats its
+    boilerplate word for word, and a line found twice, or nowhere (a header the layout dropped), proves nothing.
+    ``paragraphs`` are every paragraph with text on the page, those that run on from or to another page too."""
+    lines = [_sequence(_LIST_MARK.sub("", line.replace("\ufffe", ""))) for line in page_text.splitlines()]
+    if len(lines) != len(boxes):
+        return []  # positions that don't match the lines: nothing can be said
+    haves = [_sequence(p) for p in paragraphs]
+    owner: dict[int, int] = {}  # line -> the one paragraph that holds it
+    for i, line in enumerate(lines):
+        if len(line.split()) >= MIN_LINE_WORDS and lines.count(line) == 1:
+            holders = [j for j, have in enumerate(haves) if line in have]
+            if len(holders) == 1:
+                owner[i] = holders[0]
+    moves: list[Move] = []
+    for j in sorted(set(owner.values())):
+        mine = sorted(i for i, o in owner.items() if o == j)
+        runs: list[list[int]] = [[mine[0]]]
+        for a, b in zip(mine, mine[1:]):
+            if any(o != j for i, o in owner.items() if a < i < b):
+                runs.append([])
+            runs[-1].append(b)
+        if len(runs) < 2:
+            continue
+        main = max(runs, key=len)
+        for run in (r for r in runs if r is not main):
+            after = run[0] > main[0]
+            near = [i for i, o in owner.items() if o != j and (i < run[0] if after else i > run[-1])]
+            anchor = run[0] - 1 if after else run[-1] + 1  # the line right before (after) the run in the PDF
+            if not near or not 0 <= anchor < len(lines):
+                continue
+            k = owner[max(near) if after else min(near)]
+            block = sorted({anchor, *(i for i, o in owner.items() if o == k)})  # the anchor is that paragraph's too
+            if lines[anchor] not in haves[k] or any(boxes[i] is None for i in [*run, *block]):
+                continue
+            first, last = boxes[run[0]], boxes[run[-1]]
+            in_order = boxes[anchor][3] > first[3] if after else boxes[anchor][3] < last[3]
+            if in_order and _within([boxes[i] for i in run], [boxes[i] for i in block]):
+                moves.append(Move(j, k, run, anchor, before=not after))
+    return moves
+
+
+def _pattern(lines: list[str]) -> re.Pattern | None:
+    """The lines' words in order, whatever stands between them (spaces, punctuation, a list's number)."""
+    tokens = [t for line in lines for t in re.findall(r"\w+", _LIST_MARK.sub("", line.replace("\ufffe", "")))]
+    return re.compile(r"\W*".join(map(re.escape, tokens)), re.IGNORECASE) if tokens else None
+
+
+def move_lines(source: str, target: str, run: list[str], anchor: str, before: bool) -> tuple[str, str] | None:
+    """The two paragraphs' texts with the ``run`` of lines taken out of ``source`` and put in ``target`` right after
+    its line ``anchor`` (or before it): the paragraph's own characters, moved, nothing reworded. None when either
+    can't be found exactly once, so nothing is moved on a guess."""
+    taking, at = _pattern(run), _pattern([anchor])
+    if taking is None or at is None or len(taking.findall(source)) != 1 or len(at.findall(target)) != 1:
+        return None
+    m, a = taking.search(source), at.search(target)
+    moved = source[m.start():m.end()]
+    rest = (source[:m.start()].rstrip() + " " + source[m.end():].lstrip()).strip()
+    placed = f"{moved} {target[a.start():].lstrip()}" if before else f"{target[:a.end()].rstrip()} {moved}"
+    joined = (target[:a.start()] + placed) if before else (placed + " " + target[a.end():].lstrip())
+    return rest, re.sub(r" {2,}", " ", joined).strip()
+
+
+def put_back(page_text: str, boxes: list[Box | None], paragraphs: list[str]) -> tuple[list[str], int]:
+    """A page's paragraphs with the lines the layout misplaced moved back (``misplaced_lines``, ``move_lines``), and how
+    many lines were moved. One move at a time: of the moves found, the one that leaves the fewest misplaced runs, and
+    only when it leaves fewer than before (a line glued into the clause before makes both clauses look interrupted;
+    moving it back mends both, moving the other way mends neither). Nothing is moved on a guess."""
+    texts, moved, lines = list(paragraphs), 0, page_text.splitlines()
+    for _ in range(len(lines)):
+        moves = misplaced_lines(page_text, boxes, texts)
+        best = None
+        for m in moves:
+            pair = move_lines(texts[m.source], texts[m.target], [lines[i] for i in m.lines], lines[m.anchor], m.before)
+            if pair is None:
+                continue
+            after = texts.copy()
+            after[m.source], after[m.target] = pair
+            left = len(misplaced_lines(page_text, boxes, after))
+            if left < len(moves) and (best is None or left < best[0]):
+                best = (left, after, len(m.lines))
+        if best is None:
+            break
+        texts, moved = best[1], moved + best[2]
+    return texts, moved
 
 
 # ---------------------------------------------------------------- keyword search helpers

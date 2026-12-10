@@ -191,7 +191,7 @@ class Rag:
         if ex.passages is not None:
             return self._store_passages(ex, existing, name, digest, owner, case_id, original_of(pdf))
         t = time.perf_counter()
-        result = self._chunker.chunk(ex.document, ex.page_texts)
+        result = self._chunker.chunk(ex.document, ex.page_texts, ex.page_boxes)
         chunks = result.chunks
         # Characters read with the wrong encoding ("ŽŽn" for "één", "ÒwoordÓ"), and line-break hyphens: put right
         # for the whole document, the encoding only when it clearly shows (see integrity.misdecoding).

@@ -69,6 +69,8 @@ class Extraction:
     # Per-page text of the PDF text layer Docling read (OCR output included), kept in memory
     # only, for the page coverage check.
     page_texts: list[str] = field(default_factory=list)
+    # Where each of those lines is drawn (``line_boxes``), for the reading-order check (suveryn-tracker#349).
+    page_boxes: list[list[tuple[float, float, float, float] | None]] = field(default_factory=list)
     timings: dict[str, float] = field(default_factory=dict)
     # Pages with text that Docling still couldn't lay out (after the CPU retry, see ``Extractor``): their
     # text is recovered from the text layer, without structure, and the document needs review.
@@ -100,6 +102,32 @@ def text_layer(pdf: Path) -> list[str]:
         return [doc[i].get_textpage().get_text_range() for i in range(len(doc))]
     finally:
         doc.close()
+
+
+def line_boxes(pdf: Path) -> list[list[tuple[float, float, float, float] | None]]:
+    """Where each line of the PDF's own text is drawn: per page, one box (left, bottom, right, top, in points) per
+    line of its ``text_layer`` text as ``splitlines`` cuts it, None for a line without a placed character, and no
+    boxes for a page whose characters and text don't line up (the reading-order check then leaves it alone)."""
+    doc = pdfium.PdfDocument(str(pdf))
+    out: list[list[tuple[float, float, float, float] | None]] = []
+    try:
+        for i in range(len(doc)):
+            page = doc[i].get_textpage()
+            text = page.get_text_range()
+            if len(text) != page.count_chars():
+                out.append([])
+                continue
+            boxes, at = [], 0
+            for line in text.splitlines(keepends=True):
+                body = (line.splitlines() or [""])[0]
+                placed = [page.get_charbox(at + k) for k, ch in enumerate(body) if not ch.isspace()]
+                boxes.append((min(b[0] for b in placed), min(b[1] for b in placed), max(b[2] for b in placed),
+                              max(b[3] for b in placed)) if placed else None)
+                at += len(line)
+            out.append(boxes)
+    finally:
+        doc.close()
+    return out
 
 
 def without_form(pdf: Path, dst: Path) -> Path:
@@ -311,10 +339,10 @@ class Extractor:
             document, device, errors = convert_with_fallback(source, self._converter, self._cpu_converter, self._on_gpu)
             timings["layout"] = time.perf_counter() - t
             timings["layout_on_cpu"] = float(self._on_gpu and device == "cpu")
-            page_texts = text_layer(source)
+            page_texts, page_boxes = text_layer(source), line_boxes(source)
         failed = unread_pages(document, page_texts) if errors else []
         if errors:
             log.warning("layout failed on %d pages (%d errors)", len(failed), len(errors))
         return Extraction(document=document, pages=len(profiles), ocr_pages=len(to_ocr),
-                          mixed_pages=sum(p.is_mixed for p in profiles), page_texts=page_texts, timings=timings,
+                          mixed_pages=sum(p.is_mixed for p in profiles), page_texts=page_texts, page_boxes=page_boxes, timings=timings,
                           layout_failed_pages=failed)

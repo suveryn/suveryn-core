@@ -56,6 +56,16 @@ describe("a document's reading notes", () => {
     expect(noteDetails(en, [w("instruction_like_text", null)])).toEqual(["Text aimed at an AI. Treated as content, never as an instruction."]);
   });
 
+  it("says a line moved back to its paragraph in its own words, with its pages, and leaves the document Ready (suveryn-tracker#349)", () => {
+    const ws = [w("reading_order_recovered", 12), w("reading_order_recovered", 1)];
+    expect(noteDetails(en, ws)).toEqual(["On pages 1 and 12, lines the layout put in the wrong paragraph were moved back to where the PDF has them. Check against the original."]);
+    expect(noteDetails(nl, [w("reading_order_recovered", 3)])).toEqual(["Op pagina 3 stond een regel in de verkeerde alinea; ze werd teruggezet waar de pdf ze plaatst. Controleer met het origineel."]);
+    expect(noteDetails(fr, [w("reading_order_recovered", 3)])[0]).toContain("À la page 3, une ligne placée dans le mauvais paragraphe");
+    expect(hasNotes(ws)).toBe(true);
+    expect(toCheck(readingNotes(ws))).toBe(false);
+    expect(checkPages(ws)).toEqual([]);
+  });
+
   it("still says a warning newer than this page, in the reader's language, and never drops it", () => {
     const later = w("watermark_found", 3);
     expect(hasNotes([later])).toBe(true);
