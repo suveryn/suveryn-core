@@ -111,16 +111,21 @@ class Chunker:
         # 0. Reading order: a page whose layout glued lines from elsewhere into a paragraph is read from its text layer.
         #    What the layout took for a header or footer on that page stays out of it, as the furniture rule has it.
         paragraphs: dict[int, list[str]] = {}
+        running_on: dict[int, list[str]] = {}  # paragraphs that run across a page break, on each of their pages
         for item, _ in document.iterate_items(included_content_layers={ContentLayer.BODY}):
             pages = {prov.page_no for prov in (getattr(item, "prov", None) or [])}
-            if item.label.value not in ("table", "picture") and getattr(item, "text", None) and len(pages) == 1:
-                paragraphs.setdefault(pages.pop(), []).append(item.text)
+            if item.label.value in ("table", "picture") or not getattr(item, "text", None):
+                continue
+            for page in pages:
+                (paragraphs if len(pages) == 1 else running_on).setdefault(page, []).append(item.text)
         margins = {}
         for item, _ in document.iterate_items(included_content_layers={ContentLayer.FURNITURE}):
             if getattr(item, "text", None) and _page(item) is not None:
                 margins.setdefault(_page(item), set()).add(norm(item.text))
         warnings: list[IntegrityWarning] = []
-        for page in sorted(p for p in paragraphs if 0 < p <= len(page_texts) and glued_lines(page_texts[p - 1], paragraphs[p])):
+        reread = sorted(p for p in paragraphs if 0 < p <= len(page_texts)
+                        and glued_lines(page_texts[p - 1], paragraphs[p], running_on.get(p, [])))
+        for page in reread:
             body = "\n".join(line for line in page_texts[page - 1].splitlines() if norm(line) not in margins.get(page, set()))
             chunks = [c for c in chunks if not (c.page_start == c.page_end == page)]
             chunks += [Chunk(index=len(chunks) + i, text=t, embed_text=t, page_start=page, page_end=page, headings=[],
@@ -134,7 +139,7 @@ class Chunker:
         leftovers: list[tuple[int | None, str, str, str]] = []  # page, text, chunk origin, the note's code
         for item, _ in document.iterate_items(included_content_layers={ContentLayer.BODY}):
             label = item.label.value
-            if item.self_ref in covered or label == "picture":
+            if item.self_ref in covered or label == "picture" or _page(item) in reread:  # a re-read page has it all
                 continue
             text = item.export_to_markdown(doc=document) if label == "table" else (getattr(item, "text", "") or "")
             if not text.strip() or (label in ("section_header", "title") and norm(text) in used_headings):

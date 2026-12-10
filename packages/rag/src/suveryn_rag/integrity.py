@@ -247,23 +247,25 @@ def _sequence(text: str) -> str:
     return " " + " ".join(re.findall(r"\w+", norm(text))) + " "
 
 
-def glued_lines(page_text: str, paragraphs: list[str]) -> bool:
+def glued_lines(page_text: str, paragraphs: list[str], running_on: list[str] = ()) -> bool:
     """Whether one of a page's layout paragraphs holds lines of the page that are not next to each other in the PDF's
     own text (``page_text``, the text layer): between two of its lines stands a line that is in another of the
     page's paragraphs. Within a paragraph the text layer keeps the lines in order whatever the page's columns do, so
     this means the layout glued text from another place into the paragraph (suveryn-tracker#349). Only lines of
     some length found in exactly one paragraph count: a deed repeats its boilerplate word for word, and a line
-    found twice, or nowhere (a header the layout dropped), proves nothing."""
+    found twice, or nowhere (a header the layout dropped), proves nothing. ``running_on``: paragraphs that run on
+    from or to another page; they hold their lines, so those aren't taken for another paragraph's, but aren't
+    checked themselves (their lines on this page are only part of them)."""
     unhyphenated = re.sub(r"(\w)-\s*\n\s*(\w)", r"\1\2", page_text)
     lines = [_sequence(_LIST_MARK.sub("", line)) for line in unhyphenated.splitlines()]
-    haves = [_sequence(p) for p in paragraphs]
+    haves = [_sequence(p) for p in [*paragraphs, *running_on]]
     owner: dict[int, int] = {}  # line -> the one paragraph that holds it
     for i, line in enumerate(lines):
         if len(line.split()) >= MIN_LINE_WORDS and lines.count(line) == 1:
             holders = [j for j, have in enumerate(haves) if line in have]
             if len(holders) == 1:
                 owner[i] = holders[0]
-    for j in set(owner.values()):
+    for j in set(owner.values()) & set(range(len(paragraphs))):
         mine = [i for i, o in owner.items() if o == j]
         if any(o != j for i, o in owner.items() if mine[0] < i < mine[-1]):
             return True

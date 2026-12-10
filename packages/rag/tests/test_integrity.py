@@ -153,3 +153,16 @@ def test_boilerplate_found_in_two_paragraphs_proves_nothing():
                   "mededelingen schriftelijk geschieden."]
     assert not glued_lines(layer, paragraphs)
     assert glued_lines(PARTIES, GLUED)  # the real glue is still found
+
+
+def test_a_paragraph_running_on_from_another_page_holds_its_own_lines():
+    """The page's first lines belong to a paragraph that started on the page before; the same boilerplate words are
+    in a later paragraph. Without knowing the running-on paragraph, its lines were taken for the later one's."""
+    layer = ("verklaren dat mededelingen schriftelijk geschieden aan het adres.\n"
+             "Artikel 7 - Algemene bepalingen\n"
+             "De koper betaalt de prijs op de dag van de akte en niet later.\n"
+             "Partijen verklaren dat mededelingen schriftelijk geschieden aan het adres.")
+    later = "De koper betaalt de prijs op de dag van de akte en niet later. Partijen verklaren dat mededelingen schriftelijk geschieden aan het adres."
+    assert glued_lines(layer, ["Artikel 7 - Algemene bepalingen", later])  # not knowing: a false alarm
+    assert not glued_lines(layer, ["Artikel 7 - Algemene bepalingen", later],
+                           running_on=["... Partijen verklaren dat mededelingen schriftelijk geschieden aan het adres."])
