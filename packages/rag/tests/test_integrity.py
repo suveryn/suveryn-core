@@ -4,6 +4,8 @@ import pytest
 
 pytest.importorskip("suveryn_rag")
 from suveryn_rag.integrity import (
+    as_passages,
+    glued_lines,
     is_page_number,
     lines_with,
     missing_words,
@@ -85,3 +87,55 @@ def test_ocr_noise_from_an_upside_down_figure_is_not_recovered():
     assert not ocr_noise("Rekeninghouder Jansens Pieter, Periode 01/09 - 30/09", vocabulary)  # names, not noise
     assert not ocr_noise("Gebruik het formaat A4 voor de map van de bedrijven.", vocabulary)  # one odd word in real text
     assert not ocr_noise("McDonald", set())  # a single odd word could be a name
+
+
+# A page as the PDF's text layer has it, and as the layout grouped it (suveryn-tracker#349, fictional): the
+# buyers' second line came out inside the sellers' paragraph.
+PARTIES = """Compromis de vente
+Le 20 octobre 2026, à Essaiville, il a été convenu entre les soussignés ce qui suit.
+1. Pieter Wolfaert, né(e) le 11 février 1963, et Marc Veldhoek, né(e) le 27 octobre
+1982, domiciliés ensemble à Essaiville, rue du Moulin 44. Ci-après ensemble le
+vendeur.
+2. Hugo Ferrandel, né(e) le 13 janvier 1958, et Bram Steylaert, né(e) le 10 décembre
+1965, domiciliés ensemble à Testmont, rue du Moulin 34. Ci-après ensemble
+l'acquéreur."""
+GLUED = ["Compromis de vente",
+         "Le 20 octobre 2026, à Essaiville, il a été convenu entre les soussignés ce qui suit. 1. Pieter Wolfaert, né(e) le "
+         "11 février 1963, et Marc Veldhoek, né(e) le 27 octobre 1982, domiciliés ensemble à Essaiville, rue du Moulin 44. "
+         "Ci-après ensemble le vendeur. 1965, domiciliés ensemble à Testmont, rue du Moulin 34. Ci-après ensemble",
+         "Hugo Ferrandel, né(e) le 13 janvier 1958, et Bram Steylaert, né(e) le 10 décembre l'acquéreur."]
+AS_WRITTEN = ["Compromis de vente", "Le 20 octobre 2026, à Essaiville, il a été convenu entre les soussignés ce qui suit.",
+              "Pieter Wolfaert, né(e) le 11 février 1963, et Marc Veldhoek, né(e) le 27 octobre 1982, domiciliés ensemble à "
+              "Essaiville, rue du Moulin 44. Ci-après ensemble le vendeur.",
+              "Hugo Ferrandel, né(e) le 13 janvier 1958, et Bram Steylaert, né(e) le 10 décembre 1965, domiciliés ensemble "
+              "à Testmont, rue du Moulin 34. Ci-après ensemble l'acquéreur."]
+
+
+def test_a_paragraph_holding_lines_from_elsewhere_is_glued():
+    assert glued_lines(PARTIES, GLUED)
+    assert not glued_lines(PARTIES, AS_WRITTEN)  # the list's numbers apart, as the layout keeps them: fine
+
+
+def test_columns_in_another_order_are_not_glued_lines():
+    """The text layer may hold a page's columns in the order they were made, not read: paragraphs that are whole
+    are no sign of anything, in whatever order they come."""
+    layer = "\n".join(PARTIES.splitlines()[5:] + PARTIES.splitlines()[:5])
+    assert not glued_lines(layer, AS_WRITTEN)
+    assert not glued_lines(PARTIES, list(reversed(AS_WRITTEN)))
+
+
+def test_short_and_repeated_lines_prove_nothing():
+    layer = "Artikel 1. De koper betaalt de prijs.\nZie hieronder.\nArtikel 2. De verkoper levert het goed.\nZie hieronder."
+    assert not glued_lines(layer, ["Artikel 1. De koper betaalt de prijs. Zie hieronder.",
+                                   "Zie hieronder. Artikel 2. De verkoper levert het goed."])
+
+
+def test_a_page_read_from_its_text_layer_keeps_its_order_and_every_word():
+    passages = as_passages(PARTIES, 200)
+    assert all(len(p) <= 200 for p in passages)
+    assert passages[1].startswith("1. Pieter Wolfaert") and passages[2].startswith("2. Hugo Ferrandel")  # a number stays with its line
+    assert passages[2].endswith("Ci-après ensemble l'acquéreur.")
+    assert words(" ".join(passages)) == words(PARTIES)
+    assert as_passages(PARTIES, 10_000) == ["\n".join(as_passages(PARTIES, 200))]  # short pages: one passage
+    long = "Een zin van enige lengte die eindigt. " * 40
+    assert all(len(p) <= 300 for p in as_passages(long, 300)) and words(" ".join(as_passages(long, 300))) == words(long)

@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from .integrity import (
     MIN_MISSING_WORDS,
     IntegrityWarning,
+    as_passages,
+    glued_lines,
     lines_with,
     missing_words,
     norm,
@@ -81,6 +83,7 @@ class Chunker:
 
         tok = HuggingFaceTokenizer(tokenizer=AutoTokenizer.from_pretrained(embedding_model), max_tokens=max_tokens)
         self._chunker = HybridChunker(tokenizer=tok)
+        self._max_chars = max_tokens * 3  # a passage read from the text layer, about as long as a chunk (formats does the same)
 
     def chunk(self, document, page_texts: list[str]) -> ChunkResult:
         """Chunk a Docling document; guarantee that no body text or real content is silently lost.
@@ -90,6 +93,11 @@ class Chunker:
         after the regular ones; at the end every chunk is numbered again in reading order (by first page,
         then as made), so a chunk's index is its place in the document (``in_reading_order``; VM regression
         9c97d76, finding 10: page 1's recovered text had the highest index).
+
+        A page whose layout glued lines from elsewhere into a paragraph (``glued_lines``; suveryn-tracker#349: a
+        buyer's line inside the sellers' paragraph) is read from its text layer instead: its chunks are replaced by
+        the text layer's passages, in the PDF's own order, with the note ``document.text_layer_recovered``. A chunk
+        that runs on from another page is kept as the layout made it.
         """
         from docling_core.types.doc import ContentLayer
 
@@ -99,6 +107,20 @@ class Chunker:
             start, end = chunk_pages(c)
             chunks.append(Chunk(index=len(chunks), text=c.text, embed_text=self._chunker.contextualize(c),
                                 page_start=start, page_end=end, headings=list(getattr(c.meta, "headings", None) or [])))
+
+        # 0. Reading order: a page whose layout glued lines from elsewhere into a paragraph is read from its text layer.
+        paragraphs: dict[int, list[str]] = {}
+        for item, _ in document.iterate_items(included_content_layers={ContentLayer.BODY}):
+            pages = {prov.page_no for prov in (getattr(item, "prov", None) or [])}
+            if item.label.value not in ("table", "picture") and getattr(item, "text", None) and len(pages) == 1:
+                paragraphs.setdefault(pages.pop(), []).append(item.text)
+        warnings: list[IntegrityWarning] = []
+        for page in sorted(p for p in paragraphs if 0 < p <= len(page_texts) and glued_lines(page_texts[p - 1], paragraphs[p])):
+            chunks = [c for c in chunks if not (c.page_start == c.page_end == page)]
+            chunks += [Chunk(index=len(chunks) + i, text=t, embed_text=t, page_start=page, page_end=page, headings=[],
+                             origin="text_layer_recovered") for i, t in enumerate(as_passages(page_texts[page - 1], self._max_chars))]
+            warnings.append(IntegrityWarning(page, "document.text_layer_recovered",
+                                             "the layout glued lines from elsewhere into a paragraph; the page is read from its text layer"))
 
         # 1. Completeness: body text the chunker left out (e.g. a heading with nothing after it).
         covered = {it.self_ref for c in raw for it in c.meta.doc_items}
@@ -119,7 +141,6 @@ class Chunker:
         dropped, restored = split_furniture(furniture, max(len(page_texts), 1))
         leftovers += [(p, t, "header_footer_recovered", "document.header_footer_recovered") for p, t in restored]
 
-        warnings: list[IntegrityWarning] = []
         for page, text, kind, note in leftovers:
             chunks.append(Chunk(index=len(chunks), text=text, embed_text=text, page_start=page, page_end=page,
                                 headings=[], origin=kind))

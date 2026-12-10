@@ -11,7 +11,10 @@ Four safeguards, prompted by losses seen on real documents:
 3. Text-layer recovery (``missing_words``, ``lines_with``): lines of a page's PDF text layer that
    hold words no stored chunk contains (e.g. table cells the table model couldn't place) are
    kept verbatim as a chunk of their own.
-4. Page coverage: the words of each page's PDF text layer are compared with the stored
+4. Reading order (``glued_lines``): a layout paragraph that holds lines of the page which are not next to
+   each other in the PDF's own text has glued text from elsewhere into it (suveryn-tracker#349: a buyers'
+   line inside the sellers' paragraph). Such a page is read from its text layer instead, with a note.
+5. Page coverage: the words of each page's PDF text layer are compared with the stored
    chunks for that page. A shortfall that remains after recovery is reported as a warning and
    puts the document in ``needs_review``, because then text was lost in a way we don't
    recognise yet.
@@ -231,6 +234,66 @@ def lines_with(page_text: str, missing: set[str]) -> str:
     """
     keep = [line.strip() for line in page_text.splitlines() if line.strip() and words(line) & missing]
     return "\n".join(dict.fromkeys(keep))  # drop repeated lines, keep order
+
+
+# A line counts for the reading-order check with this many words: shorter ones ("vendeur.") can be anywhere.
+MIN_LINE_WORDS = 4
+# A list's number or bullet at the start of a line: the layout keeps it apart from the item's text.
+_LIST_MARK = re.compile(r"^\s*(?:\(?\d{1,3}[.)]|[-•–·*])\s+")
+
+
+def _sequence(text: str) -> str:
+    """The words of a text, in order, one space apart, padded: so a line is found in a paragraph word for word."""
+    return " " + " ".join(re.findall(r"\w+", norm(text))) + " "
+
+
+def glued_lines(page_text: str, paragraphs: list[str]) -> bool:
+    """Whether one of a page's layout paragraphs holds lines of the page that are not next to each other in the PDF's
+    own text (``page_text``, the text layer): between two of its lines stands a line of some length that is
+    elsewhere. Within a paragraph the text layer keeps the lines in order whatever the page's columns do, so this
+    means the layout glued text from another place into the paragraph (suveryn-tracker#349). Lines found more
+    than once on the page, and short ones, prove nothing and are left out."""
+    unhyphenated = re.sub(r"(\w)-\s*\n\s*(\w)", r"\1\2", page_text)
+    lines = [_sequence(_LIST_MARK.sub("", line)) for line in unhyphenated.splitlines()]
+    counted = [i for i, line in enumerate(lines) if len(line.split()) >= MIN_LINE_WORDS and lines.count(line) == 1]
+    for paragraph in paragraphs:
+        have = _sequence(paragraph)
+        found = [i for i in counted if lines[i] in have]
+        if len(found) >= 2 and any(i not in found for i in counted if found[0] < i < found[-1]):
+            return True
+    return False
+
+
+def as_passages(page_text: str, max_chars: int) -> list[str]:
+    """A page's text layer as passages of at most ``max_chars``, in the PDF's own order, nothing reworded: its
+    lines joined into paragraphs (one ends with a line that ends a sentence), the paragraphs packed together, and
+    a paragraph longer than ``max_chars`` cut after a sentence."""
+    text = re.sub(r"(\w)-\s*\n\s*(\w)", r"\1\2", page_text)
+    paragraphs, current = [], []
+    for line in (ln.strip() for ln in text.splitlines()):
+        if line:
+            current.append(line)
+        if current and (not line or re.search(r"[.;:!?]['\"»)]?$", line)):
+            paragraphs.append(" ".join(current))
+            current = []
+    if current:
+        paragraphs.append(" ".join(current))
+    pieces: list[str] = []
+    for paragraph in paragraphs:
+        while len(paragraph) > max_chars:
+            cut = max(paragraph.rfind(". ", 0, max_chars), paragraph.rfind("; ", 0, max_chars))
+            cut = cut + 1 if cut > 0 else (paragraph.rfind(" ", 0, max_chars) if " " in paragraph[:max_chars] else max_chars)
+            pieces.append(paragraph[:cut].strip())
+            paragraph = paragraph[cut:].strip()
+        if paragraph:
+            pieces.append(paragraph)
+    out: list[str] = []
+    for piece in pieces:
+        if out and len(out[-1]) + 1 + len(piece) <= max_chars:
+            out[-1] += "\n" + piece
+        else:
+            out.append(piece)
+    return out
 
 
 # ---------------------------------------------------------------- keyword search helpers
