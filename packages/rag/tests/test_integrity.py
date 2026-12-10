@@ -139,3 +139,17 @@ def test_a_page_read_from_its_text_layer_keeps_its_order_and_every_word():
     assert as_passages(PARTIES, 10_000) == ["\n".join(as_passages(PARTIES, 200))]  # short pages: one passage
     long = "Een zin van enige lengte die eindigt. " * 40
     assert all(len(p) <= 300 for p in as_passages(long, 300)) and words(" ".join(as_passages(long, 300))) == words(long)
+
+
+def test_boilerplate_found_in_two_paragraphs_proves_nothing():
+    """The trap deed repeats a clause's words in several articles; a line of one that is word for word inside another
+    paragraph is not glued (the GPU round, 10 December 2026: 43 of 211 pages flagged before this)."""
+    layer = ("Artikel 1. Partijen verklaren dat mededelingen schriftelijk geschieden.\n"
+             "Artikel 2. De koper betaalt de prijs op de dag van de akte.\n"
+             "Artikel 3. Partijen verklaren dat mededelingen schriftelijk geschieden.")
+    paragraphs = ["Artikel 1. Partijen verklaren dat mededelingen schriftelijk geschieden.",
+                  "Artikel 2. De koper betaalt de prijs op de dag van de akte.",
+                  "Artikel 3. Partijen verklaren dat mededelingen schriftelijk geschieden. Partijen verklaren dat "
+                  "mededelingen schriftelijk geschieden."]
+    assert not glued_lines(layer, paragraphs)
+    assert glued_lines(PARTIES, GLUED)  # the real glue is still found

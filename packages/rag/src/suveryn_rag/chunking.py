@@ -109,16 +109,22 @@ class Chunker:
                                 page_start=start, page_end=end, headings=list(getattr(c.meta, "headings", None) or [])))
 
         # 0. Reading order: a page whose layout glued lines from elsewhere into a paragraph is read from its text layer.
+        #    What the layout took for a header or footer on that page stays out of it, as the furniture rule has it.
         paragraphs: dict[int, list[str]] = {}
         for item, _ in document.iterate_items(included_content_layers={ContentLayer.BODY}):
             pages = {prov.page_no for prov in (getattr(item, "prov", None) or [])}
             if item.label.value not in ("table", "picture") and getattr(item, "text", None) and len(pages) == 1:
                 paragraphs.setdefault(pages.pop(), []).append(item.text)
+        margins = {}
+        for item, _ in document.iterate_items(included_content_layers={ContentLayer.FURNITURE}):
+            if getattr(item, "text", None) and _page(item) is not None:
+                margins.setdefault(_page(item), set()).add(norm(item.text))
         warnings: list[IntegrityWarning] = []
         for page in sorted(p for p in paragraphs if 0 < p <= len(page_texts) and glued_lines(page_texts[p - 1], paragraphs[p])):
+            body = "\n".join(line for line in page_texts[page - 1].splitlines() if norm(line) not in margins.get(page, set()))
             chunks = [c for c in chunks if not (c.page_start == c.page_end == page)]
             chunks += [Chunk(index=len(chunks) + i, text=t, embed_text=t, page_start=page, page_end=page, headings=[],
-                             origin="text_layer_recovered") for i, t in enumerate(as_passages(page_texts[page - 1], self._max_chars))]
+                             origin="text_layer_recovered") for i, t in enumerate(as_passages(body, self._max_chars))]
             warnings.append(IntegrityWarning(page, "document.text_layer_recovered",
                                              "the layout glued lines from elsewhere into a paragraph; the page is read from its text layer"))
 
