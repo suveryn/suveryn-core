@@ -29,13 +29,17 @@
 #                                             # and a playbook, and what fails. PEOPLE_SPEC=<a run spec>: on that
 #                                             # run's documents and playbook (your own, say) instead of core's deed
 #                                             # intake; ONLY_PEOPLE=1: nothing but that step
+#   READ_REPEATS=3 bash scripts/gpu-round.sh  # the sixteen fictional agreements (test_read_variants_e2e.py,
+#                                             # suveryn-tracker#343) read three times, not once; ONLY_VARIANTS=1:
+#                                             # nothing but that step
 #   ONLY_RUNS=1 bash scripts/gpu-round.sh     # only the playbook runs (and PEOPLE, if given); SHOW_FACTS=1: what every
 #                                             # run read, the fictional ones too, in results/facts/<run>.txt
 #
 # What it runs, in order, with llama-server holding the model on the same card as the appliance does:
 #   1. test_e2e.py on the GPU (Docling and bge-m3 next to the model: does it all fit?);
 #   2. test_answers_e2e.py (the answers held to their citations, the trap deed's questions);
-#   3. test_playbook_reads_e2e.py (deed intake read by the model);
+#   3. test_playbook_reads_e2e.py (deed intake read by the model), then test_read_variants_e2e.py (its agreement
+#      step on sixteen fictional agreements written different ways: how often each fact is read right);
 #   4. e2e/tests/test_playbook_runs.py (every playbook run start to finish through the gateway's API, with
 #      PostgreSQL and Keycloak as the end-to-end stack runs them: the reads, the answers in words, the checks,
 #      the checkpoint and the summary). RUNS=0 leaves it out;
@@ -59,6 +63,8 @@ PEOPLE_SPEC="${PEOPLE_SPEC:-}"              # the run spec they work on; empty: 
 ONLY_RUNS="${ONLY_RUNS:-0}"                 # 1: only the playbook runs
 SHOW_FACTS="${SHOW_FACTS:-0}"               # 1: write what every run read, not only the runs that ask for it
 ONLY_PEOPLE="${ONLY_PEOPLE:-0}"             # 1: only the several-people step
+READ_REPEATS="${READ_REPEATS:-1}"           # how many times the agreement variants are read
+ONLY_VARIANTS="${ONLY_VARIANTS:-0}"         # 1: only the agreement variants
 OWN_QUESTIONS="${OWN_QUESTIONS:-}"          # a folder of your own files with questions about them (never in a repository)
 KC_VERSION=26.8.1                           # suveryn-appliance provision/versions.json
 KC_SHA256=4e2740b181faa2ea623a1c2ecf00855935311e546046e2f857615a47ed24cbe8
@@ -202,6 +208,11 @@ run_test() {  # a name, a test file, extra environment
   set -e
 }
 
+variants() {  # a tag: the agreement variants, read READ_REPEATS times
+  rm -f "$RESULTS/variants-$1.json"
+  run_test "variants-$1" test_read_variants_e2e.py SUVERYN_EVAL_READ_REPEATS="$READ_REPEATS" SUVERYN_EVAL_REPORT_VARIANTS="$RESULTS/variants-$1.json"
+}
+
 answers_on_ref() {  # a tag: the answer test once more, by the code at COMPARE_REF, with the same model server and questions
   local tag="$1" name="answers-ref-$1" ref="$WORK/ref"
   step "$name ($COMPARE_REF, $(git -C "$CORE" rev-parse --short "$COMPARE_REF^{commit}"))"
@@ -271,6 +282,10 @@ for tag in $LLAMA_TAG $COMPARE; do
     [ "$tag" = "$LLAMA_TAG" ] && playbook_runs "$tag"
     stop_all; continue
   fi
+  if [ "$ONLY_VARIANTS" = 1 ]; then
+    [ "$tag" = "$LLAMA_TAG" ] && variants "$tag"
+    stop_all; continue
+  fi
   [ "$tag" = "$LLAMA_TAG" ] && run_test "reader-$tag" test_e2e.py
   rm -rf "$RESULTS/answers"  # your own questions' answers, this round's only
   # this tag's reports, so one that failed before it wrote its own is never read as this round's (nor compared)
@@ -280,6 +295,7 @@ for tag in $LLAMA_TAG $COMPARE; do
     SUVERYN_EVAL_DIR="${OWN_QUESTIONS:-/nonexistent}" SUVERYN_EVAL_ANSWERS="$RESULTS/answers"
   [ "$tag" = "$LLAMA_TAG" ] && [ -n "$COMPARE_REF" ] && answers_on_ref "$tag"
   run_test "reads-$tag" test_playbook_reads_e2e.py SUVERYN_EVAL_REPORT_READS="$RESULTS/reads-$tag.json"
+  [ "$tag" = "$LLAMA_TAG" ] && variants "$tag"  # measured on the round's llama.cpp, not on a comparison
   [ "$tag" = "$LLAMA_TAG" ] && [ "$RUNS" = 1 ] && playbook_runs "$tag"
   stop_all
 done
@@ -356,6 +372,14 @@ for l in r['levels']:
     && echo "and by the code at $COMPARE_REF: $RESULTS/answers-ref (for you; not to paste)"
   for j in "$RESULTS"/reads-*.json; do
     [ -f "$j" ] && uv run python -c "import json,sys; r=json.load(open(sys.argv[1])); print(f\"{sys.argv[1].split('/')[-1]}: {r['playbook']}, {r['retries']} retries, failures: {r['failures'] or 'none'}\")" "$j"
+  done
+  for j in "$RESULTS"/variants-*.json; do
+    [ -f "$j" ] && uv run python -c "
+import json, sys
+r = json.load(open(sys.argv[1])); s = r['summary']
+print(f\"{sys.argv[1].split('/')[-1]}: {r['playbook']}, {s['all_right']}/{s['reads']} agreements read right, {s['seconds']} s; \"
+      + 'per fact ' + ', '.join(f'{k} {v}' for k, v in s['per_fact'].items()))
+print(f\"  all right, of {s['reads'] // 2} each, by \" + '; '.join(f'{d}: ' + ', '.join(f'{f} {n}' for f, n in v.items()) for d, v in s['all_right_by'].items()))" "$j"
   done
 } | tee "$RESULTS/summary.txt"
 echo

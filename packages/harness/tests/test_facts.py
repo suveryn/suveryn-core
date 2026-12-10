@@ -144,8 +144,8 @@ def test_a_read_searches_the_documents_for_its_facts_in_every_language():
         seen.append(req.search)
         return response({"price": leaf("EUR 412.500,00", 1), "deposit": leaf(None)})
     asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "a.pdf"}, CASE, fact_ids={"price", "deposit"}))
-    assert "the sale price · Price · Prijs · Prix" in seen[0] and "Voorschot of waarborg" in seen[0]
-    assert "Verkoper" not in seen[0] and "never guess" not in seen[0]
+    assert seen[0][0] == "the sale price · Price · Prijs · Prix" and "Voorschot of waarborg" in seen[0][1]  # one search per fact
+    assert len(seen[0]) == 2 and not any("Verkoper" in x or "never guess" in x for x in seen[0])
 
 
 def test_a_read_in_part_looks_again_for_what_it_missed_one_document_at_a_time():
@@ -169,7 +169,7 @@ def test_a_read_in_part_looks_again_for_what_it_missed_one_document_at_a_time():
     facts, got = asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf", other: "titel.pdf"}, CASE))
     assert [c[0] for c in calls] == [[DOC, other], [DOC], [other]]
     assert calls[1][1] == ["buyers", "price", "sellers"] and calls[2][1] == ["buyers"]  # only what is still missing
-    assert "the sale price" in calls[1][2] and "the sale price" not in calls[2][2]
+    assert "the sale price · Price · Prijs · Prix" in calls[1][2] and not any("the sale price" in x for x in calls[2][2])
     by = {f.id: f for f in facts}
     assert by["sellers[1].name"].value == "Jan Peeters" and "sellers[2].name" not in by  # the earlier deed's never comes in
     assert by["buyers[1].name"].value == "Tom Janssens" and by["price"].value == "EUR 412.500,00"
@@ -553,3 +553,45 @@ def test_a_facts_passages_are_marked_by_the_server():
     # nothing cited, nothing marked; a value in no sentence marks none
     assert marked(RunFact(id="epc", value="B", source="person")).citations == []
     assert marked(RunFact(id="x", value="Vrij van huur", citations=[cite])).citations[0].ranges == []
+
+
+
+
+def test_a_term_read_in_one_call_is_worked_out_from_a_date_found_in_the_next():
+    """suveryn-tracker#343: an agreement read in part. The first call finds the term but not the date it counts from
+    (the signing, at the end of a long agreement); the follow-up finds the date. The term is then worked out from it,
+    as it would be had both come in one call."""
+    calls = []
+    signed = [Citation(text="Opgemaakt te Gent op 12 oktober 2026.", source=SourceRef(document_id=DOC, page=9, location="p. 9"))]
+
+    async def answer(req):
+        calls.append(sorted(req.json_schema["properties"]))
+        if len(calls) == 1:
+            got = {**ANSWER, "agreement_date": leaf(None),
+                   "deed_deadline": leaf("uiterlijk binnen vier maanden na de ondertekening van deze overeenkomst", 3)}
+            return response(got, [*PASSAGES, TERM]).model_copy(update={"complete": False})
+        return response({"agreement_date": leaf("12 oktober 2026", 1)}, signed)
+
+    facts, _ = asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE, fact_ids={"agreement_date", "deed_deadline"}))
+    by = {f.id: f for f in facts}
+    assert calls[1] == ["agreement_date"]
+    assert by["agreement_date"].value == "12 oktober 2026"
+    assert (by["deed_deadline"].value, by["deed_deadline"].needs) == ("12 februari 2027", "computed")
+    assert by["deed_deadline"].computed.base == "2026-10-12"
+
+
+def test_a_read_searches_once_per_fact_and_field_and_says_when_some_are_left_out(monkeypatch, caplog):
+    """suveryn-tracker#343: deed intake's agreement step searches once per fact and per field of a list, well within a
+    request's limits; a playbook beyond them is still read, and the log says how many searches were left out."""
+    import logging
+    from suveryn_harness import facts as facts_module
+    from suveryn_harness.facts import search_for
+    step = next(s for s in DEED_INTAKE.steps if s.id == "agreement_read")
+    asked = tuple(f for f in DEED_INTAKE.facts if f.id in step.facts)
+    searches = search_for(DEED_INTAKE, asked)
+    assert len(searches) == len(asked) + sum(len(f.fields) for f in asked) == 18
+    assert searches[0].startswith(asked[0].ask) and all(s.strip() for s in searches)
+    monkeypatch.setattr(facts_module, "MAX_SEARCHES", 5)
+    with caplog.at_level(logging.WARNING, logger="suveryn.harness"):
+        assert search_for(DEED_INTAKE, asked) == searches[:5]
+    assert "13 of 18 searches of a read left out" in caplog.text

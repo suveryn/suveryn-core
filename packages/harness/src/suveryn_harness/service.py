@@ -57,7 +57,7 @@ AGAIN_CITED = ("\n\nYour previous answer to this cited an excerpt that doesn't c
 # the case ``case_id`` (which the caller has checked ``owner`` may read). ``complete`` is True when
 # the passages are the documents' whole text in reading order (small documents), False when they
 # are a selection: the best-matching passages that fit the whole-document budget, at least ``k``.
-Retriever = Callable[[str, list[str], int, str, str | None], Awaitable[tuple[list[tuple[Citation, str]], bool]]]
+Retriever = Callable[[str | list[str], list[str], int, str, str | None], Awaitable[tuple[list[tuple[Citation, str]], bool]]]
 # Per claim, its cosine similarity to each sentence (the embedding model: marking by meaning, suveryn-tracker#25).
 Similarity = Callable[[list[str], list[str]], Awaitable[list[list[float]]]]
 # Marking by meaning waits at most this long for the embedding model (busy reading a document, say): the answer

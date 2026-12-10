@@ -411,24 +411,9 @@ class Store:
         kept = [t for t, n in zip(terms, shares) if total and 0 < n <= max(1, MAX_TERM_SHARE * total)]
         return " | ".join(kept) or None
 
-    def best_chunks(self, query: np.ndarray, question: str, document_ids: list[uuid.UUID], max_chars: int,
-                    max_chunks: int, min_chunks: int) -> list[StoredChunk]:
-        """The documents' best-matching chunks that fit the limits, in reading order.
-
-        For documents too large to give whole: instead of a handful of search hits, the model gets
-        as much of the documents as the whole-document budget allows, chosen by relevance.
-
-        Every chunk of the documents is ranked exactly (no cut-off and no vector index, so nothing
-        approximate): by vector similarity and by keyword match, fused by reciprocal rank (``RRF_K``).
-        Chunks are then taken best first while they fit ``max_chars`` and ``max_chunks``; the best
-        ``min_chunks`` are always taken. The result is returned in reading order (as ``document_chunks``),
-        with the fused score kept on each chunk.
-
-        Review note: the f-string interpolates constants only; query, documents and terms are
-        bound parameters. Every chunk's distance is computed (there is no vector index). Both rankings come
-        from one scan of the documents' chunks (window functions), so the time grows with the number
-        of chunks, not with its square, whatever plan PostgreSQL picks.
-        """
+    def _ranked(self, query: np.ndarray, question: str, document_ids: list[uuid.UUID]) -> list[tuple]:
+        """Every chunk of the documents with its length, its fused score (vector and keyword ranks, by reciprocal
+        rank), its similarity, its document and whether it was ranked by meaning (``best_chunks``)."""
         tsq = self._keyword_query(question, document_ids)
         # Both rankings in one pass over the documents' chunks, by window functions: no join for the
         # planner to get wrong. Looking each chunk up in the rankings by a subquery made this grow with
@@ -445,17 +430,56 @@ class Store:
                            c.text ~ %(min_words)s AS vector, {keyword} AS keyword, {rank} AS rank
                       FROM chunks c WHERE c.document_id = ANY(%(docs)s)) AS c""",
             {"q": query, "docs": document_ids, "tsq": tsq, "min_words": MIN_WORDS_FOR_VECTOR}).fetchall()
-        scored = sorted(((cid, length, (1.0 / (RRF_K + vr) if vr else 0.0) + (1.0 / (RRF_K + kr) if kr else 0.0),
-                          1.0 - float(distance)) for cid, length, distance, _doc, vr, kr in ranked),
-                        key=lambda r: (-r[2], -r[3]))
+        return [(cid, length, (1.0 / (RRF_K + vr) if vr else 0.0) + (1.0 / (RRF_K + kr) if kr else 0.0),
+                 1.0 - float(distance), doc, bool(vr)) for cid, length, distance, doc, vr, kr in ranked]
+
+    def best_chunks(self, query: np.ndarray | list[np.ndarray], question: str | list[str], document_ids: list[uuid.UUID],
+                    max_chars: int, max_chunks: int, min_chunks: int) -> list[StoredChunk]:
+        """The documents' best-matching chunks that fit the limits, in reading order.
+
+        For documents too large to give whole: instead of a handful of search hits, the model gets
+        as much of the documents as the whole-document budget allows, chosen by relevance.
+
+        Every chunk of the documents is ranked exactly (no cut-off and no vector index, so nothing
+        approximate): by vector similarity and by keyword match, fused by reciprocal rank (``RRF_K``).
+        Chunks are then taken best first while they fit ``max_chars`` and ``max_chunks``; the best
+        ``min_chunks`` are always taken. The result is returned in reading order (as ``document_chunks``),
+        with the fused score kept on each chunk.
+
+        Several queries (a list, one embedding each: a playbook's read searches per fact) are each ranked so, and
+        a chunk counts by its best rank under any of them, then by its summed score: the union of each query's
+        best, as a multi-query retriever takes it. One query blending every fact matched none of them well, and a
+        long agreement's opening (its parties and its date) was left out (suveryn-tracker#343). One query ranks as
+        it always did.
+
+        Review note: the f-string interpolates constants only; query, documents and terms are
+        bound parameters. Every chunk's distance is computed (there is no vector index). Both rankings come
+        from one scan of the documents' chunks per query (window functions), so the time grows with the number
+        of chunks and of queries, not with the chunks' square, whatever plan PostgreSQL picks.
+        """
+        queries = list(zip(query, question)) if isinstance(question, list) else [(query, question)]
+        rank_of: dict = {}      # chunk -> its best rank under any query
+        total: dict = {}        # chunk -> its fused score summed over the queries
+        closest: dict = {}      # chunk -> (length, distance, document, ranked by meaning): its closest under any query
+        for q, text in queries:
+            ranked = self._ranked(q, text, document_ids)
+            for i, (cid, length, score, similarity, doc, by_meaning) in enumerate(
+                    sorted(ranked, key=lambda r: (-r[2], -r[3]))):
+                rank_of[cid] = min(rank_of.get(cid, i), i)
+                total[cid] = total.get(cid, 0.0) + score
+                distance = 1.0 - similarity
+                if cid not in closest or distance < closest[cid][1]:
+                    closest[cid] = (length, distance, doc, by_meaning)
+        scored = sorted(((cid, c[0], total[cid], 1.0 - c[1]) for cid, c in closest.items()),
+                        key=lambda r: (rank_of[r[0]], -r[2], -r[3]))
         chosen, size = {}, 0
         # Every document's closest passage by meaning first, the closest documents first, up to a third of the
         # passages: a French deed among Dutch ones matches a Dutch question by meaning but by none of its words,
         # and the fused ranking left it out altogether (VM regression 03c8f74, finding 2).
         if len(document_ids) > 1:
             best: dict = {}
-            for cid, length, distance, doc, vr, _kr in ranked:
-                if vr and (doc not in best or distance < best[doc][2]):
+            for cid, (length, distance, doc, by_meaning) in closest.items():
+                if by_meaning and (doc not in best or distance < best[doc][2]):
                     best[doc] = (cid, length, distance)
             score_of = {r[0]: r[2] for r in scored}
             for cid, length, distance in sorted(best.values(), key=lambda b: b[2])[:max(1, max_chunks // 3)]:

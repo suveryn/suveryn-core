@@ -13,11 +13,13 @@ name no entries of is one not-found fact under the list's own id, so an ask step
 Storing runs and the checkpoint where a person confirms every fact are the gateway's
 (``suveryn_api_gateway.playbooks``).
 
-Nothing is logged here: the answer and the passages are document text.
+No document text is logged here: the answer and the passages are document text. The log says only how many of
+a read's searches were left out, when any are (``search_for``).
 """
 
 from __future__ import annotations
 
+import logging
 import re
 import unicodedata
 from functools import lru_cache
@@ -30,7 +32,7 @@ from suveryn_playbooks import Playbook, entry, read_schema
 from suveryn_playbooks.paths import MAX_ENTRIES, root
 
 
-from .schemas import Answer, ChatMessage, ChatRequest, ChatResponse, Citation, PassageContext
+from .schemas import MAX_SEARCH_CHARS, MAX_SEARCHES, Answer, ChatMessage, ChatRequest, ChatResponse, Citation, PassageContext
 from .language import any_of, words
 from .marking import _utf16, cited_style, marks
 from .identifiers import valid
@@ -380,18 +382,30 @@ def answer_shape(playbook: Playbook, response: ChatResponse) -> dict[str, int | 
             "finish": response.finish_reason, "reasoning_chars": len(response.reasoning or "")}
 
 
-def search_for(playbook: Playbook, facts) -> str:
-    """What a read searches the documents for, when they are longer than one reading takes: each fact's question and
-    its label in every language the pack has ("the sale price", "Prijs", "Prix"), and a list's fields the same way. The
+def search_for(playbook: Playbook, facts) -> list[str]:
+    """What a read searches the documents for, when they are longer than one reading takes: one search per fact and per
+    field of a list, each its question and its label in every language the pack has ("the sale price · Prijs · Prix").
+    The documents' best passages for any one of them are read (``Store.best_chunks``): one search blending every fact
+    matched none well, and a long agreement's opening, its parties and date, was left out (suveryn-tracker#343). The
     instructions are no search: they name no fact, and in a long file the passages that matched them best were the
     general clauses (the GPU round of 10 November 2026: a 25-page title deed filled the reading, and today's parties
-    and price were not seen)."""
+    and price were not seen). At most ``MAX_SEARCHES`` searches and ``MAX_SEARCH_CHARS`` characters, as ``ChatRequest``
+    takes them: a fact beyond them is still read, but not searched for, and the log says how many were left out."""
     lines: list[str] = []
     for f in facts:
         for fid, ask in ((f.id, f.ask), *((f"{f.id}.{x.id}", x.ask) for x in f.fields)):
             labels = dict.fromkeys(playbook.wording(lang).label(fid) for lang in playbook.text)
             lines.append(" · ".join([ask, *(label for label in labels if label and label != fid)]))
-    return "\n".join(lines)[:8000]
+    out, size = [], 0
+    for line in lines[:MAX_SEARCHES]:
+        if size + len(line) > MAX_SEARCH_CHARS:
+            break
+        out.append(line)
+        size += len(line)
+    if len(out) < len(lines):
+        logging.getLogger("suveryn.harness").warning("%s: %d of %d searches of a read left out (the limits of a request)",
+                                                     playbook.id, len(lines) - len(out), len(lines))
+    return out
 
 
 async def read_playbook(answer: Callable[[ChatRequest], Awaitable[ChatResponse]], playbook: Playbook, filenames: dict[str, str],
@@ -424,6 +438,7 @@ async def read_playbook(answer: Callable[[ChatRequest], Awaitable[ChatResponse]]
         suspicious = suspicious or bool(extra.instruction_like_sources)
     order = {f.id: i for i, f in enumerate(playbook.facts)}
     facts.sort(key=lambda f: order.get(root(f.id), len(order)))  # the playbook's order, entries in theirs (a stable sort)
+    facts = work_out_terms(playbook, facts)  # a term and its date found in different calls (suveryn-tracker#343)
     if suspicious and not response.instruction_like_sources:
         response = response.model_copy(update={"instruction_like_sources": [0]})  # a later call's: shown as one warning
     return facts, response

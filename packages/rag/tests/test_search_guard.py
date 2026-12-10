@@ -157,3 +157,39 @@ def test_a_set_of_documents_says_the_language_most_of_them_are_in(tmp_path, monk
     assert docs.document_language([FR, nl]) is None        # as often
     assert docs.document_language([NL]) is None           # too short to tell, and no marker
     assert docs.document_language([]) is None and docs.document_language([str(uuid.uuid4())]) is None
+
+
+def test_a_reads_searches_never_narrow_to_one_document(tmp_path):
+    """suveryn-tracker#343: a playbook's read searches per fact; a fact's labels may happen to name a kind of document
+    ("Franstalige volmacht"), but the read was asked of these documents, and all of them are read."""
+    docs, rag = service_with(FakeStore(held={FR, NL}), tmp_path)
+    _, _, narrowed = docs.retrieve(["Wie geeft de Franstalige volmacht, en aan wie?", "the price"], [FR, NL], 5, MINE)
+    assert rag.read == [sorted([FR, NL])] and narrowed is None
+
+
+def test_passages_hand_every_search_to_the_ranking():
+    """``Rag.passages`` with several searches: one embedding each, ranked together (``Store.best_chunks``)."""
+    import numpy as np
+    from suveryn_rag.pipeline import Rag
+
+    class Embedder:
+        def embed(self, texts):
+            return np.stack([np.full(4, i + 1, dtype=np.float32) for i in range(len(texts))])
+
+    class Store:
+        def document_chunks(self, *args):
+            return None  # too long to give whole
+
+        def best_chunks(self, query, question, *args):
+            self.asked = (query, question)
+            return []
+
+    rag = Rag.__new__(Rag)
+    rag.embedder, rag.store = Embedder(), Store()
+    hits, complete = rag.passages(["the price", "the date", "the parties"], [uuid.uuid4()], 6)
+    query, question = rag.store.asked
+    assert (hits, complete) == ([], False) and question == ["the price", "the date", "the parties"]
+    assert [float(q[0]) for q in query] == [1.0, 2.0, 3.0]  # one vector per search, in order
+    rag.passages("the price", [uuid.uuid4()], 6)
+    query, question = rag.store.asked
+    assert question == "the price" and query.shape == (4,)  # one search: as always

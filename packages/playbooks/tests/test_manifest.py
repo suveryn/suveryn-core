@@ -42,19 +42,27 @@ def test_deed_intake_reads_what_1_0_read():
     (format 2); 1.2 asks for the answer as JSON of the facts' shape instead of a table (format 3); 1.3 makes
     the parties and the conditions lists and adds checks; 1.4 has the deed's deadline and a condition's term count
     from the agreement's date when written as a term; 1.5 reads each fact from the documents that state it; 1.6 works a
-    deposit written as a share of the price out, and working days on the pack's calendar; 1.7 checks a party's register number by its check digits. The thirteen facts are 1.0's by id and order, and
+    deposit written as a share of the price out, and working days on the pack's calendar; 1.7 checks a party's register
+    number by its check digits; 1.8 widens the agreement's date and the deed's deadline to what the documents write.
+    The thirteen facts are 1.0's by id and order (their questions too, but for those two, widened in 1.8), and
     every 1.0 label is kept byte for byte, so a run made under 1.0 reads the same facts and a notary sees
     the same words; the three lists' entries have words of their own. The instructions keep 1.0's rules
     (as written, never guess, the documents' language) and differ only in the answer's shape."""
     old = json.loads((FIXTURES / "deed-intake-1.0.json").read_text(encoding="utf-8"))
     new = json.loads(json.dumps(dataclasses.asdict(DEED_INTAKE)))  # tuples to lists, as the snapshot has them
-    assert new["version"] == "1.7" and old["version"] == "1.0" and new["format"] == 3
+    assert new["version"] == "1.8" and old["version"] == "1.0" and new["format"] == 3
     for k in ("id", "pack", "name", "case_types"):
         assert new[k] == old[k], k
     assert [f["id"] for f in new["facts"]] == [f["id"] for f in old["facts"]]
     lists = {"sellers", "buyers", "conditions"}
-    assert [{k: f[k] for k in ("id", "ask", "kind")} for f in new["facts"] if f["id"] not in lists] == \
-        [f for f in old["facts"] if f["id"] not in lists]
+    widened = {"agreement_date": "the date the private agreement was signed or drawn up",  # 1.8: still the same facts
+               "deed_deadline": "the date by which the notarial (authentic) deed must be signed or passed"}
+    assert [{k: f[k] for k in ("id", "ask", "kind")} for f in new["facts"] if f["id"] not in lists | set(widened)] == \
+        [f for f in old["facts"] if f["id"] not in lists | set(widened)]
+    for fid, start in widened.items():
+        was = next(f for f in old["facts"] if f["id"] == fid)
+        now = next(f for f in new["facts"] if f["id"] == fid)
+        assert now["ask"].startswith(start) and now["kind"] == was["kind"], fid
     assert all(f["kind"] == "list" and f["fields"] for f in new["facts"] if f["id"] in lists)
     for words in ("as the documents write it", "never guess, never fill in from general knowledge", "language of the documents"):
         assert words in old["instructions"] and words in new["instructions"], words
