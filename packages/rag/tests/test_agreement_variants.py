@@ -26,6 +26,7 @@ def test_each_agreement_gives_its_facts_once_and_the_signing_date_where_it_says(
         deed = (e["deed_deadline"].day, e["deed_deadline"].month, e["deed_deadline"].year)
         assert all(n in text for n in e["sellers"] + e["buyers"]), v.name
         dates = _dates(text)
+        assert any(d != signed and d[2] == signed[2] for d in dates), v.name  # another date of the signing's year
         assert dates.count(signed) == 1, v.name
         assert dates.count(deed) == (1 if v.deadline == "date" else 0), v.name
         where = text.index(av.written(e["agreement_date"], v.language, v.date_form))

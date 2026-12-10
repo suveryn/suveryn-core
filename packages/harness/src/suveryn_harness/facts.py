@@ -13,7 +13,8 @@ name no entries of is one not-found fact under the list's own id, so an ask step
 Storing runs and the checkpoint where a person confirms every fact are the gateway's
 (``suveryn_api_gateway.playbooks``).
 
-Nothing is logged here: the answer and the passages are document text.
+No document text is logged here: the answer and the passages are document text. The log says only how many of
+a read's searches were left out, when any are (``search_for``).
 """
 
 from __future__ import annotations

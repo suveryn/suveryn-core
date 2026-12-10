@@ -82,13 +82,14 @@ def variant(lang: str, date_at: str, date_form: str, length: str, deadline: str,
     w, rng = WORDS[lang], random.Random(seed)
     sellers, buyers = rng.sample(SELLERS, 2), rng.sample(BUYERS, 2)
     place, street = rng.choice(w["places"]), rng.choice(w["streets"])
-    signed = date(2026, rng.randint(1, 10), rng.randint(1, 28))
+    signed = date(2026, rng.randint(2, 10), rng.randint(1, 28))
     months = rng.choice([3, 4, 6])
     deed_by = _months_later(signed, months)
     price = rng.randrange(240, 690) * 1000 + rng.choice([0, 500])
     deposit = price // 10
     when = written(signed, lang, date_form)
-    certified = signed - timedelta(days=rng.randint(10, 40))  # the same year, just before: the hardest other date
+    # the same year, just before: the hardest other date (the signing is in February at the earliest, so it can be)
+    certified = signed - timedelta(days=rng.randint(10, min(40, signed.timetuple().tm_yday - 1)))
 
     def born() -> str:
         return written(date(rng.randint(1955, 1995), rng.randint(1, 12), rng.randint(1, 28)), lang, date_form)
