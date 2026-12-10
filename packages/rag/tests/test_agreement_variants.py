@@ -32,3 +32,5 @@ def test_each_agreement_gives_its_facts_once_and_the_signing_date_where_it_says(
         assert (where < len(text) // 10) == (v.date_at == "start"), v.name
         if v.length == "long":
             assert len(text) > 48_000 and len(dates) > 100, v.name  # read in excerpts, among many other dates
+        else:
+            assert len(text) < 48_000 and len(dates) > 15, v.name  # read whole, among a dozen other dates or more

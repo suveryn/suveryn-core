@@ -18,6 +18,7 @@ Nothing is logged here: the answer and the passages are document text.
 
 from __future__ import annotations
 
+import logging
 import re
 import unicodedata
 from functools import lru_cache
@@ -30,7 +31,7 @@ from suveryn_playbooks import Playbook, entry, read_schema
 from suveryn_playbooks.paths import MAX_ENTRIES, root
 
 
-from .schemas import Answer, ChatMessage, ChatRequest, ChatResponse, Citation, PassageContext
+from .schemas import MAX_SEARCH_CHARS, MAX_SEARCHES, Answer, ChatMessage, ChatRequest, ChatResponse, Citation, PassageContext
 from .language import any_of, words
 from .marking import _utf16, cited_style, marks
 from .identifiers import valid
@@ -387,18 +388,22 @@ def search_for(playbook: Playbook, facts) -> list[str]:
     matched none well, and a long agreement's opening, its parties and date, was left out (suveryn-tracker#343). The
     instructions are no search: they name no fact, and in a long file the passages that matched them best were the
     general clauses (the GPU round of 10 November 2026: a 25-page title deed filled the reading, and today's parties
-    and price were not seen). At most 64 searches and 8,000 characters, as ``ChatRequest`` takes them."""
+    and price were not seen). At most ``MAX_SEARCHES`` searches and ``MAX_SEARCH_CHARS`` characters, as ``ChatRequest``
+    takes them: a fact beyond them is still read, but not searched for, and the log says how many were left out."""
     lines: list[str] = []
     for f in facts:
         for fid, ask in ((f.id, f.ask), *((f"{f.id}.{x.id}", x.ask) for x in f.fields)):
             labels = dict.fromkeys(playbook.wording(lang).label(fid) for lang in playbook.text)
             lines.append(" · ".join([ask, *(label for label in labels if label and label != fid)]))
     out, size = [], 0
-    for line in lines[:64]:
-        if size + len(line) > 8000:
+    for line in lines[:MAX_SEARCHES]:
+        if size + len(line) > MAX_SEARCH_CHARS:
             break
         out.append(line)
         size += len(line)
+    if len(out) < len(lines):
+        logging.getLogger("suveryn.harness").warning("%s: %d of %d searches of a read left out (the limits of a request)",
+                                                     playbook.id, len(lines) - len(out), len(lines))
     return out
 
 

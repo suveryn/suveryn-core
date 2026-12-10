@@ -578,3 +578,20 @@ def test_a_term_read_in_one_call_is_worked_out_from_a_date_found_in_the_next():
     assert by["agreement_date"].value == "12 oktober 2026"
     assert (by["deed_deadline"].value, by["deed_deadline"].needs) == ("12 februari 2027", "computed")
     assert by["deed_deadline"].computed.base == "2026-10-12"
+
+
+def test_a_read_searches_once_per_fact_and_field_and_says_when_some_are_left_out(monkeypatch, caplog):
+    """suveryn-tracker#343: deed intake's agreement step searches once per fact and per field of a list, well within a
+    request's limits; a playbook beyond them is still read, and the log says how many searches were left out."""
+    import logging
+    from suveryn_harness import facts as facts_module
+    from suveryn_harness.facts import search_for
+    step = next(s for s in DEED_INTAKE.steps if s.id == "agreement_read")
+    asked = tuple(f for f in DEED_INTAKE.facts if f.id in step.facts)
+    searches = search_for(DEED_INTAKE, asked)
+    assert len(searches) == len(asked) + sum(len(f.fields) for f in asked) == 18
+    assert searches[0].startswith(asked[0].ask) and all(s.strip() for s in searches)
+    monkeypatch.setattr(facts_module, "MAX_SEARCHES", 5)
+    with caplog.at_level(logging.WARNING, logger="suveryn.harness"):
+        assert search_for(DEED_INTAKE, asked) == searches[:5]
+    assert "13 of 18 searches of a read left out" in caplog.text

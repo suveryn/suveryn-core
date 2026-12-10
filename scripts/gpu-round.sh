@@ -295,7 +295,7 @@ for tag in $LLAMA_TAG $COMPARE; do
     SUVERYN_EVAL_DIR="${OWN_QUESTIONS:-/nonexistent}" SUVERYN_EVAL_ANSWERS="$RESULTS/answers"
   [ "$tag" = "$LLAMA_TAG" ] && [ -n "$COMPARE_REF" ] && answers_on_ref "$tag"
   run_test "reads-$tag" test_playbook_reads_e2e.py SUVERYN_EVAL_REPORT_READS="$RESULTS/reads-$tag.json"
-  variants "$tag"
+  [ "$tag" = "$LLAMA_TAG" ] && variants "$tag"  # measured on the round's llama.cpp, not on a comparison
   [ "$tag" = "$LLAMA_TAG" ] && [ "$RUNS" = 1 ] && playbook_runs "$tag"
   stop_all
 done

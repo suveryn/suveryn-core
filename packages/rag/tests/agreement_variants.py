@@ -2,8 +2,9 @@
 (suveryn-tracker#343, ``test_read_variants_e2e.py``).
 
 The same kind of agreement written many ways: in Dutch or French; dated at its end ("signed at … on …") or at its
-start ("on … it was agreed"); the date in words or in figures; short, or long enough to be read in excerpts rather
-than whole (over ``WHOLE_DOCUMENT_CHARS``), its clauses carrying other dates that are not the signing; the deed's
+start ("on … it was agreed"); the date in words or in figures; read whole, like the long deed intake's agreement of
+suveryn-tracker#343 (twenty clauses), or long enough to be read in excerpts (over ``WHOLE_DOCUMENT_CHARS``), either
+way with clauses carrying other dates that are not the signing; the deed's
 deadline as a term counted from the signing or as a date. Each variant knows the values a read must give, so a read
 is measured on what it finds across wordings, not on one document.
 
@@ -25,7 +26,7 @@ SELLERS = [("Marc", "Veldhoek"), ("Ingrid", "Lammens"), ("Pieter", "Wolfaert"), 
            ("Luc", "Ravelinghe"), ("Sophie", "Dumortain"), ("Henri", "Lacombel"), ("Claire", "Vervoort")]
 BUYERS = [("Tom", "Akkerman"), ("Lien", "Dewaal"), ("Bram", "Steylaert"), ("Eva", "Moerkerke"),
           ("Julien", "Marbaise"), ("Chloé", "Delvigne"), ("Hugo", "Ferrandel"), ("Noor", "Baetsle")]
-LONG_CLAUSES = 190  # over WHOLE_DOCUMENT_CHARS (48,000), so read in excerpts
+CLAUSES = {"whole": 20, "long": 190}  # under WHOLE_DOCUMENT_CHARS (48,000), read whole; over it, read in excerpts
 
 
 @dataclass
@@ -36,7 +37,7 @@ class Variant:
     language: str
     date_at: str      # "end" or "start"
     date_form: str    # "words" or "figures"
-    length: str       # "short" or "long"
+    length: str       # "whole" or "long"
     deadline: str     # "term" or "date"
     expect: dict[str, object] = field(default_factory=dict)  # fact id -> names, an amount (int) or a date
     blocks: list[str] = field(default_factory=list)          # paragraphs; "## " starts a heading
@@ -91,11 +92,10 @@ def variant(lang: str, date_at: str, date_form: str, length: str, deadline: str,
         return w["amount"].format(whole=f"{n:,}".replace(",", "."))
 
     clauses = []
-    if length == "long":
-        for i in range(LONG_CLAUSES):
-            other = date(rng.choice([2024, 2025]), rng.randint(1, 12), rng.randint(1, 28))  # never the signing
-            aside = w["aside"].format(date=written(other, lang, date_form), n=rng.randint(1, 40))
-            clauses.append(f"<b>{w['article'].format(n=i + 1)}</b> {w['clauses'][i % len(w['clauses'])]} {aside}")
+    for i in range(CLAUSES[length]):
+        other = date(rng.choice([2024, 2025]), rng.randint(1, 12), rng.randint(1, 28))  # never the signing
+        aside = w["aside"].format(date=written(other, lang, date_form), n=rng.randint(1, 40))
+        clauses.append(f"<b>{w['article'].format(n=i + 1)}</b> {w['clauses'][i % len(w['clauses'])]} {aside}")
     half = len(clauses) // 2
     v = Variant(f"{lang}-{date_at}-{date_form}-{length}-{deadline}-{seed}", lang, date_at, date_form, length, deadline)
     v.expect = {"sellers": [f"{a} {b}" for a, b in sellers], "buyers": [f"{a} {b}" for a, b in buyers],
@@ -125,5 +125,5 @@ def variants() -> list[Variant]:
     """Every combination of language, where the date is, how it is written and the length, once: 16 agreements,
     the deadline a term or a date by the parity of the other four (a half-fraction design: each form of each of
     them meets each deadline form equally often), each with facts of its own."""
-    combos = itertools.product(("nl", "fr"), ("end", "start"), ("words", "figures"), ("short", "long"))
+    combos = itertools.product(("nl", "fr"), ("end", "start"), ("words", "figures"), ("whole", "long"))
     return [variant(*c, "term" if i.bit_count() % 2 == 0 else "date", seed=343 + i) for i, c in enumerate(combos)]

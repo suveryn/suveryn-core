@@ -25,3 +25,15 @@ def test_a_conversation_too_long_to_send_is_refused_before_any_work():
     with pytest.raises(ValidationError, match="too long"):
         ChatRequest(messages=[ChatMessage(role="user", content=half), ChatMessage(role="assistant", content=half),
                               ChatMessage(role="user", content="And?")])
+
+
+def test_a_requests_searches_are_bounded():
+    """suveryn-tracker#343: a read searches once per fact; each search ranks every passage, so there are limits."""
+    from suveryn_harness.schemas import MAX_SEARCH_CHARS, MAX_SEARCHES
+    ask = [ChatMessage(role="user", content="?")]
+    assert ChatRequest(messages=ask, search=["the price", "the date"]).search == ["the price", "the date"]
+    assert ChatRequest(messages=ask, search="the price").search == "the price"
+    for search in (["x"] * (MAX_SEARCHES + 1), ["x" * (MAX_SEARCH_CHARS // 2 + 1)] * 2, ["the price", " "],
+                   "x" * (MAX_SEARCH_CHARS + 1)):
+        with pytest.raises(ValidationError):
+            ChatRequest(messages=ask, search=search)

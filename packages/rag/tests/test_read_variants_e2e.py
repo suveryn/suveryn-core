@@ -2,15 +2,12 @@
 
 One read of deed intake's agreement step (``agreement_read``, as the gateway asks it) on each of the sixteen
 fictional agreements of ``agreement_variants.py``: Dutch and French, dated at the end or the start, the date in words
-or figures, short or read in excerpts, the deed's deadline as a term or a date. Per fact, whether the value read is
+or figures, read whole or in excerpts, the deed's deadline as a term or a date. Per fact, whether the value read is
 the agreement's: the sellers and buyers by name, the price and deposit as amounts, the signing date and the deed's
 deadline as dates (worked out from the signing when the agreement gives a term).
 
 Every fact of every agreement must be read right (``SUVERYN_EVAL_READ_MIN``, default 1.0, lowers the bar for an
 experiment); ``SUVERYN_EVAL_READ_REPEATS`` reads them all that many times (default 1), as the model's answers vary.
-Measured on 9 December 2026 with Qwen4 (2 × 16 reads): 29 of 32 agreements right when one search blended every fact,
-32 of 32 with a search per fact. Letting the model think, or having it quote its source before each value, gained
-nothing measurable at 2.3 and 1.35 times the time, and was left out.
 
 Needs what ``test_playbook_reads_e2e.py`` needs, and ``SUVERYN_LLM_BASE_URL``: without it the test is skipped.
 ``SUVERYN_EVAL_REPORT_VARIANTS``, if set, is a JSON report path: per variant and per fact whether it was right, and the seconds. No value is written, only whether it was the agreement's.

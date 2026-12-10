@@ -43,6 +43,9 @@ class ChatMessage(BaseModel):
 
 
 MAX_SCHEMA_CHARS = 60_000
+# A request's searches (``ChatRequest.search``): each one ranks every passage of the documents, so they are bounded.
+MAX_SEARCHES = 64
+MAX_SEARCH_CHARS = 8000
 
 
 class ChatRequest(BaseModel):
@@ -78,15 +81,16 @@ class ChatRequest(BaseModel):
     # What to search the documents for, when it isn't the question (a playbook's read: its facts' questions and labels,
     # not its instructions, which name no fact the documents contain). None: the question, as ``search_text`` takes it.
     # A list: several searches, each document's best passages for any of them (a read searches per fact,
-    # suveryn-tracker#343). At most 8,000 characters in all, and 64 searches.
+    # suveryn-tracker#343). At most ``MAX_SEARCH_CHARS`` in all, and ``MAX_SEARCHES`` searches.
     search: str | list[str] | None = Field(default=None)
 
     @field_validator("search")
     @classmethod
     def _search_size(cls, v: str | list[str] | None) -> str | list[str] | None:
         parts = [v] if isinstance(v, str) else v or []
-        if sum(len(p) for p in parts) > 8000 or len(parts) > 64 or (isinstance(v, list) and not all(p.strip() for p in v)):
-            raise ValueError("search is too large: at most 8,000 characters and 64 searches, none empty")
+        if sum(len(p) for p in parts) > MAX_SEARCH_CHARS or len(parts) > MAX_SEARCHES or \
+                (isinstance(v, list) and not all(p.strip() for p in v)):
+            raise ValueError(f"search is too large: at most {MAX_SEARCH_CHARS:,} characters and {MAX_SEARCHES} searches, none empty")
         return v
 
     @field_validator("json_schema")
