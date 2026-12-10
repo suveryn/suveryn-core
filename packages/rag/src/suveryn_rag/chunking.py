@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from .integrity import (
     MIN_MISSING_WORDS,
     IntegrityWarning,
-    as_passages,
-    glued_lines,
+    misplaced_lines,
+    move_lines,
     lines_with,
     missing_words,
     norm,
@@ -83,9 +83,8 @@ class Chunker:
 
         tok = HuggingFaceTokenizer(tokenizer=AutoTokenizer.from_pretrained(embedding_model), max_tokens=max_tokens)
         self._chunker = HybridChunker(tokenizer=tok)
-        self._max_chars = max_tokens * 3  # a passage read from the text layer, about as long as a chunk (formats does the same)
 
-    def chunk(self, document, page_texts: list[str]) -> ChunkResult:
+    def chunk(self, document, page_texts: list[str], page_boxes: list | None = None) -> ChunkResult:
         """Chunk a Docling document; guarantee that no body text or real content is silently lost.
 
         ``page_texts`` is the PDF text layer per page (``Extraction.page_texts``), used as the
@@ -94,13 +93,17 @@ class Chunker:
         then as made), so a chunk's index is its place in the document (``in_reading_order``; VM regression
         9c97d76, finding 10: page 1's recovered text had the highest index).
 
-        A page whose layout glued lines from elsewhere into a paragraph (``glued_lines``; suveryn-tracker#349: a
-        buyer's line inside the sellers' paragraph) is read from its text layer instead: its chunks are replaced by
-        the text layer's passages, in the PDF's own order, with the note ``document.text_layer_recovered``. A chunk
-        that runs on from another page is kept as the layout made it.
+        Before chunking, lines the layout put in the wrong paragraph are moved back to the paragraph the PDF has them
+        in, where the page's geometry agrees (``misplaced_lines``, with ``page_boxes``, where each text-layer line is
+        drawn; suveryn-tracker#349: a buyers' line inside the sellers' paragraph), with the note
+        ``document.reading_order_recovered``. Everything else stays as the layout read it.
         """
         from docling_core.types.doc import ContentLayer
 
+        warnings: list[IntegrityWarning] = []
+        for page, moved in self._put_back(document, page_texts, page_boxes or []).items():
+            warnings.append(IntegrityWarning(page, "document.reading_order_recovered",
+                                             f"{moved} line(s) the layout put in another paragraph moved back to where the PDF has them"))
         raw = list(self._chunker.chunk(dl_doc=document))
         chunks: list[Chunk] = []
         for c in raw:
@@ -108,38 +111,13 @@ class Chunker:
             chunks.append(Chunk(index=len(chunks), text=c.text, embed_text=self._chunker.contextualize(c),
                                 page_start=start, page_end=end, headings=list(getattr(c.meta, "headings", None) or [])))
 
-        # 0. Reading order: a page whose layout glued lines from elsewhere into a paragraph is read from its text layer.
-        #    What the layout took for a header or footer on that page stays out of it, as the furniture rule has it.
-        paragraphs: dict[int, list[str]] = {}
-        running_on: dict[int, list[str]] = {}  # paragraphs that run across a page break, on each of their pages
-        for item, _ in document.iterate_items(included_content_layers={ContentLayer.BODY}):
-            pages = {prov.page_no for prov in (getattr(item, "prov", None) or [])}
-            if item.label.value in ("table", "picture") or not getattr(item, "text", None):
-                continue
-            for page in pages:
-                (paragraphs if len(pages) == 1 else running_on).setdefault(page, []).append(item.text)
-        margins = {}
-        for item, _ in document.iterate_items(included_content_layers={ContentLayer.FURNITURE}):
-            if getattr(item, "text", None) and _page(item) is not None:
-                margins.setdefault(_page(item), set()).add(norm(item.text))
-        warnings: list[IntegrityWarning] = []
-        reread = sorted(p for p in paragraphs if 0 < p <= len(page_texts)
-                        and glued_lines(page_texts[p - 1], paragraphs[p], running_on.get(p, [])))
-        for page in reread:
-            body = "\n".join(line for line in page_texts[page - 1].splitlines() if norm(line) not in margins.get(page, set()))
-            chunks = [c for c in chunks if not (c.page_start == c.page_end == page)]
-            chunks += [Chunk(index=len(chunks) + i, text=t, embed_text=t, page_start=page, page_end=page, headings=[],
-                             origin="text_layer_recovered") for i, t in enumerate(as_passages(body, self._max_chars))]
-            warnings.append(IntegrityWarning(page, "document.text_layer_recovered",
-                                             "the layout glued lines from elsewhere into a paragraph; the page is read from its text layer"))
-
         # 1. Completeness: body text the chunker left out (e.g. a heading with nothing after it).
         covered = {it.self_ref for c in raw for it in c.meta.doc_items}
         used_headings = {norm(h) for c in chunks for h in c.headings}
         leftovers: list[tuple[int | None, str, str, str]] = []  # page, text, chunk origin, the note's code
         for item, _ in document.iterate_items(included_content_layers={ContentLayer.BODY}):
             label = item.label.value
-            if item.self_ref in covered or label == "picture" or _page(item) in reread:  # a re-read page has it all
+            if item.self_ref in covered or label == "picture":
                 continue
             text = item.export_to_markdown(doc=document) if label == "table" else (getattr(item, "text", "") or "")
             if not text.strip() or (label in ("section_header", "title") and norm(text) in used_headings):
@@ -177,3 +155,33 @@ class Chunker:
         # 4. Page coverage: anything still missing after recovery means the document needs review.
         warnings += page_coverage(page_texts, stored(), dropped)
         return ChunkResult(in_reading_order(chunks), warnings)
+
+    @staticmethod
+    def _put_back(document, page_texts: list[str], page_boxes: list) -> dict[int, int]:
+        """Move lines the layout put in the wrong paragraph back to the paragraph the PDF has them in (``misplaced_lines``,
+        ``move_lines``), in the document's own items; per page, how many lines were moved. A paragraph that runs across
+        a page break holds its lines on each page, but nothing is moved into or out of it."""
+        from docling_core.types.doc import ContentLayer
+
+        items: dict[int, list] = {}
+        running_on: dict[int, list[str]] = {}
+        for item, _ in document.iterate_items(included_content_layers={ContentLayer.BODY}):
+            pages = {prov.page_no for prov in (getattr(item, "prov", None) or [])}
+            if item.label.value in ("table", "picture") or not getattr(item, "text", None):
+                continue
+            for page in pages:
+                if len(pages) == 1:
+                    items.setdefault(page, []).append(item)
+                else:
+                    running_on.setdefault(page, []).append(item.text)
+        moved: dict[int, int] = {}
+        for page, own in items.items():
+            if not 0 < page <= min(len(page_texts), len(page_boxes)):
+                continue
+            lines = page_texts[page - 1].splitlines()
+            for m in misplaced_lines(page_texts[page - 1], page_boxes[page - 1], [it.text for it in own], running_on.get(page, [])):
+                texts = move_lines(own[m.source].text, own[m.target].text, [lines[i] for i in m.lines], lines[m.anchor], m.before)
+                if texts is not None:
+                    own[m.source].text, own[m.target].text = texts
+                    moved[page] = moved.get(page, 0) + len(m.lines)
+        return moved

@@ -107,6 +107,22 @@ def _document_from_json(data: dict | None):
     return DoclingDocument.model_validate(data)
 
 
+def _boxes(value) -> list[list[tuple[float, float, float, float] | None]]:
+    """The reader's line positions, as ``line_boxes`` makes them: per page a list of four numbers or null per line.
+    Anything else is a reader not to be trusted with the reading-order check: no boxes, so it leaves the pages alone."""
+    if not isinstance(value, list) or not all(isinstance(page, list) for page in value):
+        return []
+    try:
+        return [[None if b is None else tuple(float(x) for x in b) if isinstance(b, list) and len(b) == 4 else _bad()
+                 for b in page] for page in value]
+    except (TypeError, ValueError):
+        return []
+
+
+def _bad():
+    raise ValueError("not a line's box")
+
+
 def _strings(value) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise TypeError("expected a list of strings")
@@ -249,6 +265,7 @@ class IsolatedExtractor:
                 return Extraction(document=_document_from_json(r["document"]), pages=int(r["pages"]),
                                   ocr_pages=int(r["ocr_pages"]), mixed_pages=int(r["mixed_pages"]),
                                   page_texts=[str(t) for t in r["page_texts"]],
+                                  page_boxes=_boxes(r.get("page_boxes", [])),
                                   timings={str(k): float(v) for k, v in r["timings"].items()},
                                   layout_failed_pages=[int(n) for n in r.get("layout_failed_pages", [])],
                                   passages=_passages_from_json(r.get("passages")),
@@ -313,7 +330,7 @@ def serve(extract: Callable[..., Extraction], requests: IO[bytes], answers: IO[b
             passages = None if ex.passages is None else [
                 {"text": p.text, "headings": p.headings, "place": p.place, "page": p.page} for p in ex.passages]
             send({"ok": True, "document": doc, "pages": ex.pages, "ocr_pages": ex.ocr_pages,
-                  "mixed_pages": ex.mixed_pages, "page_texts": ex.page_texts, "timings": ex.timings,
+                  "mixed_pages": ex.mixed_pages, "page_texts": ex.page_texts, "page_boxes": ex.page_boxes, "timings": ex.timings,
                   "layout_failed_pages": ex.layout_failed_pages, "passages": passages, "furniture": ex.furniture})
         except Unreadable as e:  # a reason the reader knows: its own sentence, its code and numbers
             send({"ok": False, "error": str(e)[:200], "code": e.code, "detail": e.detail})

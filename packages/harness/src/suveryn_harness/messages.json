@@ -348,6 +348,16 @@
    },
    "since": "0.2.0"
   },
+  "document.reading_order_recovered": {
+   "kind": "warning",
+   "title": "Read, with a note: on page `page`, a line the layout put in the wrong paragraph was moved back to where the PDF has it.",
+   "params": {
+    "page": {
+     "type": "number"
+    }
+   },
+   "since": "0.2.0"
+  },
   "document.header_footer_recovered": {
    "kind": "warning",
    "title": "Read, with a note: a header or footer on page `page` was kept without its layout.",

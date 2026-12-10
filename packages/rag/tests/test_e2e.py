@@ -111,8 +111,8 @@ def test_trap_deed(rag, tmp_path, kind):
 
 def test_a_paragraph_the_layout_glues_together_is_read_in_the_pdfs_order(rag, tmp_path):
     """suveryn-tracker#349: in a fictional agreement the layout model put the buyers' second line inside the sellers'
-    paragraph, and Qwen4 read the buyers as sellers. The page is read from its text layer instead, in the PDF's
-    order, with a note; the agreement's other pages keep their layout."""
+    paragraph, and Qwen4 read the buyers as sellers. The line is moved back to the buyers' paragraph, where the PDF
+    has it, with a note; everything else stays as the layout read it."""
     import agreement_variants
 
     agreement = next(v for v in agreement_variants.variants() if v.name.startswith("fr-start-words-whole"))
@@ -126,7 +126,7 @@ def test_a_paragraph_the_layout_glues_together_is_read_in_the_pdfs_order(rag, tm
         theirs = [t for t, *_ in rows if norm(buyers.split(" et ")[0]) in norm(t)]
         assert theirs and re.search(norm(buyers.split(" et ")[0]) + r".*1965, domiciliés ensemble.*l'acquéreur", norm(theirs[0]))
         assert not re.search(r"le vendeur\. 1965", norm(" ".join(t for t, *_ in rows))), "a buyer's line inside the sellers'"
-        assert any(w["code"] == "document.text_layer_recovered" and w["params"]["page"] == 1 for w in r.warnings)
-        assert {o for _, start, end, o in rows if start == end == 1} == {"text_layer_recovered"} and r.status == "ok"
+        assert [w["params"]["page"] for w in r.warnings if w["code"] == "document.reading_order_recovered"] == [1]
+        assert {o for *_, o in rows} == {"chunker"} and r.status == "ok"  # the layout's own passages, nothing recovered
     finally:
         rag.store.delete_document(r.document_id)

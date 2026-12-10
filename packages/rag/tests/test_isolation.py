@@ -298,3 +298,12 @@ def test_malformed_progress_from_the_reader_is_ignored():
     assert _progress_from_json({"step": "rm -rf", "done": 1}) is None
     assert _progress_from_json({"step": "ocr", "done": "2", "total": -1}) == Progress("ocr", None, None)
     assert _progress_from_json(["ocr"]) is None
+
+
+def test_line_positions_from_the_reader_are_taken_only_in_their_shape():
+    """suveryn-tracker#349: where each line is drawn crosses from the reader to the gateway. Anything not in the
+    shape line_boxes makes is no positions at all: the reading-order check then leaves the pages alone."""
+    from suveryn_rag.isolation import _boxes
+    assert _boxes([[[1, 2, 3, 4], None], []]) == [[(1.0, 2.0, 3.0, 4.0), None], []]
+    for bad in ("boxes", [[[1, 2, 3]]], [[["a", 2, 3, 4]]], [["x"]], {"page": 1}):
+        assert _boxes(bad) == []

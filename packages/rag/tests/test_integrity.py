@@ -4,9 +4,9 @@ import pytest
 
 pytest.importorskip("suveryn_rag")
 from suveryn_rag.integrity import (
-    as_passages,
-    glued_lines,
     is_page_number,
+    misplaced_lines,
+    move_lines,
     lines_with,
     missing_words,
     page_coverage,
@@ -89,6 +89,7 @@ def test_ocr_noise_from_an_upside_down_figure_is_not_recovered():
     assert not ocr_noise("McDonald", set())  # a single odd word could be a name
 
 
+
 # A page as the PDF's text layer has it, and as the layout grouped it (suveryn-tracker#349, fictional): the
 # buyers' second line came out inside the sellers' paragraph.
 PARTIES = """Compromis de vente
@@ -111,39 +112,49 @@ AS_WRITTEN = ["Compromis de vente", "Le 20 octobre 2026, à Essaiville, il a ét
               "à Testmont, rue du Moulin 34. Ci-après ensemble l'acquéreur."]
 
 
-def test_a_paragraph_holding_lines_from_elsewhere_is_glued():
-    assert glued_lines(PARTIES, GLUED)
-    assert not glued_lines(PARTIES, AS_WRITTEN)  # the list's numbers apart, as the layout keeps them: fine
+def drawn(n: int, left: float = 72, right: float = 520, top: float = 760, step: float = 14):
+    """Boxes for ``n`` lines drawn one under the other, as the text layer has them."""
+    return [(left, top - step * i - 10, right, top - step * i) for i in range(n)]
 
 
-def test_columns_in_another_order_are_not_glued_lines():
-    """The text layer may hold a page's columns in the order they were made, not read: paragraphs that are whole
-    are no sign of anything, in whatever order they come."""
+def test_a_line_the_layout_put_in_another_paragraph_is_moved_back():
+    moves = misplaced_lines(PARTIES, drawn(8), GLUED)
+    assert [(m.source, m.target, m.lines, m.anchor, m.before) for m in moves] == [(1, 2, [6], 5, False)]
+    lines = PARTIES.splitlines()
+    sellers, buyers = move_lines(GLUED[1], GLUED[2], [lines[6]], lines[5], False)
+    assert sellers.endswith("Ci-après ensemble le vendeur.")
+    assert buyers == AS_WRITTEN[3]
+    assert misplaced_lines(PARTIES, drawn(8), AS_WRITTEN) == []  # read right: nothing to move
+
+
+def test_a_line_stored_mid_paragraph_but_drawn_elsewhere_is_not_moved():
+    """Clauseau's review of 10 December 2026: a margin note the PDF stores between a paragraph's lines but draws
+    lower on the page. The layout read it right; the text layer's order is not the reading order there."""
+    layer = ("Le vendeur déclare que le bien comprend un abri de jardin situé\n"
+             "dans le jardin arrière du bien, construit en bois sur une dalle\n"
+             "Renvoi approuvé par les parties en marge de la page deux ici\n"
+             "en béton, sans permis requis selon les règles locales en vigueur.\n"
+             "L'acquéreur en prend connaissance et renonce à tout recours contre lui.")
+    boxes = drawn(5)
+    boxes[2] = (420, 300, 560, 310)  # the note: drawn far lower, in the margin
+    paragraph = ("Le vendeur déclare que le bien comprend un abri de jardin situé dans le jardin arrière du bien, construit en "
+                 "bois sur une dalle en béton, sans permis requis selon les règles locales en vigueur. L'acquéreur en prend "
+                 "connaissance et renonce à tout recours contre lui.")
+    assert misplaced_lines(layer, boxes, [paragraph, "Renvoi approuvé par les parties en marge de la page deux ici"]) == []
+
+
+def test_columns_in_another_order_move_nothing():
+    """The text layer may hold a page's columns in the order they were made, not read: whole paragraphs, in whatever
+    order they come, are no sign of anything."""
     layer = "\n".join(PARTIES.splitlines()[5:] + PARTIES.splitlines()[:5])
-    assert not glued_lines(layer, AS_WRITTEN)
-    assert not glued_lines(PARTIES, list(reversed(AS_WRITTEN)))
-
-
-def test_short_and_repeated_lines_prove_nothing():
-    layer = "Artikel 1. De koper betaalt de prijs.\nZie hieronder.\nArtikel 2. De verkoper levert het goed.\nZie hieronder."
-    assert not glued_lines(layer, ["Artikel 1. De koper betaalt de prijs. Zie hieronder.",
-                                   "Zie hieronder. Artikel 2. De verkoper levert het goed."])
-
-
-def test_a_page_read_from_its_text_layer_keeps_its_order_and_every_word():
-    passages = as_passages(PARTIES, 200)
-    assert all(len(p) <= 200 for p in passages)
-    assert passages[1].startswith("1. Pieter Wolfaert") and passages[2].startswith("2. Hugo Ferrandel")  # a number stays with its line
-    assert passages[2].endswith("Ci-après ensemble l'acquéreur.")
-    assert words(" ".join(passages)) == words(PARTIES)
-    assert as_passages(PARTIES, 10_000) == ["\n".join(as_passages(PARTIES, 200))]  # short pages: one passage
-    long = "Een zin van enige lengte die eindigt. " * 40
-    assert all(len(p) <= 300 for p in as_passages(long, 300)) and words(" ".join(as_passages(long, 300))) == words(long)
+    boxes = drawn(3, left=300, right=540) + drawn(5, left=60, right=280)
+    assert misplaced_lines(layer, boxes, AS_WRITTEN) == []
+    assert misplaced_lines(PARTIES, drawn(8), list(reversed(AS_WRITTEN))) == []
 
 
 def test_boilerplate_found_in_two_paragraphs_proves_nothing():
     """The trap deed repeats a clause's words in several articles; a line of one that is word for word inside another
-    paragraph is not glued (the GPU round, 10 December 2026: 43 of 211 pages flagged before this)."""
+    paragraph is not misplaced (the GPU round of 10 December 2026: 43 of 211 fictional pages taken for glued)."""
     layer = ("Artikel 1. Partijen verklaren dat mededelingen schriftelijk geschieden.\n"
              "Artikel 2. De koper betaalt de prijs op de dag van de akte.\n"
              "Artikel 3. Partijen verklaren dat mededelingen schriftelijk geschieden.")
@@ -151,8 +162,7 @@ def test_boilerplate_found_in_two_paragraphs_proves_nothing():
                   "Artikel 2. De koper betaalt de prijs op de dag van de akte.",
                   "Artikel 3. Partijen verklaren dat mededelingen schriftelijk geschieden. Partijen verklaren dat "
                   "mededelingen schriftelijk geschieden."]
-    assert not glued_lines(layer, paragraphs)
-    assert glued_lines(PARTIES, GLUED)  # the real glue is still found
+    assert misplaced_lines(layer, drawn(3), paragraphs) == []
 
 
 def test_a_paragraph_running_on_from_another_page_holds_its_own_lines():
@@ -163,6 +173,16 @@ def test_a_paragraph_running_on_from_another_page_holds_its_own_lines():
              "De koper betaalt de prijs op de dag van de akte en niet later.\n"
              "Partijen verklaren dat mededelingen schriftelijk geschieden aan het adres.")
     later = "De koper betaalt de prijs op de dag van de akte en niet later. Partijen verklaren dat mededelingen schriftelijk geschieden aan het adres."
-    assert glued_lines(layer, ["Artikel 7 - Algemene bepalingen", later])  # not knowing: a false alarm
-    assert not glued_lines(layer, ["Artikel 7 - Algemene bepalingen", later],
-                           running_on=["... Partijen verklaren dat mededelingen schriftelijk geschieden aan het adres."])
+    assert not misplaced_lines(layer, drawn(4), ["Artikel 7 - Algemene bepalingen", later],
+                               running_on=["... Partijen verklaren dat mededelingen schriftelijk geschieden aan het adres."])
+
+
+def test_no_positions_no_move():
+    assert misplaced_lines(PARTIES, [], GLUED) == []  # boxes that don't match the lines
+    assert misplaced_lines(PARTIES, [None] * 8, GLUED) == []
+
+
+def test_lines_are_only_moved_when_found_exactly_once():
+    lines = PARTIES.splitlines()
+    assert move_lines(GLUED[1], GLUED[2], ["not in the paragraph at all, these words"], lines[5], False) is None
+    assert move_lines(GLUED[1] + " " + GLUED[1], GLUED[2], [lines[6]], lines[5], False) is None
