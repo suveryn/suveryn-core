@@ -613,3 +613,15 @@ def test_share_of_names_an_amount(fact, said):
     else:
         with pytest.raises(ManifestError, match=said):
             parse(text, where="x.yaml")
+
+
+def test_a_read_of_some_facts_is_shown_the_shape_of_those_facts_alone():
+    """suveryn-tracker#348: a read of the facts still missing was shown the shape of every fact and told to give only
+    some; Mistral then missed a date it had in front of it. Its instructions now show only the facts it asks for."""
+    date = tuple(f for f in DEED_INTAKE.facts if f.id == "agreement_date")
+    only = DEED_INTAKE.instructions_for(date)
+    assert only.endswith(answer_scaffold(date)) and '"agreement_date"' in only and '"price"' not in only
+    assert only.startswith(DEED_INTAKE.instructions[: -len(answer_scaffold(DEED_INTAKE.facts))])
+    assert DEED_INTAKE.instructions_for(DEED_INTAKE.facts) == DEED_INTAKE.instructions
+    plain = dataclasses.replace(DEED_INTAKE, instructions="Read the deed.")  # built by hand, no shape appended
+    assert plain.instructions_for(date) == "Read the deed."

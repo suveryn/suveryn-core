@@ -450,7 +450,8 @@ async def _read_once(answer, playbook: Playbook, filenames: dict[str, str], case
     facts = tuple(f for f in playbook.facts if f.id in wanted)
     schema = read_schema(facts)
     only = "" if len(facts) == len(playbook.facts) else "\n\nThis time only these facts, as keys: " + ", ".join(f.id for f in facts) + "."
-    for attempt, instructions in enumerate((playbook.instructions + only, playbook.instructions + only + STRICTER)):
+    brief = playbook.instructions_for(facts)
+    for attempt, instructions in enumerate((brief + only, brief + only + STRICTER)):
         req = ChatRequest(messages=[ChatMessage(role="user", content=instructions)], document_ids=list(filenames),
                           case_id=case_id, max_tokens=READ_TOKENS, json_schema=schema, search=search_for(playbook, facts))
         response = await answer(req)

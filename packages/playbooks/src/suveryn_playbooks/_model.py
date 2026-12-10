@@ -170,6 +170,17 @@ class Playbook:
     format: int = 3                    # the manifest format the playbook was written in
     calendar: Calendar | None = None   # its pack's working days; None: a term in working days is left to a person
 
+    def instructions_for(self, facts: tuple[Fact, ...]) -> str:
+        """The instructions for a read of some of the facts: the answer's shape for those facts alone. A read of the
+        facts still missing was shown the shape of every fact, and told to give only some: Mistral Small 3.2 then
+        missed a date in an agreement's closing line, in the excerpts it was given, every time; shown the shape of
+        that fact alone, it read it (suveryn-tracker#348)."""
+        from .manifest import answer_scaffold
+        whole = answer_scaffold(self.facts)
+        if len(facts) == len(self.facts) or not self.instructions.endswith(whole):
+            return self.instructions
+        return self.instructions[: -len(whole)] + answer_scaffold(facts)
+
     def step(self, step_id: str) -> Step | None:
         return next((s for s in self.steps if s.id == step_id), None)
 

@@ -566,6 +566,9 @@ def test_a_term_read_in_one_call_is_worked_out_from_a_date_found_in_the_next():
 
     async def answer(req):
         calls.append(sorted(req.json_schema["properties"]))
+        shown = req.messages[0].content
+        # each read is shown the shape of the facts it asks for alone: the step's two, then the one missing (#348)
+        assert '"price"' not in shown and ('"deed_deadline"' in shown) is (len(calls) == 1)
         if len(calls) == 1:
             got = {**ANSWER, "agreement_date": leaf(None),
                    "deed_deadline": leaf("uiterlijk binnen vier maanden na de ondertekening van deze overeenkomst", 3)}
