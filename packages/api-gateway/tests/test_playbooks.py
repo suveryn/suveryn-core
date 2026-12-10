@@ -568,19 +568,43 @@ def test_a_runs_passages_that_address_an_ai_are_warnings_of_the_registry(runs):
         {"kind": "warning", "code": "answer.source_instruction_like", "params": {}}]
 
 
-def test_a_runs_document_is_written_in_the_chosen_language_else_its_documents_else_its_starters():
-    """suveryn-tracker#131 (the decision of 12 November 2026, with the founder's choice of 28 November: the starter's
-    when nothing else says): the case's or the start's choice, else what the documents it read are in."""
+def test_a_runs_document_is_written_in_the_chosen_language_else_its_documents_else_its_managers():
+    """suveryn-tracker#131 and #128 (the decision of 12 November 2026): the case's or the start's choice, else what the
+    documents it read are in, else the case manager's interface language kept on their account, else, when the manager
+    has none or the accounts can't be asked, its starter's (the founder's stopgap of 28 November, until #128)."""
     from types import SimpleNamespace
 
     from suveryn_api_gateway.playbook_runtime import Runtime
     docs = FakeDocuments(owner=ALICE)
     docs.languages = {"a": "fr", "b": "fr", "c": "nl"}
-    language = Runtime(None, docs, None).document_language
+    asked = []
+    manager = {"language": "en"}
+    language = Runtime(None, docs, None, lambda: asked.append(1) or manager["language"]).document_language
     run = lambda chosen, read: SimpleNamespace(document_language=chosen, documents=read, language="nl")
-    assert language(run("en", ["a"])) == "en"           # chosen: the case's, or at the start
+    assert language(run("fr", ["a"])) == "fr"           # chosen: the case's, or at the start
     assert language(run(None, ["a", "b", "c"])) == "fr"  # else most of what it read
+    assert not asked                                     # the manager's is asked only when it is needed
+    assert language(run(None, ["x"])) == "en"            # else the case manager's
+    manager["language"] = None
     assert language(run(None, ["x"])) == "nl"            # else its starter's
+    assert Runtime(None, docs, None).document_language(run(None, ["x"])) == "nl"  # a runtime told of no manager
+
+
+def test_the_runtime_asks_the_office_accounts_for_the_case_managers_language(caplog):
+    """suveryn-tracker#128: from the thread pool the runtime runs in; the accounts unreachable, the starter's is used."""
+    import anyio
+    from types import SimpleNamespace
+
+    from suveryn_api_gateway.routes.playbooks import _manager_language
+    directory = FakeDirectory()
+    directory.languages = {ALICE: "fr"}
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(directory=directory)))
+    in_the_pool = lambda case: anyio.run(anyio.to_thread.run_sync, _manager_language(request, case))
+    assert in_the_pool(SimpleNamespace(manager=ALICE)) == "fr"
+    assert in_the_pool(SimpleNamespace(manager=BOB)) is None
+    directory.unreachable = True
+    assert in_the_pool(SimpleNamespace(manager=ALICE)) is None
+    assert "the case manager's language couldn't be read, the run's starter's is used" in caplog.text
 
 
 @needs_db

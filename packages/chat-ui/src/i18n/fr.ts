@@ -115,6 +115,7 @@ const fr: Messages = {
     "user.picture_unreadable": "Ce n'est pas une photo que sūveryn peut lire. Utilisez un fichier PNG, JPEG ou WebP.",
     "user.pictures_unavailable": "Les photos ne sont pas disponibles pour le moment. Réessayez dans une minute.",
     "account.email_exists": "Un compte existe déjà avec cette adresse e-mail.",
+    "account.language_refused": "Le service de connexion l'a refusé. Si cela se reproduit, contactez le support.",
     "account.last_administrator": "Il doit toujours y avoir un administrateur. Nommez d'abord un autre administrateur.",
     "account.own_account": "Vous ne pouvez pas désactiver ni supprimer votre propre compte. Adressez-vous à un autre administrateur.",
     "account.manages_cases": m("{n, plural, one {Ce compte gère encore # dossier. Transmettez-le d''abord.} other {Ce compte gère encore # dossiers. Transmettez-les d''abord.}}"),
@@ -1170,6 +1171,8 @@ const fr: Messages = {
   playbooksEmpty: "Aucun playbook n'est installé.",
   playbookChangeFailed: m("Le playbook n''a pas pu être modifié. {why}"),
   pinFailed: m("Le dossier n''a pas pu être épinglé. {why}"),
+  // Le menu des langues, connecté (suveryn-tracker#128) : la langue est gardée sur le compte ; si cela échoue
+  languageNotKept: m("La langue n''est changée que sur cet ordinateur : votre compte n''a pas pu la garder. {why}"),
   refreshFailed: m("L''écran n''a pas pu être mis à jour. {why}"),
   rename: "Renommer",
   moveToCase: "Placer dans un dossier",

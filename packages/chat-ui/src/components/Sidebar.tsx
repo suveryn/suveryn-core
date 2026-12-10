@@ -29,7 +29,7 @@ import {
 import { useRef, useState, type ReactNode } from "react";
 import icon from "../brand/suveryn-icon.svg";
 import type { Case, ConversationSummary, Me, PlacedDocument } from "../api";
-import { LANGS, LANGUAGE_NAMES, lang, setLang, useT, type Lang } from "../i18n";
+import { LANGS, LANGUAGE_NAMES, lang, useT, type Lang } from "../i18n";
 import { compact } from "../i18n/format";
 import { Lockup } from "./Brand";
 import { ActionMenu, Avatar, Button, Expander, IconButton, type MenuEntry } from "../ui";
@@ -76,6 +76,8 @@ type Props = {
   onOpenAdmin: (page?: "playbooks") => void;
   onOpenSettings: () => void;
   onOpenAvatar: () => void;
+  /** A language chosen in the account menu: the page switches, and keeps it on the account (suveryn-tracker#128). */
+  onLanguage: (language: Lang) => void;
   onSignOut: () => void;
 };
 
@@ -112,7 +114,7 @@ export function Sidebar(p: Props) {
     { id: "signout", label: m.signOut, icon: <LogOut size={16} /> },
   ];
   const onAccount = (id: string) => {
-    if (id.startsWith("lang:")) setLang(id.slice(5) as Lang);
+    if (id.startsWith("lang:")) p.onLanguage(id.slice(5) as Lang);
     else if (id === "usage") p.onOpenUsage();
     else if (id === "settings") p.onOpenSettings();
     else if (id === "admin") p.onOpenAdmin();

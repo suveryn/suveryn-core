@@ -56,6 +56,9 @@ class User:
     username: str
     name: str
     roles: tuple[str, ...] = ()
+    # The interface language kept on the account (Keycloak's ``locale``, from the tokens; suveryn-tracker#128), one of
+    # the product's languages, or None while the person has chosen none.
+    language: str | None = None
 
 
 @dataclass
@@ -73,9 +76,6 @@ class Session:
     refresh_token: str | None
     refresh_expires: float | None
     last_seen: float = field(default_factory=time.time)  # for the cap: the least recently seen go first
-    # The language chosen on Keycloak's sign-in page (the ID token's ``locale``), handed to the page once, at the
-    # callback; never kept.
-    sign_in_locale: str | None = None
 
     @property
     def expires(self) -> float:
@@ -157,7 +157,7 @@ class SessionSealer:
 
     def seal(self, row: bytes, s: Session) -> bytes:
         nonce = secrets.token_bytes(12)
-        data = json.dumps({"u": s.user.username, "n": s.user.name, "r": list(s.user.roles),
+        data = json.dumps({"u": s.user.username, "n": s.user.name, "r": list(s.user.roles), "l": s.user.language,
                            "i": s.id_token, "t": s.refresh_token}).encode()
         return nonce + self._aead.encrypt(nonce, data, self._bound(row, s.user.sub, s.access_expires, s.refresh_expires))
 
@@ -167,6 +167,8 @@ class SessionSealer:
         try:
             d = json.loads(self._aead.decrypt(sealed[:12], sealed[12:], self._bound(row, sub, access_expires, refresh_expires)))
             return {"username": str(d["u"]), "name": str(d["n"]), "roles": tuple(str(r) for r in d["r"]),
+                    # a session sealed before suveryn-tracker#128 has no language: none until its next renewal
+                    "language": d["l"] if isinstance(d.get("l"), str) else None,
                     "id_token": str(d["i"]), "refresh_token": d["t"] if isinstance(d["t"], str) else None}
         except (InvalidTag, ValueError, KeyError, TypeError):
             return None
@@ -203,7 +205,7 @@ class PgSessions(PgStore):
         if opened is None:
             return None
         return Session(id=session_id, user=User(sub=sub, username=opened["username"], name=opened["name"],
-                                                roles=opened["roles"]),
+                                                roles=opened["roles"], language=opened["language"]),
                        id_token=opened["id_token"], access_expires=access_expires, refresh_token=opened["refresh_token"],
                        refresh_expires=refresh_expires, last_seen=last_seen)
 

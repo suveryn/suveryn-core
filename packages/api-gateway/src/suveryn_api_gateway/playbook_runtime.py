@@ -21,6 +21,7 @@ in the run's language, from the pack's wording; people's turns are written by th
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 import unicodedata
 import uuid
 from datetime import datetime, timezone
@@ -57,10 +58,12 @@ def _now() -> datetime:
 class Runtime:
     """One run's routine, over the stores it needs. ``documents`` is the document store (uploaded
     documents in the case, the summary written back); ``filenames_of`` is the gateway's list of a
-    case's uploaded documents (id -> file name), checked each time a ``request`` or ``read`` looks."""
+    case's uploaded documents (id -> file name), checked each time a ``request`` or ``read`` looks.
+    ``manager_language`` gives the case manager's interface language, kept on their account, or None (none kept, or the
+    office's accounts can't be asked); it is asked only when nothing before it settles a document's language."""
 
-    def __init__(self, store: RunStore, documents, uploaded: callable):
-        self.store, self.documents, self.uploaded = store, documents, uploaded
+    def __init__(self, store: RunStore, documents, uploaded: callable, manager_language: Callable[[], str | None] = lambda: None):
+        self.store, self.documents, self.uploaded, self.manager_language = store, documents, uploaded, manager_language
 
     # -- the walk
 
@@ -470,9 +473,10 @@ class Runtime:
 
     def document_language(self, run: Run) -> str:
         """The language a run's document is written in (suveryn-tracker#131; the decision of 12 November 2026): the one
-        chosen (the case's, or at the start), else the language of the documents it read, else its starter's: a stopgap
-        until suveryn-tracker#128 keeps a person's language on their account, when the decision's case manager's takes its place."""
-        return run.document_language or self.documents.document_language(run.documents) or run.language
+        chosen (the case's, or at the start), else the language of the documents it read, else the case manager's
+        interface language, kept on their account (suveryn-tracker#128), else its starter's."""
+        return (run.document_language or self.documents.document_language(run.documents) or self.manager_language()
+                or run.language)
 
     def _say(self, run: Run, playbook: Playbook, step_id: str | None, meta: dict) -> None:
         """A playbook turn: its meaning, no text."""

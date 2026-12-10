@@ -56,7 +56,7 @@ describe("the Documents overview, nothing filtered", () => {
   const html = renderToStaticMarkup(
     <DocumentsOverview documents={[doc({}), doc({ id: "d2", filename: "Saved answer.docx", origin: "answer", source: false })]}
                        jobs={[]} jobsCase={null} cases={[kase]}
-                       me={{ username: "test-alice", name: "Test Alice", sub: "alice", admin: false, office_wide: false, cases_keep: "manual", avatar: null, account_url: null, office_name: "", admin_console_url: null }}
+                       me={{ username: "test-alice", name: "Test Alice", sub: "alice", admin: false, office_wide: false, cases_keep: "manual", avatar: null, account_url: null, office_name: "", admin_console_url: null, language: null }}
                        departed={{}} onOpen={none} onDelete={none} onUseAsSource={none} onDownload={none} onUpload={none} />);
   it("gives the number of documents in its head only, not again in its foot", () => {
     expect(html).toContain("2 documents in 1 case and your own space");
@@ -64,7 +64,7 @@ describe("the Documents overview, nothing filtered", () => {
   });
 });
 
-const ME = { username: "test-alice", name: "Test Alice", sub: "alice", admin: false, office_wide: false, cases_keep: "manual", avatar: null, account_url: null, office_name: "", admin_console_url: null } as const;
+const ME = { username: "test-alice", name: "Test Alice", sub: "alice", admin: false, office_wide: false, cases_keep: "manual", avatar: null, account_url: null, office_name: "", admin_console_url: null, language: null } as const;
 const foot = (html: string) => html.match(/class="overview-foot"><span>([^<]*)<\/span>/)?.[1];
 
 describe("an overview's foot", () => {

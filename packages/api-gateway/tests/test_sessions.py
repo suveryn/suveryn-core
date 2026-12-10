@@ -7,6 +7,7 @@ on the same database, sent the cookie the first one gave.
 
 import asyncio
 import hashlib
+import json
 import os
 import time
 
@@ -16,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 from suveryn_api_gateway.app import create_app
 from suveryn_api_gateway.auth import Authenticator, OIDCProvider, Session, User
-from suveryn_api_gateway.sessions import DatabaseSessions, MemorySessions, PgSessions, SessionsUnavailable, id_hash
+from suveryn_api_gateway.sessions import DatabaseSessions, MemorySessions, PgSessions, SessionSealer, SessionsUnavailable, id_hash
 from suveryn_harness import LlamaServerClient, LLMSettings
 from test_auth import PUBLIC, SETTINGS, FakeDocuments, FakeKeycloak, llm_transport, sign_in
 
@@ -134,6 +135,25 @@ def test_the_database_holds_no_usable_cookie_and_no_readable_token(kc, empty):
     for secret in (session.refresh_token, session.id_token, session.user.username, session.user.name):
         assert secret.encode() not in raw
     assert sub == session.user.sub  # Keycloak's id is in the clear: "sign out everywhere" needs it
+
+
+@needs_db
+def test_the_accounts_language_is_kept_with_the_session_and_an_older_one_opens_without(kc, empty):
+    """suveryn-tracker#128: the language kept on the account outlives a restart with its session, sealed like the
+    name; a session sealed before #128 holds none, and opens with none until its next renewal."""
+    with gateway(kc) as first:
+        sign_in(first, kc, locale="fr")
+        cookie = first.cookies.get(COOKIE)
+    with gateway(kc) as second:
+        second.cookies.set(COOKIE, cookie)
+        assert second.get("/auth/me").json()["language"] == "fr"
+    sealer = SessionSealer(SECRET)
+    older = a_session("user-older")
+    row = id_hash(older.id)
+    data = json.dumps({"u": "older", "n": "Older", "r": [], "i": "i", "t": "r"}).encode()  # as sealed before #128
+    nonce = b"\x00" * 12
+    sealed = nonce + sealer._aead.encrypt(nonce, data, sealer._bound(row, older.user.sub, older.access_expires, older.refresh_expires))
+    assert sealer.open(row, sealed, older.user.sub, older.access_expires, older.refresh_expires)["language"] is None
 
 
 @needs_db

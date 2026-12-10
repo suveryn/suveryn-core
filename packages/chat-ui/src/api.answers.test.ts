@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import answers from "../../api-gateway/tests/answers_answers.json";
 import auth from "../../api-gateway/tests/auth_answers.json";
-import { ANSWER_EVENTS, askInConversation, CONVERSATION_EVENTS, getMe, HttpError, signOut, StreamFailure, type AnswerHandlers, type ChatResponse,
+import { ANSWER_EVENTS, askInConversation, CONVERSATION_EVENTS, getMe, HttpError, keepMyLanguage, signOut, StreamFailure, type AnswerHandlers, type ChatResponse,
   type Citation, type StreamStatus } from "./api";
 import { messageText } from "./lib/messages";
 import { t } from "./i18n";
@@ -21,7 +21,7 @@ describe("who is signed in", () => {
     const sent = gatewayAnswers(auth.me, auth.nobody, auth.sign_in_away);
     const me = await getMe();
     expect(me).toEqual({ username: "notaris.test", name: "Test Notaris", sub: "user-1", admin: false, office_wide: false, cases_keep: "manual", avatar: null,
-      account_url: "http://keycloak.test/realms/suveryn/account", office_name: null, admin_console_url: null });
+      account_url: "http://keycloak.test/realms/suveryn/account", office_name: null, admin_console_url: null, language: null });
     expect(await getMe()).toBeNull();
     const away = await failure(getMe());
     expect([away instanceof HttpError, away.message]).toEqual([false, messageText({ kind: "unavailable", code: "auth.unavailable", params: {} }, t())]);
@@ -37,6 +37,14 @@ describe("who is signed in", () => {
     await signOut();
     expect(went).toEqual([auth.signed_out.body.logout_url, "/"]);
     expect(sent).toEqual([asked("POST", "/auth/logout"), asked("POST", "/auth/logout")]);
+  });
+
+  it("keeps the language on the account, or says why the account didn't keep it (suveryn-tracker#128)", async () => {
+    const sent = gatewayAnswers(auth.language_kept, auth.language_refused);
+    await expect(keepMyLanguage("fr")).resolves.toBeUndefined();
+    const refused = await failure(keepMyLanguage("nl"));
+    expect([refused instanceof HttpError, refused.problem.code]).toEqual([true, "account.language_refused"]);
+    expect(sent).toEqual([asked("PUT", "/v1/me/language", { language: "fr" }), asked("PUT", "/v1/me/language", { language: "nl" })]);
   });
 });
 

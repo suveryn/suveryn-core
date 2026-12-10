@@ -578,6 +578,12 @@
    "status": 409,
    "since": "0.2.0"
   },
+  "account.language_refused": {
+   "kind": "unavailable",
+   "title": "The sign-in service wouldn't keep the person's interface language on their account (the chat client's scope lacks the account's manage-account, or the account failed its profile's rules).",
+   "status": 503,
+   "since": "0.2.0"
+  },
   "account.last_administrator": {
    "kind": "refused",
    "title": "There must always be one administrator.",

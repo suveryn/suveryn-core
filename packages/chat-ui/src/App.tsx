@@ -31,7 +31,7 @@ import {
   type AnswerHandlers, type Citation, type ConversationSummary, listConversations, getConversation, deleteConversation,
   deleteAllConversations, getMyUsage, listCases, listCasesOverview, deleteCase, getCase, closeCase, type Case, type CaseOverview, type DocumentLanguageChoice, type Member,
   listMembers, departedNames, shareConversation, confirmAsSource, saveTurnAsDocument, documentContent, listAllConversations, listAllDocuments, pinCase, pinConversation, casePlaybooks, startRun, type PlaybookInfo, type Run, type RunSummary, activeRuns as activeRuns_, caseRuns, listAdminPlaybooks, getBackups,
-  HttpError,
+  HttpError, keepMyLanguage,
 } from "./api";
 import { Lockup } from "./components/Brand";
 import { CloseCaseDialog, DeleteCaseDialog, NewCaseDialog } from "./components/CaseDialogs";
@@ -72,7 +72,7 @@ import { afterDeletion } from "./lib/questionDocuments";
 import { answerPatch, canRegenerate, conversationDocuments, failureKind, questionFor, toFollow, withStored } from "./lib/ask";
 import { cameBackFailed, clearRedirect, signedOutStep } from "./lib/signin";
 import { REPORT_EVERY_MS, reportClock } from "./lib/clock";
-import { lang, locale, t, useLang, useT } from "./i18n";
+import { lang, locale, setLang, t, useLang, useT, type Lang } from "./i18n";
 import { playbookWords } from "./lib/playbooks";
 import { databaseDown } from "./lib/health";
 import { ActionMenu, Button, Drawer, I18nProvider, IconButton, InlineNotice, NARROW, useMedia } from "./ui";
@@ -84,6 +84,7 @@ import { thinkingDefault } from "./lib/thinking";
 import { Unreachable } from "./lib/gateway";
 import { afterRefresh, besideRetry, failureOf, messageKept } from "./lib/messages";
 import { type Failure, FailureBanner, FailureNotice, failureText, said } from "./components/FailureNotice";
+import { chooseLanguage, keepUnkept, openingLanguage } from "./lib/accountLanguage";
 import { worded } from "./lib/listed";
 import type { StoreStatus } from "./generated/gateway";
 
@@ -124,7 +125,13 @@ export default function App() {
     onSignedOut(() => { setEnded(true); setMe(null); });
     const cameBack = cameBackFailed();
     getMe().then(async (user) => {
-      if (user) { clearRedirect(); setMe(user); return; }
+      if (user) {  // drawn at once in the language kept on the account (suveryn-tracker#128)
+        clearRedirect();
+        const opening = openingLanguage(user.sub, user.language);
+        if (opening) setLang(opening);
+        setMe(user);
+        return;
+      }
       // The sign-in service keeps its accounts in the same PostgreSQL: with that down, its login page
       // only shows an error of its own. Said here instead, in the person's language (Pod check of cbccd38).
       // The words beside the screen's own Try again button, which says that part (suveryn-tracker#312).
@@ -226,6 +233,23 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
   const refresh = <T,>(name: string, read: Promise<T>, use: (value: T) => void): Promise<void> =>
     read.then(use).then(() => refreshed(name, null),
                         (e: unknown) => refreshed(name, e instanceof Error ? e : new Error(String(e))));
+  // The language kept on the account (suveryn-tracker#128, lib/accountLanguage.ts): the page follows it, also a choice
+  // made on another computer once who is signed in is read again; a choice this browser holds that the account didn't
+  // keep stays, and is given to the account again, unless the account's language changed since.
+  const meNow = useRef(me);
+  meNow.current = me;
+  useEffect(() => { const opening = openingLanguage(me.sub, me.language); if (opening) setLang(opening); }, [me.sub, me.language]);
+  useEffect(() => {
+    keepUnkept(me.sub, keepMyLanguage, me.language).then((kept) => { if (kept) onMe({ ...meNow.current, language: kept }); });
+  }, [me.sub]);
+  /** The account menu's language: switched here at once, then kept on the account; if that fails, the page has still
+   *  switched for this browser and says the account didn't keep it. */
+  const onLanguage = (language: Lang) => {
+    chooseLanguage(me.sub, language, keepMyLanguage, meNow.current.language).then((outcome) => {
+      if (outcome?.kept) onMe({ ...meNow.current, language });
+      else if (outcome) setProblem(said(outcome.error, t().languageNotKept({ why: outcome.error.message })));
+    });
+  };
   // Who the person is changed on the appliance (the office's name, saved in Administration › Settings): read again.
   useEffect(() => {
     const again = () => { refresh("me", getMe(), (user) => { if (user) onMe(user); }); };
@@ -707,7 +731,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
                onCaseAction={closing(caseAction)} onConversationAction={conversationAction}
                pinHint={pinHint} tokensToday={tokensToday} activePlaybooks={activePlaybooks} onOpenUsage={closing(() => setView("usage"))}
                onOpenAdmin={closing((page) => { setAdminPage(page); setView("admin"); })} onOpenSettings={closing(() => setShowSettings(true))}
-               onOpenAvatar={closing(() => setShowAvatar(true))} onSignOut={closing(requestSignOut)} runState={runState} />
+               onOpenAvatar={closing(() => setShowAvatar(true))} onLanguage={onLanguage} onSignOut={closing(requestSignOut)} runState={runState} />
   );
 
   // The open case's one menu: in its header, or in the top bar on a narrow screen.

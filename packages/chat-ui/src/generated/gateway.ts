@@ -58,6 +58,15 @@ export const MeCasesKeep = {
   manual: 'manual',
 } as const;
 
+export type MeLanguage = typeof MeLanguage[keyof typeof MeLanguage] | null;
+
+
+export const MeLanguage = {
+  en: 'en',
+  nl: 'nl',
+  fr: 'fr',
+} as const;
+
 /**
  * The signed-in user, for the UI.
  */
@@ -67,6 +76,7 @@ export interface Me {
   admin_console_url: string | null;
   avatar: string | null;
   cases_keep: MeCasesKeep;
+  language: MeLanguage;
   name: string;
   office_name: string | null;
   office_wide: boolean;
@@ -2517,6 +2527,22 @@ export interface UsedAsSource {
  */
 export interface Picture {
   avatar: string;
+}
+
+export type LanguageInLanguage = typeof LanguageInLanguage[keyof typeof LanguageInLanguage];
+
+
+export const LanguageInLanguage = {
+  en: 'en',
+  nl: 'nl',
+  fr: 'fr',
+} as const;
+
+/**
+ * Body of ``PUT /v1/me/language``.
+ */
+export interface LanguageIn {
+  language: LanguageInLanguage;
 }
 
 /**
@@ -8806,6 +8832,75 @@ export const setMyPicture = async (setMyPictureBody: Blob, options?: Parameters<
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/octet-stream' }, options?.headers),
     body: setMyPictureBody
+  }
+);}
+
+
+
+export type setMyLanguageResponse204 = {
+  data: void
+  status: 204
+}
+
+export type setMyLanguageResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type setMyLanguageResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type setMyLanguageResponse422 = {
+  data: ProblemDetails
+  status: 422
+}
+
+export type setMyLanguageResponse500 = {
+  data: ProblemDetails
+  status: 500
+}
+
+export type setMyLanguageResponse503 = {
+  data: ProblemDetails
+  status: 503
+}
+
+export type setMyLanguageResponseSuccess = (setMyLanguageResponse204) & {
+  headers: Headers;
+};
+export type setMyLanguageResponseError = (setMyLanguageResponse401 | setMyLanguageResponse403 | setMyLanguageResponse422 | setMyLanguageResponse500 | setMyLanguageResponse503) & {
+  headers: Headers;
+};
+
+export type setMyLanguageResponse = (setMyLanguageResponseSuccess | setMyLanguageResponseError)
+
+export const getSetMyLanguageUrl = () => {
+
+
+
+
+  return `/v1/me/language`
+}
+
+/**
+ * Keep the caller's interface language on their account (suveryn-tracker#128): Keycloak's ``locale``, which its
+ * own sign-in page sets too, so a choice in either menu follows the person to any computer (``/auth/me`` says it).
+ * With sign-in off there is no account: nothing is kept but what the page keeps in its browser.
+ *
+ * ``account.language_refused`` when the sign-in service answers no (a realm imported before this, without the scope it
+ * needs); ``auth.unavailable`` when it can't be reached. Either way the page has switched for this browser.
+ * @summary Set My Language
+ */
+export const setMyLanguage = async (languageIn: LanguageIn, options?: Parameters<typeof gatewayFetch>[1]): Promise<setMyLanguageResponse> => {
+
+  return gatewayFetch<setMyLanguageResponse>(getSetMyLanguageUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(languageIn)
   }
 );}
 

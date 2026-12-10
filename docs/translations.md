@@ -9,7 +9,7 @@ language per place, and a test that fails when a place is missing one.**
 
 | What | Where | One file per language | Checked by |
 |---|---|---|---|
-| The list of languages (UI) | `packages/chat-ui/src/i18n/languages.ts`: `LANGS`, `LANGUAGE_NAMES`, `LOCALES`; the current choice | (the list itself) | TypeScript: every table is a `Record<Lang, …>` |
+| The list of languages (UI) | `packages/chat-ui/src/i18n/languages.ts`: `LANGS`, `LANGUAGE_NAMES`, `LOCALES`; the current choice (once signed in, a person's is kept on their account, Keycloak's `locale`: suveryn-tracker#128) | (the list itself) | TypeScript: every table is a `Record<Lang, …>` |
 | The list of languages (server) | `suveryn_playbooks.LANGUAGES` (`packages/playbooks`), used by the gateway's sign-in | (the list itself) | `packages/playbooks/tests/test_content.py`: same as the UI's list and the realm's `supportedLocales` |
 | The chat | `packages/chat-ui/src/i18n/<lang>.ts`, registered in `i18n/index.ts` | yes | TypeScript (every key of `en.ts`); `i18n.test.ts` (the copy rules); `untranslated.test.ts` (no sentence left in English) |
 | The web setup | `packages/chat-ui/src/setup/i18n/<lang>.ts`, registered in `setup/i18n/index.ts` | yes | TypeScript; `setup.test.ts` (the copy rules); `screens.test.ts` (every code of the registry's `setup` and `backup` areas has words; the backup service's sentences are in `src/i18n/backups/<lang>.ts`, shared with the chat); `i18n/untranslated.test.ts` (no sentence left in English) |

@@ -31,7 +31,7 @@ from suveryn_api_gateway.cases import (
     Principal,
     may,
 )
-from suveryn_api_gateway.directory import Person
+from suveryn_api_gateway.directory import DirectoryUnavailable, Person
 from suveryn_harness import LlamaServerClient, LLMSettings
 from suveryn_rag.store import Original, Scope
 from conftest import FakeConversations, kept
@@ -131,6 +131,13 @@ class FakeDirectory:
 
     def __init__(self, people=PEOPLE):
         self.people = list(people)
+        self.languages: dict[str, str] = {}  # the interface language kept on an account (suveryn-tracker#128)
+        self.unreachable = False
+
+    async def language(self, sub):
+        if self.unreachable:
+            raise DirectoryUnavailable("the sign-in service can't be reached (ConnectError)")
+        return self.languages.get(sub)
 
     async def search(self, query="", limit=20):
         q = query.lower()
@@ -1003,7 +1010,14 @@ def test_the_directory_reads_keycloak_with_its_own_client():
                      {"id": "old", "username": "old", "enabled": False}]
             return httpx.Response(200, json=[u for u in users if q in u["username"]])
         if request.url.path == f"/admin/realms/suveryn/users/{BOB}":
-            return httpx.Response(200, json={"id": BOB, "username": "bob", "firstName": "Bob", "lastName": "Janssens", "enabled": True})
+            return httpx.Response(200, json={"id": BOB, "username": "bob", "firstName": "Bob", "lastName": "Janssens", "enabled": True,
+                                             "attributes": {"locale": ["fr"]}})
+        if request.url.path == f"/admin/realms/suveryn/users/{ALICE}":  # chose none; one not offered; switched off
+            return httpx.Response(200, json={"id": ALICE, "username": "alice", "enabled": True})
+        if request.url.path == "/admin/realms/suveryn/users/de":
+            return httpx.Response(200, json={"id": "de", "username": "de", "enabled": True, "attributes": {"locale": ["de"]}})
+        if request.url.path == "/admin/realms/suveryn/users/old":
+            return httpx.Response(200, json={"id": "old", "username": "old", "enabled": False, "attributes": {"locale": ["nl"]}})
         if request.url.path.startswith("/admin/realms/suveryn/users/"):
             return httpx.Response(404, json={"error": "User not found"})
         return httpx.Response(404)
@@ -1019,6 +1033,8 @@ def test_the_directory_reads_keycloak_with_its_own_client():
         assert await d.search("") == people and len([c for c in calls if c[1].endswith("/token")]) == 1  # cached; one token
         assert (await d.get(BOB)).name == "Bob Janssens" and await d.get("nobody") is None
         assert await d.get("../realms") is None  # never a path of its own
+        # one person's interface language, kept on their account (suveryn-tracker#128)
+        assert [await d.language(sub) for sub in (BOB, ALICE, "de", "old", "nobody", "../realms")] == ["fr", None, None, None, None, None]
         with pytest.raises(DirectoryUnavailable):
             await Directory(DirectorySettings(issuer=settings.issuer, client_secret="wrong"),
                             transport=httpx.MockTransport(keycloak)).search("")
