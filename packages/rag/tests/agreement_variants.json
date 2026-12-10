@@ -41,8 +41,8 @@
    "Gedaan te {place}, de {when}, in twee exemplaren."
   ],
   "closing_start": "Elke partij erkent een exemplaar van deze overeenkomst te hebben ontvangen.",
-  "sellers": "1. {a} en {b}, samen wonende te {place}, {street} {number}. Hierna samen de verkoper.",
-  "buyers": "2. {a} en {b}, samen wonende te {place}, {street} {number}. Hierna samen de koper.",
+  "sellers": "1. {a}, geboren op {born_a}, en {b}, geboren op {born_b}, samen wonende te {place}, {street} {number}. Hierna samen de verkoper.",
+  "buyers": "2. {a}, geboren op {born_a}, en {b}, geboren op {born_b}, samen wonende te {place}, {street} {number}. Hierna samen de koper.",
   "property_heading": "Het goed",
   "property": "Een woning met tuin, gelegen te {place}, {street} {number}.",
   "price_heading": "Prijs",
@@ -64,7 +64,8 @@
    "Alle kosten, rechten en erelonen van de akte zijn voor rekening van de koper, behalve de kosten van doorhaling, die voor rekening van de verkoper zijn.",
    "Indien een partij haar verplichtingen niet nakomt, kan de andere partij na een ingebrekestelling die vijftien dagen zonder gevolg blijft de uitvoering of de ontbinding vorderen."
   ],
-  "aside": "Deze bepaling werd door partijen besproken op {date} en doet geen afbreuk aan artikel {n} van de bijzondere voorwaarden."
+  "aside": "Deze bepaling werd door partijen besproken op {date} en doet geen afbreuk aan artikel {n} van de bijzondere voorwaarden.",
+  "certificate": "Het bodemattest nummer {ref} van {date} vermeldt dat er geen gegevens over de grond beschikbaar zijn."
  },
  "fr": {
   "title": "Compromis de vente",
@@ -107,8 +108,8 @@
    "Établi à {place}, le {when}, en deux exemplaires."
   ],
   "closing_start": "Chaque partie reconnaît avoir reçu un exemplaire du présent compromis.",
-  "sellers": "1. {a} et {b}, domiciliés ensemble à {place}, {street} {number}. Ci-après ensemble le vendeur.",
-  "buyers": "2. {a} et {b}, domiciliés ensemble à {place}, {street} {number}. Ci-après ensemble l'acquéreur.",
+  "sellers": "1. {a}, né(e) le {born_a}, et {b}, né(e) le {born_b}, domiciliés ensemble à {place}, {street} {number}. Ci-après ensemble le vendeur.",
+  "buyers": "2. {a}, né(e) le {born_a}, et {b}, né(e) le {born_b}, domiciliés ensemble à {place}, {street} {number}. Ci-après ensemble l'acquéreur.",
   "property_heading": "Le bien",
   "property": "Une maison avec jardin, située à {place}, {street} {number}.",
   "price_heading": "Prix",
@@ -130,6 +131,7 @@
    "Tous les frais, droits et honoraires de l'acte sont à charge de l'acquéreur, à l'exception des frais de radiation, qui sont à charge du vendeur.",
    "Si une partie ne respecte pas ses obligations, l'autre peut, après une mise en demeure restée sans suite pendant quinze jours, poursuivre l'exécution ou la résolution."
   ],
-  "aside": "Cette clause a été discutée par les parties le {date} et ne déroge pas à l'article {n} des conditions particulières."
+  "aside": "Cette clause a été discutée par les parties le {date} et ne déroge pas à l'article {n} des conditions particulières.",
+  "certificate": "L'attestation du sol numéro {ref} du {date} indique qu'aucune donnée n'est disponible sur le terrain."
  }
 }

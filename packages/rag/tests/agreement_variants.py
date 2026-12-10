@@ -4,7 +4,8 @@
 The same kind of agreement written many ways: in Dutch or French; dated at its end ("signed at … on …") or at its
 start ("on … it was agreed"); the date in words or in figures; read whole, like the long deed intake's agreement of
 suveryn-tracker#343 (twenty clauses), or long enough to be read in excerpts (over ``WHOLE_DOCUMENT_CHARS``), either
-way with clauses carrying other dates that are not the signing; the deed's
+way with other dates that are not the signing: the parties' births, clauses discussed earlier, and a soil
+certificate of the same year right before the end, as in the long deed intake's agreement; the deed's
 deadline as a term counted from the signing or as a date. Each variant knows the values a read must give, so a read
 is measured on what it finds across wordings, not on one document.
 
@@ -17,7 +18,7 @@ import itertools
 import json
 import random
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 WORDS = json.loads((Path(__file__).with_name("agreement_variants.json")).read_text(encoding="utf-8"))
@@ -87,6 +88,10 @@ def variant(lang: str, date_at: str, date_form: str, length: str, deadline: str,
     price = rng.randrange(240, 690) * 1000 + rng.choice([0, 500])
     deposit = price // 10
     when = written(signed, lang, date_form)
+    certified = signed - timedelta(days=rng.randint(10, 40))  # the same year, just before: the hardest other date
+
+    def born() -> str:
+        return written(date(rng.randint(1955, 1995), rng.randint(1, 12), rng.randint(1, 28)), lang, date_form)
 
     def amount(n: int) -> str:
         return w["amount"].format(whole=f"{n:,}".replace(",", "."))
@@ -102,10 +107,10 @@ def variant(lang: str, date_at: str, date_form: str, length: str, deadline: str,
                 "price": price, "deposit": deposit, "agreement_date": signed, "deed_deadline": deed_by}
     v.blocks = [
         w["opening_start"].format(when=when, place=place) if date_at == "start" else w["opening_end"],
-        w["sellers"].format(a=" ".join(sellers[0]), b=" ".join(sellers[1]), place=place, street=street,
-                            number=rng.randint(2, 90)),
-        w["buyers"].format(a=" ".join(buyers[0]), b=" ".join(buyers[1]), place=rng.choice(w["places"]),
-                           street=rng.choice(w["streets"]), number=rng.randint(2, 90)),
+        w["sellers"].format(a=" ".join(sellers[0]), b=" ".join(sellers[1]), born_a=born(), born_b=born(), place=place,
+                            street=street, number=rng.randint(2, 90)),
+        w["buyers"].format(a=" ".join(buyers[0]), b=" ".join(buyers[1]), born_a=born(), born_b=born(),
+                           place=rng.choice(w["places"]), street=rng.choice(w["streets"]), number=rng.randint(2, 90)),
         "## " + w["property_heading"],
         w["property"].format(place=place, street=street, number=rng.randint(2, 90)),
         *clauses[:half],
@@ -116,6 +121,8 @@ def variant(lang: str, date_at: str, date_form: str, length: str, deadline: str,
         w["deposit"].format(amount=amount(deposit)),
         w["deadline_term"].format(months=w["numbers"][str(months)]) if deadline == "term"
         else w["deadline_date"].format(date=written(deed_by, lang, date_form)),
+        w["certificate"].format(ref=f"{signed.year}-{rng.randint(1000, 9999)}-{rng.randint(10, 99)}",
+                                date=written(certified, lang, date_form)),
         rng.choice(w["closings_end"]).format(place=place, when=when) if date_at == "end" else w["closing_start"],
     ]
     return v
