@@ -283,7 +283,8 @@ def misplaced_lines(page_text: str, boxes: list[Box | None], paragraphs: list[st
 
     A paragraph should hold a run of lines that are next to each other in the text layer. One holding a second run,
     with another paragraph's line between, has had lines glued in. The run it holds most of stays; another run moves
-    to the paragraph whose line it follows (or precedes) in the text layer, but only when it is drawn in that
+    to the paragraph whose line it follows (or precedes) in the text layer, put right after the line just before it
+    in the PDF (or before the line just after it), which that paragraph must hold; and only when it is drawn in that
     paragraph's block, below (or above) that line: the text layer is in the order the PDF was made, which is not
     always the reading order (a margin note stored mid-paragraph), and only where the page's geometry agrees is it
     taken as the order. Only lines of some length held by exactly one paragraph count: a deed repeats its
@@ -314,12 +315,12 @@ def misplaced_lines(page_text: str, boxes: list[Box | None], paragraphs: list[st
         for run in (r for r in runs if r is not main):
             after = run[0] > main[0]
             near = [i for i, o in owner.items() if o != j and (i < run[0] if after else i > run[-1])]
-            if not near:
+            anchor = run[0] - 1 if after else run[-1] + 1  # the line right before (after) the run in the PDF
+            if not near or not 0 <= anchor < len(lines):
                 continue
-            anchor = max(near) if after else min(near)
-            k = owner[anchor]
+            k = owner[max(near) if after else min(near)]
             block = [i for i, o in owner.items() if o == k]
-            if k >= len(paragraphs) or any(boxes[i] is None for i in [*run, *block]):
+            if k >= len(paragraphs) or lines[anchor] not in haves[k] or any(boxes[i] is None for i in [anchor, *run, *block]):
                 continue
             first, last = boxes[run[0]], boxes[run[-1]]
             in_order = boxes[anchor][3] > first[3] if after else boxes[anchor][3] < last[3]
@@ -347,6 +348,30 @@ def move_lines(source: str, target: str, run: list[str], anchor: str, before: bo
     placed = f"{moved} {target[a.start():].lstrip()}" if before else f"{target[:a.end()].rstrip()} {moved}"
     joined = (target[:a.start()] + placed) if before else (placed + " " + target[a.end():].lstrip())
     return rest, re.sub(r" {2,}", " ", joined).strip()
+
+
+def put_back(page_text: str, boxes: list[Box | None], paragraphs: list[str], running_on: list[str] = ()) -> tuple[list[str], int]:
+    """A page's paragraphs with the lines the layout misplaced moved back (``misplaced_lines``, ``move_lines``), and how
+    many lines were moved. One move at a time: of the moves found, the one that leaves the fewest misplaced runs, and
+    only when it leaves fewer than before (a line glued into the clause before makes both clauses look interrupted;
+    moving it back mends both, moving the other way mends neither). Nothing is moved on a guess."""
+    texts, moved, lines = list(paragraphs), 0, page_text.splitlines()
+    for _ in range(len(lines)):
+        moves = misplaced_lines(page_text, boxes, texts, running_on)
+        best = None
+        for m in moves:
+            pair = move_lines(texts[m.source], texts[m.target], [lines[i] for i in m.lines], lines[m.anchor], m.before)
+            if pair is None:
+                continue
+            after = texts.copy()
+            after[m.source], after[m.target] = pair
+            left = len(misplaced_lines(page_text, boxes, after, running_on))
+            if left < len(moves) and (best is None or left < best[0]):
+                best = (left, after, len(m.lines))
+        if best is None:
+            break
+        texts, moved = best[1], moved + best[2]
+    return texts, moved
 
 
 # ---------------------------------------------------------------- keyword search helpers

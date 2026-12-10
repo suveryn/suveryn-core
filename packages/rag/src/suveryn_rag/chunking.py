@@ -6,8 +6,7 @@ from dataclasses import dataclass, field
 from .integrity import (
     MIN_MISSING_WORDS,
     IntegrityWarning,
-    misplaced_lines,
-    move_lines,
+    put_back,
     lines_with,
     missing_words,
     norm,
@@ -158,8 +157,8 @@ class Chunker:
 
     @staticmethod
     def _put_back(document, page_texts: list[str], page_boxes: list) -> dict[int, int]:
-        """Move lines the layout put in the wrong paragraph back to the paragraph the PDF has them in (``misplaced_lines``,
-        ``move_lines``), in the document's own items; per page, how many lines were moved. A paragraph that runs across
+        """Move lines the layout put in the wrong paragraph back to the paragraph the PDF has them in (``put_back``), in
+        the document's own items; per page, how many lines were moved. A paragraph that runs across
         a page break holds its lines on each page, but nothing is moved into or out of it."""
         from docling_core.types.doc import ContentLayer
 
@@ -178,10 +177,9 @@ class Chunker:
         for page, own in items.items():
             if not 0 < page <= min(len(page_texts), len(page_boxes)):
                 continue
-            lines = page_texts[page - 1].splitlines()
-            for m in misplaced_lines(page_texts[page - 1], page_boxes[page - 1], [it.text for it in own], running_on.get(page, [])):
-                texts = move_lines(own[m.source].text, own[m.target].text, [lines[i] for i in m.lines], lines[m.anchor], m.before)
-                if texts is not None:
-                    own[m.source].text, own[m.target].text = texts
-                    moved[page] = moved.get(page, 0) + len(m.lines)
+            texts, count = put_back(page_texts[page - 1], page_boxes[page - 1], [it.text for it in own], running_on.get(page, []))
+            if count:
+                for item, text in zip(own, texts):
+                    item.text = text
+                moved[page] = count
         return moved

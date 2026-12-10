@@ -7,6 +7,7 @@ from suveryn_rag.integrity import (
     is_page_number,
     misplaced_lines,
     move_lines,
+    put_back,
     lines_with,
     missing_words,
     page_coverage,
@@ -125,6 +126,8 @@ def test_a_line_the_layout_put_in_another_paragraph_is_moved_back():
     assert sellers.endswith("Ci-après ensemble le vendeur.")
     assert buyers == AS_WRITTEN[3]
     assert misplaced_lines(PARTIES, drawn(8), AS_WRITTEN) == []  # read right: nothing to move
+    assert put_back(PARTIES, drawn(8), GLUED) == ([GLUED[0], sellers, buyers], 1)
+    assert put_back(PARTIES, drawn(8), AS_WRITTEN) == (AS_WRITTEN, 0)
 
 
 def test_a_line_stored_mid_paragraph_but_drawn_elsewhere_is_not_moved():
@@ -186,3 +189,21 @@ def test_lines_are_only_moved_when_found_exactly_once():
     lines = PARTIES.splitlines()
     assert move_lines(GLUED[1], GLUED[2], ["not in the paragraph at all, these words"], lines[5], False) is None
     assert move_lines(GLUED[1] + " " + GLUED[1], GLUED[2], [lines[6]], lines[5], False) is None
+
+
+def test_a_line_goes_back_right_after_the_line_before_it_in_the_pdf():
+    """A clause's last line glued into the clause before (a fictional long agreement, the GPU round of 10 December
+    2026). The clause repeats the one before word for word but for its number and date, so the line just before the
+    glued one is in both; the glued line still goes right after it, not after the clause's first line."""
+    layer = ("Artikel 118. Het goed wordt verkocht voor vrij en onbelast van alle schulden,\n"
+             "voorrechten en hypotheken; de verkoper laat de bestaande inschrijvingen op eigen\n"
+             "kosten doorhalen. Deze bepaling werd besproken op 02/03/2024 en doet\n"
+             "geen afbreuk aan artikel 21 van de bijzondere voorwaarden.\n"
+             "Artikel 128. Het goed wordt verkocht voor vrij en onbelast van alle schulden,\n"
+             "voorrechten en hypotheken; de verkoper laat de bestaande inschrijvingen op eigen\n"
+             "kosten doorhalen. Deze bepaling werd besproken op 04/05/2025 en doet\n"
+             "geen afbreuk aan artikel 22 van de bijzondere voorwaarden.")
+    lines = layer.splitlines()
+    glued = [" ".join(lines[0:4] + [lines[6]]), " ".join([lines[4], lines[5], lines[7]])]
+    assert len(misplaced_lines(layer, drawn(8), glued)) == 2  # both clauses look interrupted by the other
+    assert put_back(layer, drawn(8), glued) == ([" ".join(lines[0:4]), " ".join(lines[4:8])], 1)  # one line moved mends both
