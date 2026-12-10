@@ -55,8 +55,10 @@ def score(facts, expect: dict) -> dict[str, bool]:
     found = {f.id: f.value for f in facts if f.found and f.value}
 
     def names(prefix: str) -> bool:
+        """Every party of that side named, and none of the other side's: a buyer listed as a seller is a misread."""
         said = " | ".join(_plain(v) for k, v in found.items() if k.startswith(prefix + "[") and k.endswith(".name"))
-        return all(_plain(n) in said for n in expect[prefix])
+        other = expect["buyers" if prefix == "sellers" else "sellers"]
+        return all(_plain(n) in said for n in expect[prefix]) and not any(_plain(n) in said for n in other)
 
     def amount(key: str) -> bool:
         return key in found and as_amount(found[key]) == Decimal(expect[key])
