@@ -207,3 +207,20 @@ def test_a_line_goes_back_right_after_the_line_before_it_in_the_pdf():
     glued = [" ".join(lines[0:4] + [lines[6]]), " ".join([lines[4], lines[5], lines[7]])]
     assert len(misplaced_lines(layer, drawn(8), glued)) == 2  # both clauses look interrupted by the other
     assert put_back(layer, drawn(8), glued) == ([" ".join(lines[0:4]), " ".join(lines[4:8])], 1)  # one line moved mends both
+
+
+def test_the_line_before_counts_as_the_paragraphs_block_even_when_repeated_elsewhere():
+    """The target paragraph owns only its first line: its second is boilerplate found in the clause before as well.
+    The glued line is two lines under the first, one under the second; the block reaches it (variant 346, page 12)."""
+    layer = ("Artikel 118. Het goed wordt verkocht voor vrij en onbelast van alle schulden,\n"
+             "voorrechten en hypotheken; de verkoper laat de bestaande inschrijvingen op eigen\n"
+             "kosten doorhalen. Deze bepaling werd besproken op 02/03/2024 en doet\n"
+             "Artikel 128. Het goed wordt verkocht voor vrij en onbelast van alle schulden,\n"
+             "voorrechten en hypotheken; de verkoper laat de bestaande inschrijvingen op eigen\n"
+             "kosten doorhalen. Deze bepaling werd besproken op 04/05/2025 en doet\n"
+             "geen afbreuk aan de bijzondere voorwaarden.")
+    lines = layer.splitlines()
+    glued = [" ".join(lines[0:3] + [lines[5]]), " ".join([lines[3], lines[4], lines[6]])]
+    boxes = drawn(7, step=12)
+    boxes[3:] = [(l, b - 12, r, t - 12) for l, b, r, t in boxes[3:]]  # a blank line between the clauses
+    assert put_back(layer, boxes, glued) == ([" ".join(lines[0:3]), " ".join(lines[3:7])], 1)

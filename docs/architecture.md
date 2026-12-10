@@ -37,9 +37,9 @@ Chat requests with `document_ids` are grounded in those documents and cite their
 PDF ──► extract.py ──► chunking.py + integrity.py ──► embed.py ──► store.py (PostgreSQL + pgvector)
         │ ocr_fast: OCR    │ HybridChunker, page numbers,     │ bge-m3      │ documents, chunks,
         │ pages <50 chars  │ headings; completeness, footer   │ 1024-dim    │ full-text index
-        │ or ≥10% images,  │ rule, text-layer recovery,       │             │
-        │ OCRmyPDF in      │ page coverage → status and       │             ▼
-        │ parallel, Docling│ warnings                         │      Rag.passages(question, documents)
+        │ or ≥10% images,  │ rule, reading order, text-layer  │             │
+        │ OCRmyPDF in      │ recovery, page coverage → status │             ▼
+        │ parallel, Docling│ and warnings                     │      Rag.passages(question, documents)
         │ layout on GPU    │ encoding repair, OCR noise left  │      ≤ 48,000 chars and ≤ 99 chunks: every chunk, reading order
         │ (CPU on OOM)     │ out                              │
         ▼                                                     │      else: best matches (exact hybrid ranking) up to the same budget, ≥ 6, reading order → Citation

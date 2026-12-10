@@ -319,8 +319,8 @@ def misplaced_lines(page_text: str, boxes: list[Box | None], paragraphs: list[st
             if not near or not 0 <= anchor < len(lines):
                 continue
             k = owner[max(near) if after else min(near)]
-            block = [i for i, o in owner.items() if o == k]
-            if k >= len(paragraphs) or lines[anchor] not in haves[k] or any(boxes[i] is None for i in [anchor, *run, *block]):
+            block = sorted({anchor, *(i for i, o in owner.items() if o == k)})  # the anchor is that paragraph's too
+            if k >= len(paragraphs) or lines[anchor] not in haves[k] or any(boxes[i] is None for i in [*run, *block]):
                 continue
             first, last = boxes[run[0]], boxes[run[-1]]
             in_order = boxes[anchor][3] > first[3] if after else boxes[anchor][3] < last[3]
