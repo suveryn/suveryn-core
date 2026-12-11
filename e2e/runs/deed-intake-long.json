@@ -19,7 +19,9 @@
   "expect": {
     "facts": {
       "sellers": "Veldhoek",
+      "sellers[2].name": "Lammens",
       "buyers": "Akkerman",
+      "buyers[2].name": "Dewaal",
       "property": "Kerkweg 41",
       "cadastral": "412K",
       "price": "368.500",
