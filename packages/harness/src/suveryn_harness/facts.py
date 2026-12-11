@@ -382,6 +382,12 @@ def answer_shape(playbook: Playbook, response: ChatResponse) -> dict[str, int | 
             "finish": response.finish_reason, "reasoning_chars": len(response.reasoning or "")}
 
 
+# A fact a read in part didn't find is asked for once more on its own (suveryn-tracker#348): over its best passages,
+# about six of the pack's, not the whole budget; so many facts at most, each one call more.
+ALONE_CHARS = 8_000
+ALONE_FACTS = 6
+
+
 def search_for(playbook: Playbook, facts) -> list[str]:
     """What a read searches the documents for, when they are longer than one reading takes: one search per fact and per
     field of a list, each its question and its label in every language the pack has ("the sale price · Prijs · Prix").
@@ -421,8 +427,11 @@ async def read_playbook(answer: Callable[[ChatRequest], Awaitable[ChatResponse]]
 
     When the documents were longer than one reading takes (``complete`` False), the facts still not found are
     looked for again, one document at a time in the order given, searched for those facts alone
-    (``follow_up``). A fact found stays as found: a later document never replaces it. The response returned
-    is the first one (what was read in part), with the passages addressing an AI of every call."""
+    (``follow_up``). A fact found stays as found: a later document never replaces it. A fact still not found then is
+    asked for once more on its own, over its own best passages only (``ALONE_CHARS``; at most ``ALONE_FACTS``):
+    one field at a time over the passages retrieved for it, as extraction over long documents is usually done
+    (suveryn-tracker#348). The response returned is the first one (what was read in
+    part), with the passages addressing an AI of every call."""
     wanted = {f.id for f in playbook.facts if fact_ids is None or f.id in fact_ids}
     facts, response = await _read_once(answer, playbook, filenames, case_id, on_retry, wanted)
     if response.complete is not False:
@@ -436,6 +445,19 @@ async def read_playbook(answer: Callable[[ChatRequest], Awaitable[ChatResponse]]
         found = {root(f.id) for f in more if f.found}
         facts = [f for f in facts if root(f.id) not in found] + [f for f in more if root(f.id) in found]
         suspicious = suspicious or bool(extra.instruction_like_sources)
+    missing = [f.id for f in playbook.facts if f.id in wanted and not any(g.found and root(g.id) == f.id for g in facts)]
+    if len(missing) > ALONE_FACTS:
+        logging.getLogger("suveryn.harness").info("%s: %d facts not asked for on their own (at most %d)", playbook.id,
+                                                  len(missing) - ALONE_FACTS, ALONE_FACTS)
+    for fid in missing[:ALONE_FACTS]:
+        try:
+            more, extra = await _read_once(answer, playbook, filenames, case_id, on_retry, {fid}, ALONE_CHARS)
+        except Unreadable:  # a second chance, not a new failure: the fact stays not found, the facts read stand
+            logging.getLogger("suveryn.harness").warning("%s: a fact asked for on its own: answer unreadable", playbook.id)
+            continue
+        if any(f.found for f in more):
+            facts = [f for f in facts if root(f.id) != fid] + more
+        suspicious = suspicious or bool(extra.instruction_like_sources)
     order = {f.id: i for i, f in enumerate(playbook.facts)}
     facts.sort(key=lambda f: order.get(root(f.id), len(order)))  # the playbook's order, entries in theirs (a stable sort)
     facts = work_out_terms(playbook, facts)  # a term and its date found in different calls (suveryn-tracker#343)
@@ -444,15 +466,18 @@ async def read_playbook(answer: Callable[[ChatRequest], Awaitable[ChatResponse]]
     return facts, response
 
 
-async def _read_once(answer, playbook: Playbook, filenames: dict[str, str], case_id: str | None, on_retry, wanted: set[str]
-                     ) -> tuple[list[RunFact], ChatResponse]:
-    """One read: asked, and asked once more with a stricter reminder when the answer can't be read."""
+async def _read_once(answer, playbook: Playbook, filenames: dict[str, str], case_id: str | None, on_retry, wanted: set[str],
+                     excerpt_chars: int | None = None) -> tuple[list[RunFact], ChatResponse]:
+    """One read: asked, and asked once more with a stricter reminder when the answer can't be read. ``excerpt_chars``:
+    the documents' text to give, when less than the whole-document budget (``ChatRequest.excerpt_chars``)."""
     facts = tuple(f for f in playbook.facts if f.id in wanted)
     schema = read_schema(facts)
     only = "" if len(facts) == len(playbook.facts) else "\n\nThis time only these facts, as keys: " + ", ".join(f.id for f in facts) + "."
-    for attempt, instructions in enumerate((playbook.instructions + only, playbook.instructions + only + STRICTER)):
+    brief = playbook.instructions_for(facts)
+    for attempt, instructions in enumerate((brief + only, brief + only + STRICTER)):
         req = ChatRequest(messages=[ChatMessage(role="user", content=instructions)], document_ids=list(filenames),
-                          case_id=case_id, max_tokens=READ_TOKENS, json_schema=schema, search=search_for(playbook, facts))
+                          case_id=case_id, max_tokens=READ_TOKENS, json_schema=schema, search=search_for(playbook, facts),
+                          excerpt_chars=excerpt_chars)
         response = await answer(req)
         facts_read = read_facts(playbook, response, filenames, None if len(facts) == len(playbook.facts) else wanted)
         if facts_read is not None:

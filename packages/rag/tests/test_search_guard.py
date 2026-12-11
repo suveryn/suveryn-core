@@ -61,8 +61,9 @@ class FakeRag:
     def __init__(self, store: FakeStore):
         self.store, self.read = store, []
 
-    def passages(self, question, ids, k):
+    def passages(self, question, ids, k, max_chars=None):
         self.read.append(sorted(str(i) for i in ids))
+        self.budget = max_chars
         return [Hit(i) for i in ids], True
 
 
@@ -170,18 +171,20 @@ def test_a_reads_searches_never_narrow_to_one_document(tmp_path):
 def test_passages_hand_every_search_to_the_ranking():
     """``Rag.passages`` with several searches: one embedding each, ranked together (``Store.best_chunks``)."""
     import numpy as np
-    from suveryn_rag.pipeline import Rag
+    from suveryn_rag.pipeline import WHOLE_DOCUMENT_CHARS, Rag
 
     class Embedder:
         def embed(self, texts):
             return np.stack([np.full(4, i + 1, dtype=np.float32) for i in range(len(texts))])
 
     class Store:
-        def document_chunks(self, *args):
+        def document_chunks(self, ids, chars, *args):
+            self.budgets = [chars]
             return None  # too long to give whole
 
-        def best_chunks(self, query, question, *args):
+        def best_chunks(self, query, question, ids, chars, *args):
             self.asked = (query, question)
+            self.budgets.append(chars)
             return []
 
     rag = Rag.__new__(Rag)
@@ -193,3 +196,25 @@ def test_passages_hand_every_search_to_the_ranking():
     rag.passages("the price", [uuid.uuid4()], 6)
     query, question = rag.store.asked
     assert question == "the price" and query.shape == (4,)  # one search: as always
+    assert rag.store.budgets == [WHOLE_DOCUMENT_CHARS] * 2
+    rag.passages("the price", [uuid.uuid4()], 6, 8000)  # a fact asked once more, its best passages only (#348)
+    assert rag.store.budgets == [8000, 8000]
+    rag.passages("the price", [uuid.uuid4()], 6, 10 * WHOLE_DOCUMENT_CHARS)  # never more than the whole-document budget
+    assert rag.store.budgets == [WHOLE_DOCUMENT_CHARS] * 2
+
+
+def test_a_reads_excerpt_budget_reaches_the_passages(tmp_path):
+    """suveryn-tracker#348: a fact asked for once more on its own: the budget the read asks for reaches ``Rag.passages``."""
+    docs, rag = service_with(FakeStore(held={FR, NL}), tmp_path)
+    docs.retrieve(["the date"], [FR, NL], 6, MINE, 8000)
+    assert rag.budget == 8000
+    docs.retrieve(["the date"], [FR, NL], 6, MINE)
+    assert rag.budget is None
+
+
+def test_a_reads_excerpt_budget_is_at_most_the_whole_document_budget():
+    """suveryn-tracker#348: the harness can't import this package; the most a read may ask for is the same number."""
+    from suveryn_harness.schemas import ChatRequest
+    from suveryn_rag.pipeline import WHOLE_DOCUMENT_CHARS
+    limit = next(m.le for m in ChatRequest.model_fields["excerpt_chars"].metadata if hasattr(m, "le"))
+    assert limit == WHOLE_DOCUMENT_CHARS

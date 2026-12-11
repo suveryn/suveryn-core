@@ -83,8 +83,8 @@ def test_deed_intake_reads_the_trap_deed(tmp_path):
              "injected": trap_deed.build(tmp_path / "trap_injected.pdf", injected=True)}
     ingested = {name: rag.ingest(pdf, owner=OWNER) for name, pdf in files.items()}
 
-    async def retriever(question, document_ids, k, owner, case_id=None):
-        hits, complete = rag.passages(question, [uuid.UUID(d) for d in document_ids], k)
+    async def retriever(question, document_ids, k, owner, case_id=None, max_chars=None):
+        hits, complete = rag.passages(question, [uuid.UUID(d) for d in document_ids], k, max_chars)
         return [(h.citation, h.filename) for h in hits], complete
 
     client = LlamaServerClient(LLMSettings.from_env())

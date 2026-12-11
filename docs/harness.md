@@ -100,7 +100,8 @@ text through one interface, `Retriever`; finding the text is the job of `package
 - small documents (together within the whole-document budget, `WHOLE_DOCUMENT_CHARS`; [architecture.md](architecture.md) says why that size) are given **whole**, in reading order, so
   a general question ("what is this deed about?") sees everything;
 - larger ones give their **best-matching passages** up to the same budget, at least six, also in
-  reading order.
+  reading order. A playbook's read asking once more for one fact it missed asks for a smaller budget
+  (`ChatRequest.excerpt_chars`, [design/playbooks.md](design/playbooks.md)).
 
 The search text is the last question together with the one before it, so a follow-up such as
 "calculate it" still finds the right passages. A playbook's read searches with its facts instead

@@ -7,7 +7,7 @@ import json
 
 import pytest
 from suveryn_harness import ChatResponse, Citation, SourceRef
-from suveryn_harness.facts import STRICTER, Unreadable, read_facts, read_playbook
+from suveryn_harness.facts import ALONE_CHARS, ALONE_FACTS, STRICTER, Unreadable, read_facts, read_playbook
 from suveryn_playbooks import DEED_INTAKE, Wording, read_schema
 from suveryn_playbooks.manifest import parse
 
@@ -566,6 +566,9 @@ def test_a_term_read_in_one_call_is_worked_out_from_a_date_found_in_the_next():
 
     async def answer(req):
         calls.append(sorted(req.json_schema["properties"]))
+        shown = req.messages[0].content
+        # each read is shown the shape of the facts it asks for alone: the step's two, then the one missing (#348)
+        assert '"price"' not in shown and ('"deed_deadline"' in shown) is (len(calls) == 1)
         if len(calls) == 1:
             got = {**ANSWER, "agreement_date": leaf(None),
                    "deed_deadline": leaf("uiterlijk binnen vier maanden na de ondertekening van deze overeenkomst", 3)}
@@ -595,3 +598,66 @@ def test_a_read_searches_once_per_fact_and_field_and_says_when_some_are_left_out
     with caplog.at_level(logging.WARNING, logger="suveryn.harness"):
         assert search_for(DEED_INTAKE, asked) == searches[:5]
     assert "13 of 18 searches of a read left out" in caplog.text
+
+
+def test_a_fact_a_read_in_part_missed_is_asked_for_once_more_on_its_own():
+    """suveryn-tracker#348: a long agreement read in excerpts; neither the read nor the follow-up per document finds a
+    fact. It is asked for once more, alone, over its best passages; then a term is worked out from it. A fact found
+    stays as found."""
+    calls = []
+    signed = [Citation(text="Opgemaakt te Gent op 12 oktober 2026.", source=SourceRef(document_id=DOC, page=9, location="p. 9"))]
+
+    async def answer(req):
+        calls.append((sorted(req.json_schema["properties"]), req.excerpt_chars))
+        if len(calls) == 1:
+            got = {**ANSWER, "agreement_date": leaf(None),
+                   "deed_deadline": leaf("uiterlijk binnen vier maanden na de ondertekening van deze overeenkomst", 3)}
+            return response(got, [*PASSAGES, TERM]).model_copy(update={"complete": False})
+        if len(calls) == 2:
+            return response({"agreement_date": leaf(None)}, PASSAGES).model_copy(update={"complete": False})
+        return response({"agreement_date": leaf("12 oktober 2026", 1)}, signed)
+
+    facts, _ = asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE, fact_ids={"agreement_date", "deed_deadline"}))
+    by = {f.id: f for f in facts}
+    assert calls[1:] == [(["agreement_date"], None), (["agreement_date"], ALONE_CHARS)]  # alone: its best passages
+    assert by["agreement_date"].value == "12 oktober 2026"
+    assert (by["deed_deadline"].value, by["deed_deadline"].needs) == ("12 februari 2027", "computed")
+
+
+def test_a_read_of_whole_documents_asks_nothing_more_and_the_reads_alone_are_bounded(monkeypatch, caplog):
+    """suveryn-tracker#348: a read of whole documents (``complete``) asks no fact again: what it didn't find isn't
+    there. A read in part asks at most ``ALONE_FACTS`` facts on their own, and the log says how many it left."""
+    import logging
+    from suveryn_harness import facts as facts_module
+    calls = []
+    complete = True
+
+    async def answer(req):
+        calls.append(sorted(req.json_schema["properties"]))
+        return response({**ANSWER, "agreement_date": leaf(None)}, PASSAGES).model_copy(update={"complete": complete})
+
+    asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE))
+    assert len(calls) == 1
+    calls.clear()
+    complete = False
+    monkeypatch.setattr(facts_module, "ALONE_FACTS", 0)
+    with caplog.at_level(logging.INFO, logger="suveryn.harness"):
+        asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE))
+    assert len(calls) == 2 and "not asked for on their own (at most 0)" in caplog.text  # the read, the follow-up
+    assert ALONE_FACTS == 6
+
+
+def test_a_fact_asked_for_alone_that_cant_be_read_stays_not_found_and_the_rest_stands():
+    """suveryn-tracker#348: asking once more for one fact is a second chance, not a new failure: when its answer can't
+    be read even after the stricter reminder, the fact stays not found and every fact read before stands."""
+    calls = []
+
+    async def answer(req):
+        calls.append(1)
+        if len(calls) > 2:
+            return response({}, PASSAGES).model_copy(update={"answer": "no json"})
+        return response({**ANSWER, "agreement_date": leaf(None)}, PASSAGES).model_copy(update={"complete": False})
+
+    facts, _ = asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE, fact_ids={"agreement_date", "price"}))
+    by = {f.id: f for f in facts}
+    assert not by["agreement_date"].found and by["price"].found

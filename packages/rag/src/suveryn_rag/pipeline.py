@@ -285,7 +285,8 @@ class Rag:
         timings["embed_on_cpu"] = float(self.embedder.fell_back())
         return vectors
 
-    def passages(self, question: str | list[str], document_ids: list[uuid.UUID], k: int) -> tuple[list[RetrievedChunk], bool]:
+    def passages(self, question: str | list[str], document_ids: list[uuid.UUID], k: int,
+                 max_chars: int | None = None) -> tuple[list[RetrievedChunk], bool]:
         """Passages to ground an answer on, and whether they are the documents' complete text.
 
         Documents that together fit ``WHOLE_DOCUMENT_CHARS`` are given whole, in reading order:
@@ -294,16 +295,18 @@ class Rag:
         their best-matching passages (at least ``k``), in reading order (``Store.best_chunks``).
         Before, they got only the ``k`` best hits: a 58-page deed showed the model 6 passages,
         about 4% of its text, and broad questions found nothing. Several questions (a playbook's read, one per fact)
-        give the passages best for any of them (``Store.best_chunks``).
+        give the passages best for any of them (``Store.best_chunks``). ``max_chars``: a smaller budget than the
+        whole-document one, for a read asking once more for one fact (suveryn-tracker#348).
         """
-        whole = self.store.document_chunks(document_ids, WHOLE_DOCUMENT_CHARS, WHOLE_DOCUMENT_CHUNKS)
+        budget = min(max_chars or WHOLE_DOCUMENT_CHARS, WHOLE_DOCUMENT_CHARS)
+        whole = self.store.document_chunks(document_ids, budget, WHOLE_DOCUMENT_CHUNKS)
         if whole:
             return self._with_decimals(with_context(self.store, whole)), True
         if isinstance(question, list):
             query = list(self.embedder.embed(question))
         else:
             query = self.embedder.embed([question])[0]
-        best = self.store.best_chunks(query, question, document_ids, WHOLE_DOCUMENT_CHARS, WHOLE_DOCUMENT_CHUNKS, k)
+        best = self.store.best_chunks(query, question, document_ids, budget, WHOLE_DOCUMENT_CHUNKS, k)
         return self._with_decimals(with_context(self.store, best)), False
 
     def _with_decimals(self, hits: list[RetrievedChunk]) -> list[RetrievedChunk]:

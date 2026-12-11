@@ -419,3 +419,22 @@ def test_a_figure_retry_that_isnt_clean_leaves_the_first(second, caplog):
                                                    document_ids=["d1"]), "alice"))
     assert len(seen) == 2 and r.asked_again and r.answer == "Together 1.000 shares [1]." and r.unverified_figures == ["1.000"]
     assert "isn't better; the first stands" in caplog.text
+
+
+def test_a_reads_excerpt_budget_reaches_the_retriever_only_when_asked():
+    """suveryn-tracker#348: a read asking once more for one fact asks for its best passages only; the retriever is given
+    that budget, and nothing new otherwise (a retriever without it works as before)."""
+    from suveryn_harness import Citation, SourceRef
+    got: list[dict] = []
+
+    async def retriever(question, ids, k, owner, case_id, **budget):
+        got.append(budget)
+        return [(Citation(text="Price: EUR 1.", source=SourceRef(document_id="d1", page=1)), "deed.pdf")], False
+
+    async def run():
+        for chars in (None, 8000):
+            req = ChatRequest(messages=[ChatMessage(role="user", content="The price?")], document_ids=["d1"], excerpt_chars=chars)
+            await ChatService(client([{"content": "EUR 1 [1]."}], {}), retriever).answer(req, "alice")
+
+    asyncio.run(run())
+    assert got == [{}, {"max_chars": 8000}]

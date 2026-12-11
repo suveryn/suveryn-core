@@ -170,6 +170,16 @@ class Playbook:
     format: int = 3                    # the manifest format the playbook was written in
     calendar: Calendar | None = None   # its pack's working days; None: a term in working days is left to a person
 
+    def instructions_for(self, facts: tuple[Fact, ...]) -> str:
+        """The instructions for a read of some of the facts: the answer's shape for those facts alone
+        (suveryn-tracker#348). Instructions without the shape appended (a playbook built by hand) are returned as
+        they are."""
+        from .manifest import answer_scaffold
+        whole = answer_scaffold(self.facts)
+        if len(facts) == len(self.facts) or not self.instructions.endswith(whole):
+            return self.instructions
+        return self.instructions[: -len(whole)] + answer_scaffold(facts)
+
     def step(self, step_id: str) -> Step | None:
         return next((s for s in self.steps if s.id == step_id), None)
 
