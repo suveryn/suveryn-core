@@ -83,6 +83,9 @@ class ChatRequest(BaseModel):
     # A list: several searches, each document's best passages for any of them (a read searches per fact,
     # suveryn-tracker#343). At most ``MAX_SEARCH_CHARS`` in all, and ``MAX_SEARCHES`` searches.
     search: str | list[str] | None = Field(default=None)
+    # The documents' text to give, at most, in characters, when less than the whole-document budget: a read asking once
+    # more for one fact it couldn't find gives that fact's best passages only (suveryn-tracker#348). None: the budget.
+    excerpt_chars: int | None = Field(default=None, ge=1000, le=48_000)
 
     @field_validator("search")
     @classmethod

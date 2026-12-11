@@ -195,8 +195,8 @@ def _show(case: dict, r, checks: dict[str, bool], names: dict[str, str]) -> None
 def test_answers_meet_the_requirements(corpus, model):
     rag, ingested = corpus
 
-    async def retriever(question, document_ids, k, owner, case_id=None):
-        hits, complete = rag.passages(question, [uuid.UUID(d) for d in document_ids], k)
+    async def retriever(question, document_ids, k, owner, case_id=None, max_chars=None):
+        hits, complete = rag.passages(question, [uuid.UUID(d) for d in document_ids], k, max_chars)
         return [(h.citation, h.filename) for h in hits], complete
 
     client = LlamaServerClient(LLMSettings.from_env())

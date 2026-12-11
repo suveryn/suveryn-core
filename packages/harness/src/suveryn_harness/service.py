@@ -56,7 +56,8 @@ AGAIN_CITED = ("\n\nYour previous answer to this cited an excerpt that doesn't c
 # must refuse documents outside the scope: ``owner``'s personal space when ``case_id`` is None, else
 # the case ``case_id`` (which the caller has checked ``owner`` may read). ``complete`` is True when
 # the passages are the documents' whole text in reading order (small documents), False when they
-# are a selection: the best-matching passages that fit the whole-document budget, at least ``k``.
+# are a selection: the best-matching passages that fit the whole-document budget, at least ``k``. A read asking for a
+# smaller budget (``ChatRequest.excerpt_chars``) passes it as the keyword ``max_chars``, only then.
 Retriever = Callable[[str | list[str], list[str], int, str, str | None], Awaitable[tuple[list[tuple[Citation, str]], bool]]]
 # Per claim, its cosine similarity to each sentence (the embedding model: marking by meaning, suveryn-tracker#25).
 Similarity = Callable[[list[str], list[str]], Awaitable[list[list[float]]]]
@@ -162,8 +163,9 @@ class ChatService:
         if self.retriever is None:
             raise DocumentsUnavailable("document search is not available on this server")
         *history, last = req.messages
+        budget = {"max_chars": req.excerpt_chars} if req.excerpt_chars else {}  # only when asked: retrievers without it work
         hits, complete, *named = await self.retriever(req.search or search_text(req.messages), req.document_ids, PASSAGES, owner,
-                                                     req.case_id)
+                                                     req.case_id, **budget)
         citations = [c for c, _ in hits]
         messages = grounded_messages(history, last.content, citations, [name for _, name in hits], complete)
         return req.model_copy(update={"messages": messages}), citations, complete, (named[0] if named else None)

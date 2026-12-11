@@ -37,3 +37,13 @@ def test_a_requests_searches_are_bounded():
                    "x" * (MAX_SEARCH_CHARS + 1)):
         with pytest.raises(ValidationError):
             ChatRequest(messages=ask, search=search)
+
+
+def test_a_requests_excerpt_budget_is_bounded():
+    """suveryn-tracker#348: a read may ask for less text than the whole-document budget, never more, never next to none."""
+    ask = [ChatMessage(role="user", content="?")]
+    assert ChatRequest(messages=ask).excerpt_chars is None
+    assert ChatRequest(messages=ask, excerpt_chars=8000).excerpt_chars == 8000
+    for chars in (0, 999, 48_001):
+        with pytest.raises(ValidationError):
+            ChatRequest(messages=ask, excerpt_chars=chars)

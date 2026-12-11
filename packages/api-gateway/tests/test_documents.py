@@ -105,10 +105,11 @@ class FakeDocuments:
             del self.docs[d]
         return len(gone)
 
-    def retrieve(self, question, document_ids, k, scope):
+    def retrieve(self, question, document_ids, k, scope, max_chars=None):
         assert self.in_scope(document_ids, scope, True), "the gateway must never retrieve documents outside the scope"
         self.seen = {"question": question, "document_ids": document_ids, "k": k, "owner": scope.owner,
                      "case_id": scope.case_id}
+        self.budget = max_chars
         return [(Citation(text="De koopprijs bedraagt EUR 412.500,00.",
                           source=SourceRef(document_id=DOC, page=2, location="p. 2 · Artikel 2")), "akte.pdf")], self.whole
 
@@ -229,6 +230,20 @@ def test_calculation_figures_are_cited_by_the_system_when_the_model_did_not(answ
     assert body["answer"] == "Samen " + shown
     assert [w["params"] for w in body["warnings"] if w["code"] == "calc.figure_unverified"] == [
         {"calculation": 0, "figure": f} for f in missing]  # the figure to check, as a warning (suveryn-tracker#157)
+
+
+def test_a_reads_excerpt_budget_reaches_the_document_search():
+    """suveryn-tracker#348: a fact asked for once more on its own is read over its best passages only: the gateway's
+    retriever hands the read's budget to the document search, and none when the read asks for none."""
+    import asyncio
+    docs = FakeDocuments()
+    llm = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=llm_transport([]))
+    with TestClient(create_app(llm, documents=docs, load_documents=False, auth=Authenticator.disabled())) as c:
+        retriever = c.app.state.chat.retriever
+        asyncio.run(retriever("the date", [DOC], 6, "local-dev", None, max_chars=8000))
+        assert docs.budget == 8000
+        asyncio.run(retriever("the date", [DOC], 6, "local-dev", None))
+        assert docs.budget is None
 
 
 def test_figures_the_model_worked_out_itself_are_flagged():
@@ -354,7 +369,7 @@ def test_oversized_upload_is_refused_before_its_body_is_read():
 
 
 class BrokenDocuments(FakeDocuments):
-    def retrieve(self, question, document_ids, k, scope):
+    def retrieve(self, question, document_ids, k, scope, max_chars=None):
         raise RuntimeError("De koopprijs bedraagt EUR 412.500,00")  # an error message holding document text
 
 

@@ -93,8 +93,8 @@ def test_reads_every_variant(tmp_path):
     variants = agreement_variants.variants()
     ingested = {v.name: (v, rag.ingest(v.build(tmp_path / "agreements"), owner=OWNER)) for v in variants}
 
-    async def retriever(question, document_ids, k, owner, case_id=None):
-        hits, complete = rag.passages(question, [uuid.UUID(d) for d in document_ids], k)
+    async def retriever(question, document_ids, k, owner, case_id=None, max_chars=None):
+        hits, complete = rag.passages(question, [uuid.UUID(d) for d in document_ids], k, max_chars)
         return [(h.citation, h.filename) for h in hits], complete
 
     client = LlamaServerClient(LLMSettings.from_env())

@@ -171,10 +171,9 @@ class Playbook:
     calendar: Calendar | None = None   # its pack's working days; None: a term in working days is left to a person
 
     def instructions_for(self, facts: tuple[Fact, ...]) -> str:
-        """The instructions for a read of some of the facts: the answer's shape for those facts alone. A read of the
-        facts still missing was shown the shape of every fact, and told to give only some: Mistral Small 3.2 then
-        missed a date in an agreement's closing line, in the excerpts it was given, every time; shown the shape of
-        that fact alone, it read it (suveryn-tracker#348)."""
+        """The instructions for a read of some of the facts: the answer's shape for those facts alone
+        (suveryn-tracker#348). Instructions without the shape appended (a playbook built by hand) are returned as
+        they are."""
         from .manifest import answer_scaffold
         whole = answer_scaffold(self.facts)
         if len(facts) == len(self.facts) or not self.instructions.endswith(whole):
