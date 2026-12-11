@@ -1,5 +1,5 @@
 {
-  "description": "Models validated for suveryn-core, and the only place a model is named (suveryn-tracker#335): add, replace or remove one here, with its test, never in code. A language model has its `id` (the router preset's name and what a request sends), the `name` a person sees, its `files` (each with its size and sha256; llama-server is given the first, and finds the others beside it), the publisher's `revision` that holds them (a publisher's `main` moves: downloads use the revision), `thinking` when it can think before answering (`switch`: the chat template's switch a request sets; none: it can't), which one is the `default`, its licence, and `llama_server_args`, llama-server's own options: on the command line as they are, and as router presets through `models/scripts/presets.py`. The other models are loaded by packages/rag from the local Hugging Face cache (HF_HOME), filled once with `uv run suveryn-fetch-models`. Qwen4-35B-A3B in ggml-org's Q4_K_M is the default since 8 December 2026 (suveryn-tracker#335; measured on the round's VM); Mistral's file is the one chosen on 17 November 2026 to fit a 24 GB card (suveryn-tracker#133); its cache is 8-bit since 10 December 2026, as the 32 GB minimum leaves room and its 4-bit cache lost the date at the end of an agreement read whole (suveryn-tracker#348).",
+  "description": "Models validated for suveryn-core, and the only place a model is named (suveryn-tracker#335): add, replace or remove one here, with its test, never in code. A language model has its `id` (the router preset's name and what a request sends), the `name` a person sees, its `files` (each with its size and sha256; llama-server is given the first, and finds the others beside it), the publisher's `revision` that holds them (a publisher's `main` moves: downloads use the revision), `thinking` when it can think before answering (`switch`: the chat template's switch a request sets; none: it can't), which one is the `default`, its licence, `gpu_memory_mib`, the GPU memory it needs with the document reader beside it (the GPU round's highest, rounded up to a whole GiB: the installation refuses a smaller card, suveryn-tracker#339), and `llama_server_args`, llama-server's own options: on the command line as they are, and as router presets through `models/scripts/presets.py`. The other models are loaded by packages/rag from the local Hugging Face cache (HF_HOME), filled once with `uv run suveryn-fetch-models`. Qwen4-35B-A3B in ggml-org's Q4_K_M is the default since 8 December 2026 (suveryn-tracker#335; measured on the round's VM); Mistral's file is the one chosen on 17 November 2026 to fit a 24 GB card (suveryn-tracker#133); its cache is 8-bit since 10 December 2026, as the 32 GB minimum leaves room and its 4-bit cache lost the date at the end of an agreement read whole (suveryn-tracker#348).",
   "models": [
     {
       "id": "qwen4-35b-a3b",
@@ -30,6 +30,7 @@
       "thinking": {
         "switch": "enable_thinking"
       },
+      "gpu_memory_mib": 26624,
       "llama_server_args": "-ngl 99 -fa on -ctk q8_0 -ctv q8_0 -np 4 -kvu -c 65536 -cram 32768 --jinja --chat-template-kwargs '{\"enable_thinking\":false}' --reasoning-budget-message 'Considering the limited time by the user, I have to give the solution based on the thinking directly now.'"
     },
     {
@@ -48,6 +49,7 @@
       ],
       "base_model": "https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506",
       "license": "Apache-2.0",
+      "gpu_memory_mib": 23552,
       "llama_server_args": "-ngl 99 -fa on -ctk q8_0 -ctv q8_0 -np 4 -kvu -c 65536 -cram 32768"
     },
     {

@@ -35,6 +35,16 @@ def test_every_language_model_is_described_in_full():
     assert sum(bool(m.get("default")) for m in LLMS) == 1
 
 
+def test_every_language_model_says_the_gpu_memory_it_needs():
+    """suveryn-tracker#339: the installation refuses a card smaller than the default model needs; the number is here,
+    beside the model, in MiB as nvidia-smi counts a card's memory. The default needs more than a 24 GB card has
+    (an RTX 4090: 24,564 MiB) and fits the 32 GB minimum (an RTX 5090: 32,607 MiB)."""
+    for model in LLMS:
+        assert type(model.get("gpu_memory_mib")) is int and 4096 <= model["gpu_memory_mib"] <= 196608, model["id"]
+    default = next(m for m in LLMS if m.get("default"))
+    assert 24564 < default["gpu_memory_mib"] <= 32607
+
+
 def _presets_module():
     spec = importlib.util.spec_from_file_location("presets", Path(__file__).parents[3] / "models" / "scripts" / "presets.py")
     module = importlib.util.module_from_spec(spec)
