@@ -37,17 +37,22 @@
 # earlier deed or of a certificate; asked as "signed", the long deed intake's "Opgemaakt te … op 12 september 2026",
 # the last passage among a dozen other dates, was not read. The deed's deadline: the authentic deed signed or passed
 # ("verleden"), or the term the agreement gives. The other facts, the instructions, the routine and the words are 1.7's.
+# 1.9 (December 2026): a seller and a buyer are one entry per person or company: two people named together as one
+# party are two entries, each with their own register number (suveryn-tracker#350). Mistral read "Tom Akkerman en Lien
+# Dewaal" as one buyer with the first one's number, and the second's, whose check digits are wrong, was never checked.
+# The other facts, the instructions, the routine and the words are 1.8's.
 
 manifest: 3
 id: playbook/be-notary/deed-intake
 pack: pack/be-notary
-version: "1.8"
+version: "1.9"
 name: Deed intake
 case_types: [sale]
 
 facts:
   - id: sellers
-    ask: the selling party or parties, one entry per seller, as named in the agreement
+    ask: "the sellers, one entry per person or company, as named in the agreement: two people named together as one
+      party (spouses, partners) are two entries, each with their own register number"
     kind: list
     of:
       - id: name
@@ -58,7 +63,8 @@ facts:
         ask: the seller's national register number (a company's enterprise number), as written
         format: person_or_company
   - id: buyers
-    ask: the buying party or parties, one entry per buyer
+    ask: "the buyers, one entry per person or company: two people named together as one party (spouses, partners) are
+      two entries, each with their own register number"
     kind: list
     of:
       - id: name

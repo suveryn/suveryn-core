@@ -43,14 +43,15 @@ def test_deed_intake_reads_what_1_0_read():
     the parties and the conditions lists and adds checks; 1.4 has the deed's deadline and a condition's term count
     from the agreement's date when written as a term; 1.5 reads each fact from the documents that state it; 1.6 works a
     deposit written as a share of the price out, and working days on the pack's calendar; 1.7 checks a party's register
-    number by its check digits; 1.8 widens the agreement's date and the deed's deadline to what the documents write.
+    number by its check digits; 1.8 widens the agreement's date and the deed's deadline to what the documents write;
+    1.9 says a seller and a buyer are one entry per person or company.
     The thirteen facts are 1.0's by id and order (their questions too, but for those two, widened in 1.8), and
     every 1.0 label is kept byte for byte, so a run made under 1.0 reads the same facts and a notary sees
     the same words; the three lists' entries have words of their own. The instructions keep 1.0's rules
     (as written, never guess, the documents' language) and differ only in the answer's shape."""
     old = json.loads((FIXTURES / "deed-intake-1.0.json").read_text(encoding="utf-8"))
     new = json.loads(json.dumps(dataclasses.asdict(DEED_INTAKE)))  # tuples to lists, as the snapshot has them
-    assert new["version"] == "1.8" and old["version"] == "1.0" and new["format"] == 3
+    assert new["version"] == "1.9" and old["version"] == "1.0" and new["format"] == 3
     for k in ("id", "pack", "name", "case_types"):
         assert new[k] == old[k], k
     assert [f["id"] for f in new["facts"]] == [f["id"] for f in old["facts"]]
@@ -625,3 +626,15 @@ def test_a_read_of_some_facts_is_shown_the_shape_of_those_facts_alone():
     assert DEED_INTAKE.instructions_for(DEED_INTAKE.facts) == DEED_INTAKE.instructions
     plain = dataclasses.replace(DEED_INTAKE, instructions="Read the deed.")  # built by hand, no shape appended
     assert plain.instructions_for(date) == "Read the deed."
+
+
+def test_a_lists_own_question_says_what_one_entry_is():
+    """suveryn-tracker#350: a list's question was in no line of the answer's shape, only its fields'; a model joined two
+    buyers named together as one party in one entry. The shape now says, per list, what one entry is."""
+    scaffold = answer_scaffold(DEED_INTAKE.facts)
+    for f in DEED_INTAKE.facts:
+        if f.kind == "list":
+            assert f"\n{f.id}: {f.ask}." in scaffold
+    buyers = next(f for f in DEED_INTAKE.facts if f.id == "buyers")
+    assert "one entry per person or company" in buyers.ask and "two entries" in buyers.ask
+    assert "\nprice:" not in scaffold  # a plain fact's question is already on its own line

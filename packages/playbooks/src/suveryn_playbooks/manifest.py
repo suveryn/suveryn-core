@@ -394,6 +394,9 @@ def answer_scaffold(facts: tuple[Fact, ...]) -> str:
     if lists:
         lines.append("A list (" + ", ".join(f.id for f in lists) + ") has one entry per item the documents name, in the order "
                      "the documents give them, and is [] when they name none.")
+        # what one entry is, in the list's own words: they were in no line above, and a model joined two buyers named
+        # together as one party in one entry, with one of their register numbers (suveryn-tracker#350)
+        lines.extend(f"{f.id}: {f.ask}" + ("" if f.ask.endswith((".", "?")) else ".") for f in lists)
     choices = [f for f in facts if f.kind == "choice"]
     if choices:
         # A decision against something is an answer (the care mandate on a real deed, 10 November 2026: "decided not to
