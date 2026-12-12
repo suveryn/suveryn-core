@@ -546,6 +546,17 @@ def test_the_gateway_refuses_to_start_as_several_workers(monkeypatch):
         check_one_process()
 
 
+def test_both_clients_tokens_are_issued_for_the_admin_api():
+    """suveryn-tracker#337: since Keycloak 26.8.2 (CVE-2026-19688) the Admin API refuses a token not issued for it
+    (HTTP 401). The gateway asks it with the directory client's token (can Keycloak sign someone in: without it,
+    sign-in counts as unavailable) and with an administrator's own, issued to the chat client (Administration ›
+    Users, ``accounts.py``). Keycloak's own client scope ``kc-admin-api`` says the token is for the Admin API; both
+    clients have it by default, beside the scopes a client gets when the file names none. What a person may do there
+    is still their roles': the scope gives none."""
+    for client in json.loads(REALM.read_text())["clients"]:
+        assert client["defaultClientScopes"] == ["acr", "basic", "email", "profile", "roles", "web-origins", "kc-admin-api"], client["clientId"]
+
+
 def test_dev_realm_allows_only_local_accounts_and_the_safe_flow():
     realm = json.loads(REALM.read_text())
     assert realm["displayName"] == "sūveryn"  # used mid-sentence ("Sign in to sūveryn"): lower case
