@@ -72,12 +72,27 @@ def test_a_check_without_seconds_is_compared_and_from_the_command_line_two_files
     assert "pass on main, fail on abc1234: 1\n    scanned #1 (last line kept after OCR)" in out and "seconds" not in out
 
 
-def test_a_question_keeps_its_number_from_the_first_report_and_an_unknown_check_is_never_printed_whole():
+def test_a_trap_deed_question_keeps_its_number_from_the_first_report_and_an_unknown_check_is_never_printed_whole():
+    # The trap deed's cases are matched by their (invented) question, so a branch that changes them is compared on
+    # what both still ask.
     ok = {"cites a source": True}
-    a = report(("case01: First?", 1.0, ok), ("case01: Second?", 1.0, {"cites a source": False}))
-    b = report(("case01: Only in B?", 1.0, ok), ("case01: Second?", 1.0, {"mentions 'EUR 1.000'": False}))
+    a = report(("born-digital: First?", 1.0, ok), ("born-digital: Second?", 1.0, {"cites a source": False}))
+    b = report(("born-digital: Only in B?", 1.0, ok), ("born-digital: Second?", 1.0, {"mentions 'EUR 1.000'": False}))
     text = "\n".join(compare(a, b))
-    assert "pass on B, fail on A: 0" in text and "case01 #2 (another check)" not in text  # fails on both: counted
+    assert "pass on B, fail on A: 0" in text and "born-digital #2 (another check)" not in text  # fails on both: counted
     assert "fail on both: 1" in text and "EUR 1.000" not in text and "another check: 0 then 1" in text
-    c = report(("case01: Second?", 1.0, ok))  # its first case in C, the second in A: numbered #2, as in A
-    assert "pass on C, fail on A: 1\n    case01 #2 (cites a source)" in "\n".join(compare(a, c, "A", "C"))
+    c = report(("born-digital: Second?", 1.0, ok))  # its first case in C, the second in A: numbered #2, as in A
+    assert "pass on C, fail on A: 1\n    born-digital #2 (cites a source)" in "\n".join(compare(a, c, "A", "C"))
+
+
+def test_ones_own_questions_are_matched_by_their_number_also_against_a_report_from_before_323():
+    ok, said = {"cites a source": True}, {"cites a source": True, "says the expected value #1": True}
+    after = report(("case01 #1", 1.0, ok), ("case01 #2", 1.0, {**said, "says the expected value #1": False}), ("case02 #1", 1.0, ok))
+    before = report((f"case01: {SECRET_QUESTION}", 1.0, ok), ("case01: Who buys?", 1.0, {"cites a source": True,
+                    f"says {SECRET_VALUE!r}": True}), ("case02: Who sells?", 1.0, {"cites a source": False}))
+    text = "\n".join(compare(after, before, "branch", "main"))
+    assert "branch 2/3 pass, main 2/3 pass" in text and "only" not in text
+    assert "pass on main, fail on branch: 1\n    case01 #2 (says what is expected)" in text
+    assert "pass on branch, fail on main: 1\n    case02 #1 (cites a source)" in text
+    assert SECRET_QUESTION not in text and SECRET_VALUE not in text and "Who" not in text
+    assert [c["label"] for c in cases(after).values()] == [c["label"] for c in cases(before).values()]

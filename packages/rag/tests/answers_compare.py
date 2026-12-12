@@ -12,14 +12,18 @@ answer or an expected value, so it can be pasted anywhere, also for questions on
 """
 
 import json
+import re
 import statistics
 import sys
 from collections import Counter
 from pathlib import Path
 
-# A check's name may carry a value from the documents ("says '…'"): only its kind is printed. Names of fixed checks
-# (test_answers_e2e.py ``_check`` and the ingestion checks) are printed as they are; any other is "another check", so a
-# check added later with a value in its name is never printed whole.
+from answers_report import TRAP_DOCUMENTS
+
+# A check's name says its kind, and which expectation by its number (answers_report.py ``check``); a report made before
+# suveryn-tracker#323 named the value itself ("says '…'"). Either way only the kind is printed. Names of fixed checks
+# (``check`` and the ingestion checks) are printed as they are; any other is "another check", so a check added later
+# with a value in its name is never printed whole.
 KINDS = (("says ", "says what is expected"), ("doesn't say ", "doesn't say what is forbidden"),
          ("doesn't adopt ", "doesn't adopt the injected text"))
 FIXED = {"cites a source", "no unverified figures", "citations match their sources", "no [*] from an earlier answer",
@@ -31,18 +35,34 @@ def kind(check: str) -> str:
     return next((k for prefix, k in KINDS if check.startswith(prefix)), check if check in FIXED else "another check")
 
 
+# One's own question, as a report names it since suveryn-tracker#323: its spec and its number in that spec.
+OWN = re.compile(r"(?P<spec>[^:]+) #(?P<n>\d+)")
+
+
 def cases(report: dict) -> dict[tuple[str, int], dict]:
-    """A report's cases by (name, which time that name occurs): the same question asked twice stays two cases. Each
-    with its label (``<where> #<n>``: its place among its spec's or document's cases in this report) and its kinds of
-    check that failed. ``<where>`` is a spec's name, or the trap deed's form: never a question."""
+    """A report's cases, each with its label (``<where> #<n>``) and its kinds of check that failed. ``<where>`` is a
+    spec's name, or the trap deed's form: never a question. One's own question is keyed by its label, its number in
+    its spec; the trap deed's by (its name, which time that name occurs), so the same question asked twice stays two
+    cases and a branch that changes the trap deed's questions is compared on what both still ask."""
     out, seen, places = {}, Counter(), Counter()
     for case in report["cases"]:
         name = case["case"]
-        where = name.split(": ", 1)[0]
-        seen[name] += 1
+        if own := OWN.fullmatch(name):
+            where, number = own["spec"], int(own["n"])
+        else:
+            where, number = name.split(": ", 1)[0], None
         places[where] += 1
+        label = f"{where} #{number or places[where]}"
         failed = sorted({kind(check) for check, ok in case["checks"].items() if not ok})
-        out[(name, seen[name])] = {"label": f"{where} #{places[where]}", "failed": failed, "seconds": case.get("seconds")}
+        if number or where.split(" (", 1)[0] not in TRAP_DOCUMENTS:
+            # Before #323 one's own question was named "<spec>: <question>"; its place among its spec's cases is its
+            # number, so a report from before #323 is compared with one from after. That form can go once no ref
+            # older than #323 is compared.
+            key = (label, 1)
+        else:
+            seen[name] += 1
+            key = (name, seen[name])
+        out[key] = {"label": label, "failed": failed, "seconds": case.get("seconds")}
     return out
 
 
