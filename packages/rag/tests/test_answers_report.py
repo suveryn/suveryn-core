@@ -2,6 +2,7 @@
 suveryn-tracker#323), on a made-up spec and made-up answers."""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 from answers_compare import compare
@@ -64,3 +65,22 @@ def test_the_owners_own_file_keeps_naming_the_value_as_it_did(tmp_path):
     failed = [name for name, ok in check(case, answer(f"{FORBIDDEN} pays [1].")).items() if not ok]
     assert [with_value(name, case) for name in failed] == [f"says '{PRICE} or 987.654,32'", f"says '{PARTY}'",
                                                            f"doesn't say '{FORBIDDEN}'"]
+
+
+def test_a_value_that_isnt_text_is_refused_by_its_spec_and_number_only(tmp_path):
+    # As a number it would fail inside a check, where a long traceback prints the answer and the value beside it.
+    for bad in ({"expect": [987654]}, {"expect": [[PRICE, 987654]]}, {"forbid": [987654]}, {"calc": 987654}):
+        (tmp_path / "case04.json").write_text(json.dumps({"questions": [{"q": "Fine?"}, {"q": QUESTION, **bad}]}))
+        try:
+            own_cases(tmp_path)
+        except ValueError as e:
+            assert str(e).startswith("case04 #2: ") and "987654" not in str(e) and QUESTION not in str(e)
+        else:
+            raise AssertionError(f"accepted {bad}")
+
+
+def test_the_gpu_round_runs_the_answer_test_with_short_tracebacks_and_keeps_an_older_refs_output_off_the_screen():
+    script = (Path(__file__).parents[3] / "scripts" / "gpu-round.sh").read_text()
+    assert '[ "$file" = test_answers_e2e.py ] && tb=(--tb=short)' in script and '"${tb[@]}"' in script
+    ref = script[script.index("answers_on_ref() {"):script.index("playbook_runs() {")]
+    assert "--tb=short" in ref and '> "$RESULTS/$name.log" 2>&1' in ref and "tee" not in ref

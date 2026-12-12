@@ -26,8 +26,10 @@ Needs: suveryn-rag installed, a database (``SUVERYN_TEST_DATABASE_URL``), llama-
 (``SUVERYN_LLM_*``). ``SUVERYN_EVAL_MODELS`` lists the models to compare (comma-separated; default:
 the server's). ``SUVERYN_EVAL_REPORT``, if set, is a JSON report path: per model and case which checks
 passed, written by answers_report.py: one's own questions by their spec and number, never a question, an expected
-value or answer text, and so are the failures pytest prints. ``SUVERYN_RAG_DEVICE=cpu`` runs extraction and
-embeddings on the CPU when the GPU is full (a running gateway plus the model).
+value or answer text, and so are the failed checks pytest prints. Name the specs ``case01``, ``case02`` …, never
+after a party: the name is in the report. A traceback prints a failing call's arguments: run with ``--tb=short``
+on one's own documents, as the GPU round does. ``SUVERYN_RAG_DEVICE=cpu`` runs extraction and embeddings on the
+CPU when the GPU is full (a running gateway plus the model).
 """
 
 import asyncio

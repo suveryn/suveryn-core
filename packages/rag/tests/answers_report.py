@@ -43,14 +43,24 @@ def language(text: str) -> str | None:
     return best if counts[best] >= 2 and all(counts[best] >= 2 * c for lang, c in counts.items() if lang != best) else None
 
 
+def _text(value, alternatives: bool = False) -> bool:
+    return isinstance(value, str) or alternatives and isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
 def own_cases(folder: Path) -> list[dict]:
     """The questions about one's own documents: ``<name>.json`` beside its files (test_answers_e2e.py's docstring),
-    each with its spec's name and its number in that spec."""
+    each with its spec's name and its number in that spec. A question, expectation, forbidden value or sum that isn't
+    text is refused before anything is asked, by its spec and number only: as a number it would fail inside a check,
+    where a traceback prints the answer beside it."""
     cases = []
     for spec in sorted(p for p in folder.glob("*.json") if not p.name.startswith(".")):
         data = json.loads(spec.read_text(encoding="utf-8"))
         named = data.get("documents") or [p.name for p in folder.glob(f"{spec.stem}.*") if p.suffix.lower() in EXTERNAL_KINDS]
         for number, q in enumerate(data["questions"], 1):
+            if not (_text(q.get("q")) and all(_text(e, alternatives=True) for e in q.get("expect", []))
+                    and all(_text(f) for f in q.get("forbid", [])) and _text(q.get("calc", ""))):
+                raise ValueError(f"{spec.stem} #{number}: its question, expectations, forbidden values and sum must be text"
+                                 " (a list of texts for an expectation written several ways)")
             cases.append({"doc": [f"external:{n}" for n in named], "spec": spec.stem, "number": number,
                           "show": bool(data.get("show_answers")), "q": q["q"], "expect": q.get("expect", []),
                           "forbid": q.get("forbid", []), **({"calc": q["calc"]} if "calc" in q else {})})
