@@ -289,7 +289,7 @@ export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, d
                               : null}
                             // what it was given earlier and suggests, best match first: one tap gives it (suveryn-tracker#333)
                             offers={canAnswer && openRequest(run, playbook, t, i)
-                              ? (t.meta.attachments ?? []).map((a) => ({ label: m.runUseEarlier({ file: a.filename }),
+                              ? suggestions(t).map((a) => ({ key: a.documentId, label: m.runUseEarlier({ file: a.filename }),
                                   send: () => sayInRun(kase.id, run.id, { documents: [a.documentId] }).then(onChanged) }))
                               : []}
                             // a request the playbook can do without (the title deed, the certificates): "There is none"
@@ -324,6 +324,9 @@ export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, d
   );
 }
 
+/** What a request's turn suggests, less any document deleted since (its name is gone): no button to a file not there. */
+export const suggestions = (t: RunTurn) => (t.meta.attachments ?? []).filter((a) => a.filename);
+
 /** The request the run waits on, asked in this turn (its question, or that nothing has come for it yet): the last turn. */
 const openRequest = (run: Run, playbook: PlaybookInfo | null, t: RunTurn, i: number) =>
   run.status === "waiting" && t.step_id === run.step && stepKind(run, playbook) === "request" && i === run.turns.length - 1
@@ -341,8 +344,8 @@ function PlaybookTurn({ turn, title, showSpeaker, words, review, quickReply, off
   /** At review: the cards, under the message's own words. */
   review: ReactNode | null;
   quickReply: { label: string; send: () => Promise<void> } | null;
-  /** At a request: the documents given earlier it suggests, "Use deed.pdf", one tap each. */
-  offers?: { label: string; send: () => Promise<void> }[];
+  /** At a request: the documents given earlier it suggests, "Use deed.pdf", one tap each (``key``: the document). */
+  offers?: { key: string; label: string; send: () => Promise<void> }[];
   /** At a request a playbook can do without: "There is none", beside the quick reply. */
   noneReply?: { label: string; send: () => Promise<void> } | null;
   /** At an ask about a choice: the fact's options as buttons. */
@@ -350,6 +353,13 @@ function PlaybookTurn({ turn, title, showSpeaker, words, review, quickReply, off
 }) {
   const m = useT();
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState<Failure>(null);
+  // a button's answer that failed is said under the buttons, as a card's is (principle 4: never a silent failure)
+  const send = (r: { send: () => Promise<void> }) => {
+    setSending(true);
+    setError(null);
+    r.send().catch((e: unknown) => setError(e)).finally(() => setSending(false));
+  };
   const meta = { step: turn.step_id ?? undefined, ...turn.meta };  // a request's step is the turn's
   // the meaning in the reader's words (lib/runTurns.ts); a turn stored before 12 November keeps its text
   const text = meta.kind === "checkpoint" && review ? null : meta.kind ? playbookTurnText(meta, m, words) : turn.text;
@@ -363,19 +373,18 @@ function PlaybookTurn({ turn, title, showSpeaker, words, review, quickReply, off
         {choices.map((c) => (
           <div key={c.fact} className="run-quick run-choice" role="group" aria-label={c.label}>
             {c.options.map((o) => (
-              <Button key={o.id} variant="secondary" size="small" isDisabled={sending}
-                      onPress={() => { setSending(true); o.send().finally(() => setSending(false)); }}>{o.label}</Button>
+              <Button key={o.id} variant="secondary" size="small" isDisabled={sending} onPress={() => send(o)}>{o.label}</Button>
             ))}
           </div>
         ))}
         {(quickReply || noneReply || offers.length > 0) && (
           <div className="run-quick">
-            {[...offers, quickReply, noneReply].filter((r): r is { label: string; send: () => Promise<void> } => r !== null).map((r) => (
-              <Button key={r.label} variant="secondary" size="small" isDisabled={sending}
-                      onPress={() => { setSending(true); r.send().finally(() => setSending(false)); }}>{r.label}</Button>
+            {[...offers, quickReply, noneReply].filter((r): r is { key?: string; label: string; send: () => Promise<void> } => r !== null).map((r) => (
+              <Button key={r.key ?? r.label} variant="secondary" size="small" isDisabled={sending} onPress={() => send(r)}>{r.label}</Button>
             ))}
           </div>
         )}
+        {error != null && <FailureNotice failure={error} />}
       </div>
     </div>
   );

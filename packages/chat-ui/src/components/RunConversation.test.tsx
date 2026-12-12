@@ -272,6 +272,10 @@ describe("lists (format 3)", () => {
     expect(said.match(/Use eigendomstitel-1998\.pdf/g)).toHaveLength(1);
     // a reader sees the line, never the buttons
     expect(html(empty, false)).not.toContain("Use eigendomstitel-1998.pdf</button>");
+    // a file deleted since (its name blanked) has no button and isn't named; one left is "it"
+    const deleted: Run = { ...empty, turns: empty.turns.map((t) => t.seq === 3 ? { ...t, meta: { ...t.meta, attachments: [given[0], { documentId: "d1", filename: "" }] } } : t) };
+    expect(buttons(html(deleted)).filter((b) => b.startsWith("Use ") && b !== en.runUseCaseDocuments)).toEqual(["Use eigendomstitel-1998.pdf"]);
+    expect(html(deleted)).toContain("Given earlier: eigendomstitel-1998.pdf. Use it, or add the document with the paperclip.");
   });
 
   it("says when documents were longer than one reading takes", () => {

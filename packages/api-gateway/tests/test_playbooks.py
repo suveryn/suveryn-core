@@ -1100,9 +1100,11 @@ def test_a_document_given_at_an_earlier_request_is_suggested_where_it_belongs_an
     run = c.post(url + "/say", json={"case_documents": True}, headers=alice).json()
     assert (run["status"], run["step"]) == ("waiting", "title_deed") and not run["requested"].get("title_deed")
     assert run["turns"][-1]["meta"] == {"kind": "nothing_given", "step": "title_deed", "attachments": suggested}
-    # one tap: the suggested file goes to this request too, and the run walks on to the certificates
+    # one tap: the suggested file moves to this request (the founder's choice), so the agreement's read reads today's
+    # agreement only, and the run walks on to the certificates
     run = c.post(url + "/say", json={"documents": [title]}, headers=bob).json()
     assert run["requested"]["title_deed"] == [title] and run["turns"][-2]["meta"]["attachments"] == [suggested[0]]
+    assert run["requested"]["agreement"] == [DOC]
     run = wait_for(c, url, alice, "waiting")
     # the certificates: neither name matches its question, so both by name, the title deed's still: it may hold them
     assert run["step"] == "certificates" and run["turns"][-1]["meta"] == {"kind": "request", "attachments": sorted(suggested, key=lambda a: a["filename"])}
@@ -1119,6 +1121,46 @@ def test_a_document_given_at_an_earlier_request_is_suggested_where_it_belongs_an
         assert [a["filename"] for a in r["turns"][-1]["meta"]["attachments"]] == ["a.pdf", "b.pdf", "d.pdf"][:SUGGESTED]
     finally:
         store.close()
+
+
+@needs_db
+def test_a_tapped_document_stays_with_the_earlier_request_when_it_was_read_there_or_is_all_it_has(office):
+    """suveryn-tracker#333, the founder's choice: a tap moves the file, unless the earlier request's read has already
+    run (it was read there) or the earlier request would be left with fewer documents than it needs."""
+    from suveryn_api_gateway.playbooks import RunStore, StepState
+    c, kc, _, docs, _ = office
+    cid, alice, _ = a_case_with_a_contributor(c, kc, role="contributor")
+    title = "44444444-4444-4444-8444-444444444444"
+    docs.names = {DOC: "compromis.pdf", title: "eigendomstitel.pdf"}
+    for d in (DOC, title):
+        docs.docs[d] = (Scope.case(uuid.UUID(cid)), "uploaded")
+    store = RunStore(URL)
+    try:
+        # only the title deed at the agreement (misfiled): moving it would leave the agreement with nothing
+        rid = c.post(f"/v1/cases/{cid}/playbooks/deed-intake/runs", json={"language": "nl"}, headers=alice).json()["id"]
+        url = RUN.format(cid=cid, rid=rid)
+        c.post(url + "/say", json={"documents": [title]}, headers=alice)
+        run = c.post(url + "/say", json={"documents": [title]}, headers=alice).json()
+        assert run["requested"] == {"agreement": [title], "title_deed": [title]}
+        c.post(url + "/cancel", json={"reason": "test"}, headers=alice)
+        # both at the agreement, and its read already done: the title deed stays there, it was read there
+        rid = c.post(f"/v1/cases/{cid}/playbooks/deed-intake/runs", json={"language": "nl"}, headers=alice).json()["id"]
+        url = RUN.format(cid=cid, rid=rid)
+        c.post(url + "/say", json={"documents": [DOC, title]}, headers=alice)
+        run = store.get(uuid.UUID(rid), uuid.UUID(cid))
+        store.set_step(uuid.UUID(rid), "title_deed", "waiting", {**run.steps, "agreement_read": StepState(status="done")})
+        run = c.post(url + "/say", json={"documents": [title]}, headers=alice).json()
+        assert sorted(run["requested"]["agreement"]) == sorted([DOC, title]) and run["requested"]["title_deed"] == [title]
+    finally:
+        store.close()
+
+
+def test_a_file_name_matches_a_requests_words_by_the_same_word_or_the_same_first_seven_letters_accents_aside():
+    from suveryn_api_gateway.playbook_runtime import _name_words, _shared
+    asked = _name_words("Laad de identiteitsstukken op. Le procès-verbal de l'assemblée.")
+    assert _shared(asked, _name_words("identiteitskaarten-van-testergem.pdf")) == 1  # a Dutch compound of one kind
+    assert _shared(asked, _name_words("Proces_verbal_AV.pdf")) == 2                   # accents set aside
+    assert _shared(asked, _name_words("identiek.pdf")) == 0 and _shared(asked, _name_words("de-van-op.pdf")) == 0  # six letters matched it
 
 
 FORMATION_ANSWER = json.dumps({

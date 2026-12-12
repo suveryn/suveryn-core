@@ -657,7 +657,7 @@ const fr: Messages = {
   retryRun: "Réessayer",
   runUseCaseDocuments: "Utiliser les documents déjà dans le dossier",
   runUseEarlier: m("Utiliser {file}"),
-  runNothingGiven: m("{given, select, true {Rien n''est encore arrivé pour {step}. Donnés plus tôt : {documents}. Utilisez-en un, ou ajoutez le document avec le trombone.} other {Rien n''est encore arrivé pour {step}. Ajoutez le document avec le trombone.}}"),
+  runNothingGiven: m("{given, select, true {{count, plural, one {Rien n''est encore arrivé pour {step}. Donné plus tôt : {documents}. Utilisez-le, ou ajoutez le document avec le trombone.} other {Rien n''est encore arrivé pour {step}. Donnés plus tôt : {documents}. Utilisez-en un, ou ajoutez le document avec le trombone.}}} other {Rien n''est encore arrivé pour {step}. Ajoutez le document avec le trombone.}}"),
   runNoDocument: "Il n'y en a pas",
   runSummaryCard: "Résumé",
   // les cartes du playbook et la liste des données (passation du 31 octobre 2026)
