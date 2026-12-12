@@ -23,7 +23,9 @@
 #                                             # the rules (an experiment; MEANING=2: once more with thinking;
 #                                             # ONLY_MEANING=1: nothing but that, a few minutes)
 #   OWN_QUESTIONS=/workspace/own-questions bash scripts/gpu-round.sh  # questions about your own files (test_answers_e2e.py:
-#                                             # <name>.json beside its files); answers in results/answers/, for you
+#                                             # <name>.json beside its files); answers in results/answers/, for you.
+#                                             # The report and the summary name each question <name> #<number>: call
+#                                             # the files case01, case02 …, never after a party
 #   PEOPLE="1 2 4 8" bash scripts/gpu-round.sh  # also: that many people at work at the same moment (e2e/tests/
 #                                             # test_several_people.py): how long each waits for documents, answers
 #                                             # and a playbook, and what fails. PEOPLE_SPEC=<a run spec>: on that
@@ -200,9 +202,12 @@ export SUVERYN_TEST_DATABASE_URL="$DB" SUVERYN_RAG_DEVICE=cuda SUVERYN_EXTRACT_U
 declare -A RC
 run_test() {  # a name, a test file, extra environment
   local name="$1" file="$2"; shift 2
+  # The answer test's tracebacks are short: a long one prints a failing call's arguments, an answer or a question
+  # about your own documents among them (suveryn-tracker#323).
+  local tb=(); [ "$file" = test_answers_e2e.py ] && tb=(--tb=short)
   step "$name"
   set +e
-  env "$@" uv run pytest "packages/rag/tests/$file" -v -rs -s -p no:cacheprovider \
+  env "$@" uv run pytest "packages/rag/tests/$file" -v -rs -s -p no:cacheprovider "${tb[@]}" \
     --junitxml="$RESULTS/$name.xml" 2>&1 | tee "$RESULTS/$name.log"
   RC[$name]=${PIPESTATUS[0]}
   set -e
@@ -229,10 +234,12 @@ answers_on_ref() {  # a tag: the answer test once more, by the code at COMPARE_R
     uv sync --all-packages --dev -q
     env SUVERYN_TEST_DATABASE_URL="${DB%/*}/suveryn_test_ref" SUVERYN_EVAL_REPORT="$RESULTS/$name.json" \
       SUVERYN_EVAL_DIR="${OWN_QUESTIONS:-/nonexistent}" SUVERYN_EVAL_ANSWERS="$RESULTS/answers-ref" \
-      uv run pytest packages/rag/tests/test_answers_e2e.py -v -rs -s -p no:cacheprovider --junitxml="$RESULTS/$name.xml"
-  ) > >(tee "$RESULTS/$name.log") 2>&1  # its exit code is the first step that failed: git, the database, uv or pytest
+      uv run pytest packages/rag/tests/test_answers_e2e.py -v -rs -s -p no:cacheprovider --tb=short --junitxml="$RESULTS/$name.xml"
+  ) > "$RESULTS/$name.log" 2>&1  # its exit code is the first step that failed: git, the database, uv or pytest
   RC[$name]=$?
   set -e
+  # Into its log only, never the screen: a ref older than suveryn-tracker#323 names your own questions and values there.
+  echo "$name: exit ${RC[$name]}, its output in $RESULTS/$name.log (for you; not to paste)"
 }
 
 playbook_runs() {  # a tag: the end-to-end stack's PostgreSQL, Keycloak and gateway with this model server, no UI
@@ -339,7 +346,8 @@ PY
       compared=1
     done
     [ "$compared" = 1 ] || echo "COMPARE_REF=$COMPARE_REF: no pair of reports to compare (exit ${RC[answers-$LLAMA_TAG]:-?} here," \
-      "${RC[answers-ref-$LLAMA_TAG]} at the ref; see $RESULTS/answers-$LLAMA_TAG.log and answers-ref-$LLAMA_TAG.log)"
+      "${RC[answers-ref-$LLAMA_TAG]} at the ref; see $RESULTS/answers-$LLAMA_TAG.log and answers-ref-$LLAMA_TAG.log, the" \
+      "latter for you, not to paste)"
   fi
   for j in "$RESULTS"/runs-*.json; do
     [ -f "$j" ] && uv run python -c "
