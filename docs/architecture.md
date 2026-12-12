@@ -231,7 +231,7 @@ Reviewers: check changes against these.
 
   ```bash
   SUVERYN_TEST_DATABASE_URL=… SUVERYN_EVAL_MODELS=qwen4-35b-a3b,mistral-small-3.2-24b SUVERYN_EVAL_REPORT=report.json \
-    uv run pytest packages/rag/tests/test_answers_e2e.py
+    uv run pytest packages/rag/tests/test_answers_e2e.py --tb=short
   ```
 
   It checks every answer for:
