@@ -53,7 +53,7 @@ set -euo pipefail
 
 CORE="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${WORK:-/workspace/gpu-round}"
-LLAMA_TAG="${LLAMA_TAG:-b12969}"            # the oldest that reads Qwen4; suveryn-appliance provision/versions.json moves to it (suveryn-tracker#337)
+LLAMA_TAG="${LLAMA_TAG:-b13171}"            # suveryn-appliance provision/versions.json (suveryn-tracker#337); b12969 is the oldest that reads Qwen4
 COMPARE="${COMPARE:-}"                      # another llama.cpp tag to compare, or empty
 COMPARE_REF="${COMPARE_REF:-}"              # a git ref of this repository to answer the same questions with, or empty
 RUNS="${RUNS:-1}"                           # the playbook runs through the gateway (4. above)
@@ -68,12 +68,12 @@ ONLY_PEOPLE="${ONLY_PEOPLE:-0}"             # 1: only the several-people step
 READ_REPEATS="${READ_REPEATS:-1}"           # how many times the agreement variants are read
 ONLY_VARIANTS="${ONLY_VARIANTS:-0}"         # 1: only the agreement variants
 OWN_QUESTIONS="${OWN_QUESTIONS:-}"          # a folder of your own files with questions about them (never in a repository)
-KC_VERSION=26.8.1                           # suveryn-appliance provision/versions.json
-KC_SHA256=4e2740b181faa2ea623a1c2ecf00855935311e546046e2f857615a47ed24cbe8
-UV_VERSION=0.13.7
-UV_SHA256=c5221ff41b7892bfc223543883600125f6a47fe845093e0f5bdff4f359196d83
+KC_VERSION=26.8.2                           # suveryn-appliance provision/versions.json
+KC_SHA256=dd124787283918bc597628887168333465ee2a811a389e0003569e52be7e487f
+UV_VERSION=0.13.15
+UV_SHA256=0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab
 declare -A LLAMA_COMMIT=([b11223]=4da6337767f973e2b4d0797e5b323d77d8565e4a [b12111]=52e53a76df0298d2c316ae7e704eeec03b0bf478
-  [b12969]=74e7f44650e264c311e777cd894e24f9847dc050)
+  [b12969]=74e7f44650e264c311e777cd894e24f9847dc050 [b13171]=88405c1afe4557e6e90e078650d94d61a3a568aa)
 PORT=8080
 DB=postgresql://postgres:postgres@127.0.0.1:5432/suveryn_test
 

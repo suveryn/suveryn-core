@@ -70,6 +70,7 @@
       "baseUrl": "http://localhost:5173/",
       "redirectUris": ["http://localhost:5173/auth/callback"],
       "webOrigins": [],
+      "defaultClientScopes": ["acr", "basic", "email", "profile", "roles", "web-origins", "kc-admin-api"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:5173/",
@@ -94,6 +95,7 @@
       "frontchannelLogout": false,
       "redirectUris": [],
       "webOrigins": [],
+      "defaultClientScopes": ["acr", "basic", "email", "profile", "roles", "web-origins", "kc-admin-api"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "oauth2.device.authorization.grant.enabled": "false",
