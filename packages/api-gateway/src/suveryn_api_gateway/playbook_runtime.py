@@ -21,6 +21,7 @@ in the run's language, from the pack's wording; people's turns are written by th
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 import unicodedata
 import uuid
@@ -91,7 +92,9 @@ class Runtime:
                     continue
                 if states.get(step.id, StepState()).status != "active":
                     states[step.id] = StepState(status="active", at=_now())
-                    self._say(run, playbook, step.id, {"kind": "request"})  # the pack's question, in each reader's language
+                    # the pack's question, in each reader's language, with the documents given earlier it suggests
+                    offered = self.suggested(run, playbook, step)
+                    self._say(run, playbook, step.id, {"kind": "request", **({"attachments": offered} if offered else {})})
                     self.store.set_step(rid, step.id, "waiting", states)
                 return None
             if step.kind == "read":
@@ -348,10 +351,28 @@ class Runtime:
         self.store.set_step(rid, step.id, "waiting", states)
         return self.store.get(rid, cid)  # type: ignore[return-value]  # the checks follow in ``advance``
 
+    def suggested(self, run: Run, playbook: Playbook, step: Step) -> list[dict]:
+        """What a named request suggests (suveryn-tracker#333): the documents this run was given at its other
+        requests, still in the case and not yet this one's, as ``Attached``. Those whose file name shares most words
+        with the request's question and name come first (``verslag-eerste-gesprek.pdf`` for "de notities van het
+        gesprek"), then by name: a rule, never a model, and a person confirms with one tap. At most ``SUGGESTED``: the
+        paperclip gives any other. Both files given at the first request is the natural thing to do, and that request
+        took them both."""
+        if not step.expects:
+            return []
+        uploaded = self.uploaded(uuid.UUID(run.case_id))
+        mine = set(run.requested.get(step.id, []))
+        earlier = dict.fromkeys(d for sid, ds in run.requested.items() if sid != step.id for d in ds)
+        words = playbook.wording(run.language)
+        asked = _name_words(f"{words.questions.get(step.id, '')} {words.steps.get(step.id, '')}")
+        offered = [{"documentId": d, "filename": uploaded[d]} for d in earlier if d in uploaded and d not in mine]
+        return sorted(offered, key=lambda a: (-_shared(asked, _name_words(a["filename"])), a["filename"].casefold()))[:SUGGESTED]
+
     def answer_request(self, run: Run, step: Step, by: str, none: bool, documents: list[str] | None = None) -> Run:
         """A person says the documents are in (the runtime counts them) or, when allowed, that there is none.
         A named request (``expects``) records which documents answered it: those that came with the turn, or,
-        when none did, the case's uploaded documents no other request has yet."""
+        when none did, the case's uploaded documents no other request has yet. When that is nothing either, the
+        playbook says so, with the documents it suggests (``nothing_given``): never a silent wait (#333)."""
         rid, cid = uuid.UUID(run.id), uuid.UUID(run.case_id)
         states = dict(run.steps)
         if none and step.allow_none:
@@ -366,6 +387,10 @@ class Runtime:
                     given = [d for d in uploaded if d not in taken]
                 if given:
                     self.store.assign_documents(rid, step.id, given)
+                elif not run.requested.get(step.id) and (playbook := self.store.playbook_of(rid, cid)) is not None:
+                    offered = self.suggested(run, playbook, step)
+                    self._say(run, playbook, step.id, {"kind": "nothing_given", "step": step.id,
+                                                       **({"attachments": offered} if offered else {})})
         self.store.set_step(rid, step.id, "waiting", states)
         return self.store.get(rid, cid)  # type: ignore[return-value]
 
@@ -481,6 +506,23 @@ class Runtime:
     def _say(self, run: Run, playbook: Playbook, step_id: str | None, meta: dict) -> None:
         """A playbook turn: its meaning, no text."""
         self.store.say(run, "playbook", playbook.id, "", step_id, meta, once=True)
+
+
+# ------------------------------------------------------------------ what a request suggests (``Runtime.suggested``)
+
+SUGGESTED = 3  # buttons under a request: the best matches; a few documents is what a request is given
+NAME_WORD = re.compile(r"[^\W\d_]{4,}")
+SAME_STEM = 6  # Dutch compounds: "identiteitskaarten" is one of the "identiteitsstukken"
+
+
+def _name_words(text: str) -> set[str]:
+    return {w.casefold() for w in NAME_WORD.findall(text)}
+
+
+def _shared(asked: set[str], named: set[str]) -> int:
+    """How many words of a file name are among a request's words: the same, or the same first letters."""
+    return sum(1 for n in named if any(n == a or (len(n) >= SAME_STEM and len(a) >= SAME_STEM and n[:SAME_STEM] == a[:SAME_STEM])
+                                       for a in asked))
 
 
 # ------------------------------------------------------------------ a reading again (``Runtime.read_rows``)

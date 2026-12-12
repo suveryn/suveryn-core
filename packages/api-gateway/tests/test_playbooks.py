@@ -211,6 +211,8 @@ def test_deed_intake_asks_reads_asks_waits_for_a_person_and_stores_the_summary(o
     assert (lambda r: (r.status_code, r.json()["code"]))(c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "read"}, headers=alice)) == (409, "run.moved_on")
     r = c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "agreement"}, headers=alice)
     assert r.status_code == 200 and r.json()["status"] == "waiting" and r.json()["step"] == "agreement"  # still no document
+    # and the playbook says so, never a silent wait (suveryn-tracker#333); nothing was given earlier to suggest
+    assert r.json()["turns"][-1]["meta"] == {"kind": "nothing_given", "step": "agreement"}
     docs.docs[DOC] = (Scope.case(uuid.UUID(cid)), "uploaded")
     r = deliver(c, RUN.format(cid=cid, rid=rid), alice, text="Het compromis staat erin.")
     assert r.status_code == 200 and r.json()["status"] == "reading" and r.json()["step"] == "agreement_read" and r.json()["documents"] == [DOC]
@@ -233,8 +235,8 @@ def test_deed_intake_asks_reads_asks_waits_for_a_person_and_stores_the_summary(o
     found, total = 9, 13
     assert [t["meta"] for t in asked] == [{"kind": "ask", "facts": not_found, "found": found, "total": total}]
     assert not_found[0] == "cadastral" and asked[0]["text"] == ""
-    # the three requests, each answered (the agreement first without its document), then the ask
-    assert [t["role"] for t in run["turns"]] == ["playbook", "user", "user", "playbook", "user", "playbook", "user", "playbook"]
+    # the three requests, each answered (the agreement first without its document, which the playbook says), then the ask
+    assert [t["role"] for t in run["turns"]] == ["playbook", "user", "playbook", "user", "playbook", "user", "playbook", "user", "playbook"]
     # the answer: a proposed fact from a person; a fact not asked is refused
     assert (lambda r: (r.status_code, r.json()["code"]))(c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "missing", "facts": {"price": "1"}}, headers=alice)) == (422, "request.invalid")
     r = c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "missing", "facts": {"cadastral": "Gent 5e afd., sectie B, nr. 123"}}, headers=alice)
@@ -1070,6 +1072,51 @@ def test_the_request_asks_even_when_the_case_has_documents_and_the_question_is_w
         again = store.say(store.get(uuid.UUID(run["id"]), uuid.UUID(cid)), "playbook", asks[0]["by"], asks[0]["text"], asks[0]["step_id"],
                           asks[0]["meta"], once=True)
         assert again.seq == asks[0]["seq"]  # the same line again: not written
+    finally:
+        store.close()
+
+
+@needs_db
+def test_a_document_given_at_an_earlier_request_is_suggested_where_it_belongs_and_one_tap_gives_it(office):
+    """suveryn-tracker#333: both files given at the first request, as people do, went to that request, and the next
+    request asked for one of them again and waited without a word. Now the next request suggests the documents given
+    earlier, the one whose name matches its question first (a rule, no model); a request answered with nothing says
+    so and suggests them again; one tap gives the file to that request and the run walks on."""
+    c, kc, _, docs, _ = office
+    cid, alice, bob = a_case_with_a_contributor(c, kc, role="contributor")
+    title = "33333333-3333-4333-8333-333333333333"
+    docs.names = {DOC: "compromis.pdf", title: "eigendomstitel-1998.pdf"}
+    for d in (DOC, title):
+        docs.docs[d] = (Scope.case(uuid.UUID(cid)), "uploaded")
+    rid = c.post(f"/v1/cases/{cid}/playbooks/deed-intake/runs", json={"language": "nl"}, headers=alice).json()["id"]
+    url = RUN.format(cid=cid, rid=rid)
+    assert c.post(url + "/say", json={"text": "Alles in één keer.", "documents": [DOC, title]}, headers=alice).status_code == 200
+    run = wait_for(c, url, alice, "waiting")
+    assert run["step"] == "title_deed" and sorted(run["requested"]["agreement"]) == sorted([DOC, title])
+    asked = run["turns"][-1]
+    suggested = [{"documentId": title, "filename": "eigendomstitel-1998.pdf"}, {"documentId": DOC, "filename": "compromis.pdf"}]
+    assert asked["meta"] == {"kind": "request", "attachments": suggested}  # its name matches the question: first
+    # "Use the documents in the case": every one is the agreement's, so nothing comes, and the playbook says so
+    run = c.post(url + "/say", json={"case_documents": True}, headers=alice).json()
+    assert (run["status"], run["step"]) == ("waiting", "title_deed") and not run["requested"].get("title_deed")
+    assert run["turns"][-1]["meta"] == {"kind": "nothing_given", "step": "title_deed", "attachments": suggested}
+    # one tap: the suggested file goes to this request too, and the run walks on to the certificates
+    run = c.post(url + "/say", json={"documents": [title]}, headers=bob).json()
+    assert run["requested"]["title_deed"] == [title] and run["turns"][-2]["meta"]["attachments"] == [suggested[0]]
+    run = wait_for(c, url, alice, "waiting")
+    # the certificates: neither name matches its question, so both by name, the title deed's still: it may hold them
+    assert run["step"] == "certificates" and run["turns"][-1]["meta"] == {"kind": "request", "attachments": sorted(suggested, key=lambda a: a["filename"])}
+    names = {DOC: "a.pdf", title: "b.pdf", **{str(uuid.UUID(int=i)): f"{chr(99 + i)}.pdf" for i in range(1, 4)}}
+    docs.names = names
+    for d in names:
+        docs.docs[d] = (Scope.case(uuid.UUID(cid)), "uploaded")
+    from suveryn_api_gateway.playbook_runtime import SUGGESTED
+    from suveryn_api_gateway.playbooks import RunStore
+    store = RunStore(URL)
+    try:  # five given earlier: the best three, never a long row of buttons
+        store.assign_documents(uuid.UUID(rid), "agreement", list(names))
+        r = c.post(url + "/say", json={"case_documents": True}, headers=alice).json()
+        assert [a["filename"] for a in r["turns"][-1]["meta"]["attachments"]] == ["a.pdf", "b.pdf", "d.pdf"][:SUGGESTED]
     finally:
         store.close()
 

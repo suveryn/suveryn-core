@@ -695,6 +695,8 @@ const en = {
   stopRunMenuHint: "Keeps what is already confirmed.",
   retryRun: "Try again",
   runUseCaseDocuments: "Use the documents already in the case",
+  runUseEarlier: m("Use {file}", "file"),
+  runNothingGiven: m("{given, select, true {Nothing has come for {step} yet. Given earlier: {documents}. Use one of them, or add the document with the paperclip.} other {Nothing has come for {step} yet. Add the document with the paperclip.}}", "given", "step", "documents"),
   runNoDocument: "There is none",
   runSummaryCard: "Summary",
   // the playbook's cards and the facts list (handover of 31 October 2026)

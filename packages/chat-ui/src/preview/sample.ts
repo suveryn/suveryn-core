@@ -467,6 +467,14 @@ const later = (min: number) => ago((63 - min) * MIN);
 const event = (seq: number, kind: Run["turns"][number]["meta"]["kind"], by: string, min: number, meta: Run["turns"][number]["meta"] = {}): Run["turns"][number] =>
   ({ seq, role: "playbook", step_id: "confirm", by, at: later(min), text: "", meta: { kind, ...meta } });
 export const RUN_READING = runIn({ status: "reading", step: "read", turns: RUN.turns.slice(0, 2), facts: [], checks: {} });
+// suveryn-tracker#333: all three files came with the agreement, so the title deed's request suggests them, the one whose
+// name matches its question first; one tap gives it
+const GIVEN_124 = [{ documentId: "d-titel-124", filename: "Eigendomstitel_1998.pdf" }, { documentId: "d-bodem-124", filename: "Bodemattest_scan.pdf" },
+                   { documentId: "d-compromis-124", filename: "Compromis_DeSmet.pdf" }];
+export const RUN_SUGGESTING = runIn({ status: "waiting", step: "title_deed", facts: [], checks: {},
+  requested: { agreement: GIVEN_124.map((g) => g.documentId) },
+  turns: [...RUN.turns.slice(0, 2),
+          { seq: 3, role: "playbook", step_id: "title_deed", by: DEED_INTAKE.id, at: ago(69 * MIN), text: "", meta: { kind: "request", attachments: GIVEN_124 } }] });
 export const RUN_PAUSED = runIn({ status: "paused", paused_by: "bram@kantoor.be", paused_at: later(15),
                                    turns: [...RUN.turns, event(6, "paused", "bram@kantoor.be", 15)] });
 export const RUN_STOPPED = runIn({ status: "stopped", ended_by: "bram@kantoor.be", finished_at: later(20),

@@ -40,6 +40,8 @@ export const notes: Notes<typeof en> = {
   eventAsked: "A row of a case's access log. {n} is how many documents the question was about; none means all of the case.",
   closeCaseKept: "In the dialog that closes a case. {period} is how long the office keeps a closed case: six_months, one_year, or anything else for five years.",
   calcReadAs: "Under a calculation. {comma} is true when the documents write decimals after a comma, false after a point.",
+  runUseEarlier: "A button under a playbook's request for a document: give it a document that was already given at an earlier request (suveryn-tracker#333). {file} is that document's file name.",
+  runNothingGiven: "A line in a playbook's conversation when a request for a document was answered but nothing came for it. {given} is true when documents given earlier are suggested under it as buttons ('runUseEarlier'); {documents} are their file names, {step} the request's name.",
   runLateDocuments: "A line in a playbook's conversation when documents were added later. {again} is true when the playbook reads its documents again because of them. {documents} are file names, {step} the step's name.",
   pbComputedHow: "How a date was worked out. {before} is true when the term is counted back from the base date. {base} is a date, {term} a term from 'pbTerm' (\"ten days\").",
   pbComputedHowCalendar: "As 'pbComputedHow', with the calendar the days were counted on in brackets (\"Monday to Friday, Belgian public holidays\").",

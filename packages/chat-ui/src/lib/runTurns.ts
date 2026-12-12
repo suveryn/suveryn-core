@@ -31,6 +31,8 @@ export function playbookTurnText(meta: TurnMeta, m: Messages, words: PlaybookWor
     case "unplaced": return meta.facts ? m.runUnplacedAsk : m.runUnplacedChange;
     case "already_unknown": return m.runAlreadyUnknown({ facts: (meta.facts ?? []).map(label).join(", ") });
     case "read_in_part": return m.runReadInPart({ documents: (meta.documents ?? []).join(", ") });
+    case "nothing_given": return m.runNothingGiven({ step: step(meta.step), given: (meta.attachments ?? []).length > 0,
+                                                     documents: (meta.attachments ?? []).map((a) => a.filename).join(", ") });
     case "late_documents": return m.runLateDocuments({ documents: (meta.documents ?? []).join(", "), step: step(meta.step), count: (meta.documents ?? []).length, again: (meta.reads ?? []).length > 0 });
     // an event's line, said by ``eventText``; a person's turn has no kind
     case "paused": case "resumed": case "stopped": case "cancelled": case "confirmed": case null: case undefined: return "";

@@ -465,7 +465,8 @@ class TurnMeta(BaseModel):
     what came with their words. Only what the turn says is kept and sent, so no member is always there (the
     description's test names them, ``SOMETIMES``).
 
-    A playbook's: ``request``, ``ask`` (``facts`` asked, ``found`` of ``total``), ``checkpoint`` (``found``, ``total``,
+    A playbook's: ``request`` (``attachments``: the documents given earlier it suggests, suveryn-tracker#333),
+    ``nothing_given`` (``step``, ``attachments`` as a request's), ``ask`` (``facts`` asked, ``found`` of ``total``), ``checkpoint`` (``found``, ``total``,
     ``issues``, ``failing``, ``differ``), ``skipped_step`` (``step``, ``fact``, ``value``, ``when``), ``read_in_part``
     (``step``, ``documents``), ``late_documents`` (``step``, ``documents``, ``reads``, ``reopened``), ``unplaced`` and
     ``already_unknown`` (``facts``), ``changed`` (``fact``, ``value``), ``confirmed``, ``paused``, ``resumed``,

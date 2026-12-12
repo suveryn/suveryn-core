@@ -250,6 +250,30 @@ describe("lists (format 3)", () => {
     expect(html(at("title_deed"))).toContain(`>${en.runNoDocument}</button>`);
   });
 
+  it("suggests the documents given earlier as one-tap buttons, and says when nothing has come (suveryn-tracker#333)", () => {
+    const steps = [aStep({ id: "agreement", kind: "request" as const, needs: [], facts: [] }),
+                   aStep({ id: "title_deed", kind: "request" as const, needs: ["agreement"], facts: [], allow_none: true })];
+    const playbook: PlaybookInfo = { ...PLAYBOOK, steps };
+    const given = [{ documentId: "d2", filename: "eigendomstitel-1998.pdf" }, { documentId: "d1", filename: "compromis.pdf" }];
+    const asked: Run = { ...RUN, step: "title_deed", steps: {}, facts: [], turns: [
+      { seq: 1, role: "playbook", step_id: "title_deed", by: PLAYBOOK.id, at: SUMMARY.started_at, text: "", meta: { kind: "request", attachments: given } }] };
+    const empty: Run = { ...asked, turns: [...asked.turns,
+      { seq: 2, role: "user", step_id: "title_deed", by: "u-ines", at: SUMMARY.started_at, text: "", meta: { case_documents: true } },
+      { seq: 3, role: "playbook", step_id: "title_deed", by: PLAYBOOK.id, at: SUMMARY.started_at, text: "", meta: { kind: "nothing_given", step: "title_deed", attachments: given } }] };
+    const html = (run: Run, canAnswer = true) => renderToStaticMarkup(
+      <RunThread run={run} kase={KASE} playbook={playbook} words={words} me="u-ines" canAnswer={canAnswer} nameOf={names} panel={null}
+                 onChanged={noop} onPanel={noop} onDocumentsChanged={noop} />);
+    // the best match first, then the request's own replies
+    const buttons = (h: string) => [...h.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((b) => b[1]).filter((b) => b !== "Pause");
+    expect(buttons(html(asked)).slice(0, 4)).toEqual(["Use eigendomstitel-1998.pdf", "Use compromis.pdf", en.runUseCaseDocuments, en.runNoDocument]);
+    // nothing came: the playbook says so, names what was given, and offers them again under that line only
+    const said = html(empty);
+    expect(said).toContain("Nothing has come for title_deed yet. Given earlier: eigendomstitel-1998.pdf, compromis.pdf.");
+    expect(said.match(/Use eigendomstitel-1998\.pdf/g)).toHaveLength(1);
+    // a reader sees the line, never the buttons
+    expect(html(empty, false)).not.toContain("Use eigendomstitel-1998.pdf</button>");
+  });
+
   it("says when documents were longer than one reading takes", () => {
     const reading: Run = { ...run, step: "missing", turns: [
       { seq: 1, role: "playbook", step_id: "founders_read", by: FORMATION.id, at: SUMMARY.started_at, text: "x",
