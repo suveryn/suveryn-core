@@ -533,6 +533,12 @@ class RunStore(TurnStore):
                       "(SELECT to_jsonb(array_agg(DISTINCT d)) FROM jsonb_array_elements_text(COALESCE(requested -> %s, '[]'::jsonb) || %s::jsonb) AS d))"
                       " WHERE id = %s", (step_id, step_id, json.dumps(documents), run_id))
 
+    def unassign_documents(self, run_id: uuid.UUID, step_id: str, documents: list[str]) -> None:
+        """Documents taken from a named request: moved to the one they belong to (suveryn-tracker#333)."""
+        self._execute("UPDATE playbook_runs SET requested = jsonb_set(requested, ARRAY[%s], COALESCE((SELECT jsonb_agg(d) "
+                      "FROM jsonb_array_elements_text(requested -> %s) AS d WHERE NOT d = ANY(%s)), '[]'::jsonb)) WHERE id = %s",
+                      (step_id, step_id, documents, run_id))
+
     def fail(self, run_id: uuid.UUID, failure: dict) -> None:
         """The run couldn't go on. ``failure`` is a message of the registry (``suveryn_harness.messages.message``):
         stored as its code and parameters, never as text, and worded by whoever reads it, in their language."""

@@ -656,6 +656,8 @@ const nl: Messages = {
   stopRunMenuHint: "Houdt wat al bevestigd is.",
   retryRun: "Opnieuw proberen",
   runUseCaseDocuments: "De documenten in het dossier gebruiken",
+  runUseEarlier: m("{file} gebruiken"),
+  runNothingGiven: m("{given, select, true {{count, plural, one {Voor {step} is nog niets binnen. Eerder gegeven: {documents}. Gebruik het, of voeg het document toe met de paperclip.} other {Voor {step} is nog niets binnen. Eerder gegeven: {documents}. Gebruik er een van, of voeg het document toe met de paperclip.}}} other {Voor {step} is nog niets binnen. Voeg het document toe met de paperclip.}}"),
   runNoDocument: "Er is er geen",
   runSummaryCard: "Samenvatting",
   // de kaarten van het playbook en de lijst met gegevens (overdracht van 31 oktober 2026)

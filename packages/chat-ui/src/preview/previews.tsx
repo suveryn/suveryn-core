@@ -16,7 +16,7 @@ import { CASE_118, CASE_124, CONVERSATION, MANAGES_109, MANAGES_118 } from "./sa
 import { Steps, type Step } from "./steps";
 import { hold, offline, replace } from "./fakeApi";
 import { AS_READER_123, CASE_TAKEN, CONVERSATIONS_DOWN, SHARED_TO_CHECK, TO_CHECK, UNREADABLE, USAGE_DOWN, VERSIONS, VERSIONS_STOPPED_FAILED } from "./sample";
-import { AS_READER, EMPTY_OFFICE, KEY_TEST_DUE, NO_REFERENCES, NO_RUN, RUN_DONE, RUN_CANCELLED, RUN_FAILED, RUN_PAUSED, RUN_READING, RUN_STOPPED } from "./sample";
+import { AS_READER, EMPTY_OFFICE, KEY_TEST_DUE, NO_REFERENCES, NO_RUN, RUN_DONE, RUN_CANCELLED, RUN_FAILED, RUN_PAUSED, RUN_READING, RUN_STOPPED, RUN_SUGGESTING } from "./sample";
 import type { Lang } from "../i18n";
 
 type Preview = {
@@ -184,6 +184,8 @@ export const PREVIEWS: Preview[] = [
   // to check, one that couldn't be read, with its reason and Another file
   { id: "p01-box-files", board: "P01", lang: "nl", title: "Documenten in het vraagvak van een playbook: dezelfde kaarten",
     render: app({ click: "Akte-intake" }, { drop: ["Compromis_DeSmet.pdf", "Bodemattest_scan.pdf", "Volmacht_koper.pdf"] }) },
+  { id: "p01-suggested", board: "P01", lang: "nl", title: "Een document dat eerder kwam: voorgesteld, met één tik gegeven (#333)",
+    setup: () => replace(RUN_SUGGESTING), render: app({ click: "Akte-intake" }) },
   { id: "p01-adjusting", board: "P01", lang: "nl", title: "Een gegeven aanpassen: het veld met zijn toetsen eronder",
     render: app({ click: "Akte-intake" }, { click: "Aanpassen" }) },
   { id: "p02-source", board: "P02", lang: "nl", title: "Op een bron geklikt",

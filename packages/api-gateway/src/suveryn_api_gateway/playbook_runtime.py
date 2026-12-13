@@ -91,7 +91,9 @@ class Runtime:
                     continue
                 if states.get(step.id, StepState()).status != "active":
                     states[step.id] = StepState(status="active", at=_now())
-                    self._say(run, playbook, step.id, {"kind": "request"})  # the pack's question, in each reader's language
+                    # the pack's question, in each reader's language, with the documents given earlier it suggests
+                    offered = self.suggested(run, playbook, step)
+                    self._say(run, playbook, step.id, {"kind": "request", **({"attachments": offered} if offered else {})})
                     self.store.set_step(rid, step.id, "waiting", states)
                 return None
             if step.kind == "read":
@@ -348,10 +350,28 @@ class Runtime:
         self.store.set_step(rid, step.id, "waiting", states)
         return self.store.get(rid, cid)  # type: ignore[return-value]  # the checks follow in ``advance``
 
+    def suggested(self, run: Run, playbook: Playbook, step: Step) -> list[dict]:
+        """What a named request suggests (suveryn-tracker#333): the documents this run was given at its other
+        requests, still in the case and not yet this one's, as ``Attached``. Those whose file name shares most words
+        with the request's question and name come first (``verslag-eerste-gesprek.pdf`` for "de notities van het
+        gesprek"), then by name: a rule, never a model, and a person confirms with one tap. At most ``SUGGESTED``: the
+        paperclip gives any other. Both files given at the first request is the natural thing to do, and that request
+        took them both."""
+        if not step.expects:
+            return []
+        uploaded = self.uploaded(uuid.UUID(run.case_id))
+        mine = set(run.requested.get(step.id, []))
+        earlier = dict.fromkeys(d for sid, ds in run.requested.items() if sid != step.id for d in ds)
+        words = playbook.wording(run.language)
+        asked = _name_words(f"{words.questions.get(step.id, '')} {words.steps.get(step.id, '')}")
+        offered = [{"documentId": d, "filename": uploaded[d]} for d in earlier if d in uploaded and d not in mine]
+        return sorted(offered, key=lambda a: (-_shared(asked, _name_words(a["filename"])), a["filename"].casefold()))[:SUGGESTED]
+
     def answer_request(self, run: Run, step: Step, by: str, none: bool, documents: list[str] | None = None) -> Run:
         """A person says the documents are in (the runtime counts them) or, when allowed, that there is none.
         A named request (``expects``) records which documents answered it: those that came with the turn, or,
-        when none did, the case's uploaded documents no other request has yet."""
+        when none did, the case's uploaded documents no other request has yet. When that is nothing either, the
+        playbook says so, with the documents it suggests (``nothing_given``): never a silent wait (#333)."""
         rid, cid = uuid.UUID(run.id), uuid.UUID(run.case_id)
         states = dict(run.steps)
         if none and step.allow_none:
@@ -365,9 +385,32 @@ class Runtime:
                     taken = {d for ds in run.requested.values() for d in ds}
                     given = [d for d in uploaded if d not in taken]
                 if given:
-                    self.store.assign_documents(rid, step.id, given)
+                    with self.store.transaction():  # given here, gone from the earlier request: both or neither
+                        self.store.assign_documents(rid, step.id, given)
+                        if documents:
+                            self._move_from_earlier(run, step, given)
+                elif not run.requested.get(step.id) and (playbook := self.store.playbook_of(rid, cid)) is not None:
+                    offered = self.suggested(run, playbook, step)
+                    self._say(run, playbook, step.id, {"kind": "nothing_given", "step": step.id,
+                                                       **({"attachments": offered} if offered else {})})
         self.store.set_step(rid, step.id, "waiting", states)
         return self.store.get(rid, cid)  # type: ignore[return-value]
+
+    def _move_from_earlier(self, run: Run, step: Step, given: list[str]) -> None:
+        """A document given to this request that an earlier request holds moves here (the founder's choice, 12
+        December 2026, suveryn-tracker#333): deed intake reads today's parties from today's agreement only, and the
+        earlier deed names others. It stays there too only when that request's read has already run (it was read).
+        A request left with no document is one that was skipped: its read reads nothing and its facts are asked
+        in words (the founder's choice, 13 December 2026)."""
+        steps = self._playbook_steps(run)
+        for other in steps:
+            held = [d for d in run.requested.get(other.id, []) if d in given]
+            if other.id == step.id or other.kind != "request" or not other.expects or not held:
+                continue
+            reads = [s for s in steps if s.kind == "read" and other.expects in s.documents]
+            if any(run.steps.get(s.id, StepState()).status == "done" for s in reads):
+                continue
+            self.store.unassign_documents(uuid.UUID(run.id), other.id, held)
 
     def confirm(self, run: Run, playbook: Playbook, step: Step, confirmed: dict[str, str], by: str,
                 seen: int | None = None) -> Run:
@@ -483,6 +526,27 @@ class Runtime:
         self.store.say(run, "playbook", playbook.id, "", step_id, meta, once=True)
 
 
+# ------------------------------------------------------------------ what a request suggests (``Runtime.suggested``)
+
+# Chosen, not measured: a request is given a few documents, and more than three buttons under one question is a row to
+# read, not a tap; words of four letters or more leave out "de", "van", "pdf"; seven letters is where Dutch compounds of
+# one kind still agree ("identiteitskaarten", "identiteitsstukken") and a different word already differs ("identiek":
+# six letters matched it).
+SUGGESTED = 3
+SAME_STEM = 7  # Dutch compounds: "identiteitskaarten" is one of the "identiteitsstukken"
+
+
+def _name_words(text: str) -> set[str]:
+    """A file name's or a question's words for the ranking: as ``_same_words`` reads words, letters only, four or more."""
+    return {w for w in _plain_words(text) if len(w) >= 4 and w.isalpha()}
+
+
+def _shared(asked: set[str], named: set[str]) -> int:
+    """How many words of a file name are among a request's words: the same, or the same first letters."""
+    return sum(1 for n in named if any(n == a or (len(n) >= SAME_STEM and len(a) >= SAME_STEM and n[:SAME_STEM] == a[:SAME_STEM])
+                                       for a in asked))
+
+
 # ------------------------------------------------------------------ a reading again (``Runtime.read_rows``)
 
 def align_entries(playbook: Playbook, facts: list[RunFact], current: dict[str, dict]) -> list[RunFact]:
@@ -539,12 +603,15 @@ def _same_number(a: str, b: str) -> bool:
     return bool(x) and x == y
 
 
+def _plain_words(text: str) -> list[str]:
+    """A text's words, case and accents set aside: "Procès-verbal" is "proces", "verbal"."""
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().casefold()
+    return "".join(ch if ch.isalnum() else " " for ch in plain).split()
+
+
 def _same_words(a: str, b: str) -> bool:
     """Two names are the same: the same words, in any order, case and accents set aside ("PEETERS Jan", "Jan Peeters")."""
-    def words(text: str) -> list[str]:
-        plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().casefold()
-        return sorted("".join(ch if ch.isalnum() else " " for ch in plain).split())
-    return bool(words(a)) and words(a) == words(b)
+    return bool(_plain_words(a)) and sorted(_plain_words(a)) == sorted(_plain_words(b))
 
 
 def same_value(a: str, b: str, kind: str = "text") -> bool:

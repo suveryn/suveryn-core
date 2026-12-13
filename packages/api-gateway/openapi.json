@@ -7155,7 +7155,8 @@
          "paused",
          "resumed",
          "stopped",
-         "cancelled"
+         "cancelled",
+         "nothing_given"
         ],
         "type": "string"
        },
@@ -7318,7 +7319,7 @@
     "type": "object"
    },
    "TurnMeta": {
-    "description": "What a turn of a run's thread means. A playbook's turn is its meaning only (``kind`` and its facts, never a\nsentence: the screen words it in each reader's language; the decision of 12 November 2026). A person's turn says\nwhat came with their words. Only what the turn says is kept and sent, so no member is always there (the\ndescription's test names them, ``SOMETIMES``).\n\nA playbook's: ``request``, ``ask`` (``facts`` asked, ``found`` of ``total``), ``checkpoint`` (``found``, ``total``,\n``issues``, ``failing``, ``differ``), ``skipped_step`` (``step``, ``fact``, ``value``, ``when``), ``read_in_part``\n(``step``, ``documents``), ``late_documents`` (``step``, ``documents``, ``reads``, ``reopened``), ``unplaced`` and\n``already_unknown`` (``facts``), ``changed`` (``fact``, ``value``), ``confirmed``, ``paused``, ``resumed``,\n``stopped``, ``cancelled`` (``reason``). A person's: ``answers`` (a value per fact), ``attachments``, ``none``,\n``unknown``, ``case_documents``, ``late``.",
+    "description": "What a turn of a run's thread means. A playbook's turn is its meaning only (``kind`` and its facts, never a\nsentence: the screen words it in each reader's language; the decision of 12 November 2026). A person's turn says\nwhat came with their words. Only what the turn says is kept and sent, so no member is always there (the\ndescription's test names them, ``SOMETIMES``).\n\nA playbook's: ``request`` (``attachments``: the documents given earlier it suggests, suveryn-tracker#333),\n``nothing_given`` (``step``, ``attachments`` as a request's), ``ask`` (``facts`` asked, ``found`` of ``total``), ``checkpoint`` (``found``, ``total``,\n``issues``, ``failing``, ``differ``), ``skipped_step`` (``step``, ``fact``, ``value``, ``when``), ``read_in_part``\n(``step``, ``documents``), ``late_documents`` (``step``, ``documents``, ``reads``, ``reopened``), ``unplaced`` and\n``already_unknown`` (``facts``), ``changed`` (``fact``, ``value``), ``confirmed``, ``paused``, ``resumed``,\n``stopped``, ``cancelled`` (``reason``). A person's: ``answers`` (a value per fact), ``attachments``, ``none``,\n``unknown``, ``case_documents``, ``late``.",
     "properties": {
      "answers": {
       "anyOf": [
@@ -7459,7 +7460,8 @@
          "paused",
          "resumed",
          "stopped",
-         "cancelled"
+         "cancelled",
+         "nothing_given"
         ],
         "type": "string"
        },
