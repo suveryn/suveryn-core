@@ -14,6 +14,16 @@ describe("layout (suveryn-tracker#23)", () => {
   });
 });
 
+describe("the line under a case (suveryn-tracker#365)", () => {
+  it("is the group's 1 px line alone: a row under it draws none, and its dot is centred on that line", () => {
+    expect(rule(".side-guide")).toMatch(/border-left:\s*1px solid/);
+    expect(rule(".side-sub")).toMatch(/(?:^|[;{\s])border:\s*0;/);
+    expect(css).not.toMatch(/\.side-sub[^{]*\{[^}]*border-(?:left|inline-start|inline)\b/);
+    // the dot's centre: the row's edge, 4 px back for half its width, half a pixel more for the line's centre
+    expect(rule(".side-dot")).toMatch(/width:\s*8px;[^}]*margin-left:\s*-4px[^;]*;[^}]*translateX\(-0\.5px\)/);
+  });
+});
+
 describe("button rows (suveryn-tracker#364)", () => {
   it("a playbook's reply buttons wrap and sit 8 px apart, never touching", () => {
     expect(rule(".run-quick")).toMatch(/display:\s*flex/);

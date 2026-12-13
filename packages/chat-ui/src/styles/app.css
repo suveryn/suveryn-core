@@ -58,7 +58,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; margin: 0; text
 .side-new[data-hovered] { background: var(--accent-hover); }
 .side-new-text { text-align: left; }
 .side-sub { display: flex; align-items: center; gap: var(--space-2); width: calc(100% - 24px); margin-left: var(--space-6); min-height: 32px; padding: 0 var(--space-2) 0 0;
-            border: 0; border-left: 1px solid var(--line); background: transparent; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+            border: 0; background: transparent; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
             font-size: var(--text-ui-sm); line-height: var(--leading-control); color: var(--text-dim); text-align: left; cursor: pointer; }
 .side-sub > :first-child { margin-left: var(--space-2); }
 .side-sub > .ui-badged { margin-right: var(--space-1); }
@@ -69,8 +69,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; margin: 0; text
 .side-sub[data-run] { color: var(--text); font-weight: 600; }
 .side-run-state { font-weight: 400; margin-left: auto; }
 .side-sub[data-guide] { padding-left: 0; }
-/* the dot sits on the row's 1 px line: its centre at the line's centre, half a pixel left of the content edge (the
-   line is the row's border-left, so the content starts after it); translate, so the size stays on the 4 px grid */
+/* the dot sits on the case's 1 px line: its centre at the line's centre, half a pixel left of the row's edge (the
+   line is the group's border-left, .side-guide, and the row draws none of its own: suveryn-tracker#365); translate,
+   so the size stays on the 4 px grid */
 .side-dot { flex: none; width: 8px; height: 8px; margin-left: -4px !important; transform: translateX(-0.5px); border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--control-off); background: var(--surface); }
 .side-sub[aria-current] .side-dot, .side-dot[data-current] { background: var(--text); border-color: var(--text); }  /* navigation: ink */
 .side-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
