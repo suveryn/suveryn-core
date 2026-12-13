@@ -469,7 +469,7 @@ function runIn(change: Partial<Run>): Route[] {
 const later = (min: number) => ago((63 - min) * MIN);
 const event = (seq: number, kind: Run["turns"][number]["meta"]["kind"], by: string, min: number, meta: Run["turns"][number]["meta"] = {}): Run["turns"][number] =>
   ({ seq, role: "playbook", step_id: "confirm", by, at: later(min), text: "", meta: { kind, ...meta } });
-export const RUN_READING = runIn({ status: "reading", step: "read", turns: RUN.turns.slice(0, 2), facts: [], checks: {} });
+export const RUN_READING = runIn({ status: "reading", step: "read", step_kind: "read", turns: RUN.turns.slice(0, 2), facts: [], checks: {} });
 // suveryn-tracker#333: all three files came with the agreement, so the title deed's request suggests them, the one whose
 // name matches its question first; one tap gives it
 const GIVEN_124 = [{ documentId: "d-titel-124", filename: "Eigendomstitel_1998.pdf" }, { documentId: "d-bodem-124", filename: "Bodemattest_scan.pdf" },
@@ -484,7 +484,7 @@ export const RUN_STOPPED = runIn({ status: "stopped", ended_by: "bram@kantoor.be
                                     turns: [...RUN.turns, event(6, "stopped", "bram@kantoor.be", 20)] });
 export const RUN_CANCELLED = runIn({ status: "cancelled", ended_by: "bram@kantoor.be", finished_at: later(20), ended_reason: "verkeerde compromis",
                                       turns: [...RUN.turns, event(6, "cancelled", "bram@kantoor.be", 20, { reason: "verkeerde compromis" })] });
-export const RUN_FAILED = runIn({ status: "failed", step: "read", failure: { kind: "unavailable", code: "model.unavailable", params: {} }, turns: RUN.turns.slice(0, 2), facts: [], checks: {} });
+export const RUN_FAILED = runIn({ status: "failed", step: "read", step_kind: "read", failure: { kind: "unavailable", code: "model.unavailable", params: {} }, turns: RUN.turns.slice(0, 2), facts: [], checks: {} });
 /** No run in the case yet: starting one (board P04, 1). */
 export const NO_RUN: Route[] = [["GET", /^\/v1\/playbooks\/runs\/active$/, {}], ["GET", /^\/v1\/cases\/c124\/playbooks\/runs$/, []],
                                 ["GET", /^\/v1\/conversations\?case=c124/, CASE_CONVERSATIONS.filter((c) => c.case_id === "c124" && !c.run_id)]];

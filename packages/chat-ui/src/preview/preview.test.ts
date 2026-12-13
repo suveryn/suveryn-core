@@ -39,10 +39,17 @@ describe("the sample playbook runs", () => {
 
   it.each(all)("%s is at, and speaks at, the sample playbook's own steps", (_, run) => {
     const r = run as typeof sample.RUN;
-    if (r.step) expect(steps.has(r.step), r.step).toBe(true);
-    for (const turn of r.turns.filter((t) => t.role === "playbook" && t.step_id && t.meta.kind === "request")) {
-      expect(steps.get(turn.step_id!), turn.step_id!).toBe("request");
-      expect(sample.DEED_INTAKE.text.nl.questions[turn.step_id!], turn.step_id!).toBeTruthy();
+    if (r.step) {
+      expect(steps.has(r.step), r.step).toBe(true);
+      // the screen trusts the run's kind of step before the playbook's: the buttons and the header word follow it
+      expect(r.step_kind, `${r.step}'s kind`).toBe(steps.get(r.step));
+    }
+    for (const turn of r.turns.filter((t) => t.role === "playbook" && t.step_id)) {
+      expect(steps.has(turn.step_id!), turn.step_id!).toBe(true);
+      if (turn.meta.kind === "request") {
+        expect(steps.get(turn.step_id!), turn.step_id!).toBe("request");
+        expect(sample.DEED_INTAKE.text.nl.questions[turn.step_id!], turn.step_id!).toBeTruthy();
+      }
     }
   });
 
