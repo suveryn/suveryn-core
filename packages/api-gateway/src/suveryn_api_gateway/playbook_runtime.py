@@ -385,9 +385,10 @@ class Runtime:
                     taken = {d for ds in run.requested.values() for d in ds}
                     given = [d for d in uploaded if d not in taken]
                 if given:
-                    self.store.assign_documents(rid, step.id, given)
-                    if documents:
-                        self._move_from_earlier(run, step, given)
+                    with self.store.transaction():  # given here, gone from the earlier request: both or neither
+                        self.store.assign_documents(rid, step.id, given)
+                        if documents:
+                            self._move_from_earlier(run, step, given)
                 elif not run.requested.get(step.id) and (playbook := self.store.playbook_of(rid, cid)) is not None:
                     offered = self.suggested(run, playbook, step)
                     self._say(run, playbook, step.id, {"kind": "nothing_given", "step": step.id,
@@ -398,8 +399,9 @@ class Runtime:
     def _move_from_earlier(self, run: Run, step: Step, given: list[str]) -> None:
         """A document given to this request that an earlier request holds moves here (the founder's choice, 12
         December 2026, suveryn-tracker#333): deed intake reads today's parties from today's agreement only, and the
-        earlier deed names others. It stays there too when that request's read has already run (it was read) or when
-        moving it would leave that request with fewer documents than it needs."""
+        earlier deed names others. It stays there too only when that request's read has already run (it was read).
+        A request left with no document is one that was skipped: its read reads nothing and its facts are asked
+        in words (the founder's choice, 13 December 2026)."""
         steps = self._playbook_steps(run)
         for other in steps:
             held = [d for d in run.requested.get(other.id, []) if d in given]
@@ -407,8 +409,6 @@ class Runtime:
                 continue
             reads = [s for s in steps if s.kind == "read" and other.expects in s.documents]
             if any(run.steps.get(s.id, StepState()).status == "done" for s in reads):
-                continue
-            if len(run.requested.get(other.id, [])) - len(held) < other.min:
                 continue
             self.store.unassign_documents(uuid.UUID(run.id), other.id, held)
 

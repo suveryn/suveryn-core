@@ -1124,9 +1124,10 @@ def test_a_document_given_at_an_earlier_request_is_suggested_where_it_belongs_an
 
 
 @needs_db
-def test_a_tapped_document_stays_with_the_earlier_request_when_it_was_read_there_or_is_all_it_has(office):
-    """suveryn-tracker#333, the founder's choice: a tap moves the file, unless the earlier request's read has already
-    run (it was read there) or the earlier request would be left with fewer documents than it needs."""
+def test_a_tapped_document_moves_even_when_it_is_all_the_earlier_request_has_and_stays_only_when_read_there(office):
+    """suveryn-tracker#333, the founder's choices: a tap moves the file unless the earlier request's read has already
+    run (it was read there); a request it leaves with nothing is like one skipped, its read reads nothing and its
+    facts are asked in words, never the old deed read as today's agreement."""
     from suveryn_api_gateway.playbooks import RunStore, StepState
     c, kc, _, docs, _ = office
     cid, alice, _ = a_case_with_a_contributor(c, kc, role="contributor")
@@ -1136,12 +1137,18 @@ def test_a_tapped_document_stays_with_the_earlier_request_when_it_was_read_there
         docs.docs[d] = (Scope.case(uuid.UUID(cid)), "uploaded")
     store = RunStore(URL)
     try:
-        # only the title deed at the agreement (misfiled): moving it would leave the agreement with nothing
+        # only the title deed at the agreement (misfiled): it moves, and the agreement's read has nothing to read
         rid = c.post(f"/v1/cases/{cid}/playbooks/deed-intake/runs", json={"language": "nl"}, headers=alice).json()["id"]
         url = RUN.format(cid=cid, rid=rid)
         c.post(url + "/say", json={"documents": [title]}, headers=alice)
         run = c.post(url + "/say", json={"documents": [title]}, headers=alice).json()
-        assert run["requested"] == {"agreement": [title], "title_deed": [title]}
+        assert run["requested"] == {"agreement": [], "title_deed": [title]}
+        c.post(url + "/answer", json={"step_id": "certificates", "none": True}, headers=alice)
+        run = wait_for(c, url, alice, "waiting")
+        read = next(st for st in DEED_INTAKE.steps if st.id == "agreement_read")
+        # nothing was read for today's agreement: its facts are empty, from no source, for the ask to put in words
+        agreement = [f for f in run["facts"] if f["id"] in read.facts]
+        assert agreement and all(f["value"] == "" and f["source"] == "none" and not f["found"] for f in agreement)
         c.post(url + "/cancel", json={"reason": "test"}, headers=alice)
         # both at the agreement, and its read already done: the title deed stays there, it was read there
         rid = c.post(f"/v1/cases/{cid}/playbooks/deed-intake/runs", json={"language": "nl"}, headers=alice).json()["id"]

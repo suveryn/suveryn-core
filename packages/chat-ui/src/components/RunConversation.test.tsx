@@ -11,7 +11,7 @@ import en from "../i18n/en";
 import { aCitation, aFact, aPlaybook, aStep, someWords } from "../test/run";
 import nl from "../i18n/nl";
 import fr from "../i18n/fr";
-import { RunPanel, RunSourcePanel, RunThread, computedHow, documentLanguage, factCounts, summaryWord, reviewGroups, runChipText, runStatusWord, statusLabel, stepLabel, waitsFor, lastRunLine } from "./RunConversation";
+import { RunPanel, RunSourcePanel, RunThread, computedHow, documentLanguage, factCounts, summaryWord, reviewGroups, runChipText, runStatusWord, sendReply, statusLabel, stepLabel, waitsFor, lastRunLine } from "./RunConversation";
 
 const PLAYBOOK: PlaybookInfo = aPlaybook({
   id: "playbook/be-notary/deed-intake", slug: "deed-intake", pack: "pack/be-notary", version: "1.1", name: "Deed intake", covered: true,
@@ -276,6 +276,16 @@ describe("lists (format 3)", () => {
     const deleted: Run = { ...empty, turns: empty.turns.map((t) => t.seq === 3 ? { ...t, meta: { ...t.meta, attachments: [given[0], { documentId: "d1", filename: "" }] } } : t) };
     expect(buttons(html(deleted)).filter((b) => b.startsWith("Use ") && b !== en.runUseCaseDocuments)).toEqual(["Use eigendomstitel-1998.pdf"]);
     expect(html(deleted)).toContain("Given earlier: eigendomstitel-1998.pdf. Use it, or add the document with the paperclip.");
+  });
+
+  it("says a button's answer that failed, never swallows it, and frees the buttons again (suveryn-tracker#333)", async () => {
+    const calls: unknown[] = [];
+    const refused = new Error("request.not_found");
+    await sendReply({ send: () => Promise.reject(refused) }, (on) => calls.push(["sending", on]), (e) => calls.push(["error", e]));
+    expect(calls).toEqual([["sending", true], ["error", null], ["error", refused], ["sending", false]]);
+    calls.length = 0;
+    await sendReply({ send: () => Promise.resolve() }, (on) => calls.push(["sending", on]), (e) => calls.push(["error", e]));
+    expect(calls).toEqual([["sending", true], ["error", null], ["sending", false]]);
   });
 
   it("says when documents were longer than one reading takes", () => {

@@ -324,6 +324,15 @@ export function RunThread({ run, kase, playbook, words, me, canAnswer, nameOf, d
   );
 }
 
+/** A button's answer: the buttons wait while it goes, and one that fails is said under them, as a card's is
+ *  (principle 4: never a silent failure; suveryn-tracker#333). */
+export function sendReply(r: { send: () => Promise<void> }, setSending: (on: boolean) => void,
+                          setError: (e: Failure) => void): Promise<void> {
+  setSending(true);
+  setError(null);
+  return r.send().catch((e: unknown) => setError(e)).finally(() => setSending(false));
+}
+
 /** What a request's turn suggests, less any document deleted since (its name is gone): no button to a file not there. */
 export const suggestions = (t: RunTurn) => (t.meta.attachments ?? []).filter((a) => a.filename);
 
@@ -354,12 +363,7 @@ function PlaybookTurn({ turn, title, showSpeaker, words, review, quickReply, off
   const m = useT();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<Failure>(null);
-  // a button's answer that failed is said under the buttons, as a card's is (principle 4: never a silent failure)
-  const send = (r: { send: () => Promise<void> }) => {
-    setSending(true);
-    setError(null);
-    r.send().catch((e: unknown) => setError(e)).finally(() => setSending(false));
-  };
+  const send = (r: { send: () => Promise<void> }) => { void sendReply(r, setSending, setError); };
   const meta = { step: turn.step_id ?? undefined, ...turn.meta };  // a request's step is the turn's
   // the meaning in the reader's words (lib/runTurns.ts); a turn stored before 12 November keeps its text
   const text = meta.kind === "checkpoint" && review ? null : meta.kind ? playbookTurnText(meta, m, words) : turn.text;
