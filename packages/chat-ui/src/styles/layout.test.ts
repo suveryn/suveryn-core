@@ -13,3 +13,12 @@ describe("layout (suveryn-tracker#23)", () => {
     expect(rule(".conversation")).toMatch(/overflow-y:\s*auto/);
   });
 });
+
+describe("button rows (suveryn-tracker#364)", () => {
+  it("a playbook's reply buttons wrap and sit 8 px apart, never touching", () => {
+    expect(rule(".run-quick")).toMatch(/display:\s*flex/);
+    expect(rule(".run-quick")).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule(".run-quick")).toMatch(/(?:^|[;{\s])gap:\s*var\(--space-2\)/);   // both ways, not a row-gap alone
+    expect(css.match(/\.run-quick\b[^{]*\{/g)).toHaveLength(1);                        // and nothing overrides it
+  });
+});

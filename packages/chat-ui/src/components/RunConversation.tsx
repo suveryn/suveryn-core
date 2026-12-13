@@ -375,7 +375,7 @@ function PlaybookTurn({ turn, title, showSpeaker, words, review, quickReply, off
         {text && <p>{text}</p>}
         {review}
         {choices.map((c) => (
-          <div key={c.fact} className="run-quick run-choice" role="group" aria-label={c.label}>
+          <div key={c.fact} className="run-quick" role="group" aria-label={c.label}>
             {c.options.map((o) => (
               <Button key={o.id} variant="secondary" size="small" isDisabled={sending} onPress={() => send(o)}>{o.label}</Button>
             ))}
