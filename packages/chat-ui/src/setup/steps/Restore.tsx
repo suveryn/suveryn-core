@@ -254,6 +254,7 @@ export function RestoreRunning({ initial, onDone, onAgain, headingId }: Progress
   const done = steps.filter((s) => s.state === "done").length;
   const running = steps.find((s) => s.state === "running");
   const failed = r.state === "failed";
+  const settingsIn = steps.some((s) => s.id === "restore" && s.state === "done");  // the backup's settings are in place
 
   return (
     <div className="setup-final">
@@ -270,9 +271,12 @@ export function RestoreRunning({ initial, onDone, onAgain, headingId }: Progress
         {failed ? (
           <>
             <div role="alert">
-              <Notice icon={<TriangleAlert size={16} />} tone="warning" title={t.restoreFailedTitle}>{t.restoreFailedText}</Notice>
+              <Notice icon={<TriangleAlert size={16} />} tone="warning" title={t.restoreFailedTitle}>
+                {settingsIn ? t.restoreFailedLateText : t.restoreFailedText}
+              </Notice>
             </div>
-            <Button variant="primary" className="setup-wide" onPress={onAgain}>{t.tryAgain}</Button>
+            {/* once the backup's settings came in, the appliance takes no new answers here (suveryn-tracker#366) */}
+            {!settingsIn && <Button variant="primary" className="setup-wide" onPress={onAgain}>{t.tryAgain}</Button>}
           </>
         ) : (
           <RestoreGoesOn restore={r} misses={misses} />

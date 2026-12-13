@@ -10,7 +10,7 @@ import { backupMessages as frBackups } from "../i18n/backups/fr";
 import { backupMessages as nlBackups } from "../i18n/backups/nl";
 import type { RestoreProgress, RestoreStepId } from "./api";
 import { TEXT } from "./i18n";
-import { addressMayBeGone, madeAt, RestoreConfirm, RestoreDone, RestoreGoesOn, RestoreSource } from "./steps/Restore";
+import { addressMayBeGone, madeAt, RestoreConfirm, RestoreDone, RestoreGoesOn, RestoreRunning, RestoreSource } from "./steps/Restore";
 import { Welcome } from "./steps/Welcome";
 
 const STATE = { name: "suveryn-4f2a", answers: {}, usb_disks: [], restore: null } as never;
@@ -165,5 +165,19 @@ describe("the restore's screen once this page's address may be gone (suveryn-tra
     expect(waiting).not.toContain(en.restoreLostTitle);
     expect(waiting).toContain(en.doNotTurnOff);
     for (const lang of ["nl", "fr"] as const) expect(TEXT[lang].restoreLostTitle).not.toBe(en.restoreLostTitle);
+  });
+
+  it("after a failure once the backup's settings came in, says to contact the partner, without Try again", () => {
+    const en = TEXT.en;
+    const failedAt = (step: RestoreStepId) => ({ ...at(step), state: "failed" as const,
+      steps: at(step).steps!.map((s) => s.state === "running" ? { ...s, state: "failed" as const } : s) });
+    const render = (r: RestoreProgress) => renderToStaticMarkup(<RestoreRunning initial={r} onDone={() => undefined}
+                                                                                onAgain={() => undefined} headingId="h" />);
+    const late = render(failedAt("network"));
+    expect(late).toContain(en.restoreFailedLateText.replaceAll("'", "&#x27;"));
+    expect(late).not.toContain(en.tryAgain);
+    const early = render(failedAt("restore"));
+    expect(early).toContain(en.restoreFailedText);
+    expect(early).toContain(en.tryAgain);
   });
 });
