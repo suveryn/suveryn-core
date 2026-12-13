@@ -228,14 +228,15 @@ function restoreItems(r: RestoreProgress, t: Text): StatusItem[] {
   return (r.steps ?? []).map((s) => ({ id: s.id, label: t.restoreStepLabel[s.id], state: s.state, stateText: t.stateText[s.state] }));
 }
 
-/** The steps from which this page's address may stop answering: the restore step puts the old appliance's settings
- *  and site in place of the setup's (its nginx is restarted on them, without the setup's locations and with the old
- *  appliance's certificate), and later the appliance takes the old name (VM regression of 13 December 2026,
- *  suveryn-tracker#366: the page kept polling a 404 and said "in progress" for good). */
+/** The steps from which this page's address may stop answering: the restore step puts the old appliance's settings,
+ *  site and certificate in place of the setup's (the appliance puts the setup's locations back, but a browser refuses
+ *  the old appliance's certificate at this address), and later the appliance takes the old name (VM regression of 13
+ *  December 2026, suveryn-tracker#366: the page kept polling a 404 and said "in progress" for good). */
 const ADDRESS_MAY_GO: ReadonlySet<RestoreStepId> = new Set(["restore", "models", "network", "services"]);
 
-/** Whether the screen points to the old appliance's address instead of waiting: five polls in a row unanswered once
- *  the restore has reached a step where the address may go, and an address to point to. */
+/** Whether the screen says it lost contact and points to the old appliance's address, where the restore can be seen to
+ *  end: five polls in a row unanswered once the restore has reached a step where the address may go, and an address to
+ *  point to. It never says the restore ended: it may still be finishing, so "Do not turn off" stays. */
 export function addressMayBeGone(r: RestoreProgress, misses: number): boolean {
   const reached = (r.steps ?? []).some((s) => ADDRESS_MAY_GO.has(s.id) && (s.state === "running" || s.state === "done"));
   return r.state === "restoring" && misses >= 5 && reached && !!r.address;
@@ -253,7 +254,6 @@ export function RestoreRunning({ initial, onDone, onAgain, headingId }: Progress
   const done = steps.filter((s) => s.state === "done").length;
   const running = steps.find((s) => s.state === "running");
   const failed = r.state === "failed";
-  const moved = addressMayBeGone(r, misses);
 
   return (
     <div className="setup-final">
@@ -274,16 +274,29 @@ export function RestoreRunning({ initial, onDone, onAgain, headingId }: Progress
             </div>
             <Button variant="primary" className="setup-wide" onPress={onAgain}>{t.tryAgain}</Button>
           </>
-        ) : moved && r.address ? (
-          <div role="status">
-            <Notice icon={<Info size={16} />} title={t.restoreMovedTitle}>{t.restoreMovedText({ url: r.address })}</Notice>
-            <LinkButton href={r.address} className="setup-wide">{t.restoreOpen({ url: r.address })}</LinkButton>
-          </div>
         ) : (
-          <Notice icon={<Info size={16} />}><b className="setup-strong">{t.doNotTurnOff}</b> {t.doNotTurnOffMore}</Notice>
+          <RestoreGoesOn restore={r} misses={misses} />
         )}
       </div>
     </div>
+  );
+}
+
+/** While the restore runs: "Do not turn off the appliance", always; and once this page lost contact from the restore
+ *  step on, where the restore can be seen to end: the old address. The appliance keeps answering this page until it
+ *  has seen the end where it can (suveryn-tracker#366). */
+export function RestoreGoesOn({ restore, misses }: { restore: RestoreProgress; misses: number }) {
+  const t = useText();
+  return (
+    <>
+      {addressMayBeGone(restore, misses) && restore.address && (
+        <div role="status">
+          <Notice icon={<Info size={16} />} title={t.restoreLostTitle}>{t.restoreLostText({ url: restore.address })}</Notice>
+          <LinkButton href={restore.address} className="setup-wide">{t.restoreOpen({ url: restore.address })}</LinkButton>
+        </div>
+      )}
+      <Notice icon={<Info size={16} />}><b className="setup-strong">{t.doNotTurnOff}</b> {t.doNotTurnOffMore}</Notice>
+    </>
   );
 }
 

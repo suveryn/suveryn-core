@@ -10,7 +10,7 @@ import { backupMessages as frBackups } from "../i18n/backups/fr";
 import { backupMessages as nlBackups } from "../i18n/backups/nl";
 import type { RestoreProgress, RestoreStepId } from "./api";
 import { TEXT } from "./i18n";
-import { addressMayBeGone, madeAt, RestoreConfirm, RestoreDone, RestoreSource } from "./steps/Restore";
+import { addressMayBeGone, madeAt, RestoreConfirm, RestoreDone, RestoreGoesOn, RestoreSource } from "./steps/Restore";
 import { Welcome } from "./steps/Welcome";
 
 const STATE = { name: "suveryn-4f2a", answers: {}, usb_disks: [], restore: null } as never;
@@ -153,5 +153,17 @@ describe("the restore's screen once this page's address may be gone (suveryn-tra
     expect(addressMayBeGone(at("restore", { address: undefined }), 5)).toBe(false);
     expect(addressMayBeGone(at("restore", { state: "failed" }), 5)).toBe(false);
     expect(addressMayBeGone(at("services", { state: "done" }), 5)).toBe(false);
+  });
+
+  it("says it lost contact and where the restore ends, and still not to turn the appliance off", () => {
+    const en = TEXT.en;
+    const lost = renderToStaticMarkup(<RestoreGoesOn restore={at("restore")} misses={5} />);
+    expect(lost).toContain(en.restoreLostTitle);
+    expect(lost).toContain("https://notary-brussels-01.local");
+    expect(lost).toContain(en.doNotTurnOff);
+    const waiting = renderToStaticMarkup(<RestoreGoesOn restore={at("restore")} misses={2} />);
+    expect(waiting).not.toContain(en.restoreLostTitle);
+    expect(waiting).toContain(en.doNotTurnOff);
+    for (const lang of ["nl", "fr"] as const) expect(TEXT[lang].restoreLostTitle).not.toBe(en.restoreLostTitle);
   });
 });
