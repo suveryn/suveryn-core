@@ -254,7 +254,8 @@ export function RestoreRunning({ initial, onDone, onAgain, headingId }: Progress
   const done = steps.filter((s) => s.state === "done").length;
   const running = steps.find((s) => s.state === "running");
   const failed = r.state === "failed";
-  const settingsIn = steps.some((s) => s.id === "restore" && s.state === "done");  // the backup's settings are in place
+  // the backup's settings are in place: the appliance decides by the same fact (suveryn-setup's settings_in)
+  const settingsIn = steps.some((s) => s.id === "restore" && s.state === "done");
 
   return (
     <div className="setup-final">
@@ -287,16 +288,16 @@ export function RestoreRunning({ initial, onDone, onAgain, headingId }: Progress
 }
 
 /** While the restore runs: "Do not turn off the appliance", always; and once this page lost contact from the restore
- *  step on, where the restore can be seen to end: the old address. The appliance keeps answering this page until it
- *  has seen the end where it can (suveryn-tracker#366). */
+ *  step on, where the restore can be seen to end: this page at the old address's /setup, which the appliance serves
+ *  from the restore step until setup closes, and keeps after a failure (suveryn-tracker#366). */
 export function RestoreGoesOn({ restore, misses }: { restore: RestoreProgress; misses: number }) {
   const t = useText();
   return (
     <>
       {addressMayBeGone(restore, misses) && restore.address && (
         <div role="status">
-          <Notice icon={<Info size={16} />} title={t.restoreLostTitle}>{t.restoreLostText({ url: restore.address })}</Notice>
-          <LinkButton href={restore.address} className="setup-wide">{t.restoreOpen({ url: restore.address })}</LinkButton>
+          <Notice icon={<Info size={16} />} title={t.restoreLostTitle}>{t.restoreLostText({ url: `${restore.address}/setup` })}</Notice>
+          <LinkButton href={`${restore.address}/setup`} className="setup-wide">{t.restoreOpen({ url: `${restore.address}/setup` })}</LinkButton>
         </div>
       )}
       <Notice icon={<Info size={16} />}><b className="setup-strong">{t.doNotTurnOff}</b> {t.doNotTurnOffMore}</Notice>

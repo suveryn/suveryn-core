@@ -159,7 +159,7 @@ describe("the restore's screen once this page's address may be gone (suveryn-tra
     const en = TEXT.en;
     const lost = renderToStaticMarkup(<RestoreGoesOn restore={at("restore")} misses={5} />);
     expect(lost).toContain(en.restoreLostTitle);
-    expect(lost).toContain("https://notary-brussels-01.local");
+    expect(lost).toContain("https://notary-brussels-01.local/setup");  // the appliance serves this page there until it closes
     expect(lost).toContain(en.doNotTurnOff);
     const waiting = renderToStaticMarkup(<RestoreGoesOn restore={at("restore")} misses={2} />);
     expect(waiting).not.toContain(en.restoreLostTitle);

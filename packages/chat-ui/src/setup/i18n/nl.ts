@@ -273,7 +273,7 @@ const nl: Text = {
   restoreFailedTitle: "Het terugzetten is gestopt",
   restoreFailedText: "Kies Opnieuw proberen en kies de herstelsleutel nog eens: de appliance heeft hem gewist toen het terugzetten stopte. Stopt het weer, neem dan contact op met uw partner.",
   restoreLostTitle: "Deze pagina heeft geen contact meer met de appliance",
-  restoreLostText: m("Het terugzetten gaat verder. Over enkele minuten antwoordt de appliance op haar oude adres, {url}: toont ze daar de aanmeldpagina, dan is het terugzetten klaar. Antwoordt ze na tien minuten nog niet, neem dan contact op met uw partner."),
+  restoreLostText: m("Het terugzetten gaat verder. Over enkele minuten antwoordt de appliance op haar oude adres: open {url} om te zien hoe het afloopt. Antwoordt ze na tien minuten nog niet, neem dan contact op met uw partner."),
   restoreFailedLateText: "De documenten, accounts en instellingen van het kantoor staan weer op deze appliance, maar het terugzetten stopte daarna. Begin hier niet opnieuw: neem contact op met uw partner.",
   restoreOpen: m("{url} openen"),
   restoreDoneTitle: "Back-up teruggezet",

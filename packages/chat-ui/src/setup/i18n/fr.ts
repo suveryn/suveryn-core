@@ -273,7 +273,7 @@ const fr: Text = {
   restoreFailedTitle: "La restauration s'est arrêtée",
   restoreFailedText: "Choisissez Réessayer et choisissez à nouveau la clé de récupération : l'appliance l'a effacée quand la restauration s'est arrêtée. Si elle s'arrête encore, contactez votre partenaire.",
   restoreLostTitle: "Cette page n'a plus de contact avec l'appliance",
-  restoreLostText: m("La restauration se poursuit. Dans quelques minutes, l''appliance répond à son ancienne adresse, {url} : quand sa page de connexion s''y affiche, la restauration est terminée. Si elle ne répond toujours pas après dix minutes, contactez votre partenaire."),
+  restoreLostText: m("La restauration se poursuit. Dans quelques minutes, l''appliance répond à son ancienne adresse : ouvrez {url} pour voir comment elle se termine. Si elle ne répond toujours pas après dix minutes, contactez votre partenaire."),
   restoreFailedLateText: "Les documents, comptes et réglages de l'étude sont de retour sur cette appliance, mais la restauration s'est arrêtée ensuite. Ne recommencez pas ici : contactez votre partenaire.",
   restoreOpen: m("Ouvrir {url}"),
   restoreDoneTitle: "Sauvegarde restaurée",

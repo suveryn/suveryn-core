@@ -273,7 +273,7 @@ const en = {
   restoreFailedTitle: "The restore stopped",
   restoreFailedText: "Choose Try again and enter the recovery key once more: the appliance deleted it when the restore stopped. If it stops again, contact your partner.",
   restoreLostTitle: "This page lost contact with the appliance",
-  restoreLostText: m("The restore goes on. In a few minutes the appliance answers at its old address, {url}: once its sign-in page shows there, the restore is done. If it hasn't answered after ten minutes, contact your partner.", "url"),
+  restoreLostText: m("The restore goes on. In a few minutes the appliance answers at its old address: open {url} to see how it ends. If it hasn't answered after ten minutes, contact your partner.", "url"),
   restoreFailedLateText: "The office's documents, accounts and settings are back on this appliance, but the restore stopped after that. Don't start again here: contact your partner.",
   restoreOpen: m("Open {url}", "url"),
   restoreDoneTitle: "Backup restored",
