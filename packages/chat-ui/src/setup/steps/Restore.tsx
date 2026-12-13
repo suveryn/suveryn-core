@@ -18,7 +18,7 @@ import { ArchiveRestore, Check, CircleAlert, FileKey, FolderSync, HardDrive, Inf
 import { useEffect, useRef, useState } from "react";
 import { Button, Facts, FilePick, Form, InlineNotice, LinkButton, Notice, PasswordField, Progress, RadioCards, readText, SelectField,
          StatusList, TextField, type FieldErrors, type StatusItem } from "../../ui";
-import { getRestore, getState, saveRestore, startRestore, type RestoreProgress, type SetupState, type UsbDisk } from "../api";
+import { getRestore, getState, saveRestore, startRestore, type RestoreProgress, type RestoreStepId, type SetupState, type UsbDisk } from "../api";
 import { LOCALES, useLang, useText, type Text } from "../i18n";
 import * as fmt from "../../i18n/format";
 import { messageText, type Message } from "../../lib/messages";
@@ -52,7 +52,7 @@ function usePolledRestore(initial: RestoreProgress | null, active: (r: RestorePr
         setRestore(last);
         setMisses(0);
       } catch {
-        if (!stop) setMisses((m) => m + 1);  // the services restart, or the page's address went with the old name
+        if (!stop) setMisses((m) => m + 1);  // the services restart, or the page's address went with the backup's site or the old name
       }
       if (!stop && active(last)) timer = setTimeout(poll, 1000);
     };
@@ -228,6 +228,19 @@ function restoreItems(r: RestoreProgress, t: Text): StatusItem[] {
   return (r.steps ?? []).map((s) => ({ id: s.id, label: t.restoreStepLabel[s.id], state: s.state, stateText: t.stateText[s.state] }));
 }
 
+/** The steps from which this page's address may stop answering: the restore step puts the old appliance's settings
+ *  and site in place of the setup's (its nginx is restarted on them, without the setup's locations and with the old
+ *  appliance's certificate), and later the appliance takes the old name (VM regression of 13 December 2026,
+ *  suveryn-tracker#366: the page kept polling a 404 and said "in progress" for good). */
+const ADDRESS_MAY_GO: ReadonlySet<RestoreStepId> = new Set(["restore", "models", "network", "services"]);
+
+/** Whether the screen points to the old appliance's address instead of waiting: five polls in a row unanswered once
+ *  the restore has reached a step where the address may go, and an address to point to. */
+export function addressMayBeGone(r: RestoreProgress, misses: number): boolean {
+  const reached = (r.steps ?? []).some((s) => ADDRESS_MAY_GO.has(s.id) && (s.state === "running" || s.state === "done"));
+  return r.state === "restoring" && misses >= 5 && reached && !!r.address;
+}
+
 type ProgressProps = { initial: RestoreProgress; onDone: (r: RestoreProgress) => void; onAgain: () => void; headingId: string };
 
 export function RestoreRunning({ initial, onDone, onAgain, headingId }: ProgressProps) {
@@ -240,8 +253,7 @@ export function RestoreRunning({ initial, onDone, onAgain, headingId }: Progress
   const done = steps.filter((s) => s.state === "done").length;
   const running = steps.find((s) => s.state === "running");
   const failed = r.state === "failed";
-  // Near the end the appliance takes the old name and its site: this page's address may stop answering.
-  const late = running?.id === "network" || running?.id === "services";
+  const moved = addressMayBeGone(r, misses);
 
   return (
     <div className="setup-final">
@@ -262,7 +274,7 @@ export function RestoreRunning({ initial, onDone, onAgain, headingId }: Progress
             </div>
             <Button variant="primary" className="setup-wide" onPress={onAgain}>{t.tryAgain}</Button>
           </>
-        ) : misses >= 5 && late && r.address ? (
+        ) : moved && r.address ? (
           <div role="status">
             <Notice icon={<Info size={16} />} title={t.restoreMovedTitle}>{t.restoreMovedText({ url: r.address })}</Notice>
             <LinkButton href={r.address} className="setup-wide">{t.restoreOpen({ url: r.address })}</LinkButton>
