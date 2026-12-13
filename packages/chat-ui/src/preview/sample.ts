@@ -298,16 +298,19 @@ const DEED_LABELS = {
 const DEED_FACTS = ["sellers", "buyers", "property", "cadastral", "price", "deposit", "agreement_date", "deed_deadline", "conditions",
                     "title", "epc", "soil", "occupancy"];
 const step = (id: string, kind: PlaybookStep["kind"], needs: string[] = [], facts: string[] = []): PlaybookStep => aStep({ id, kind, needs, facts });
-const DEED_INTAKE: PlaybookInfo = aPlaybook({
+export const DEED_INTAKE: PlaybookInfo = aPlaybook({
   id: "playbook/be-notary/deed-intake", slug: "deed-intake", pack: "pack/be-notary", version: "1.4", name: "Deed intake", covered: true,
   facts: DEED_FACTS, case_types: ["sale"], active: true,
   lists: { sellers: ["name", "address", "register"], buyers: ["name", "address", "register"], conditions: ["condition", "term"] },
   kinds: { price: "amount", deposit: "amount", agreement_date: "date", deed_deadline: "date", "conditions.term": "date" },
-  steps: [step("agreement", "request"), step("read", "read", ["agreement"], DEED_FACTS), step("missing", "ask", ["read"], DEED_FACTS),
+  // the title deed's request, as the real deed intake has it (its words below): the one p01-suggested waits at (#333)
+  steps: [step("agreement", "request"), aStep({ id: "title_deed", kind: "request", allow_none: true }),
+          step("read", "read", ["agreement"], DEED_FACTS), step("missing", "ask", ["read"], DEED_FACTS),
           step("deposit_within_price", "check", ["missing"]), step("deed_after_agreement", "check", ["missing"]),
           step("confirm", "checkpoint", ["missing"]), step("summary", "produce", ["confirm"])],
   text: { nl: someWords({ title: "Akte-intake", summary: "Leest de feiten voor de akte uit de documenten", facts_title: "Gegevens voor de akte", labels: DEED_LABELS,
                 questions: { agreement: "Laad de ondertekende verkoopovereenkomst op en wat de partijen bezorgden (de vorige akte, de attesten). Ga daarna verder.",
+                             title_deed: "Laad de eigendomstitel van de verkoper op: de vorige akte waarmee de verkoper het goed verkreeg. Hebt u die niet bij de hand, zeg dan dat er geen is.",
                              missing: "De documenten vermelden {label} niet. Wat is het? Laat leeg als u het nog niet weet." },
                 checks: { deposit_within_price: "Het voorschot of de waarborg ligt binnen de prijs",
                           deed_after_agreement: "De uiterste datum van de akte valt na de ondertekening van het compromis" } }) },
@@ -471,7 +474,7 @@ export const RUN_READING = runIn({ status: "reading", step: "read", turns: RUN.t
 // name matches its question first; one tap gives it
 const GIVEN_124 = [{ documentId: "d-titel-124", filename: "Eigendomstitel_1998.pdf" }, { documentId: "d-bodem-124", filename: "Bodemattest_scan.pdf" },
                    { documentId: "d-compromis-124", filename: "Compromis_DeSmet.pdf" }];
-export const RUN_SUGGESTING = runIn({ status: "waiting", step: "title_deed", facts: [], checks: {},
+export const RUN_SUGGESTING = runIn({ status: "waiting", step: "title_deed", step_kind: "request", facts: [], checks: {},
   requested: { agreement: GIVEN_124.map((g) => g.documentId) },
   turns: [...RUN.turns.slice(0, 2),
           { seq: 3, role: "playbook", step_id: "title_deed", by: DEED_INTAKE.id, at: ago(69 * MIN), text: "", meta: { kind: "request", attachments: GIVEN_124 } }] });
