@@ -18,7 +18,7 @@ import { ArchiveRestore, Check, CircleAlert, FileKey, FolderSync, HardDrive, Inf
 import { useEffect, useRef, useState } from "react";
 import { Button, Facts, FilePick, Form, InlineNotice, LinkButton, Notice, PasswordField, Progress, RadioCards, readText, SelectField,
          StatusList, TextField, type FieldErrors, type StatusItem } from "../../ui";
-import { getRestore, getState, saveRestore, startRestore, type RestoreProgress, type SetupState, type UsbDisk } from "../api";
+import { getRestore, getState, saveRestore, startRestore, type RestoreProgress, type RestoreStepId, type SetupState, type UsbDisk } from "../api";
 import { LOCALES, useLang, useText, type Text } from "../i18n";
 import * as fmt from "../../i18n/format";
 import { messageText, type Message } from "../../lib/messages";
@@ -52,7 +52,7 @@ function usePolledRestore(initial: RestoreProgress | null, active: (r: RestorePr
         setRestore(last);
         setMisses(0);
       } catch {
-        if (!stop) setMisses((m) => m + 1);  // the services restart, or the page's address went with the old name
+        if (!stop) setMisses((m) => m + 1);  // the services restart, or the page's address went with the backup's site or the old name
       }
       if (!stop && active(last)) timer = setTimeout(poll, 1000);
     };
@@ -228,6 +228,20 @@ function restoreItems(r: RestoreProgress, t: Text): StatusItem[] {
   return (r.steps ?? []).map((s) => ({ id: s.id, label: t.restoreStepLabel[s.id], state: s.state, stateText: t.stateText[s.state] }));
 }
 
+/** The steps from which this page's address may stop answering: the restore step puts the old appliance's settings,
+ *  site and certificate in place of the setup's (the appliance puts the setup's locations back, but a browser refuses
+ *  the old appliance's certificate at this address), and later the appliance takes the old name (VM regression of 13
+ *  December 2026, suveryn-tracker#366: the page kept polling a 404 and said "in progress" for good). */
+const ADDRESS_MAY_GO: ReadonlySet<RestoreStepId> = new Set(["restore", "models", "network", "services"]);
+
+/** Whether the screen says it lost contact and points to the old appliance's address, where the restore can be seen to
+ *  end: five polls in a row unanswered once the restore has reached a step where the address may go, and an address to
+ *  point to. It never says the restore ended: it may still be finishing, so "Do not turn off" stays. */
+export function addressMayBeGone(r: RestoreProgress, misses: number): boolean {
+  const reached = (r.steps ?? []).some((s) => ADDRESS_MAY_GO.has(s.id) && (s.state === "running" || s.state === "done"));
+  return r.state === "restoring" && misses >= 5 && reached && !!r.address;
+}
+
 type ProgressProps = { initial: RestoreProgress; onDone: (r: RestoreProgress) => void; onAgain: () => void; headingId: string };
 
 export function RestoreRunning({ initial, onDone, onAgain, headingId }: ProgressProps) {
@@ -240,8 +254,8 @@ export function RestoreRunning({ initial, onDone, onAgain, headingId }: Progress
   const done = steps.filter((s) => s.state === "done").length;
   const running = steps.find((s) => s.state === "running");
   const failed = r.state === "failed";
-  // Near the end the appliance takes the old name and its site: this page's address may stop answering.
-  const late = running?.id === "network" || running?.id === "services";
+  // the backup's settings are in place: the appliance decides by the same fact (suveryn-setup's settings_in)
+  const settingsIn = steps.some((s) => s.id === "restore" && s.state === "done");
 
   return (
     <div className="setup-final">
@@ -258,20 +272,36 @@ export function RestoreRunning({ initial, onDone, onAgain, headingId }: Progress
         {failed ? (
           <>
             <div role="alert">
-              <Notice icon={<TriangleAlert size={16} />} tone="warning" title={t.restoreFailedTitle}>{t.restoreFailedText}</Notice>
+              <Notice icon={<TriangleAlert size={16} />} tone="warning" title={t.restoreFailedTitle}>
+                {settingsIn ? t.restoreFailedLateText : t.restoreFailedText}
+              </Notice>
             </div>
-            <Button variant="primary" className="setup-wide" onPress={onAgain}>{t.tryAgain}</Button>
+            {/* once the backup's settings came in, the appliance takes no new answers here (suveryn-tracker#366) */}
+            {!settingsIn && <Button variant="primary" className="setup-wide" onPress={onAgain}>{t.tryAgain}</Button>}
           </>
-        ) : misses >= 5 && late && r.address ? (
-          <div role="status">
-            <Notice icon={<Info size={16} />} title={t.restoreMovedTitle}>{t.restoreMovedText({ url: r.address })}</Notice>
-            <LinkButton href={r.address} className="setup-wide">{t.restoreOpen({ url: r.address })}</LinkButton>
-          </div>
         ) : (
-          <Notice icon={<Info size={16} />}><b className="setup-strong">{t.doNotTurnOff}</b> {t.doNotTurnOffMore}</Notice>
+          <RestoreGoesOn restore={r} misses={misses} />
         )}
       </div>
     </div>
+  );
+}
+
+/** While the restore runs: "Do not turn off the appliance", always; and once this page lost contact from the restore
+ *  step on, where the restore can be seen to end: this page at the old address's /setup, which the appliance serves
+ *  from the restore step until setup closes, and keeps after a failure (suveryn-tracker#366). */
+export function RestoreGoesOn({ restore, misses }: { restore: RestoreProgress; misses: number }) {
+  const t = useText();
+  return (
+    <>
+      {addressMayBeGone(restore, misses) && restore.address && (
+        <div role="status">
+          <Notice icon={<Info size={16} />} title={t.restoreLostTitle}>{t.restoreLostText({ url: `${restore.address}/setup` })}</Notice>
+          <LinkButton href={`${restore.address}/setup`} className="setup-wide">{t.restoreOpen({ url: `${restore.address}/setup` })}</LinkButton>
+        </div>
+      )}
+      <Notice icon={<Info size={16} />}><b className="setup-strong">{t.doNotTurnOff}</b> {t.doNotTurnOffMore}</Notice>
+    </>
   );
 }
 

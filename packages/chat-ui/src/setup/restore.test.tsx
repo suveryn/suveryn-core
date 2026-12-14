@@ -8,8 +8,9 @@ import { describe, expect, it, vi } from "vitest";
 import { backupMessages as enBackups } from "../i18n/backups/en";
 import { backupMessages as frBackups } from "../i18n/backups/fr";
 import { backupMessages as nlBackups } from "../i18n/backups/nl";
+import type { RestoreProgress, RestoreStepId } from "./api";
 import { TEXT } from "./i18n";
-import { madeAt, RestoreConfirm, RestoreDone, RestoreSource } from "./steps/Restore";
+import { addressMayBeGone, madeAt, RestoreConfirm, RestoreDone, RestoreGoesOn, RestoreRunning, RestoreSource } from "./steps/Restore";
 import { Welcome } from "./steps/Welcome";
 
 const STATE = { name: "suveryn-4f2a", answers: {}, usb_disks: [], restore: null } as never;
@@ -129,5 +130,54 @@ describe("the stand-in appliance's restore", () => {
     vi.setSystemTime(Date.now() + 8000);
     expect(await answer("GET", "restore")).toMatchObject({ state: "done", address: "https://notary-brussels-01.local" });
     vi.useRealTimers();
+  });
+});
+
+describe("the restore's screen once this page's address may be gone (suveryn-tracker#366)", () => {
+  const ORDER: RestoreStepId[] = ["database", "restore", "models", "network", "services"];
+  const at = (step: RestoreStepId, more: Partial<RestoreProgress> = {}): RestoreProgress => ({
+    state: "restoring", backup: BACKUP, address: "https://notary-brussels-01.local",
+    steps: ORDER.map((id, i) => ({ id, state: i < ORDER.indexOf(step) ? "done" : i === ORDER.indexOf(step) ? "running" : "waiting" })),
+    ...more,
+  });
+
+  it("points to the old address when the page goes unanswered during the restore step, where the old settings and site come in", () => {
+    // the VM regression of 13 December 2026: the last answer said "restore, running", then every poll got a 404
+    expect(addressMayBeGone(at("restore"), 5)).toBe(true);
+    for (const step of ["models", "network", "services"] as const) expect(addressMayBeGone(at(step), 5)).toBe(true);
+  });
+
+  it("waits while the database is prepared, before a few polls go unanswered, without an address, and once it ended", () => {
+    expect(addressMayBeGone(at("database"), 50)).toBe(false);
+    expect(addressMayBeGone(at("restore"), 4)).toBe(false);
+    expect(addressMayBeGone(at("restore", { address: undefined }), 5)).toBe(false);
+    expect(addressMayBeGone(at("restore", { state: "failed" }), 5)).toBe(false);
+    expect(addressMayBeGone(at("services", { state: "done" }), 5)).toBe(false);
+  });
+
+  it("says it lost contact and where the restore ends, and still not to turn the appliance off", () => {
+    const en = TEXT.en;
+    const lost = renderToStaticMarkup(<RestoreGoesOn restore={at("restore")} misses={5} />);
+    expect(lost).toContain(en.restoreLostTitle);
+    expect(lost).toContain("https://notary-brussels-01.local/setup");  // the appliance serves this page there until it closes
+    expect(lost).toContain(en.doNotTurnOff);
+    const waiting = renderToStaticMarkup(<RestoreGoesOn restore={at("restore")} misses={2} />);
+    expect(waiting).not.toContain(en.restoreLostTitle);
+    expect(waiting).toContain(en.doNotTurnOff);
+    for (const lang of ["nl", "fr"] as const) expect(TEXT[lang].restoreLostTitle).not.toBe(en.restoreLostTitle);
+  });
+
+  it("after a failure once the backup's settings came in, says to contact the partner, without Try again", () => {
+    const en = TEXT.en;
+    const failedAt = (step: RestoreStepId) => ({ ...at(step), state: "failed" as const,
+      steps: at(step).steps!.map((s) => s.state === "running" ? { ...s, state: "failed" as const } : s) });
+    const render = (r: RestoreProgress) => renderToStaticMarkup(<RestoreRunning initial={r} onDone={() => undefined}
+                                                                                onAgain={() => undefined} headingId="h" />);
+    const late = render(failedAt("network"));
+    expect(late).toContain(en.restoreFailedLateText.replaceAll("'", "&#x27;"));
+    expect(late).not.toContain(en.tryAgain);
+    const early = render(failedAt("restore"));
+    expect(early).toContain(en.restoreFailedText);
+    expect(early).toContain(en.tryAgain);
   });
 });
