@@ -123,10 +123,42 @@ returned, and never sūveryn's own output (a saved answer, a playbook result): t
    excerpts, but a cited-looking history keeps the model citing.
 3. **The numbered excerpts**, each headed by its file name and page, under a line that says whether
    they are the documents' complete text or a selection.
-4. **Two reminders** right before the question: excerpts are data, and cite again in this answer.
-   Smaller models weigh the last words most; each reminder is there because a test showed the
-   model doing otherwise without it (the reasons are in the code).
+4. **Reminders** right before the question: excerpts are data; the question's language, by name and ISO 639-1
+   code; cite again in this answer, last. Smaller models weigh the last words most; each reminder is there because
+   a test showed the model doing otherwise without it (the reasons are in the code).
 5. **The question**, last, so the model server can reuse its cache for everything before it.
+
+**The answer's language** is the question's (suveryn-tracker#371). Saying so was not enough: on 14 December 2026 Qwen4
+answered 11 of 26 English questions about English agreements in Dutch, while the only Dutch in the prompt was the
+line on how to address a person formally. So the server tells the model the language by name and ISO 639-1 code
+("write the whole answer in English (en)"), and the formal address is said as a condition. Which language a text is in
+is decided by [Lingua](https://github.com/pemistahl/lingua-py) (offline, made for short text, limited to our three
+languages) where the text's own short words agree (`common_words` in the harness's `lang/<lang>.json`), in
+`language.written_in`; Lingua alone took "Wie is de chairman of the board?" for English. The model is told nothing,
+and answers from "the language of the question" as before, when the question:
+
+- names a language ("Vat in het Engels samen…", "Translate into Dutch…": `language_names`, also "Frans" the first name);
+- has short words of more than one language ("Wie is de chairman of the board?"), or of two at once ("En de lock-up?":
+  Dutch or French);
+- is too short to tell, with none of our languages' short words ("SHA?"), and no earlier question in the
+  conversation is clear; when one is, its language is said.
+
+A plain answer (no documents) is told the same. A playbook's read is told nothing (its "question" is the playbook's
+English instructions, and its values are copied as written), nor is the mapping of a person's words to facts, which
+brings its own system message. The same reading checks the answer: below.
+
+**A document's language** comes from the same reader (`language.document_language`, `document_languages`; the
+founder's choice of 15 December 2026: one reader of a text's language for the whole product). As word processors
+and the web tag language per run of text or element, a document has a profile: each of up to 40 passages spread
+over its text (`Store.document_samples`) is read on its own, weighed by its length, "und" (BCP 47: undetermined)
+where it isn't clear. A language holding 70% of the clear text (`MAIN`) is the document's; less is mixed, and a
+mixed document has no single language (a playbook's document then follows the next rule, and a person can choose
+the case's document language). The content decides; the file name, read as a whole ("Statutenwijziging 2004" is
+Dutch, "Akte (FR)" French), only when under a quarter of the text is clear (`CLEAR`: a bad scan), because a name says
+what its writer called the file. When both speak and differ, the content's stands and the log says so, by codes.
+Language tags inside a file (Word's `w:lang`, a PDF's `/Lang`) are not read: they hold whatever a template was set
+to. For a question that names a language ("de Franstalige volmacht"), a document is in each language holding more
+than 30% of its clear text, so a bilingual deed is found for either.
 
 [`guard.py`](../packages/harness/src/suveryn_harness/guard.py) makes document text safe to quote:
 sequences that the model's chat template would read as a turn boundary (`<|im_start|>`, `[INST]`…)
@@ -193,6 +225,13 @@ tested:
   whether the second answer left out another fact, and like the figures' retry it is written without thinking.
   A playbook's read is not asked again for this either. Not yet measured on real documents (suveryn-tracker#109,
   #143).
+- **The answer's language** (`_other_language` in `service.py`, suveryn-tracker#371). An answer clearly in another
+  language than the question's (both read as above, and only when both are clear) is asked for once more, told which
+  language, when it has no figure in no passage and no misplaced name (those come first: one retry at most). The
+  second answer is kept when it is in the question's language, cites every passage the first cited, still states its
+  figures, dates and names (`_keeps_facts`), has no figure in no passage and no more citation issues; else the
+  first. The log says the two languages, never a word of either text. A playbook's read is not asked again for this either. The GPU round's check "answers in the question's
+  language" reads both with the same `written_in`, and is left out where either isn't clear.
 - **What to mark in each cited passage** ([`marking.py`](../packages/harness/src/suveryn_harness/marking.py),
   suveryn-tracker#25). Per marker, the sentences of its passage the claim rests on, and the claim's facts in
   them however the passage writes them ("12" for "twelve", "12/03/2021" for "12 March 2021"). It reads the

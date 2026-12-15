@@ -237,7 +237,7 @@
    },
    {
     "data": {
-     "text": "The price is EUR 412.500,00 [1]."
+     "text": "De koopprijs is EUR 412.500,00 [1]."
     },
     "event": "delta"
    },
@@ -250,7 +250,7 @@
    },
    {
     "data": {
-     "answer": "The price is EUR 412.500,00 [1].",
+     "answer": "De koopprijs is EUR 412.500,00 [1].",
      "asked_again": false,
      "calculations": [],
      "citations": [

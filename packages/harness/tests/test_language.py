@@ -1,7 +1,9 @@
 """Each language sūveryn speaks has its files of words the harness reads in documents (docs/translations.md:
 one list of languages, one file per language per place, a test that fails when one is missing)."""
+import json
 from pathlib import Path
 
+import pytest
 from suveryn_playbooks import LANGUAGES
 
 from suveryn_harness import language
@@ -103,3 +105,52 @@ def test_no_word_of_a_language_is_in_the_code():
         if hits:
             found[str(path.relative_to(PACKAGES))] = sorted(hits)
     assert found == {}
+
+
+CASES = json.loads((Path(__file__).parent / "written_in_cases.json").read_text(encoding="utf-8"))["cases"]
+
+
+@pytest.mark.parametrize(("text", "expected"), CASES)
+def test_the_language_a_text_is_written_in(text, expected):
+    """Lingua's choice where the text's own short words don't point elsewhere; a mixed or too short text is in no
+    language, and the model is asked as before (suveryn-tracker#371)."""
+    assert language.written_in(text) == expected
+
+
+def test_a_language_is_named_as_unicode_cldr_names_it():
+    assert [language.english_name(c) for c in ("en", "nl", "fr")] == ["English", "Dutch", "French"]
+
+
+def test_the_short_words_that_tell_a_language_belong_to_one_language_only():
+    """A word in two languages' ``common_words`` would count for both and tell nothing."""
+    seen: dict[str, str] = {}
+    for lang, table in language.WORDS.items():
+        for w in table["common_words"]:
+            assert seen.setdefault(w, lang) == lang, (w, seen[w], lang)
+
+
+_ALL = json.loads((Path(__file__).parent / "written_in_cases.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(("name", "expected"), _ALL["file_names"])
+def test_the_language_a_file_name_speaks_of(name, expected):
+    assert language.file_name_language(name) == expected
+
+
+@pytest.mark.parametrize("case", _ALL["documents"], ids=lambda c: c["file"])
+def test_a_documents_language_is_its_contents_and_the_file_name_only_breaks_silence(case):
+    """The content decides; mixed is none (a person chooses); the file name only when the content says little."""
+    assert language.document_language(case["passages"], case["file"]) == case["expected"]
+
+
+def test_a_bilingual_document_is_both_and_a_profile_weighs_by_length():
+    nl, fr = _ALL["documents"][2]["passages"][:2]
+    assert language.document_languages([nl, fr], "x.pdf") == {"nl", "fr"}
+    shares = language.profile([nl, fr, "—"])
+    assert set(shares) == {"nl", "fr", "und"} and abs(sum(shares.values()) - 1) < 1e-9
+
+
+def test_a_name_that_disagrees_with_the_content_is_logged_by_codes_only(caplog):
+    with caplog.at_level("INFO", logger="suveryn.harness"):
+        assert language.document_language(_ALL["documents"][1]["passages"], "Volmacht (NL).pdf") == "fr"
+    assert "the content's fr, the file name's nl" in caplog.text and "soussign" not in caplog.text

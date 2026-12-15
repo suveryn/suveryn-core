@@ -148,6 +148,47 @@
   "il",
   "elle"
  ],
+ "common_words": [
+  "le",
+  "la",
+  "les",
+  "des",
+  "du",
+  "une",
+  "que",
+  "pour",
+  "par",
+  "est",
+  "aux",
+  "sont",
+  "dans",
+  "qui",
+  "quel",
+  "quelle",
+  "quels",
+  "quelles",
+  "combien",
+  "quand"
+ ],
+ "language_names": {
+  "fr": [
+   "francais",
+   "francaise",
+   "en francais"
+  ],
+  "nl": [
+   "neerlandais",
+   "neerlandaise"
+  ],
+  "en": [
+   "anglais",
+   "anglaise"
+  ]
+ },
+ "file_markers": [
+  "fr",
+  "fra"
+ ],
  "name_particles": [
   "de",
   "du",

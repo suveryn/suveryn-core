@@ -6,6 +6,7 @@ nothing about a conversation is stored server-side.
 
 import asyncio
 import logging
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -17,11 +18,14 @@ from .calc import CalcRewriter
 from .grounding import (
     _MARKER,
     PLAIN_INSTRUCTIONS,
+    answer_in,
     cited_numbers,
     grounded_messages,
+    question_language,
     without_earlier_markers,
 )
 from .guard import instruction_like
+from .language import english_name, written_in
 from .llm import BackendError, EmptyAnswer, LlamaServerClient, UnreadableAnswer
 from .thinking import THINKING_SLACK, THINKING_TOKENS
 from .schemas import (
@@ -35,7 +39,7 @@ from .schemas import (
     Usage,
 )
 from .marking import Meaning, cited_style, needs_meaning, support_spans
-from .support import answer_warnings, citation_issues, misplaced_names, states_words, unverified_figures
+from .support import answer_warnings, citation_issues, misplaced_names, stated_values, states_words, unverified_figures
 
 log = logging.getLogger("suveryn.harness")
 
@@ -50,6 +54,10 @@ AGAIN = ("\n\nYour previous answer to this wrote figures that are in none of the
 # answers (Qwen 93 to 86 of 106 passing), so the model is told once, after the fact, what is where.
 AGAIN_CITED = ("\n\nYour previous answer to this cited an excerpt that doesn't contain what the sentence says: {misplaced}. "
                "Cite each statement with the excerpt that itself contains it. Answer the question again.")
+# Said to the model when its answer is in another language than the question (``_asked_again``, suveryn-tracker#371),
+# both as ``_other_language`` reads them: Qwen4 answered 11 of 26 English questions in Dutch (14 December 2026).
+AGAIN_LANGUAGE = ("\n\nYour previous answer to this was written in {said}, but the question is written in {asked}. "
+                  "Write the whole answer in {asked}. Answer the question again.")
 
 # Passages to answer a question from, within the given documents of one user or case:
 # (question, document_ids, k, owner, case_id) -> ([(citation, filename), ...], complete). The retriever
@@ -167,7 +175,8 @@ class ChatService:
         hits, complete, *named = await self.retriever(req.search or search_text(req.messages), req.document_ids, PASSAGES, owner,
                                                      req.case_id, **budget)
         citations = [c for c, _ in hits]
-        messages = grounded_messages(history, last.content, citations, [name for _, name in hits], complete)
+        messages = grounded_messages(history, last.content, citations, [name for _, name in hits], complete,
+                                     say_language=req.json_schema is None)
         return req.model_copy(update={"messages": messages}), citations, complete, (named[0] if named else None)
 
     async def _prepare(self, req: ChatRequest, owner: str) -> tuple[ChatRequest, list[Citation], bool, str | None]:
@@ -244,7 +253,7 @@ class ChatService:
     async def _asked_again(self, prepared: ChatRequest, first: ChatResponse, citations: list[Citation], req: ChatRequest,
                            owner: str) -> ChatResponse:
         """Ask the model once more, told what was wrong with its first answer, and keep the second only when it is
-        better by the same rules. ``asked_again`` says it was asked. Two reasons, the first that applies:
+        better by the same rules. ``asked_again`` says it was asked. Three reasons, the first that applies:
 
         - **Figures in no passage** that sūveryn didn't compute: the model worked them out or made them up, which it
           must never do (the GPU round of 10 November 2026: 2 answers in 53). It is told which figures, and that a
@@ -254,19 +263,28 @@ class ChatService:
           another passage it was given does (``support.misplaced_names``). It is told, per name, which passage holds
           it. The second answer is kept when it has fewer citation issues, no figure in no passage, and still states
           every name that was misplaced (a name dropped is no fix); else the first stays, with its flags.
+        - **Another language than the question's** (suveryn-tracker#371), both as ``_other_language`` reads them, and
+          only when both are clear. It is told which language. The second answer is kept when it is in the
+          question's language, cites every passage the first cited, still states its names and figures
+          (``_keeps_facts``), has no figure in no passage and no more citation issues; else the first stays.
 
         The second answer is written without thinking, as the first retry always was: a *Thorough* answer that is
         replaced is one written without thinking, and the first answer's reasoning goes with it.
         """
         figures = bool(first.unverified_figures)
+        misplaced = [] if figures else _misplaced(first)
+        language = None if figures or misplaced else _other_language(first, req)
         if figures:
             told = AGAIN.format(figures=", ".join(first.unverified_figures))
             log.info("answer asked again: figures in no passage and not computed by the server (count=%d)",
                      len(first.unverified_figures))
-        else:
-            misplaced = _misplaced(first)
+        elif misplaced:
             told = AGAIN_CITED.format(misplaced="; ".join(misplaced))
             log.info("answer asked again: names cited to a passage that doesn't hold them (count=%d)", len(misplaced))
+        else:
+            asked, said = language
+            told = AGAIN_LANGUAGE.format(asked=english_name(asked), said=english_name(said))
+            log.info("answer asked again: written in another language than the question (question=%s answer=%s)", asked, said)
         *history, last = prepared.messages
         again = prepared.model_copy(update={"messages": [*history, last.model_copy(update={"content": last.content + told})]})
         try:
@@ -276,7 +294,13 @@ class ChatService:
             return first.model_copy(update={"asked_again": True})
         second = await self._grounded(response.model_copy(update={"narrowed_to": first.narrowed_to, "complete": first.complete}),
                                       citations, req, owner)
-        better = bool(second.answer.strip()) and not second.unverified_figures and (figures or _better_cited(first, second))
+        if figures or misplaced:
+            better = bool(second.answer.strip()) and not second.unverified_figures and (figures or _better_cited(first, second))
+        else:  # in the question's language now, citing every passage the first did, and no worse
+            cited = set(cited_numbers(first.answer, len(citations)))
+            better = (bool(second.answer.strip()) and written_in(_plain_text(second.answer)) == language[0]
+                      and cited <= set(cited_numbers(second.answer, len(citations))) and _keeps_facts(first, second, citations)
+                      and not second.unverified_figures and len(second.citation_issues) <= len(first.citation_issues))
         log.info("answer asked again: the second answer %s (figures in no passage %d, then %d; citation issues %d, then %d)",
                  "is kept" if better else "isn't better; the first stands", len(first.unverified_figures),
                  len(second.unverified_figures), len(first.citation_issues), len(second.citation_issues))
@@ -383,7 +407,34 @@ class ChatService:
 def _ask_again(first: ChatResponse, req: ChatRequest) -> bool:
     """Whether a grounded answer is asked for once more (``ChatService._asked_again``). A playbook's read (an answer
     of a fixed shape, ``json_schema``) never is: its values are checked one by one."""
-    return req.json_schema is None and bool(first.unverified_figures or _misplaced(first))
+    return req.json_schema is None and bool(first.unverified_figures or _misplaced(first) or _other_language(first, req))
+
+
+_WORD = re.compile(r"[^\W\d_]+")
+
+
+def _keeps_facts(first: ChatResponse, second: ChatResponse, citations: list[Citation]) -> bool:
+    """The second answer still states the first's figures and dates (by value, ``support.stated_values``) and its names: a capitalised word of the first
+    that its passages write, and never in lower case (as ``support`` takes a name), as a word of its own. Words of
+    one language that a translation changes ("De", "Le") are written in lower case somewhere, so they don't count."""
+    held = set(_WORD.findall(" ".join(c.text for c in citations)))
+    lower = {w for w in held if w.islower()}
+    names = {w for w in _WORD.findall(_plain_text(first.answer)) if w[0].isupper() and w in held and w.lower() not in lower}
+    return stated_values(first.answer) <= stated_values(second.answer) and states_words(second.answer, names)
+
+
+def _plain_text(answer: str) -> str:
+    """An answer's words without its citation markers, as its language is read."""
+    return _MARKER.sub(" ", answer)
+
+
+def _other_language(response: ChatResponse, req: ChatRequest) -> tuple[str, str] | None:
+    """(the question's language, the answer's) when both are clear (``grounding.question_language``,
+    ``language.written_in``) and they differ."""
+    *earlier, last = req.messages or [ChatMessage(role="user", content="")]
+    asked = question_language(last.content, [m.content for m in earlier if m.role == "user"])
+    said = written_in(_plain_text(response.answer)) if asked else None
+    return (asked, said) if asked and said and said != asked else None
 
 
 def _misplaced(response: ChatResponse) -> list[str]:
@@ -424,11 +475,14 @@ def _finish(calc: CalcRewriter, answer: str, citations: list[Citation],
 
 
 def _with_register(req: ChatRequest) -> ChatRequest:
-    """A plain answer, told how to address the person (``grounding.REGISTER``), unless the request brings
-    its own system message."""
+    """A plain answer, told how to address the person (``grounding.REGISTER``) and, when it is clear, the question's
+    language (``grounding.answer_in``), unless the request brings its own system message."""
     if any(m.role == "system" for m in req.messages):
         return req
-    return req.model_copy(update={"messages": [ChatMessage(role="system", content=PLAIN_INSTRUCTIONS), *req.messages]})
+    *earlier, last = req.messages or [ChatMessage(role="user", content="")]
+    language = answer_in(last.content, [m.content for m in earlier if m.role == "user"])
+    told = f"{PLAIN_INSTRUCTIONS} {language}" if language else PLAIN_INSTRUCTIONS
+    return req.model_copy(update={"messages": [ChatMessage(role="system", content=told), *req.messages]})
 
 
 def _log_uncited(req: ChatRequest, citations: list[Citation], complete: bool, answer: str, thinking: bool) -> None:

@@ -682,7 +682,7 @@ narrow screen's pill): *Ask about: all documents* ▾.
   were a selection).
 - A question that names one document by its kind and maybe its language ("de Franstalige volmacht", "the
   shareholders' agreement", "les statuts") reads only that one, when exactly one in the choice fits by its file
-  name (and its own language); the answer says so under its text: "Your question names a document: only R2
+  name (and its own language, by its content: a bilingual deed is both, `language.document_languages`); the answer says so under its text: "Your question names a document: only R2
   (FR).pdf was read." When several fit, or none, every document is searched as before (`suveryn_rag.naming`). Searching across a case also keeps each document's closest passage by
   meaning (a third of the passages at most), so a French document answers a Dutch question.
 - Playbooks always read the whole case; *Ask about* doesn't limit them.

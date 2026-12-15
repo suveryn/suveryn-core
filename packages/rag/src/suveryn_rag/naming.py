@@ -7,27 +7,28 @@ its language) and exactly one document in the choice fits, only that one is read
 When several fit, or none, nothing is narrowed: the search goes on over all of them, as before.
 
 What a document is comes from its file name (notaries and lawyers name files by kind: "Statutenwijziging
-2004", "Power of Attorney (FR)", "SHA - Final"); its language from its own first passages. Deterministic,
-three languages, a short list of kinds: a question it doesn't recognise is searched as before.
+2004", "Power of Attorney (FR)", "SHA - Final"); its language from passages spread over its text, by the
+harness's one reader of a text's language (``language.document_languages``). Deterministic, three languages, a
+short list of kinds: a question it doesn't recognise is searched as before.
 """
 
 from __future__ import annotations
 
 import re
-import unicodedata
 from pathlib import Path
 
-from suveryn_harness.language import load
+from suveryn_harness.language import WORDS as HARNESS_WORDS
+from suveryn_harness.language import document_languages, fold, load
 
 # The words of each language are in lang/<lang>.json (docs/translations.md), read together: a question in Dutch can
 # name a French document.
 WORDS = load(Path(__file__).parent / "lang")
 
 
-def _merged(name: str) -> dict[str, tuple[str, ...]]:
+def _merged(name: str, tables: dict[str, dict] = WORDS) -> dict[str, tuple[str, ...]]:
     """Every language's entries of a table of lists (kind -> words), merged by key in the order first met."""
     out: dict[str, list[str]] = {}
-    for table in WORDS.values():
+    for table in tables.values():
         for key, words in table[name].items():
             out.setdefault(key, []).extend(w for w in words if w not in out[key])
     return {key: tuple(words) for key, words in out.items() if words}
@@ -38,17 +39,9 @@ def _merged(name: str) -> dict[str, tuple[str, ...]]:
 KINDS = _merged("document_kinds")
 # What a file name may say besides: a kind's topic word names the file ("Uitgifte_2150512.pdf").
 FILE_WORDS = _merged("file_words")
-# language -> how the languages call it in a question ("de Franstalige volmacht").
-LANGUAGE_WORDS = _merged("language_names")
-# A file name's marker of its language ("Power of Attorney (FR)").
-_FILE_LANGUAGE = {lang: re.compile(rf"[(\[ _-]({'|'.join(map(re.escape, t['file_markers']))})[)\] _.-]")
-                  for lang, t in WORDS.items()}
-# The common short words that tell a text's language.
-_STOPWORDS = {lang: set(t["common_words"]) for lang, t in WORDS.items()}
-
-
-def fold(text: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKD", text.casefold()) if not unicodedata.combining(c))
+# language -> how the languages call it in a question ("de Franstalige volmacht"): the harness's list, which also
+# keeps a question that names a language from being told the language it is written in (suveryn-tracker#371).
+LANGUAGE_WORDS = _merged("language_names", HARNESS_WORDS)
 
 
 def _has(text: str, phrase: str) -> bool:
@@ -80,26 +73,15 @@ def language_in(question: str) -> str | None:
     return named.pop() if len(named) == 1 else None
 
 
-def language_of(sample: str, filename: str = "") -> str | None:
-    """A document's language: a marker in its file name ("(FR)"), else the most common stopwords in its text."""
-    f = f" {fold(filename)} "
-    for lang, marker in _FILE_LANGUAGE.items():
-        if marker.search(f):
-            return lang
-    words = re.findall(r"[a-z]+", fold(sample))
-    counts = {lang: sum(w in stop for w in words) for lang, stop in _STOPWORDS.items()}
-    best = max(counts, key=counts.get)
-    return best if counts[best] >= 5 and counts[best] >= 2 * sorted(counts.values())[-2] else None
-
-
-def named_document(question: str, documents: dict[str, tuple[str, str]]) -> str | None:
-    """The one document (id) the question names, from ``documents`` (id -> file name, a sample of its text),
-    or None when the question names no kind, or several documents (or none) fit it."""
+def named_document(question: str, documents: dict[str, tuple[str, list[str]]]) -> str | None:
+    """The one document (id) the question names, from ``documents`` (id -> file name, passages spread over its text),
+    or None when the question names no kind, or several documents (or none) fit it. A language the question names is
+    one the document is substantially written in (``language.document_languages``: a bilingual deed is both)."""
     asked = kinds_in(question)
     if not asked or len(documents) < 2:
         return None
     candidates = [d for d, (name, _) in documents.items() if kinds_in(name, in_file_name=True) & asked]
     language = language_in(question)
     if language is not None:
-        candidates = [d for d in candidates if language_of(documents[d][1], documents[d][0]) == language]
+        candidates = [d for d in candidates if language in document_languages(documents[d][1], documents[d][0])]
     return candidates[0] if len(candidates) == 1 else None

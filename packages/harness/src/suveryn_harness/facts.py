@@ -33,6 +33,7 @@ from suveryn_playbooks.paths import MAX_ENTRIES, root
 
 
 from .schemas import MAX_SEARCH_CHARS, MAX_SEARCHES, Answer, ChatMessage, ChatRequest, ChatResponse, Citation, PassageContext
+from .grounding import PLAIN_INSTRUCTIONS
 from .language import any_of, words
 from .marking import _utf16, cited_style, marks
 from .identifiers import valid
@@ -563,6 +564,9 @@ async def map_answer(answer: Callable[[ChatRequest], Awaitable[ChatResponse]], l
     (no documents): the values it gives, per fact id. What the model can't place stays out; the caller
     then asks again in words (decision, 31 October 2026). ``answer`` is the call (the caller binds its user).
     ``choices``: for a choice fact, its options (id -> words in the run's language)."""
-    req = ChatRequest(messages=[ChatMessage(role="user", content=map_prompt(labels, current, text, choices))], max_tokens=MAP_TOKENS)
+    # its own system message, the plain one: no question's language is said (suveryn-tracker#371), as a person's words
+    # are copied as they wrote them
+    req = ChatRequest(messages=[ChatMessage(role="system", content=PLAIN_INSTRUCTIONS),
+                                ChatMessage(role="user", content=map_prompt(labels, current, text, choices))], max_tokens=MAP_TOKENS)
     response = await answer(req)
     return read_mapping(response.answer, labels, choices), response

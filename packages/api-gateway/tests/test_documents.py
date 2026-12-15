@@ -431,7 +431,7 @@ def test_a_thorough_answer_streams_its_reasoning_apart_from_the_answer():
     events, never in a `delta` or the answer."""
     docs, captured = FakeDocuments(), []
     llm = LlamaServerClient(LLMSettings(base_url="http://llm"),
-                            transport=llm_transport(captured, text="<think>Article 2 gives the price.</think>The price is EUR 412.500,00 [1]."))
+                            transport=llm_transport(captured, text="<think>Article 2 gives the price.</think>De koopprijs is EUR 412.500,00 [1]."))
     with TestClient(create_app(llm, documents=docs, load_documents=False, auth=Authenticator.disabled())) as c:
         events = [e for e in ask(c, {**ASK, "thinking": True}).events if e[0] != "stored"]
     kinds = [k for k, _ in events]

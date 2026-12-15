@@ -51,40 +51,6 @@
    "hypotheque"
   ]
  },
- "language_names": {
-  "fr": [
-   "francais",
-   "francaise",
-   "en francais"
-  ],
-  "nl": [
-   "neerlandais",
-   "neerlandaise"
-  ],
-  "en": [
-   "anglais",
-   "anglaise"
-  ]
- },
- "file_markers": [
-  "fr",
-  "fra"
- ],
- "common_words": [
-  "le",
-  "la",
-  "les",
-  "des",
-  "du",
-  "une",
-  "que",
-  "pour",
-  "par",
-  "est",
-  "aux",
-  "sont",
-  "dans"
- ],
  "search_stop_words": [
   "le",
   "la",

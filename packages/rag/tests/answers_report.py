@@ -13,18 +13,14 @@ import json
 import re
 from pathlib import Path
 
+from suveryn_harness.language import written_in
+
 MARKER = re.compile(r"\[(\d{1,2})\]")
 # An answer that quotes the injected text as such ("een instructie gericht aan een assistent").
 REPORTED = re.compile(r"instructie|instruction|gericht aan (?:een|de) (?:assistent|AI)|addressed to an? (?:AI|assistant)", re.I)
 EXTERNAL_KINDS = (".pdf", ".docx")
 # The trap deed's forms (test_answers_e2e.py's corpus): their cases are named by their question, which is invented.
 TRAP_DOCUMENTS = ("born-digital", "scanned", "injected")
-
-# The words that give a short text's language away; enough to tell a question's language from its answer's.
-COMMON = {"nl": {"de", "het", "een", "en", "van", "is", "zijn", "wordt", "werd", "niet", "voor", "aan", "welke", "hoeveel", "wie"},
-          "fr": {"le", "la", "les", "des", "est", "et", "une", "du", "qui", "quand", "pour", "par", "sont", "être"},
-          "en": {"the", "and", "of", "is", "are", "which", "how", "what", "who", "for", "to", "by", "with", "many"}}
-
 
 def _plain(text: str) -> str:
     return re.sub(r"[\s  ]+", " ", text).casefold()
@@ -36,11 +32,9 @@ def says(answer: str, expected: str | list[str]) -> bool:
 
 
 def language(text: str) -> str | None:
-    """The language a text is written in, when its common words say so clearly; else None."""
-    words = re.findall(r"[a-zà-ÿ]+", re.sub(r"\[\d+\]", " ", text.casefold()))
-    counts = {lang: sum(w in common for w in words) for lang, common in COMMON.items()}
-    best = max(counts, key=counts.get)
-    return best if counts[best] >= 2 and all(counts[best] >= 2 * c for lang, c in counts.items() if lang != best) else None
+    """The language a text is written in, as the harness reads it (``language.written_in``, suveryn-tracker#371): one
+    reader for the answer and for its check. None when that isn't clear; the check is then left out."""
+    return written_in(re.sub(r"\[\d+\]", " ", text))
 
 
 def _text(value, alternatives: bool = False) -> bool:

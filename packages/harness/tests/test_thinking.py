@@ -389,6 +389,83 @@ def test_only_a_misplaced_name_asks_again():
     assert misplaced_names([spelled]) == []
 
 
+@pytest.mark.parametrize("stream", [False, True])
+def test_an_answer_in_another_language_is_asked_again_in_the_questions(stream, caplog):
+    """An English question answered in Dutch (suveryn-tracker#371: Qwen4, 11 of 26 on 14 December 2026) is asked once
+    more, told which language, and an English second answer replaces it. The log names the languages, never words."""
+    seen: list[str] = []
+    with caplog.at_level("INFO", logger="suveryn.harness"):
+        r = _two_parties(["De koper van het goed is Anna Peeters [2].", "The buyer is Anna Peeters [2]."], seen, stream=stream)
+    assert len(seen) == 2 and "was written in Dutch, but the question is written in English" in seen[1]
+    assert r.asked_again and r.answer == "The buyer is Anna Peeters [2]."
+    assert "question=en answer=nl" in caplog.text and "is kept" in caplog.text and "Peeters" not in caplog.text
+
+
+def test_a_second_answer_that_states_the_same_date_and_name_in_the_questions_language_is_kept():
+    seen: list[str] = []
+    r = _two_parties(["De koper van het goed is Anna Peeters [2]; de verkoop vond plaats op 12 maart 2021 [1].",
+                      "The buyer is Anna Peeters [2]; the sale was on 12 March 2021 [1]."], seen)
+    assert len(seen) == 2 and r.asked_again and r.answer.startswith("The buyer is Anna Peeters [2]")
+
+
+@pytest.mark.parametrize("second", [
+    "De koper van het goed is Anna Peeters [2].",               # the same language again
+    "L'acheteur du bien est Anna Peeters [2].",                  # a third one
+    "The buyer is Anna Peeters [2], who paid 250.000 [2].",      # English, but a figure in no passage
+    "The buyer of the property is Anna Peeters, living in Bruges.",  # English, but citing nothing (review of #371)
+    "The buyer of the property is somebody and the documents say nothing more.",  # the fact gone, nothing cited
+    "The buyer of the property lives in Bruges [2].",           # cited as before, but the name gone (second review)
+    "The buyer is Anna Peeters [2]; the sale was on [1].",      # the date gone (third review)
+    "",                                                          # nothing
+])
+def test_a_second_answer_still_not_in_the_questions_language_leaves_the_first(second):
+    seen: list[str] = []
+    first = "De koper van het goed is Anna Peeters [2]; de verkoop vond plaats op 12 maart 2021 [1]."
+    r = _two_parties([first, second], seen)
+    assert len(seen) == 2 and r.asked_again and r.answer == first
+
+
+@pytest.mark.parametrize("reply", [
+    "The buyer is Anna Peeters [2].",   # the question's language
+    "De koper is Anna Peeters [2].",    # too short to be clear: never asked on a guess
+])
+def test_an_answer_in_the_questions_language_or_not_clearly_in_another_isnt_asked_again(reply):
+    seen: list[str] = []
+    assert not _two_parties([reply], seen).asked_again and len(seen) == 1
+
+
+def test_a_playbooks_read_is_never_asked_again_for_its_language_nor_told_one():
+    seen: list[str] = []
+    schema = {"type": "object", "properties": {"buyer": {"type": "string"}}}
+    r = _two_parties(["De koper van het goed is Anna Peeters [2]."], seen, schema=schema)
+    assert not r.asked_again and len(seen) == 1 and "The question is written in" not in seen[0]
+
+
+def test_a_question_in_two_languages_is_never_asked_again_for_its_language():
+    """"Who is de koper?" mixes two languages: its answer's language is no reason to ask again."""
+    from suveryn_harness import Citation, SourceRef
+
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path in ("/models", "/v1/models"):
+            return httpx.Response(200, json={"data": [{"id": "q"}]})
+        seen.append(json.loads(request.content)["messages"][-1]["content"])
+        return streamed("De koper van het goed is Anna Peeters [1].")
+
+    async def retriever(question, ids, k, owner, case_id):
+        return [(Citation(text=BUYER, source=SourceRef(document_id="d1", page=2)), "deed.pdf")], True
+
+    async def run():
+        service = ChatService(LlamaServerClient(LLMSettings(base_url="http://llm", default_model="q"),
+                                                transport=httpx.MockTransport(handler)), retriever)
+        return await service.answer(ChatRequest(messages=[ChatMessage(role="user", content="Who is de koper van het goed?")],
+                                                document_ids=["d1"]), "alice")
+
+    r = asyncio.run(run())
+    assert not r.asked_again and len(seen) == 1 and "The question is written in" not in seen[0]
+
+
 def test_a_figure_in_no_passage_comes_first():
     """An answer with both a figure in no passage and a misplaced name is asked once, for the figure: one retry at most."""
     seen: list[str] = []

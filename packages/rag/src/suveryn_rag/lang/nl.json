@@ -54,44 +54,6 @@
    "hypotheek"
   ]
  },
- "language_names": {
-  "fr": [
-   "franstalig",
-   "franstalige",
-   "frans",
-   "franse"
-  ],
-  "nl": [
-   "nederlandstalig",
-   "nederlandstalige",
-   "nederlands",
-   "nederlandse"
-  ],
-  "en": [
-   "engelstalig",
-   "engelstalige",
-   "engels",
-   "engelse"
-  ]
- },
- "file_markers": [
-  "nl",
-  "ned"
- ],
- "common_words": [
-  "het",
-  "een",
-  "van",
-  "dat",
-  "voor",
-  "met",
-  "zijn",
-  "wordt",
-  "niet",
-  "bij",
-  "door",
-  "deze"
- ],
  "search_stop_words": [
   "wat",
   "welke",

@@ -59,3 +59,58 @@ def test_no_passages_is_explicit():
 def test_cited_numbers_in_order_of_first_use_and_in_range():
     assert cited_numbers("Prijs [2], waarborg [1][2], datum [7] en [3].", available=3) == [2, 1, 3]
     assert cited_numbers("Geen bronnen.", available=3) == []
+
+
+def test_the_questions_language_is_said_by_name_and_code_before_the_citation_line():
+    """Told by name and ISO 639-1 code (suveryn-tracker#371), and the citation line stays the last before the question."""
+    last = grounded_messages([], "How many directors can the Board have at most?", [cit("Up to five Directors.", 2)],
+                             ["sha.pdf"])[-1].content
+    before = last.rsplit("QUESTION:", 1)[0].splitlines()
+    assert before[-3] == "(The question is written in English (en): write the whole answer in English.)"
+    assert before[-2].startswith("(Cite the excerpts above")
+
+
+def test_a_question_whose_language_isnt_clear_takes_the_last_clear_one_or_none():
+    history = [ChatMessage(role="user", content="Wat is de koopprijs?"), ChatMessage(role="assistant", content="EUR 10 [1].")]
+    follow_up = grounded_messages(history, "SHA?", [cit("Waarborg EUR 41.250,00.", 3)], ["akte.pdf"])[-1].content
+    assert "(The question is written in Dutch (nl): write the whole answer in Dutch.)" in follow_up
+    mixed = grounded_messages([], "Wie is de chairman of the board?", [cit("Chair: Iris Calloway.", 3)], ["sha.pdf"])[-1].content
+    assert "The question is written in" not in mixed
+
+
+def test_a_mixed_question_never_takes_an_earlier_questions_language():
+    """Review of #371, finding 5: after an English question, a Dutch one with English terms was told English."""
+    history = [ChatMessage(role="user", content="Who are the parties to the agreement?"),
+               ChatMessage(role="assistant", content="Ada Pemberton and Hugo Marlowe [1].")]
+    for question in ("Wie is de chairman of the board?", "Is er een non-compete clause in de SHA?", "En de lock-up?"):
+        last = grounded_messages(history, question, [cit("Chair: Iris Calloway.", 3)], ["sha.pdf"])[-1].content
+        assert "The question is written in" not in last, question
+
+
+def test_a_question_that_names_a_language_is_told_none():
+    """Review of #371, finding 3: "in het Engels" asks for English; the question's own words would have said Dutch."""
+    for question in ("Vat in het Engels samen wie de koper is.", "Translate into Dutch: who is the buyer?",
+                     "Résumez l'acte en néerlandais."):
+        last = grounded_messages([], question, [cit("The buyer is Anna Peeters.", 2)], ["deed.pdf"])[-1].content
+        assert "The question is written in" not in last, question
+
+
+def test_a_playbooks_read_is_told_no_language():
+    """Review of #371, finding 2: a read's "question" is the playbook's English instructions; values are copied as written."""
+    last = grounded_messages([], "Read the price and the parties from the agreement.", [cit("De koopprijs is EUR 10.", 2)],
+                             ["akte.pdf"], say_language=False)[-1].content
+    assert "The question is written in" not in last
+
+
+def test_the_formal_address_is_said_as_a_condition():
+    """The Dutch and French forms of address were the only Dutch and French in an English prompt (#371)."""
+    from suveryn_harness.grounding import REGISTER
+    assert REGISTER.startswith("Answer concisely, in the language of the question. Where that language has a formal form")
+
+
+def test_a_plain_answer_is_told_the_questions_language_too():
+    from suveryn_harness.service import _with_register
+    from suveryn_harness import ChatRequest
+    req = _with_register(ChatRequest(messages=[ChatMessage(role="user", content="Quel est le prix ?")]))
+    assert req.messages[0].role == "system" and req.messages[0].content.endswith(
+        "(The question is written in French (fr): write the whole answer in French.)")

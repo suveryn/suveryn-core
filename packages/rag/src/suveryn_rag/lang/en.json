@@ -49,35 +49,6 @@
    "mortgage"
   ]
  },
- "language_names": {
-  "fr": [
-   "french"
-  ],
-  "nl": [
-   "dutch"
-  ],
-  "en": [
-   "english"
-  ]
- },
- "file_markers": [
-  "en",
-  "eng"
- ],
- "common_words": [
-  "the",
-  "of",
-  "and",
-  "to",
-  "with",
-  "that",
-  "shall",
-  "this",
-  "by",
-  "is",
-  "be",
-  "any"
- ],
  "search_stop_words": [
   "the",
   "an",

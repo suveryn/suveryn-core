@@ -48,6 +48,12 @@ def _dates(text: str) -> set[tuple[int, int, int]]:
     return {f.value for f in read(text) if f.kind == "date"}
 
 
+def stated_values(text: str) -> set:
+    """The figures worth checking (by value) and the dates a text states, however it writes them: what a second answer
+    must still state when it replaces the first in another language (``service._keeps_facts``, suveryn-tracker#371)."""
+    return set(_figures(text)) | {("date", d) for d in _dates(text)}
+
+
 def _worth_checking(f: Found, text: str) -> bool:
     """A figure worth checking: with a separator or a scale word ("410.000", "6.507,11", "12,5", "1,2 miljoen"), of
     five digits or more, written in words from a thousand, or, however short, one the text says the measure of: money,
