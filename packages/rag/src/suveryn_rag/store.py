@@ -504,14 +504,17 @@ class Store:
         rows.sort(key=lambda r: (order[r[1]], r[5] if r[5] is not None else 1 << 30, r[3]))
         return [StoredChunk(r[1], r[2], r[3], r[4], r[5], r[6], list(r[7] or []), r[8], *chosen[r[0]], r[9]) for r in rows]
 
-    def document_samples(self, document_ids: list[uuid.UUID], chars: int = 3000) -> dict[str, tuple[str, str]]:
-        """Each document's file name and the start of its text (its first passages, up to ``chars``): enough to
-        tell its kind and language (``naming``)."""
+    def document_samples(self, document_ids: list[uuid.UUID], passages: int = 40) -> dict[str, tuple[str, list[str]]]:
+        """Each document's file name and up to ``passages`` of its passages, spread evenly over its text in reading
+        order (all of them for a shorter one): enough to tell its kind and the languages it is written in, also the
+        second half of a bilingual deed (``language.document_languages``, suveryn-tracker#371)."""
         rows = self._conn.execute(
-            "SELECT d.id, d.filename, coalesce((SELECT string_agg(x.text, ' ') FROM (SELECT c.text FROM chunks c"
-            "  WHERE c.document_id = d.id ORDER BY c.page_start NULLS LAST, c.chunk_index LIMIT 4) x), '')"
-            "  FROM documents d WHERE d.id = ANY(%s)", (document_ids,)).fetchall()
-        return {str(r[0]): (r[1], r[2][:chars]) for r in rows}
+            "SELECT d.id, d.filename, coalesce(array(SELECT x.text FROM ("
+            "    SELECT c.text, row_number() OVER w - 1 AS r, count(*) OVER () AS n FROM chunks c"
+            "     WHERE c.document_id = d.id WINDOW w AS (ORDER BY c.page_start NULLS LAST, c.chunk_index)) x"
+            "   WHERE x.r %% greatest(1, ceil(x.n / %s::numeric)::int) = 0 ORDER BY x.r), '{}')"
+            "  FROM documents d WHERE d.id = ANY(%s)", (passages, document_ids)).fetchall()
+        return {str(r[0]): (r[1], list(r[2])[:passages]) for r in rows}
 
     def neighbours(self, chunks: list[tuple[uuid.UUID, int]]) -> dict[tuple[uuid.UUID, int], tuple[str, int | None, int | None, str | None]]:
         """The chunks right before and after the ones given (same document, chunk_index - 1 and + 1), as

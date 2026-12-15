@@ -1,14 +1,15 @@
 """A question that names one document reads only that one (VM regression 03c8f74, question 2; decision, 1 November 2026)."""
 
-from suveryn_rag.naming import kinds_in, language_of, named_document
+from suveryn_harness.language import document_language
+from suveryn_rag.naming import kinds_in, named_document
 
 DOCS = {
-    "poa-fr": ("46. Power of Attorney (FR) - final execution version.pdf", "Le soussigné donne procuration à la société pour"),
-    "poa-nl": ("Volmacht Algemene Vergadering.pdf", "De ondergetekende geeft volmacht aan de voorzitter van de vergadering om"),
-    "issue": ("Uitgifte_2150512.pdf", "Het jaar tweeduizend en de vennootschap van de"),
-    "care": ("zvlm Van der Linden.docx", "De zorgvolmacht van de lastgever voor het beheer van zijn goederen"),
-    "sha": ("Company - SHA - Final.pdf", "This agreement shall be governed by the laws of Belgium and any"),
-    "warrant": ("Warrantovereenkomst 24032017.pdf", "De warranthouder heeft het recht om aandelen te verwerven van de"),
+    "poa-fr": ("46. Power of Attorney (FR) - final execution version.pdf", ["Le soussigné donne procuration à la société pour"]),
+    "poa-nl": ("Volmacht Algemene Vergadering.pdf", ["De ondergetekende geeft volmacht aan de voorzitter van de vergadering om"]),
+    "issue": ("Uitgifte_2150512.pdf", ["Het jaar tweeduizend en de vennootschap van de"]),
+    "care": ("zvlm Van der Linden.docx", ["De zorgvolmacht van de lastgever voor het beheer van zijn goederen"]),
+    "sha": ("Company - SHA - Final.pdf", ["This agreement shall be governed by the laws of Belgium and any"]),
+    "warrant": ("Warrantovereenkomst 24032017.pdf", ["De warranthouder heeft het recht om aandelen te verwerven van de"]),
 }
 
 
@@ -29,6 +30,15 @@ def test_nothing_is_narrowed_when_several_fit_or_the_question_names_no_document(
 def test_a_documents_kind_and_language_come_from_its_name_and_its_own_words():
     assert kinds_in("zvlm Van der Linden.docx", in_file_name=True) == {"care_mandate"}
     assert kinds_in("Warrantovereenkomst 24032017.pdf", in_file_name=True) == {"warrant"}
-    assert language_of("", "Power of Attorney (FR).pdf") == "fr"
-    assert language_of("De ondergetekende geeft volmacht aan de voorzitter van de vergadering om het een en ander te doen voor de "
-                       "vennootschap met de leden die niet aanwezig zijn bij deze") == "nl"
+    assert document_language([], "Power of Attorney (FR).pdf") == "fr"   # no text: the name's marker
+    assert document_language(["De ondergetekende geeft volmacht aan de voorzitter van de vergadering om het een en ander "
+                              "te doen voor de vennootschap met de leden die niet aanwezig zijn bij deze"]) == "nl"
+
+
+def test_a_bilingual_document_is_found_for_either_of_its_languages():
+    """A deed half in Dutch, half in French is both: "de Franstalige volmacht" finds it, as does "de Nederlandstalige"."""
+    nl = "De ondergetekende geeft volmacht aan de voorzitter van de vergadering om voor hem te stemmen over elk punt van de agenda."
+    fr = "Le soussigné donne procuration au président de l'assemblée pour voter en son nom sur chaque point de l'ordre du jour."
+    docs = {"both": ("Volmacht - Procuration.pdf", [nl, fr, nl, fr]), "sha": DOCS["sha"]}
+    assert named_document("Wat staat er in de Franstalige volmacht?", docs) == "both"
+    assert named_document("Wat staat er in de Nederlandstalige volmacht?", docs) == "both"

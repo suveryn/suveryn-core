@@ -203,6 +203,51 @@
   "zou",
   "moet"
  ],
+ "common_words": [
+  "het",
+  "een",
+  "van",
+  "dat",
+  "voor",
+  "met",
+  "zijn",
+  "wordt",
+  "niet",
+  "bij",
+  "door",
+  "deze",
+  "wie",
+  "wat",
+  "welke",
+  "hoeveel",
+  "wanneer",
+  "waar",
+  "hoe"
+ ],
+ "language_names": {
+  "fr": [
+   "franstalig",
+   "franstalige",
+   "frans",
+   "franse"
+  ],
+  "nl": [
+   "nederlandstalig",
+   "nederlandstalige",
+   "nederlands",
+   "nederlandse"
+  ],
+  "en": [
+   "engelstalig",
+   "engelstalige",
+   "engels",
+   "engelse"
+  ]
+ },
+ "file_markers": [
+  "nl",
+  "ned"
+ ],
  "name_particles": [
   "van",
   "von",

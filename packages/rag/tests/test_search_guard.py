@@ -19,8 +19,8 @@ from suveryn_rag.store import Scope  # noqa: E402
 
 FR, NL = str(uuid.uuid4()), str(uuid.uuid4())
 SAMPLES = {
-    FR: ("46. Power of Attorney (FR) - final execution version.pdf", "Le soussigné donne procuration à la société pour"),
-    NL: ("Volmacht Algemene Vergadering.pdf", "De ondergetekende geeft volmacht aan de voorzitter van de vergadering om"),
+    FR: ("46. Power of Attorney (FR) - final execution version.pdf", ["Le soussigné donne procuration à la société pour"]),
+    NL: ("Volmacht Algemene Vergadering.pdf", ["De ondergetekende geeft volmacht aan de voorzitter van de vergadering om"]),
 }
 
 
@@ -147,16 +147,18 @@ def test_nothing_is_searched_before_the_service_is_ready(tmp_path):
 
 
 def test_a_set_of_documents_says_the_language_most_of_them_are_in(tmp_path, monkeypatch):
-    """suveryn-tracker#131: what a playbook's document is written in when nobody chose. A marker in the file name or
-    the common words of the first passages; two languages as often, or a text too short to tell: none."""
-    nl, fr2 = str(uuid.uuid4()), str(uuid.uuid4())
-    monkeypatch.setitem(SAMPLES, nl, ("Compromis (NL).pdf", "De partijen komen overeen."))
-    monkeypatch.setitem(SAMPLES, fr2, ("Compromis (FR).pdf", "Les parties conviennent."))
-    docs, _ = service_with(FakeStore(held={FR, NL, nl, fr2}), tmp_path)
-    assert docs.document_language([FR]) == "fr" and docs.document_language([nl]) == "nl"
+    """suveryn-tracker#131: what a playbook's document is written in when nobody chose; #371: each document by the
+    harness's one reader (its content; the file name when the content says little). Two languages as often, or a
+    text that says nothing and a name that says nothing: none."""
+    nl, fr2, scan = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
+    monkeypatch.setitem(SAMPLES, nl, ("Compromis (NL).pdf", ["De partijen komen overeen."]))
+    monkeypatch.setitem(SAMPLES, fr2, ("Compromis (FR).pdf", ["Les parties conviennent."]))
+    monkeypatch.setitem(SAMPLES, scan, ("scan_0001.pdf", ["12/03/2026 — 412.500,00"]))
+    docs, _ = service_with(FakeStore(held={FR, NL, nl, fr2, scan}), tmp_path)
+    assert docs.document_language([FR]) == "fr" and docs.document_language([nl]) == "nl" and docs.document_language([NL]) == "nl"
     assert docs.document_language([FR, fr2, nl]) == "fr"   # most of them
     assert docs.document_language([FR, nl]) is None        # as often
-    assert docs.document_language([NL]) is None           # too short to tell, and no marker
+    assert docs.document_language([scan]) is None         # nothing to tell by, in the text or the name
     assert docs.document_language([]) is None and docs.document_language([str(uuid.uuid4())]) is None
 
 

@@ -376,3 +376,26 @@ def test_several_searches_each_bring_their_best_passage():
     finally:
         store.delete_document(doc)
         store.close()
+
+
+def test_a_documents_samples_are_spread_over_its_whole_text():
+    """suveryn-tracker#371: its language is read from passages spread over the document, so a bilingual deed's second
+    half counts; a short document gives all its passages, in reading order."""
+    store = Store(URL, DIM)
+    n = 100
+    chunks = [Chunk(i, f"passage {i}", "", i + 1, i + 1, []) for i in range(n)]
+    long = store.add_document("long.pdf", f"sha-{os.getpid()}-{np.random.randint(1 << 30)}", n, 0, chunks,
+                              np.stack([unit(i % DIM) for i in range(n)]))
+    short = store.add_document("short.pdf", f"sha-{os.getpid()}-{np.random.randint(1 << 30)}", 3, 0, chunks[:3],
+                               np.stack([unit(i) for i in range(3)]))
+    try:
+        samples = store.document_samples([long, short])
+        name, passages = samples[str(long)]
+        assert name == "long.pdf" and 30 <= len(passages) <= 40
+        assert passages[0] == "passage 0" and int(passages[-1].split()[1]) >= 90  # from the start to near the end
+        assert [int(p.split()[1]) for p in passages] == sorted(int(p.split()[1]) for p in passages)
+        assert samples[str(short)] == ("short.pdf", ["passage 0", "passage 1", "passage 2"])
+    finally:
+        store.delete_document(long)
+        store.delete_document(short)
+        store.close()

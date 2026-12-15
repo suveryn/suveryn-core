@@ -19,14 +19,13 @@ the languages' words (``language``).
 from __future__ import annotations
 
 import re
-import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from .language import NUMBER_WORDS, any_of, table, together, words
+from .language import NUMBER_WORDS, any_of, fold, table, together, words
 
 # The words for numbers and the months' names come from the languages' files (``language``), generated from the
 # standard spelling rules: every number under a thousand as written, the scale words, the months. None is typed here.
@@ -42,11 +41,6 @@ _ORDINALS = table("ordinals")          # a day written as an ordinal word
 _DAY_ENDING = any_of(words("ordinal_endings"))            # after a day in figures: "1er", "12th", "3e"
 _ORDINAL_WORD_ENDING = re.compile(any_of(words("ordinal_word_endings")) + "$") if words("ordinal_word_endings") else None
 _TOKEN = re.compile(r"[^\W_]+|€", re.UNICODE)
-
-
-@lru_cache(maxsize=8192)
-def fold(word: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKD", word.casefold()) if not unicodedata.combining(c))
 
 
 def _after_join(key: str, i: int) -> list[int]:

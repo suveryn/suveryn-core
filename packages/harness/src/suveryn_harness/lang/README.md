@@ -32,6 +32,9 @@ written without accents.
 | `working_after`, `working_before` | The word that makes days working days |
 | `abbreviations` | Abbreviations whose full stop ends no sentence |
 | `stop_words` | Words that say nothing about which sentence a claim rests on |
+| `common_words` | Short words common in this language and in no other of ours, to tell which language a text is in: a question, an answer, each passage of a document (`language.written_in`, suveryn-tracker#371) |
+| `language_names` | Language -> how this language calls it in a question ("Franstalige", "en français"): a question that names a language asks for that document (the rag's `naming.py`) or that answer, and is told no language |
+| `file_markers` | The codes that mark a file name as this language's ("Akte (FR).pdf", "Akte-ned.pdf"); codes, not words. Used only when a document's content says little (`language.document_language`) |
 | `name_particles` | Lower-case words inside a name |
 | `not_found`, `not_known_yet` | How the model or a person says a value is absent, or not known yet |
 | `ai_*` | Text in a document that addresses an AI (`guard.py`): the words of "ignore the previous instructions", a change of role, an address, a role header |

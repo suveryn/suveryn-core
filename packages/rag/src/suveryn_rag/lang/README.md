@@ -11,11 +11,12 @@ speaker reviews each file.
 |---|---|
 | `document_kinds` | Kind of document -> how a question names it ("de Franstalige *volmacht*"): nouns for the document itself only |
 | `file_words` | Kind of document -> a topic word that names such a file ("Uitgifte_2150512.pdf") |
-| `language_names` | Language -> how this language calls it in a question ("Franstalige", "en français") |
-| `file_markers` | The codes that mark a file name as this language's ("Akte (FR).pdf", "Akte-ned.pdf"); codes, not words |
-| `common_words` | Short words common in this language's text, to tell which language a document is in |
 | `search_stop_words` | Words of a question that are no search term |
 | `page_words`, `page_of` | A page number standing alone: "blz. 4 van 9", "page 2 sur 5" |
+
+Which language a document is in, how a question names a language ("de Franstalige volmacht") and the markers of a
+language in a file name are the harness's (`language.document_languages`, `language_names`, `file_markers`): one
+reader of a text's language for the whole product (suveryn-tracker#371).
 
 Which kinds of document there are is the notarial practice's, for now; when a second profession needs its own, the
 kinds may move to the packs.

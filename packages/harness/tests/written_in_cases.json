@@ -1,0 +1,188 @@
+{
+ "_about": "Which language language.written_in reads a text as (suveryn-tracker#371): ISO 639-1 code, or null where it must not decide. Fictional; the questions are like those Qwen4 answered in the wrong language in the regression round of 14 December 2026. file_names: which language a file name speaks of (language.file_name_language). documents: a document's language (language.document_language) from its passages and its file name; null for a mixed one or one that says nothing.",
+ "cases": [
+  [
+   "When is the shareholders' agreement dated?",
+   "en"
+  ],
+  [
+   "How many directors can the Board of Directors have at most?",
+   "en"
+  ],
+  [
+   "Who is the chairman of the board?",
+   "en"
+  ],
+  [
+   "How many days' notice is required for a board meeting?",
+   "en"
+  ],
+  [
+   "What is the exercise price per warrant?",
+   "en"
+  ],
+  [
+   "Who buys?",
+   "en"
+  ],
+  [
+   "Wie zijn de oprichtende bestuurders?",
+   "nl"
+  ],
+  [
+   "Wat is de koopprijs?",
+   "nl"
+  ],
+  [
+   "Hoeveel bedraagt de inbreng in natura?",
+   "nl"
+  ],
+  [
+   "Wie koopt?",
+   "nl"
+  ],
+  [
+   "Totaal?",
+   "nl"
+  ],
+  [
+   "Is de koper een vennootschap of een persoon?",
+   "nl"
+  ],
+  [
+   "Wanneer is de closing van de share deal?",
+   "nl"
+  ],
+  [
+   "Quand se tient l'assemblée générale extraordinaire ?",
+   "fr"
+  ],
+  [
+   "Quel est le prix ?",
+   "fr"
+  ],
+  [
+   "Qui sont les vendeurs ?",
+   "fr"
+  ],
+  [
+   "Combien coûte le bien ?",
+   "fr"
+  ],
+  [
+   "Wie is de chairman of the board?",
+   null
+  ],
+  [
+   "Qui est le chairman du board ?",
+   null
+  ],
+  [
+   "What is de koopprijs?",
+   null
+  ],
+  [
+   "SHA?",
+   null
+  ],
+  [
+   "",
+   null
+  ],
+  [
+   "De koopprijs bedraagt 412.500,00 euro [1] en wordt betaald bij het verlijden van de akte [2]; de waarborg van the Company blijft bij de notaris.",
+   "nl"
+  ]
+ ],
+ "file_names": [
+  [
+   "Akte (FR).pdf",
+   "fr"
+  ],
+  [
+   "akte-ned.docx",
+   "nl"
+  ],
+  [
+   "Statutenwijziging 2004 euro.pdf",
+   "nl"
+  ],
+  [
+   "Shareholders Agreement - Final.pdf",
+   "en"
+  ],
+  [
+   "Uitgifte_2150512.pdf",
+   "nl"
+  ],
+  [
+   "scan_0001.pdf",
+   null
+  ]
+ ],
+ "documents": [
+  {
+   "passages": [
+    "De ondergetekende geeft volmacht aan de voorzitter van de vergadering om voor hem te stemmen over elk punt van de agenda.",
+    "De ondergetekende geeft volmacht aan de voorzitter van de vergadering om voor hem te stemmen over elk punt van de agenda.",
+    "De ondergetekende geeft volmacht aan de voorzitter van de vergadering om voor hem te stemmen over elk punt van de agenda."
+   ],
+   "file": "Volmacht.pdf",
+   "expected": "nl"
+  },
+  {
+   "passages": [
+    "Le soussigné donne procuration au président de l'assemblée pour voter en son nom sur chaque point de l'ordre du jour.",
+    "Le soussigné donne procuration au président de l'assemblée pour voter en son nom sur chaque point de l'ordre du jour.",
+    "Le soussigné donne procuration au président de l'assemblée pour voter en son nom sur chaque point de l'ordre du jour."
+   ],
+   "file": "Volmacht (NL).pdf",
+   "expected": "fr"
+  },
+  {
+   "passages": [
+    "De ondergetekende geeft volmacht aan de voorzitter van de vergadering om voor hem te stemmen over elk punt van de agenda.",
+    "Le soussigné donne procuration au président de l'assemblée pour voter en son nom sur chaque point de l'ordre du jour.",
+    "De ondergetekende geeft volmacht aan de voorzitter van de vergadering om voor hem te stemmen over elk punt van de agenda.",
+    "Le soussigné donne procuration au président de l'assemblée pour voter en son nom sur chaque point de l'ordre du jour."
+   ],
+   "file": "Volmacht - Procuration.pdf",
+   "expected": null
+  },
+  {
+   "passages": [
+    "De ondergetekende geeft volmacht aan de voorzitter van de vergadering om voor hem te stemmen over elk punt van de agenda.",
+    "De ondergetekende geeft volmacht aan de voorzitter van de vergadering om voor hem te stemmen over elk punt van de agenda.",
+    "De ondergetekende geeft volmacht aan de voorzitter van de vergadering om voor hem te stemmen over elk punt van de agenda.",
+    "Le soussigné donne procuration au président de l'assemblée pour voter en son nom sur chaque point de l'ordre du jour."
+   ],
+   "file": "Volmacht.pdf",
+   "expected": "nl"
+  },
+  {
+   "passages": [
+    "The undersigned grants a power of attorney to the chair of the meeting to vote on his behalf on every item of the agenda.",
+    "The undersigned grants a power of attorney to the chair of the meeting to vote on his behalf on every item of the agenda.",
+    "The undersigned grants a power of attorney to the chair of the meeting to vote on his behalf on every item of the agenda.",
+    "De ondergetekende geeft volmacht aan de voorzitter van de vergadering om voor hem te stemmen over elk punt van de agenda.",
+    "Le soussigné donne procuration au président de l'assemblée pour voter en son nom sur chaque point de l'ordre du jour."
+   ],
+   "file": "Agreement.pdf",
+   "expected": null
+  },
+  {
+   "passages": [
+    "12/03/2026",
+    "EUR 412.500,00",
+    "—"
+   ],
+   "file": "Akte (FR).pdf",
+   "expected": "fr"
+  },
+  {
+   "passages": [],
+   "file": "scan_0001.pdf",
+   "expected": null
+  }
+ ]
+}

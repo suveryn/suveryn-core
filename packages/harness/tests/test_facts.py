@@ -336,6 +336,25 @@ def test_an_answer_in_words_is_mapped_only_to_the_facts_asked():
     assert "- deed_by: Akte te verlijden tegen (now: 12 februari 2027)" in prompt and "> > > label C" in prompt
 
 
+def test_mapping_a_persons_words_is_told_no_language():
+    """Review of #371, finding 2: the plain call that maps a person's words brings its own system message, so the
+    question's language (the prompt is English, the words often Dutch) is never said; the words are copied as written."""
+    import asyncio
+
+    from suveryn_harness import ChatResponse
+    from suveryn_harness.facts import map_answer
+    from suveryn_harness.grounding import PLAIN_INSTRUCTIONS
+
+    sent = []
+
+    async def answer(req):
+        sent.append(req)
+        return ChatResponse(id="x", model="m", answer="NONE")
+
+    asyncio.run(map_answer(answer, {"epc": "Energieprestatiecertificaat"}, {}, "Nog niet bekend."))
+    assert sent[0].messages[0].role == "system" and sent[0].messages[0].content == PLAIN_INSTRUCTIONS
+
+
 def test_a_choice_answered_in_words_is_mapped_to_its_option():
     """The GPU round's playbook runs (5 November 2026): "kosteloos" and "geen aparte vertrouwenspersoon" couldn't be
     placed on the care mandate's pay and trusted person: the prompt gave the label only, and the option ``none`` read

@@ -2117,7 +2117,7 @@ def test_every_answer_as_it_streams_is_what_the_description_says(office):
         assert check2("POST", asking, 429, at(), "too_many", json=ask, headers=alice2).json()["code"] == "request.too_many"
         check.seen |= check2.seen
     # *Thorough*: the model thinks first, and its reasoning comes as events of its own, never in the answer
-    thinks = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=llm_transport([], text="<think>Article 2 gives the price.</think>The price is EUR 412.500,00 [1]."))
+    thinks = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=llm_transport([], text="<think>Article 2 gives the price.</think>De koopprijs is EUR 412.500,00 [1]."))
     with TestClient(create_app(thinks, documents=FakeDocuments(owner=ALICE), load_documents=False, auth=auth,
                                conversations=FakeConversations())) as c3:
         check3 = Checked(c3, "answers")

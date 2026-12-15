@@ -177,6 +177,41 @@
   "has",
   "have"
  ],
+ "common_words": [
+  "the",
+  "and",
+  "to",
+  "with",
+  "that",
+  "shall",
+  "this",
+  "by",
+  "be",
+  "any",
+  "are",
+  "who",
+  "what",
+  "which",
+  "how",
+  "when",
+  "where",
+  "does"
+ ],
+ "language_names": {
+  "fr": [
+   "french"
+  ],
+  "nl": [
+   "dutch"
+  ],
+  "en": [
+   "english"
+  ]
+ },
+ "file_markers": [
+  "en",
+  "eng"
+ ],
  "name_particles": [],
  "not_found": [
   "none",
