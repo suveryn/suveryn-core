@@ -4,12 +4,12 @@ from suveryn_harness.language import document_language
 from suveryn_rag.naming import kinds_in, named_document
 
 DOCS = {
-    "poa-fr": ("46. Power of Attorney (FR) - final execution version.pdf", ["Le soussigné donne procuration à la société pour"]),
+    "poa-fr": ("12. Power of Attorney (FR) - signed copy.pdf", ["Le soussigné donne procuration à la société pour"]),
     "poa-nl": ("Volmacht Algemene Vergadering.pdf", ["De ondergetekende geeft volmacht aan de voorzitter van de vergadering om"]),
-    "issue": ("Uitgifte_2150512.pdf", ["Het jaar tweeduizend en de vennootschap van de"]),
-    "care": ("zvlm Van der Linden.docx", ["De zorgvolmacht van de lastgever voor het beheer van zijn goederen"]),
+    "issue": ("Uitgifte_4471093.pdf", ["Het jaar tweeduizend en de vennootschap van de"]),
+    "care": ("zvlm Voorbeeld.docx", ["De zorgvolmacht van de lastgever voor het beheer van zijn goederen"]),
     "sha": ("Company - SHA - Final.pdf", ["This agreement shall be governed by the laws of Belgium and any"]),
-    "warrant": ("Warrantovereenkomst 24032017.pdf", ["De warranthouder heeft het recht om aandelen te verwerven van de"]),
+    "warrant": ("Warrantovereenkomst 07112019.pdf", ["De warranthouder heeft het recht om aandelen te verwerven van de"]),
 }
 
 
@@ -28,8 +28,8 @@ def test_nothing_is_narrowed_when_several_fit_or_the_question_names_no_document(
 
 
 def test_a_documents_kind_and_language_come_from_its_name_and_its_own_words():
-    assert kinds_in("zvlm Van der Linden.docx", in_file_name=True) == {"care_mandate"}
-    assert kinds_in("Warrantovereenkomst 24032017.pdf", in_file_name=True) == {"warrant"}
+    assert kinds_in("zvlm Voorbeeld.docx", in_file_name=True) == {"care_mandate"}
+    assert kinds_in("Warrantovereenkomst 07112019.pdf", in_file_name=True) == {"warrant"}
     assert document_language([], "Power of Attorney (FR).pdf") == "fr"   # no text: the name's marker
     assert document_language(["De ondergetekende geeft volmacht aan de voorzitter van de vergadering om het een en ander "
                               "te doen voor de vennootschap met de leden die niet aanwezig zijn bij deze"]) == "nl"

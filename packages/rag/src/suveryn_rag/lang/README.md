@@ -10,7 +10,7 @@ speaker reviews each file.
 | List | For |
 |---|---|
 | `document_kinds` | Kind of document -> how a question names it ("de Franstalige *volmacht*"): nouns for the document itself only |
-| `file_words` | Kind of document -> a topic word that names such a file ("Uitgifte_2150512.pdf") |
+| `file_words` | Kind of document -> a topic word that names such a file ("Uitgifte_4471093.pdf") |
 | `search_stop_words` | Words of a question that are no search term |
 | `page_words`, `page_of` | A page number standing alone: "blz. 4 van 9", "page 2 sur 5" |
 

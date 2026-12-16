@@ -181,7 +181,7 @@ _MARKERS = {lang: {fold(m) for m in t["file_markers"]} for lang, t in WORDS.item
 
 def file_name_language(filename: str) -> str | None:
     """The language a file's name speaks of: a marker of one language ("Akte (FR).pdf", "akte-ned.docx"), else the
-    language its words are written in ("Statutenwijziging 2004 euro.pdf"); None when it says none or two."""
+    language its words are written in ("Statutenwijziging 2011 kapitaal.pdf"); None when it says none or two."""
     words = [w for w in re.split(r"[^a-z]+", fold(filename.rsplit(".", 1)[0])) if w]
     marked = {lang for lang, markers in _MARKERS.items() if markers & set(words)}
     if marked:

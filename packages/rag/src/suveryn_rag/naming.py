@@ -37,7 +37,7 @@ def _merged(name: str, tables: dict[str, dict] = WORDS) -> dict[str, tuple[str, 
 # kind -> the ways the languages name such a document in a question (folded: lower case, no accents). Only
 # nouns for the document itself: "warrants" or "de hypotheek" in a question is what it asks about, not which file.
 KINDS = _merged("document_kinds")
-# What a file name may say besides: a kind's topic word names the file ("Uitgifte_2150512.pdf").
+# What a file name may say besides: a kind's topic word names the file ("Uitgifte_4471093.pdf").
 FILE_WORDS = _merged("file_words")
 # language -> how the languages call it in a question ("de Franstalige volmacht"): the harness's list, which also
 # keeps a question that names a language from being told the language it is written in (suveryn-tracker#371).
