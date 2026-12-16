@@ -19,7 +19,7 @@ from suveryn_rag.store import Scope  # noqa: E402
 
 FR, NL = str(uuid.uuid4()), str(uuid.uuid4())
 SAMPLES = {
-    FR: ("46. Power of Attorney (FR) - final execution version.pdf", ["Le soussigné donne procuration à la société pour"]),
+    FR: ("12. Power of Attorney (FR) - signed copy.pdf", ["Le soussigné donne procuration à la société pour"]),
     NL: ("Volmacht Algemene Vergadering.pdf", ["De ondergetekende geeft volmacht aan de voorzitter van de vergadering om"]),
 }
 

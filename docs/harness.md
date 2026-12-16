@@ -153,7 +153,7 @@ and the web tag language per run of text or element, a document has a profile: e
 over its text (`Store.document_samples`) is read on its own, weighed by its length, "und" (BCP 47: undetermined)
 where it isn't clear. A language holding 70% of the clear text (`MAIN`) is the document's; less is mixed, and a
 mixed document has no single language (a playbook's document then follows the next rule, and a person can choose
-the case's document language). The content decides; the file name, read as a whole ("Statutenwijziging 2004" is
+the case's document language). The content decides; the file name, read as a whole ("Statutenwijziging 2011" is
 Dutch, "Akte (FR)" French), only when under a quarter of the text is clear (`CLEAR`: a bad scan), because a name says
 what its writer called the file. When both speak and differ, the content's stands and the log says so, by codes.
 Language tags inside a file (Word's `w:lang`, a PDF's `/Lang`) are not read: they hold whatever a template was set

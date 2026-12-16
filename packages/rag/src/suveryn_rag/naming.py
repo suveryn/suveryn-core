@@ -7,7 +7,7 @@ its language) and exactly one document in the choice fits, only that one is read
 When several fit, or none, nothing is narrowed: the search goes on over all of them, as before.
 
 What a document is comes from its file name (notaries and lawyers name files by kind: "Statutenwijziging
-2004", "Power of Attorney (FR)", "SHA - Final"); its language from passages spread over its text, by the
+2011", "Power of Attorney (FR)", "SHA - Final"); its language from passages spread over its text, by the
 harness's one reader of a text's language (``language.document_languages``). Deterministic, three languages, a
 short list of kinds: a question it doesn't recognise is searched as before.
 """
@@ -37,7 +37,7 @@ def _merged(name: str, tables: dict[str, dict] = WORDS) -> dict[str, tuple[str, 
 # kind -> the ways the languages name such a document in a question (folded: lower case, no accents). Only
 # nouns for the document itself: "warrants" or "de hypotheek" in a question is what it asks about, not which file.
 KINDS = _merged("document_kinds")
-# What a file name may say besides: a kind's topic word names the file ("Uitgifte_2150512.pdf").
+# What a file name may say besides: a kind's topic word names the file ("Uitgifte_4471093.pdf").
 FILE_WORDS = _merged("file_words")
 # language -> how the languages call it in a question ("de Franstalige volmacht"): the harness's list, which also
 # keeps a question that names a language from being told the language it is written in (suveryn-tracker#371).

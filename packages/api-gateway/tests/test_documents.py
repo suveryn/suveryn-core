@@ -459,7 +459,7 @@ def test_a_zip_adds_each_document_inside_and_says_what_was_left_out():
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("Dossier/akte.pdf", b"%PDF-1.7 a deed")
-        z.writestr("Dossier/Prospectus FR.docx", b"PK\x03\x04 a Word file")
+        z.writestr("Dossier/Memorandum FR.docx", b"PK\x03\x04 a Word file")
         z.writestr("Dossier/photo.jpg", b"\xff\xd8\xff")
         z.writestr("Dossier/photo.heic", b"\0\0\0\x18ftypheic")
         z.writestr("__MACOSX/Dossier/._akte.pdf", b"junk")
@@ -468,7 +468,7 @@ def test_a_zip_adds_each_document_inside_and_says_what_was_left_out():
         assert r.status_code == 202
         body = r.json()
         assert body["archive"] == "Dossier.zip"
-        assert sorted(j["filename"] for j in body["jobs"]) == ["Prospectus FR.docx", "akte.pdf", "photo.jpg"]  # a photo is read (#285)
+        assert sorted(j["filename"] for j in body["jobs"]) == ["Memorandum FR.docx", "akte.pdf", "photo.jpg"]  # a photo is read (#285)
         assert all(j["status"] == "queued" for j in body["jobs"])
         assert body["skipped"] == [{"name": "photo.heic", "failure": HEIC}]
         assert c.get(f"/v1/documents/jobs/{body['jobs'][0]['id']}").json()["status"] == "queued"

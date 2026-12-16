@@ -317,21 +317,21 @@ def uploads(tmp_path: Path) -> list[str]:
 def test_each_document_in_a_zip_becomes_a_job_named_after_its_file(tmp_path):
     docs = DocumentService(RagSettings(work_dir=tmp_path))  # no worker: everything stays queued
     a = docs.accept_archive(zipped({
-        "Prospectus/Project Sky FR.docx": b"PK\x03\x04 word", "Prospectus/Book17.xlsx": b"PK\x03\x04 excel",
-        "deed.pdf": b"%PDF-1.7", "notes.md": b"# Notes\n", "Prospectus/": b"",
-        "__MACOSX/Prospectus/._Book17.xlsx": b"junk", ".DS_Store": b"junk", "Thumbs.db": b"junk",
+        "Dataroom/Project Kestrel FR.docx": b"PK\x03\x04 word", "Dataroom/Book1.xlsx": b"PK\x03\x04 excel",
+        "deed.pdf": b"%PDF-1.7", "notes.md": b"# Notes\n", "Dataroom/": b"",
+        "__MACOSX/Dataroom/._Book1.xlsx": b"junk", ".DS_Store": b"junk", "Thumbs.db": b"junk",
         "old.doc": b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "macro.xlsm": b"PK\x03\x04", "inner.zip": b"PK\x05\x06", "empty.csv": b"", "renamed.pdf": b"PK\x03\x04",
-    }), "Prospectus.zip", "user-a")
-    assert a.filename == "Prospectus.zip"
-    assert sorted(j.filename for j in a.jobs) == ["Book17.xlsx", "Project Sky FR.docx", "deed.pdf", "notes.md", "old.doc"]
-    assert all(j.status == "queued" and j.owner == "user-a" and j.archive == "Prospectus.zip" for j in a.jobs)
+    }), "Dataroom.zip", "user-a")
+    assert a.filename == "Dataroom.zip"
+    assert sorted(j.filename for j in a.jobs) == ["Book1.xlsx", "Project Kestrel FR.docx", "deed.pdf", "notes.md", "old.doc"]
+    assert all(j.status == "queued" and j.owner == "user-a" and j.archive == "Dataroom.zip" for j in a.jobs)
     # why each was left out: a code of the registry (suveryn-tracker#158)
     assert [(s["name"], s["failure"]["code"]) for s in a.skipped] == [
         ("empty.csv", "upload.empty"), ("inner.zip", "upload.archive_inside_unsupported"), ("macro.xlsm", "upload.unsupported"),
         ("renamed.pdf", "upload.content_mismatch")]
     assert uploads(tmp_path) == [".zip"]  # nothing unpacked yet: each entry waits in the archive
     assert len(docs.pending_jobs("user-a")) == 5
-    assert a.public()["jobs"][0]["archive"] == "Prospectus.zip"
+    assert a.public()["jobs"][0]["archive"] == "Dataroom.zip"
     assert {"owner", "upload"}.isdisjoint(a.public()["jobs"][0])
 
 
