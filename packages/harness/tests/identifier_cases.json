@@ -1,95 +1,95 @@
 {
- "_about": "What identifiers.valid says of a fact's value in its form, ours or a python-stdnum module name (suveryn-tracker#100): true (it can be right), false (it can't: under Check), null (no number of that form in it: nothing to check). Fictional numbers, made to have the right or a wrong check.",
+ "_about": "What identifiers.valid says of a fact's value in its form: python-stdnum's names (one or several, separated by spaces) or cadastral (suveryn-tracker#100): true (it can be right), false (it can't: under Check), null (no number of that form in it: nothing to check). Fictional numbers, made to have the right or a wrong check.",
  "cases": [
   {
-   "form": "national_register",
+   "form": "be.ssn",
    "value": "85.05.14-243.90",
    "valid": true,
    "why": "born before 2000"
   },
   {
-   "form": "national_register",
+   "form": "be.ssn",
    "value": "04.03.12-157.05",
    "valid": true,
    "why": "born from 2000: a 2 in front"
   },
   {
-   "form": "national_register",
+   "form": "be.ssn",
    "value": "85.45.14-243.79",
    "valid": true,
    "why": "a BIS number: month + 40"
   },
   {
-   "form": "national_register",
+   "form": "be.ssn",
    "value": "85.05.14-243.61",
    "valid": false,
    "why": "wrong check digits"
   },
   {
-   "form": "national_register",
+   "form": "be.ssn",
    "value": "85.05.14-243.22",
    "valid": false,
    "why": "right only for a birth in 2085"
   },
   {
-   "form": "national_register",
+   "form": "be.ssn",
    "value": "85.O5.14-243.90",
    "valid": false,
    "why": "an O read for a 0"
   },
   {
-   "form": "national_register",
+   "form": "be.ssn",
    "value": "85.05.l4-243.90",
    "valid": false,
    "why": "an l read for a 1"
   },
   {
-   "form": "national_register",
+   "form": "be.ssn",
    "value": "born in 1961",
    "valid": null
   },
   {
-   "form": "enterprise",
+   "form": "be.vat",
    "value": "0878.117.640",
    "valid": true
   },
   {
-   "form": "enterprise",
+   "form": "be.vat",
    "value": "BE 878.117.640",
    "valid": true,
    "why": "nine digits, written before 2005"
   },
   {
-   "form": "enterprise",
+   "form": "be.vat",
    "value": "0878 117 641",
    "valid": false
   },
   {
-   "form": "enterprise",
+   "form": "be.vat",
    "value": "O878.117.640",
    "valid": false,
    "why": "an O read for a 0"
   },
   {
-   "form": "person_or_company",
+   "form": "be.ssn be.vat",
    "value": "Brugwachter BV (0878.117.640)",
    "valid": true
   },
   {
-   "form": "person_or_company",
+   "form": "be.ssn be.vat",
    "value": "Jan Peeters, 85.05.14-243.90",
    "valid": true
   },
   {
-   "form": "person_or_company",
+   "form": "be.ssn be.vat",
    "value": "Jan Peeters, 85.05.14-243.91",
    "valid": false
   },
   {
    "form": "iban",
    "value": "BE68 5390 0754 7034",
-   "valid": true,
-   "why": "ISO 13616 only: no bank list"
+   "valid": null,
+   "why": "a bank python-stdnum's list doesn't know: not a number it can judge"
   },
   {
    "form": "iban",
@@ -145,25 +145,25 @@
    "valid": null
   },
   {
-   "form": "national_register",
+   "form": "be.ssn",
    "value": "85.05.14 - 243.90",
    "valid": true,
    "why": "separators in a row"
   },
   {
-   "form": "person_or_company",
+   "form": "be.ssn be.vat",
    "value": "Jan Peeters, tel. 09 123 45 67, 85.05.14-243.90",
    "valid": true,
    "why": "a phone number beside it: the number that is right counts"
   },
   {
-   "form": "person_or_company",
+   "form": "be.ssn be.vat",
    "value": "Jan Peeters, Kerkstraat 10/101, 9000 Gent",
    "valid": null,
    "why": "a house, its box and a postcode are no number to check"
   },
   {
-   "form": "national_register",
+   "form": "be.ssn",
    "value": "geboren op 14.05.1985",
    "valid": null,
    "why": "a date"
@@ -226,7 +226,7 @@
    "why": "'nos' alone is an ordinary word"
   },
   {
-   "form": "person_or_company",
+   "form": "be.ssn be.vat",
    "value": "Jan 85.05.14-243.90 en Ilse 85.05.14-243.61",
    "valid": false,
    "why": "a wrong register number is never outweighed"
@@ -300,6 +300,39 @@
    "value": "ABCPE1234F",
    "valid": true,
    "why": "a module name with an underscore"
+  },
+  {
+   "form": "iban",
+   "value": "BE71 0961 2345 6769",
+   "valid": true
+  },
+  {
+   "form": "nl.bsn",
+   "value": "BSN 111222333, geboren 1960",
+   "valid": true,
+   "why": "a year is no BSN: stdnum would pad it"
+  },
+  {
+   "form": "nl.bsn",
+   "value": "111222333, Kerkstraat 12, 1234 AB Amsterdam",
+   "valid": true
+  },
+  {
+   "form": "nl.bsn",
+   "value": "BSN 111222333, tel. 06 12345678",
+   "valid": true
+  },
+  {
+   "form": "isbn",
+   "value": "978 0 306 40615 7",
+   "valid": true,
+   "why": "written with spaces"
+  },
+  {
+   "form": "be.ssn be.vat",
+   "value": "Jan Peeters, 85.05.14-243.90, gsm +32 478 12 34 56",
+   "valid": false,
+   "why": "a known limit: a +32 mobile number reads as a register number (suveryn-tracker: phone numbers)"
   }
  ]
 }

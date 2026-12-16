@@ -41,8 +41,9 @@
 # party are two entries, each with their own register number (suveryn-tracker#350). Mistral read "Tom Akkerman en Lien
 # Dewaal" as one buyer with the first one's number, and the second's, whose check digits are wrong, was never checked.
 # The other facts, the instructions, the routine and the words are 1.8's.
-# 1.10 (December 2026): the cadastral reference is checked by its form (format: cadastral, suveryn-tracker#100): a
-# section that isn't a letter or a parcel number that isn't one goes under Check. Everything else is 1.9's.
+# 1.10 (December 2026): the numbers are python-stdnum's by name (a party's: be.ssn or be.vat), and the cadastral
+# reference is checked by its form (format: cadastral, suveryn-tracker#100): a section that isn't a letter or a parcel
+# number that isn't one goes under Check. Everything else is 1.9's.
 
 manifest: 3
 id: playbook/be-notary/deed-intake
@@ -63,7 +64,7 @@ facts:
         ask: the seller's address as written
       - id: register
         ask: the seller's national register number (a company's enterprise number), as written
-        format: person_or_company
+        format: [be.ssn, be.vat]
   - id: buyers
     ask: "the buyers, one entry per person or company: two people named together as one party (spouses, partners) are
       two entries, each with their own register number"
@@ -75,7 +76,7 @@ facts:
         ask: the buyer's address as written
       - id: register
         ask: the buyer's national register number (a company's enterprise number), as written
-        format: person_or_company
+        format: [be.ssn, be.vat]
   - id: property
     ask: "the property sold: its address and description"
   - id: cadastral

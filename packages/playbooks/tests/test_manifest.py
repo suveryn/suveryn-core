@@ -199,9 +199,12 @@ def test_a_facts_format_is_ours_or_a_standard_numbers_name():
         p = parse(MINIMAL.replace("  - id: sellers\n    ask: who sells\n", f"  - id: sellers\n    ask: who sells\n    format: {form}\n", 1),
                   where="example.yaml")
         assert next(f for f in p.facts if f.id == "sellers").format == form
-    for form in ("be.passport", "os.path", "../secret"):
-        with pytest.raises(ManifestError, match="unknown format"):
-            parse(MINIMAL.replace("  - id: sellers\n    ask: who sells\n", f"  - id: sellers\n    ask: who sells\n    format: '{form}'\n", 1),
+    p = parse(MINIMAL.replace("  - id: sellers\n    ask: who sells\n", "  - id: sellers\n    ask: who sells\n    format: [be.ssn, be.vat]\n", 1),
+              where="example.yaml")
+    assert DEED_INTAKE.fact("sellers").fields[2].format == "be.ssn be.vat"  # kept as names separated by spaces
+    for form in ("be.passport", "os.path", "../secret", "[cadastral, be.vat]", "[]"):
+        with pytest.raises(ManifestError, match="unknown format|form of its own|names no form"):
+            parse(MINIMAL.replace("  - id: sellers\n    ask: who sells\n", f"  - id: sellers\n    ask: who sells\n    format: {form if form.startswith('[') else repr(form)}\n", 1),
                   where="example.yaml")
 
 

@@ -106,11 +106,17 @@
               "type": "string"
             },
             {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "text only: a number's form: national_register, enterprise, person_or_company (either), iban, cadastral, or a python-stdnum module name (be.vat, eu.vat, fr.siren, isbn); a value that can't be right goes under Check",
+          "description": "text only: the number it must be: a python-stdnum module name (be.ssn, be.vat, iban, eu.vat, fr.siren), several as a list (any of them), or cadastral; a value that can't be right goes under Check",
           "title": "Format"
         }
       },
@@ -185,11 +191,17 @@
               "type": "string"
             },
             {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "text only: a number's form: national_register, enterprise, person_or_company (either), iban, cadastral, or a python-stdnum module name (be.vat, eu.vat, fr.siren, isbn); a value that can't be right goes under Check",
+          "description": "text only: the number it must be: a python-stdnum module name (be.ssn, be.vat, iban, eu.vat, fr.siren), several as a list (any of them), or cadastral; a value that can't be right goes under Check",
           "title": "Format"
         }
       },

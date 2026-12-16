@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from suveryn_harness.identifiers import FORMATS, valid
+from suveryn_harness.identifiers import valid
 
 CASES = json.loads((Path(__file__).parent / "identifier_cases.json").read_text(encoding="utf-8"))["cases"]
 
@@ -17,7 +17,7 @@ def test_a_value_in_its_form_can_be_right_or_not(case):
 
 
 def test_every_form_has_cases_and_an_unknown_form_is_an_error():
-    assert {c["form"] for c in CASES} >= set(FORMATS)
+    assert {"be.ssn", "be.vat", "be.ssn be.vat", "iban", "cadastral"} <= {c["form"] for c in CASES}
     for unknown in ("passport", "be.passport", "os.path"):
         with pytest.raises(ValueError):
             valid(unknown, "12345")

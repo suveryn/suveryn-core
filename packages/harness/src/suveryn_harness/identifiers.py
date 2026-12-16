@@ -1,113 +1,105 @@
-"""Numbers that carry their own check: a Belgian national register number, an enterprise number, an IBAN; and the form
-of a cadastral reference.
+"""The form a playbook fact must have (``format`` in its manifest): a standard number, or a Belgian cadastral reference.
 
-A typo, or a scan that read an 8 as a 3 or an O for a 0, makes such a number wrong in a way a rule proves: no model is
-asked, and nothing is guessed or corrected. A playbook names the form a fact must have (``format`` in its manifest); a
-value read in that form that can't be right goes under *Check* at the checkpoint (``needs: invalid_number``), never a
-block. Plan of 10 November 2026, step 3.1; suveryn-tracker#100.
+A typo, or a scan that read an 8 as a 3 or an O for a 0, makes a number wrong in a way a rule proves: no model is asked,
+and nothing is guessed or corrected. A value read in its form that can't be right goes under *Check* at the checkpoint
+(``needs: invalid_number``), never a block. Plan of 10 November 2026, step 3.1; suveryn-tracker#100.
 
-The checks are python-stdnum's (principle 7: the standard library for standard numbers), not our own arithmetic. A
-playbook may name any of its standard numbers by its module name (``format: eu.vat``, ``fr.siren``, ``isbn``;
-``_standard``); ours are shorthands for what the be-notary pack reads:
+Every number is python-stdnum's (principle 7: the standard library for standard numbers), named by its module: ``be.ssn``
+(national register and BIS number), ``be.vat`` (enterprise number), ``iban``, ``eu.vat``, ``fr.siren``, ``isbn`` and
+the rest of the library (``suveryn_playbooks.manifest.standard_number``). A fact may name several, any of which the
+value may be (``be.ssn be.vat``: a party that is a person or a company). What the library judges is the library's: a
+number is right when it validates, wrong when its check digits don't (``InvalidChecksum``); anything else it raises (a
+form, a length, a part it doesn't know, such as a bank) says the text is not that number. Around the library, only
+finding the number in a deed's value is ours:
 
-- ``national_register``: ``stdnum.be.nn``, or ``stdnum.be.bis`` for a BIS number (month + 20 or + 40). Eleven digits,
-  YYMMDD, a serial of three, two check digits (97 minus the first nine modulo 97, with a "2" in front for a birth from
-  2000). A birth date in the future can't be right either.
-- ``enterprise``: ``stdnum.be.vat``: ten digits (a number of nine, written before 2005 without its leading 0, is read with
-  it), the last two 97 minus the first eight modulo 97.
-- ``person_or_company``: either of the two (a party that is a person or a company).
-- ``iban``: ``stdnum.iban`` with ``check_country=False``: ISO 13616's modulo 97 and each country's length. Not
-  ``stdnum.be.iban``, whose bank list ages with the version (an IBAN of a bank it doesn't know isn't wrong); that also
-  leaves out the Belgian account number's own modulo 97, which the IBAN's already covers for a single wrong character.
-- ``cadastral``: our own rule, as no library holds it (``_cadastral``): the section is one letter and each parcel number
-  follows the parcel key's (CaPaKey) parts, as the deed writes them after the words of the languages' files
-  (``cadastral_section``, ``cadastral_number``).
+- the numbers in a value: runs of letters and digits with the separators numbers are written with, cut at commas, read
+  whole ("NL91 ABNA 0417 1643 00") and cut again at words without a digit ("BSN 111222333 en 123456782" holds two),
+  each tried with the word before it too ("BE 0428…");
+- a number the library had to pad with zeros to read ("1960" as a BSN) is not one: it isn't written in that form;
+- a digit a scan reads as a letter (O for 0; l or I for 1): when putting the digit back gives the number's form, the
+  value can't be right as read;
+- of several numbers in a value, a wrong one is never outweighed by a right one.
 
-A digit OCR commonly reads as a letter (O for 0; l or I for 1) inside a run that is otherwise the number makes it wrong
-too: today's scans do this, and with the letter the run has too few digits to be checked at all.
+``cadastral`` is our own rule, as no library holds it (``_cadastral``): the section is one letter and each parcel number
+follows the parcel key's (CaPaKey) parts, as the deed writes them after the words of the languages' files
+(``cadastral_section``, ``cadastral_number``).
 """
 
 from __future__ import annotations
 
 import re
 
-from stdnum import iban as _iban
-from stdnum.be import bis, nn, vat
 from stdnum.exceptions import InvalidChecksum, ValidationError
-
 from suveryn_playbooks.manifest import standard_number
 
 from .language import any_of, words
 
-FORMATS = ("national_register", "enterprise", "person_or_company", "iban", "cadastral")
-
-_IBAN = re.compile(r"\b([A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){10,30})\b")
-# A run that could be one number: digits, the letters OCR reads for 0 and 1, and the separators deeds write between
-# them, one or a few ("85.05.14 - 243.90"). A slash is no separator: "10/101" is a house and its box.
-_RUN = re.compile(r"(?<![\w/])(?:BE\s?)?[0-9OoIl](?:[0-9OoIl]|[ .\-]{1,3}(?=[0-9OoIl])){7,20}(?![\w/])")
-_FOR_A_DIGIT = re.compile(r"[OoIl]")
-# An enterprise number of nine digits, from before 2005, is read only as written then: "BE 428.759.497", "428.759.497".
-_NINE = re.compile(r"^(?:BE\s?)?\d{3}[ .]\d{3}[ .]\d{3}$|^BE\s?\d{9}$")
+# Runs that may be a number: letters, digits and the separators numbers are written with (one to three in a row:
+# "85.05.14 - 243.90"); commas, semicolons and brackets end them.
+_RUN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9]|[ .\-/]{1,3}(?=[A-Za-z0-9]))*")
+_FOR_A_DIGIT = str.maketrans({"O": "0", "o": "0", "I": "1", "l": "1"})
 
 
 def valid(form: str, value: str) -> bool | None:
-    """Whether the number in ``value`` can be right in its form; None when ``value`` holds no number of that form at all
-    (nothing to check: the value is shown as read, the passage check still applies)."""
-    if form == "iban":
-        m = _IBAN.search(value.upper())
-        return _iban.is_valid(m.group(1), check_country=False) if m else None
+    """Whether the value can be right in its form (one name, or several separated by spaces, any of which it may be);
+    None when it holds no number of that form at all (nothing to check: the value is shown as read, the passage check
+    still applies). An unknown name is an error: a manifest's names are checked when it loads."""
     if form == "cadastral":
         return _cadastral(value)
-    lengths = {"national_register": (11,), "enterprise": (9, 10), "person_or_company": (9, 10, 11)}.get(form)
-    if lengths is None:
-        module = standard_number(form)
-        if module is None:
-            raise ValueError(f"unknown number form {form!r}")
-        return _standard(module, value)
-    found, wrong_person = [], False
-    for m in _RUN.finditer(value):
-        run = m.group(0).strip(" .-")
-        digits = re.sub(r"\D", "", re.sub(r"^BE", "", run))
-        if _FOR_A_DIGIT.search(run) and len(re.sub(r"[^0-9OoIl]", "", run)) in lengths:
-            found.append(False)  # a letter where a digit belongs: a scan's misreading
-        elif len(digits) in lengths and (len(digits) != 9 or _NINE.match(run)):
-            found.append(_person(digits) if len(digits) == 11 else vat.is_valid(digits))
-            wrong_person = wrong_person or (len(digits) == 11 and not found[-1])
-    # Of several numbers, one that is right is enough: the others may be a phone number or a postcode, nine or ten digits.
-    # A wrong one of eleven digits, a register number's length, is never outweighed.
-    return False if wrong_person or (found and True not in found) else True if found else None
+    modules = [standard_number(name) for name in form.split()]
+    if not modules or None in modules:
+        raise ValueError(f"unknown number form {form!r}")
+    verdicts = []
+    for run in _RUN.finditer(value):
+        whole = run.group(0).strip(" .-/")
+        if _judge(modules, [whole]):
+            verdicts.append(True)  # the run as written: a number with letters inside it ("NL91 ABNA 0417 1643 00")
+        else:
+            verdicts += [_judge(modules, variants) for variants in _numbers(whole)]
+    return False if False in verdicts else True if True in verdicts else None
 
 
-# A candidate for any standard number: a run of letters and digits with the separators numbers are written with, holding
-# at least one digit ("NL004495445B01", "552 008 443", "978-90-1234-567-8").
-_CANDIDATE = re.compile(r"(?<![\w])[A-Za-z0-9](?:[A-Za-z0-9]|[ .\-/](?=[A-Za-z0-9])){3,40}")
+def _numbers(run: str) -> list[list[str]]:
+    """The numbers a run may hold, cut at its words without a digit, each with the ways it may be read: as written, and
+    with the word before it."""
+    out = []
+    if run:
+        segment, before = [], ""
+        for token in [*run.split(" "), ""]:
+            if token and (re.search(r"\d", token) or not re.search(r"[A-Za-z]", token)):
+                segment.append(token)
+                continue
+            if any(re.search(r"\d", t) for t in segment):
+                number = " ".join(segment).strip(" .-/")
+                out.append([number] + ([f"{before} {number}"] if before else []))
+            segment, before = [], token
+    return out
 
 
-def _standard(module, value: str) -> bool | None:
-    """Any of python-stdnum's standard numbers named by a playbook (``format: eu.vat``), judged by the library's own
-    errors: a run of the value (or a span of its words) that is valid makes it right; one of the number's form and length
-    whose check digits are wrong (``InvalidChecksum``) makes it wrong, and is never outweighed by a
-    right one; runs of another form or length (an address, a date), or with a part it doesn't know (``InvalidComponent``:
-    for ``eu.vat``, any text without a known country code), are no number of that form: nothing to check."""
-    spans = [value]
-    for m in _CANDIDATE.finditer(value):
-        if re.search(r"\d", m.group(0)):
-            parts = m.group(0).split(" ")
-            spans += [" ".join(parts[a:z]) for a in range(len(parts)) for z in range(len(parts), a, -1)]
-    right = wrong = False
-    for span in dict.fromkeys(spans):
-        try:
-            module.validate(span)
-            right = True
-        except InvalidChecksum:
-            wrong = True
-        except ValidationError:
-            pass  # another form or length: not this number
-    return False if wrong else True if right else None
+def _judge(modules, variants: list[str]) -> bool | None:
+    wrong = False
+    for module in modules:
+        for text in variants:
+            verdict = _verdict(module, text)
+            if verdict is None and text.translate(_FOR_A_DIGIT) != text:
+                verdict = False if _verdict(module, text.translate(_FOR_A_DIGIT)) is not None else None  # a scan's letter
+            if verdict:
+                return True
+            wrong = wrong or verdict is False
+    return False if wrong else None
 
 
-def _person(digits: str) -> bool:
-    return nn.is_valid(digits) or bis.is_valid(digits)
+def _verdict(module, text: str) -> bool | None:
+    """The library's verdict on one reading: True valid, False wrong check digits, None not this number."""
+    try:
+        if len(module.compact(text)) > len(re.sub(r"[^A-Za-z0-9]", "", text)):
+            return None  # padded to be read: not written in this form
+        module.validate(text)
+        return True
+    except InvalidChecksum:
+        return False
+    except (ValidationError, ValueError, TypeError):
+        return None
 
 
 # The section and the parcel numbers after the words a deed writes before them, in each language's file. The parcel

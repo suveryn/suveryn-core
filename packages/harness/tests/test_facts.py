@@ -543,9 +543,9 @@ def test_a_register_number_whose_check_digits_dont_match_goes_under_check():
     by = {f.id: f for f in read_facts(DEED_INTAKE, response(answer, passages), {DOC: "compromis.pdf"})}
     assert by["sellers[1].register"].needs is None and by["buyers[1].register"].needs is None
     assert by["sellers[2].register"].needs == "invalid_number" and by["sellers[2].register"].value == "85.05.14-243.61"
-    assert valid("iban", "BE68 5390 0754 7034") and valid("iban", "BE68 5390 0754 7035") is False
-    assert valid("enterprise", "0792.555.227") and valid("enterprise", "0878 117 641") is False
-    assert valid("national_register", "born in 1961") is None  # no number of that form: nothing to check
+    assert valid("iban", "BE71 0961 2345 6769") and valid("iban", "BE68 5390 0754 7035") is False
+    assert valid("be.vat", "0792.555.227") and valid("be.vat", "0878 117 641") is False
+    assert valid("be.ssn", "born in 1961") is None  # no number of that form: nothing to check
 
 
 def test_a_scans_misreading_in_a_number_or_a_cadastral_reference_goes_under_check():
