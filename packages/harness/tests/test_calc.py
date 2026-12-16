@@ -168,6 +168,10 @@ def test_a_document_says_once_how_it_writes_decimals():
     assert decimal_style("Investors invest 414,834.24 EUR at 11.50 EUR per Share (clause 2.15).") == "point"
     assert decimal_style("Total 241.044 100,00% … EUR 822.15") == "mixed"  # an English agreement with a Dutch table
     assert decimal_style("Artikel 2.15, op 12.05.2014, 28.848 aandelen.") is None  # clause numbers and dates say nothing
+    # An amount at the end of a clause, before a comma or a full stop, says the style too (suveryn-tracker#379)
+    assert decimal_style("Larkspur subscribes for EUR 609,375.00, and Northgate for EUR 390,512.50.") == "point"
+    assert decimal_style("De koopprijs bedraagt 412.500,00. Het voorschot is 41.250,00.") == "comma"
+    assert decimal_style("Total 1,250.00.5 and 412.500,00,5") is None  # a separator and a digit: no amount ends there
 
 
 def test_a_figure_that_reads_either_way_is_read_as_its_documents_write_it_and_only_then():

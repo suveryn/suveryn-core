@@ -3,6 +3,7 @@
 All names and numbers are invented. In the regression round of 14 December 2026 Qwen4 answered 11 of 26 English
 questions on the owner's English agreements in Dutch (suveryn-tracker#371): each question here is held to the answer
 being in the question's language, besides its expected value. One question is in French, about the same agreement.
+Its subscription clause writes amounts as 609,375.00, one ending the clause (suveryn-tracker#379).
 """
 
 from pathlib import Path
@@ -27,6 +28,9 @@ CLAUSES = [
                      "are present."),
     ("5.4 Lock-up", "No Founder shall transfer any Shares during a period of thirty-six (36) months from the Completion "
                     "Date, save to a Permitted Transferee."),
+    ("7.2 Subscription", "On the Completion Date, Larkspur Ventures Ltd subscribes for 12,500 new Shares for a "
+                         "subscription amount of EUR 609,375.00, and Northgate Capital NV subscribes for 8,010 new "
+                         "Shares for a subscription amount of EUR 390,512.50."),
     ("14.9 Governing law", "This Agreement is governed by Belgian law. All disputes arising out of it shall be submitted "
                            "to the exclusive jurisdiction of the courts of Antwerp."),
 ]
