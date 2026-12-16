@@ -572,7 +572,8 @@ def align_entries(playbook: Playbook, facts: list[RunFact], current: dict[str, d
             r, index, field_id = split(path)
             if r == list_id and index is not None and version["value"].strip():
                 have.setdefault(index, {})[field_id] = version["value"]
-        numbers = [x.id for x in fact.fields if x.format]
+        # an entry is known by a number with check digits; a cadastral reference's digits don't tell two parcels apart
+        numbers = [x.id for x in fact.fields if x.format and x.format != "cadastral"]
         first = fact.fields[0].id if fact.fields else None
         free = sorted(have)
         placed: dict[int, int] = {}

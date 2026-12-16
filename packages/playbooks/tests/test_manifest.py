@@ -44,7 +44,7 @@ def test_deed_intake_reads_what_1_0_read():
     from the agreement's date when written as a term; 1.5 reads each fact from the documents that state it; 1.6 works a
     deposit written as a share of the price out, and working days on the pack's calendar; 1.7 checks a party's register
     number by its check digits; 1.8 widens the agreement's date and the deed's deadline to what the documents write;
-    1.9 says a seller and a buyer are one entry per person or company.
+    1.9 says a seller and a buyer are one entry per person or company; 1.10 checks the cadastral reference's form.
     The thirteen facts are 1.0's by id and order (their questions too, but for those two, widened in 1.8), and
     every 1.0 label is kept byte for byte, so a run made under 1.0 reads the same facts and a notary sees
     the same words; the three lists' entries have words of their own. The instructions keep 1.0's rules

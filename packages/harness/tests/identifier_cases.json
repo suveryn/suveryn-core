@@ -1,31 +1,207 @@
 {
  "_about": "What identifiers.valid says of a fact's value in its form (suveryn-tracker#100): true (it can be right), false (it can't: under Check), null (no number of that form in it: nothing to check). Fictional numbers, made to have the right or a wrong check.",
  "cases": [
-  {"form": "national_register", "value": "85.05.14-243.90", "valid": true, "why": "born before 2000"},
-  {"form": "national_register", "value": "04.03.12-157.05", "valid": true, "why": "born from 2000: a 2 in front"},
-  {"form": "national_register", "value": "85.45.14-243.79", "valid": true, "why": "a BIS number: month + 40"},
-  {"form": "national_register", "value": "85.05.14-243.61", "valid": false, "why": "wrong check digits"},
-  {"form": "national_register", "value": "85.05.14-243.22", "valid": false, "why": "right only for a birth in 2085"},
-  {"form": "national_register", "value": "85.O5.14-243.90", "valid": false, "why": "an O read for a 0"},
-  {"form": "national_register", "value": "85.05.l4-243.90", "valid": false, "why": "an l read for a 1"},
-  {"form": "national_register", "value": "born in 1961", "valid": null},
-  {"form": "enterprise", "value": "0878.117.640", "valid": true},
-  {"form": "enterprise", "value": "BE 878.117.640", "valid": true, "why": "nine digits, written before 2005"},
-  {"form": "enterprise", "value": "0878 117 641", "valid": false},
-  {"form": "enterprise", "value": "O878.117.640", "valid": false, "why": "an O read for a 0"},
-  {"form": "person_or_company", "value": "Brugwachter BV (0878.117.640)", "valid": true},
-  {"form": "person_or_company", "value": "Jan Peeters, 85.05.14-243.90", "valid": true},
-  {"form": "person_or_company", "value": "Jan Peeters, 85.05.14-243.91", "valid": false},
-  {"form": "iban", "value": "BE68 5390 0754 7034", "valid": true, "why": "ISO 13616 only: no bank list"},
-  {"form": "iban", "value": "BE68 5390 0754 7035", "valid": false},
-  {"form": "iban", "value": "NL91 ABNA 0417 1643 00", "valid": true},
-  {"form": "cadastral", "value": "Gent, 5e afdeling, sectie B, nummer 123C", "valid": true},
-  {"form": "cadastral", "value": "Gent, 5e afdeling, sectie B, perceelnummer 0123/02A000", "valid": true},
-  {"form": "cadastral", "value": "Liège, 3e division, section C, numéro 45/02D", "valid": true},
-  {"form": "cadastral", "value": "Antwerp, 2nd division, section A, number 7", "valid": true},
-  {"form": "cadastral", "value": "Gent, 5e afdeling, sectie 8, nummer 123C", "valid": false, "why": "a B read as an 8"},
-  {"form": "cadastral", "value": "Gent, 5e afdeling, sectie B, nummer l23C", "valid": false, "why": "an l read for a 1"},
-  {"form": "cadastral", "value": "Gent, 5e afdeling, sectie B, nummer 123C/O2", "valid": false, "why": "garbled"},
-  {"form": "cadastral", "value": "Gent, 5e afdeling", "valid": null}
+  {
+   "form": "national_register",
+   "value": "85.05.14-243.90",
+   "valid": true,
+   "why": "born before 2000"
+  },
+  {
+   "form": "national_register",
+   "value": "04.03.12-157.05",
+   "valid": true,
+   "why": "born from 2000: a 2 in front"
+  },
+  {
+   "form": "national_register",
+   "value": "85.45.14-243.79",
+   "valid": true,
+   "why": "a BIS number: month + 40"
+  },
+  {
+   "form": "national_register",
+   "value": "85.05.14-243.61",
+   "valid": false,
+   "why": "wrong check digits"
+  },
+  {
+   "form": "national_register",
+   "value": "85.05.14-243.22",
+   "valid": false,
+   "why": "right only for a birth in 2085"
+  },
+  {
+   "form": "national_register",
+   "value": "85.O5.14-243.90",
+   "valid": false,
+   "why": "an O read for a 0"
+  },
+  {
+   "form": "national_register",
+   "value": "85.05.l4-243.90",
+   "valid": false,
+   "why": "an l read for a 1"
+  },
+  {
+   "form": "national_register",
+   "value": "born in 1961",
+   "valid": null
+  },
+  {
+   "form": "enterprise",
+   "value": "0878.117.640",
+   "valid": true
+  },
+  {
+   "form": "enterprise",
+   "value": "BE 878.117.640",
+   "valid": true,
+   "why": "nine digits, written before 2005"
+  },
+  {
+   "form": "enterprise",
+   "value": "0878 117 641",
+   "valid": false
+  },
+  {
+   "form": "enterprise",
+   "value": "O878.117.640",
+   "valid": false,
+   "why": "an O read for a 0"
+  },
+  {
+   "form": "person_or_company",
+   "value": "Brugwachter BV (0878.117.640)",
+   "valid": true
+  },
+  {
+   "form": "person_or_company",
+   "value": "Jan Peeters, 85.05.14-243.90",
+   "valid": true
+  },
+  {
+   "form": "person_or_company",
+   "value": "Jan Peeters, 85.05.14-243.91",
+   "valid": false
+  },
+  {
+   "form": "iban",
+   "value": "BE68 5390 0754 7034",
+   "valid": true,
+   "why": "ISO 13616 only: no bank list"
+  },
+  {
+   "form": "iban",
+   "value": "BE68 5390 0754 7035",
+   "valid": false
+  },
+  {
+   "form": "iban",
+   "value": "NL91 ABNA 0417 1643 00",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie B, nummer 123C",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie B, perceelnummer 0123/02A000",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Liège, 3e division, section C, numéro 45/02D",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Antwerp, 2nd division, section A, number 7",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie 8, nummer 123C",
+   "valid": false,
+   "why": "a B read as an 8"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie B, nummer l23C",
+   "valid": false,
+   "why": "an l read for a 1"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie B, nummer 123C/O2",
+   "valid": false,
+   "why": "garbled"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling",
+   "valid": null
+  },
+  {
+   "form": "national_register",
+   "value": "85.05.14 - 243.90",
+   "valid": true,
+   "why": "separators in a row"
+  },
+  {
+   "form": "person_or_company",
+   "value": "Jan Peeters, tel. 09 123 45 67, 85.05.14-243.90",
+   "valid": true,
+   "why": "a phone number beside it: the number that is right counts"
+  },
+  {
+   "form": "person_or_company",
+   "value": "Jan Peeters, Kerkstraat 10/101, 9000 Gent",
+   "valid": null,
+   "why": "a house, its box and a postcode are no number to check"
+  },
+  {
+   "form": "national_register",
+   "value": "geboren op 14.05.1985",
+   "valid": null,
+   "why": "a date"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie B, nummers 123C en 124D",
+   "valid": true,
+   "why": "several parcels"
+  },
+  {
+   "form": "cadastral",
+   "value": "Liège, 3e division, section C, numéros 45/02D et 46",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afd. (sectie B, nr. 123)",
+   "valid": true,
+   "why": "in brackets"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie b, nummer 123c",
+   "valid": true,
+   "why": "written in lower case"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, sectie B, nummer 123 C, groot 5 a 20 ca",
+   "valid": true,
+   "why": "the exponent after a space, then the area"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie B, nummer 12 3C",
+   "valid": false,
+   "why": "a number split in two"
+  }
  ]
 }

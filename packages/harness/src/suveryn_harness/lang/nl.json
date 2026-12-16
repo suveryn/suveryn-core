@@ -41,7 +41,10 @@
  "cadastral_number": [
   "perceelnummer",
   "nummer",
-  "nr."
+  "nr.",
+  "perceelnummers",
+  "nummers",
+  "nrs."
  ],
  "no_number_after": {
   "acht": [

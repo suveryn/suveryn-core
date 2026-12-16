@@ -40,7 +40,10 @@
   "parcel number",
   "plot number",
   "number",
-  "no."
+  "no.",
+  "parcel numbers",
+  "numbers",
+  "nos."
  ],
  "no_number_after": {},
  "number_only_near": {
