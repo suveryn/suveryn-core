@@ -40,52 +40,72 @@ _RUN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9]|[ .\-/]{1,3}(?=[A-Za-z0-9]))*")
 _FOR_A_DIGIT = str.maketrans({"O": "0", "o": "0", "I": "1", "l": "1"})
 
 
+# The names deed intake and the packs used before 1.10, kept for runs that recorded them and for packs written before
+# then (suveryn-tracker#100); they go when no run or pack from before 1.10 is in use.
+EARLIER_NAMES = {"national_register": "be.ssn", "enterprise": "be.vat", "person_or_company": "be.ssn be.vat", "iban": "iban"}
+
+
 def valid(form: str, value: str) -> bool | None:
     """Whether the value can be right in its form (one name, or several separated by spaces, any of which it may be);
     None when it holds no number of that form at all (nothing to check: the value is shown as read, the passage check
     still applies). An unknown name is an error: a manifest's names are checked when it loads."""
     if form == "cadastral":
         return _cadastral(value)
-    modules = [standard_number(name) for name in form.split()]
+    names = " ".join(EARLIER_NAMES.get(name, name) for name in form.split()).split()
+    modules = [standard_number(name) for name in names]
     if not modules or None in modules:
         raise ValueError(f"unknown number form {form!r}")
     verdicts = []
     for run in _RUN.finditer(value):
-        whole = run.group(0).strip(" .-/")
-        if _judge(modules, [whole]):
+        whole = _trim(run.group(0))
+        if _judge(modules, [(whole, True)]):
             verdicts.append(True)  # the run as written: a number with letters inside it ("NL91 ABNA 0417 1643 00")
         else:
-            verdicts += [_judge(modules, variants) for variants in _numbers(whole)]
+            verdicts += [_judge(modules, readings) for readings in _numbers(whole)]
     return False if False in verdicts else True if True in verdicts else None
 
 
-def _numbers(run: str) -> list[list[str]]:
+_COUNTRY = re.compile(r"[A-Z]{2}")  # a country's code before a number ("BE 0428.759.497"): part of how it is written
+
+
+def _trim(run: str) -> str:
+    """A run without the words around it that have no digit ("rekening", "BTW"), but a country's code before it."""
+    tokens = run.strip(" .-/").split(" ")
+    while len(tokens) > 1 and not re.search(r"\d", tokens[0]) and not _COUNTRY.fullmatch(tokens[0]):
+        tokens.pop(0)
+    while len(tokens) > 1 and not re.search(r"\d", tokens[-1]):
+        tokens.pop()
+    return " ".join(tokens)
+
+
+def _numbers(run: str) -> list[list[tuple[str, bool]]]:
     """The numbers a run may hold, cut at its words without a digit, each with the ways it may be read: as written, and
-    with the word before it."""
+    with the word before it, whose failure counts only when that word is a country's code: another word before a number
+    with check digits over its letters (an IBAN) makes any number fail."""
     out = []
-    if run:
-        segment, before = [], ""
-        for token in [*run.split(" "), ""]:
-            if token and (re.search(r"\d", token) or not re.search(r"[A-Za-z]", token)):
-                segment.append(token)
-                continue
-            if any(re.search(r"\d", t) for t in segment):
-                number = " ".join(segment).strip(" .-/")
-                out.append([number] + ([f"{before} {number}"] if before else []))
-            segment, before = [], token
+    segment, before = [], ""
+    for token in [*run.split(" "), ""]:
+        if token and (re.search(r"\d", token) or not re.search(r"[A-Za-z]", token)):
+            segment.append(token)
+            continue
+        if any(re.search(r"\d", t) for t in segment):
+            number = " ".join(segment).strip(" .-/")
+            out.append([(number, True)] + ([(f"{before} {number}", bool(_COUNTRY.fullmatch(before)))] if before else []))
+        segment, before = [], token
     return out
 
 
-def _judge(modules, variants: list[str]) -> bool | None:
+def _judge(modules, readings: list[tuple[str, bool]]) -> bool | None:
+    """True when a reading is right; False when one that counts is wrong (or is right but for a scan's letter)."""
     wrong = False
     for module in modules:
-        for text in variants:
+        for text, counts in readings:
             verdict = _verdict(module, text)
             if verdict is None and text.translate(_FOR_A_DIGIT) != text:
                 verdict = False if _verdict(module, text.translate(_FOR_A_DIGIT)) is not None else None  # a scan's letter
             if verdict:
                 return True
-            wrong = wrong or verdict is False
+            wrong = wrong or (verdict is False and counts)
     return False if wrong else None
 
 
