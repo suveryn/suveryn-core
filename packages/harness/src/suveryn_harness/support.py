@@ -319,7 +319,7 @@ def citation_issues(answer: str, citations: list[Citation], calculations: list[C
 
 def _capitalised_inside(texts: list[str]) -> set[str]:
     """The words the passages write as a name is written: with a capital inside a sentence, or first in a sentence
-    with a name's company: another capitalised word right after it ("Peeters Jan", "Dupont, Marie") or alone in a
+    with a name's company: another capitalised word right after it ("Peeters Jan") or alone in a
     table's cell ("| Peeters |"). Not a sentence's first word that a lower-case word follows ("Based on the survey",
     "- Volgens het plan"). The sentences are the source marking's (``marking.sentence_ranges``): "M. Dupont" and
     "Dhr. Peeters" are inside one. A sentence's first word in an answer is a name to check only when it is one of
@@ -330,9 +330,9 @@ def _capitalised_inside(texts: list[str]) -> set[str]:
             found = list(WORD.finditer(text, a, z))
             out |= {fold(m.group(0)) for m in found[1:] if m.group(0)[0].isupper()}
             if found and found[0].group(0)[0].isupper():
-                first, after = found[0], text[found[0].end():z].lstrip(" \t,")
+                first, after = found[0], text[found[0].end():z].lstrip(" \t")
                 if after.startswith("|") or not after or (len(found) > 1 and found[1].group(0)[0].isupper()
-                                                          and not text[first.end():found[1].start()].strip(" \t,")):
+                                                          and not text[first.end():found[1].start()].strip(" \t")):
                     out.add(fold(first.group(0)))
     return out
 

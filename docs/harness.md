@@ -220,7 +220,8 @@ tested:
   with a name's company: another capitalised word beside it ("- Peeters Jan, …") or alone in a table's cell. "Based
   on" and "Volgens het" open sentences in passages too (suveryn-tracker#373). So a name the passages only ever write
   first in a sentence, before a lower-case word ("Peeters verklaart …"), isn't checked where it opens one of the
-  answer's. A date or a year
+  answer's; and an opener the passages write before a capitalised word ("Volgens Jan Maes") is still taken for a
+  name. A date or a year
   matches in figures or in words, as the reader reads them ("12 March 2021", "the twelfth day of March two thousand
   and twenty-one", "twaalf maart van het jaar tweeduizend eenentwintig"); an amount in words is no year. A name spelled one letter off is flagged only against such names, so a
   translated or inflected word is no misspelling (suveryn-tracker#108: on real contracts most name flags
