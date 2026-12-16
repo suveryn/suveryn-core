@@ -20,11 +20,6 @@
   "l'",
   "d'"
  ],
- "ordinals": {
-  "premier": 1,
-  "1er": 1,
-  "troisieme": 3
- },
  "ordinal_endings": [
   "er"
  ],
@@ -34,6 +29,11 @@
  ],
  "day_intro": [
   "le"
+ ],
+ "day_month_joins": [],
+ "month_year_joins": [
+  "de l'an",
+  "de l'annee"
  ],
  "no_number_after": {},
  "number_only_near": {},

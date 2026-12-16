@@ -37,10 +37,12 @@ _HUNDREDS = [w for w, n in _SCALES.items() if n == 100]
 _BIG = sorted(((w, n) for w, n in _SCALES.items() if n > 100), key=lambda x: -len(x[0]))
 _LONGEST = max(map(len, _NUMBERS))
 _JOIN = set(words("joins"))            # between the parts of a number: "vingt et un", "two hundred and five"
-_ORDINALS = table("ordinals")          # a day written as an ordinal word
+_ORDINAL_DAYS = together(NUMBER_WORDS, "ordinal_days")  # a day written as an ordinal: "twelfth", "vingt et unième"
 _DAY_ENDING = any_of(words("ordinal_endings"))            # after a day in figures: "1er", "12th", "3e"
 _ORDINAL_WORD_ENDING = re.compile(any_of(words("ordinal_word_endings")) + "$") if words("ordinal_word_endings") else None
 _TOKEN = re.compile(r"[^\W_]+|€", re.UNICODE)
+_DAY_MONTH_JOINS = sorted((tuple(fold(t) for t in _TOKEN.findall(p)) for p in words("day_month_joins")), key=len, reverse=True)
+_MONTH_YEAR_JOINS = sorted((tuple(fold(t) for t in _TOKEN.findall(p)) for p in words("month_year_joins")), key=len, reverse=True)
 
 
 def _after_join(key: str, i: int) -> list[int]:
@@ -320,19 +322,23 @@ def _written_dates(text: str) -> list[Found]:
             continue
         if fold(t.group(0)) in _NUMBERS and not text.startswith(".", t.end()) and not (i and words[i - 1].isdigit()):
             continue  # "sept" is seven before it is September: "quatre-vingt-sept mille huit cent" is no date
-        year, last = None, i
-        if i + 1 < len(toks) and re.fullmatch(r"\d{4}", words[i + 1]):
-            year, last = int(words[i + 1]), i + 1
+        year, last, y = None, i, i + 1  # y: where the year begins, after words joining it to the month ("van het jaar")
+        for phrase in _MONTH_YEAR_JOINS:
+            if tuple(fold(w) for w in words[y:y + len(phrase)]) == phrase:
+                y += len(phrase)
+                break
+        if y < len(toks) and re.fullmatch(r"\d{4}", words[y]):
+            year, last = int(words[y]), y
         else:
             run = []
-            for w in words[i + 1:i + 6]:
+            for w in words[y:y + 5]:
                 if _pieces(fold(w)) is None and fold(w) not in _JOIN:
                     break
                 run.append(w)
             for k in range(len(run), 0, -1):
                 n = number(run[:k])
                 if n is not None and 1800 <= n <= 2100:
-                    year, last = n, i + k
+                    year, last = n, y + k - 1
                     break
         if year is None:
             if found := _year_first(text, toks, words, i, month):
@@ -341,7 +347,7 @@ def _written_dates(text: str) -> list[Found]:
         day, first = _day_before(words, i)
         if day is not None and _real(day, month, year):
             out.append(Found(toks[first].start(), toks[last].end(), "date", (day, month, year)))
-        elif day is None and last == i + 1 and re.fullmatch(r"\d{4}", words[i + 1]):
+        elif day is None and last == y == i + 1 and re.fullmatch(r"\d{4}", words[i + 1]):
             out.append(Found(t.start(), toks[last].end(), "month", (month, year)))
     return out
 
@@ -379,8 +385,8 @@ def _year_first(text: str, toks: list[re.Match], tokens: list[str], i: int, mont
 
 def _day(token: str) -> int | None:
     f = fold(token)
-    if f in _ORDINALS:
-        return _ORDINALS[f]
+    if f in _ORDINAL_DAYS:
+        return _ORDINAL_DAYS[f]
     m = re.fullmatch(r"(\d{1,2})" + _DAY_ENDING + "?", f)
     if m:
         return int(m.group(1))
@@ -394,11 +400,19 @@ def _day(token: str) -> int | None:
 def _day_before(tokens: list[str], i: int) -> tuple[int | None, int]:
     """The day written before the month at ``i`` and the index of its first token: one token ("12", "twaalf",
     "drieëntwintigste"), or several number words: the older notarial form "drie en twintig", "vijf en twintigste",
-    French "vingt-trois" (VM regression 9c97d76, finding 3). The longest run of up to four words that reads as 1 to 31."""
+    French "vingt-trois" (VM regression 9c97d76, finding 3), or an ordinal in words ("twenty-first", "vingt et unième").
+    The longest run of up to four words that reads as 1 to 31. Words that join a day to its month are passed over: "the
+    twelfth day of March" (``day_month_joins``, suveryn-tracker#373)."""
+    for phrase in _DAY_MONTH_JOINS:
+        if i > len(phrase) and tuple(fold(w) for w in tokens[i - len(phrase):i]) == phrase:
+            i -= len(phrase)
+            break
     for k in (4, 3, 2):
         if i < k:
             continue
         words = [fold(w) for w in tokens[i - k:i]]
+        if "".join(words) in _ORDINAL_DAYS:
+            return _ORDINAL_DAYS["".join(words)], i - k
         if words[-1] not in _JOIN and _pieces(words[-1]) is None:
             words[-1] = _ORDINAL_WORD_ENDING.sub("", words[-1]) if _ORDINAL_WORD_ENDING else words[-1]  # an ordinal's last word
         if words[0] in _JOIN or words[-1] in _JOIN or not all(w in _JOIN or _pieces(w) is not None for w in words):

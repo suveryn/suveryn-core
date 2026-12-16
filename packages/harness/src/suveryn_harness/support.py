@@ -10,13 +10,14 @@ Facts checked, deterministically and without another model call:
 - **figures**: amounts and other numbers with a separator, of 5+ digits, with a scale word ("1,2 miljoen") or
   in words from a thousand (as ``unverified_figures``), compared by value ("410.000" matches "410.000,00");
   figures that are a calculation's result, or in no passage at all (already reported), are skipped;
-- **dates**: however written (12/03/2021, 2021-03-12, 12 maart 2021, March 12, 2021, in words), compared as
-  day, month and year;
+- **dates**: however written (12/03/2021, 2021-03-12, 12 maart 2021, March 12, 2021, the twelfth day of March, in
+  words), compared as day, month and year;
 - **years** on their own (1800-2099): a cited year must be in the cited passage, also inside a date
-  there ("1989" in "12 maart 1989"). Unlike other four-digit numbers (article numbers, counts), a year
+  there ("1989" in "12 maart 1989"), or written in words. Unlike other four-digit numbers (article numbers, counts), a year
   is a fact a reader checks; one in no passage at all is reported too, as nothing else reports it;
 - **names**: capitalised words (outside the model's **bold labels**) that the passages only ever write capitalised (so "Artikel" in a passage
-  that also says "artikel" is a common word, not a name). A name in no passage at all is reported only
+  that also says "artikel" is a common word, not a name). A sentence's first word is one only when the passages also
+  capitalise it inside a sentence ("Based on" opens sentences there too; suveryn-tracker#373). A name in no passage at all is reported only
   when a passage has a near spelling ("Peters" for "Peeters"): the benchmark saw models misspell
   names, while translated words in an English answer about a Dutch deed are not near spellings.
 
@@ -31,7 +32,7 @@ from decimal import Decimal
 
 from .calc import failed_marker
 from .language import words as language_words
-from .marking import answer_sentences, cited_style
+from .marking import answer_sentences, cited_style, sentence_ranges
 from .messages import message
 from .schemas import Calculation, Citation, CitationIssue, Message
 from .values import MONTHS, PERCENT_SIGN, Found, Style, decimal_style, fold, read
@@ -102,6 +103,18 @@ def _as_measured(held: dict[Decimal, set[str | None]], value: Decimal, measure: 
     is not held by "12.500 m²", nor "6 weken" by "6 maanden"."""
     measures = held.get(value)
     return measures is not None and (measure is None or None in measures or measure in measures)
+
+
+def _years_held(text: str) -> set[str]:
+    """The years a passage holds, however it writes them: in figures, alone or inside a date, and in words, alone or
+    inside a date ("tweeduizend eenentwintig", "le douze mars deux mille vingt et un"; suveryn-tracker#373)."""
+    held = set(YEAR.findall(text))
+    for f in read(text):
+        if f.kind in ("date", "month"):
+            held.add(str(f.value[-1]))
+        elif f.words and not f.measure and 1800 <= f.value <= 2099:  # "duizend negenhonderd vijftig euro" is no year
+            held.add(str(f.value))
+    return held
 
 
 def _years(text: str) -> set[str]:
@@ -251,7 +264,7 @@ def citation_issues(answer: str, citations: list[Citation], calculations: list[C
     figures = [_held(t, style) for t in texts]
     dates = [_dates(t) for t in texts]
     words = [_words(t) for t in texts]
-    years = [set(YEAR.findall(t)) for t in texts]
+    years = [_years_held(t) for t in texts]
     vocabulary = set().union(*words)
     lowercase = {fold(w) for w in WORD.findall(everything) if w[0].islower()}
     terms = _terms(everything)
@@ -259,6 +272,7 @@ def citation_issues(answer: str, citations: list[Citation], calculations: list[C
     # not a defined term), never an ordinary word. "Partij" is no misspelling of the French "partie", nor "Actieve"
     # of "Active", nor "Aandeelhouder" of "Aandeelhouders" (suveryn-tracker#108).
     names_in_sources = {fold(w) for w in WORD.findall(everything) if w[0].isupper()} - lowercase - terms
+    inside = _capitalised_inside(texts)
     for c in calculations:  # the shown "a + b = c" isn't a claim about the sources
         if c.result is not None:
             answer = answer.replace(f"{c.expression} = {c.result}", " ")
@@ -286,6 +300,8 @@ def citation_issues(answer: str, citations: list[Citation], calculations: list[C
             key = fold(name)
             if _in_cited(words, key, cited):
                 continue
+            if opens_sentence and key not in inside:
+                continue  # a sentence's capitalised first word ("Based on", "Volgens"), unless the passages write it as a name
             if key in vocabulary:
                 found.append((name, _elsewhere(words, key, cited), None))
             elif not opens_sentence and (near := _near(name, names_in_sources)) is not None:
@@ -299,6 +315,26 @@ def citation_issues(answer: str, citations: list[Citation], calculations: list[C
                 issues.append(CitationIssue(marker=k, n=n, item=item, found_in=other, written_as=spelled))
             k += 1
     return issues
+
+
+def _capitalised_inside(texts: list[str]) -> set[str]:
+    """The words the passages write as a name is written: with a capital inside a sentence, or first in a sentence
+    with a name's company: another capitalised word right after it ("Peeters Jan") or alone in a
+    table's cell ("| Peeters |"). Not a sentence's first word that a lower-case word follows ("Based on the survey",
+    "- Volgens het plan"). The sentences are the source marking's (``marking.sentence_ranges``): "M. Dupont" and
+    "Dhr. Peeters" are inside one. A sentence's first word in an answer is a name to check only when it is one of
+    these (suveryn-tracker#373)."""
+    out: set[str] = set()
+    for text in texts:
+        for a, z in sentence_ranges(text):
+            found = list(WORD.finditer(text, a, z))
+            out |= {fold(m.group(0)) for m in found[1:] if m.group(0)[0].isupper()}
+            if found and found[0].group(0)[0].isupper():
+                first, after = found[0], text[found[0].end():z].lstrip(" \t")
+                if after.startswith("|") or not after or (len(found) > 1 and found[1].group(0)[0].isupper()
+                                                          and not text[first.end():found[1].start()].strip(" \t")):
+                    out.add(fold(first.group(0)))
+    return out
 
 
 def _in_cited(per_source: list, item, cited: list[int]) -> bool:
