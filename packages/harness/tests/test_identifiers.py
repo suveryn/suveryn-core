@@ -17,6 +17,7 @@ def test_a_value_in_its_form_can_be_right_or_not(case):
 
 
 def test_every_form_has_cases_and_an_unknown_form_is_an_error():
-    assert {c["form"] for c in CASES} == set(FORMATS)
-    with pytest.raises(ValueError):
-        valid("passport", "12345")
+    assert {c["form"] for c in CASES} >= set(FORMATS)
+    for unknown in ("passport", "be.passport", "os.path"):
+        with pytest.raises(ValueError):
+            valid(unknown, "12345")

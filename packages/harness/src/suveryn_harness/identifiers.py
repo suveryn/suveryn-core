@@ -6,7 +6,9 @@ asked, and nothing is guessed or corrected. A playbook names the form a fact mus
 value read in that form that can't be right goes under *Check* at the checkpoint (``needs: invalid_number``), never a
 block. Plan of 10 November 2026, step 3.1; suveryn-tracker#100.
 
-The check digits are python-stdnum's (principle 7: the standard library for standard numbers), not our own arithmetic:
+The checks are python-stdnum's (principle 7: the standard library for standard numbers), not our own arithmetic. A
+playbook may name any of its 243 standard numbers by its module name (``format: eu.vat``, ``fr.siren``, ``isbn``;
+``_standard``); ours are shorthands for what the be-notary pack reads:
 
 - ``national_register``: ``stdnum.be.nn``, or ``stdnum.be.bis`` for a BIS number (month + 20 or + 40). Eleven digits,
   YYMMDD, a serial of three, two check digits (97 minus the first nine modulo 97, with a "2" in front for a birth from
@@ -32,6 +34,8 @@ import re
 from stdnum import iban as _iban
 from stdnum.be import bis, nn, vat
 
+from suveryn_playbooks.manifest import standard_number
+
 from .language import any_of, words
 
 FORMATS = ("national_register", "enterprise", "person_or_company", "iban", "cadastral")
@@ -55,7 +59,10 @@ def valid(form: str, value: str) -> bool | None:
         return _cadastral(value)
     lengths = {"national_register": (11,), "enterprise": (9, 10), "person_or_company": (9, 10, 11)}.get(form)
     if lengths is None:
-        raise ValueError(f"unknown number form {form!r}")
+        module = standard_number(form)
+        if module is None:
+            raise ValueError(f"unknown number form {form!r}")
+        return _standard(module, value)
     found, wrong_person = [], False
     for m in _RUN.finditer(value):
         run = m.group(0).strip(" .-")
@@ -68,6 +75,29 @@ def valid(form: str, value: str) -> bool | None:
     # Of several numbers, one that is right is enough: the others may be a phone number or a postcode, nine or ten digits.
     # A wrong one of eleven digits, a register number's length, is never outweighed.
     return False if wrong_person or (found and True not in found) else True if found else None
+
+
+# A candidate for any standard number: a run of letters and digits with the separators numbers are written with, holding
+# at least one digit ("NL004495445B01", "552 008 443", "978-90-1234-567-8").
+_CANDIDATE = re.compile(r"(?<![\w])[A-Za-z0-9](?:[A-Za-z0-9]|[ .\-/](?=[A-Za-z0-9])){3,40}")
+
+
+def _standard(module, value: str) -> bool | None:
+    """Any of python-stdnum's standard numbers named by a playbook (``format: eu.vat``): right when the value, or a run
+    in it, is valid by the library's own rules; None when the value holds no digit at all; else it can't be right."""
+    if module.is_valid(value):
+        return True
+    runs = [m.group(0) for m in _CANDIDATE.finditer(value) if re.search(r"\d", m.group(0))]
+    if not runs:
+        return None
+    # a run's words around the number ("BTW NL004495445B01") are tried away one at a time, from either end
+    for run in runs:
+        parts = run.split(" ")
+        for a in range(len(parts)):
+            for z in range(len(parts), a, -1):
+                if module.is_valid(" ".join(parts[a:z])):
+                    return True
+    return False
 
 
 def _person(digits: str) -> bool:

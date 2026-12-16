@@ -1,5 +1,5 @@
 {
- "_about": "What identifiers.valid says of a fact's value in its form (suveryn-tracker#100): true (it can be right), false (it can't: under Check), null (no number of that form in it: nothing to check). Fictional numbers, made to have the right or a wrong check.",
+ "_about": "What identifiers.valid says of a fact's value in its form, ours or a python-stdnum module name (suveryn-tracker#100): true (it can be right), false (it can't: under Check), null (no number of that form in it: nothing to check). Fictional numbers, made to have the right or a wrong check.",
  "cases": [
   {
    "form": "national_register",
@@ -230,6 +230,53 @@
    "value": "Jan 85.05.14-243.90 en Ilse 85.05.14-243.61",
    "valid": false,
    "why": "a wrong register number is never outweighed"
+  },
+  {
+   "form": "eu.vat",
+   "value": "BTW NL004495445B01",
+   "valid": true,
+   "why": "any EU VAT number, by python-stdnum's name"
+  },
+  {
+   "form": "eu.vat",
+   "value": "Brugwachter BV, BE 0428.759.497",
+   "valid": true
+  },
+  {
+   "form": "eu.vat",
+   "value": "BE 0428.759.498",
+   "valid": false
+  },
+  {
+   "form": "fr.siren",
+   "value": "SIREN 552 008 443",
+   "valid": true
+  },
+  {
+   "form": "fr.siren",
+   "value": "552 008 444",
+   "valid": false
+  },
+  {
+   "form": "fr.siren",
+   "value": "inconnu",
+   "valid": null,
+   "why": "no digit: nothing to check"
+  },
+  {
+   "form": "nl.bsn",
+   "value": "BSN 111222333",
+   "valid": true
+  },
+  {
+   "form": "isbn",
+   "value": "ISBN 978-90-5356-829-3",
+   "valid": true
+  },
+  {
+   "form": "isbn",
+   "value": "ISBN 978-90-5356-829-4",
+   "valid": false
   }
  ]
 }

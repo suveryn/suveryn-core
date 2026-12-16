@@ -103,13 +103,6 @@
         "format": {
           "anyOf": [
             {
-              "enum": [
-                "national_register",
-                "enterprise",
-                "person_or_company",
-                "iban",
-                "cadastral"
-              ],
               "type": "string"
             },
             {
@@ -117,7 +110,7 @@
             }
           ],
           "default": null,
-          "description": "text only: a number that carries its own check: national_register, enterprise, person_or_company (either), iban; or a cadastral reference (cadastral); a value that can't be right goes under Check",
+          "description": "text only: a number's form: national_register, enterprise, person_or_company (either), iban, cadastral, or a python-stdnum module name (be.vat, eu.vat, fr.siren, isbn); a value that can't be right goes under Check",
           "title": "Format"
         }
       },
@@ -189,13 +182,6 @@
         "format": {
           "anyOf": [
             {
-              "enum": [
-                "national_register",
-                "enterprise",
-                "person_or_company",
-                "iban",
-                "cadastral"
-              ],
               "type": "string"
             },
             {
@@ -203,7 +189,7 @@
             }
           ],
           "default": null,
-          "description": "text only: a number that carries its own check: national_register, enterprise, person_or_company (either), iban; or a cadastral reference (cadastral); a value that can't be right goes under Check",
+          "description": "text only: a number's form: national_register, enterprise, person_or_company (either), iban, cadastral, or a python-stdnum module name (be.vat, eu.vat, fr.siren, isbn); a value that can't be right goes under Check",
           "title": "Format"
         }
       },

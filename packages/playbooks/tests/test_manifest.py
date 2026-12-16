@@ -192,6 +192,19 @@ def test_a_wrong_manifest_is_refused_and_the_error_names_the_field(old, new, sai
     assert "example.yaml" in str(e.value) and said in str(e.value), str(e.value)
 
 
+def test_a_facts_format_is_ours_or_a_standard_numbers_name():
+    """suveryn-tracker#100: ``format`` names one of ours (``cadastral``) or any of python-stdnum's standard numbers by its
+    module name (``eu.vat``); anything else is refused when the manifest loads, not when a value is read."""
+    for form in ("cadastral", "eu.vat", "fr.siren", "isbn"):
+        p = parse(MINIMAL.replace("  - id: sellers\n    ask: who sells\n", f"  - id: sellers\n    ask: who sells\n    format: {form}\n", 1),
+                  where="example.yaml")
+        assert next(f for f in p.facts if f.id == "sellers").format == form
+    for form in ("be.passport", "os.path", "../secret"):
+        with pytest.raises(ManifestError, match="unknown format"):
+            parse(MINIMAL.replace("  - id: sellers\n    ask: who sells\n", f"  - id: sellers\n    ask: who sells\n    format: '{form}'\n", 1),
+                  where="example.yaml")
+
+
 def test_not_yaml_and_not_a_mapping_are_refused_plainly():
     with pytest.raises(ManifestError, match="not valid YAML"):
         parse("manifest: [1", where="x.yaml")
