@@ -120,8 +120,11 @@ def number(words: list[str]) -> int | None:
 Style = Literal["comma", "point", "mixed"] | None
 
 _UNIT = r"\s?(?:%|EUR|€|USD|\$|GBP|£|BEF)"
-_COMMA_STYLE = re.compile(rf"\d{{1,3}}(?:\.\d{{3}})+,\d{{2}}(?![\d.,])|\d,\d{{2}}{_UNIT}|(?:EUR|€)\s?\d+,\d{{2}}(?![\d.,])")
-_POINT_STYLE = re.compile(rf"\d{{1,3}}(?:,\d{{3}})+\.\d{{2}}(?![\d.,])|\d\.\d{{2}}{_UNIT}|(?:EUR|€|USD|\$)\s?\d+\.\d{{2}}(?![\d.,])")
+# Where an amount ends: no digit after it, nor a separator and a digit. A comma or a full stop may follow, as at the end
+# of a clause ("EUR 609,375.00, and"); until #379 none could, and a sentence-final amount said nothing about the style.
+_END = r"(?!\d|[.,]\d)"
+_COMMA_STYLE = re.compile(rf"\d{{1,3}}(?:\.\d{{3}})+,\d{{2}}{_END}|\d,\d{{2}}{_UNIT}|(?:EUR|€)\s?\d+,\d{{2}}{_END}")
+_POINT_STYLE = re.compile(rf"\d{{1,3}}(?:,\d{{3}})+\.\d{{2}}{_END}|\d\.\d{{2}}{_UNIT}|(?:EUR|€|USD|\$)\s?\d+\.\d{{2}}{_END}")
 
 
 def decimal_style(text: str) -> Style:
