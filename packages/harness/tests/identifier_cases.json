@@ -199,9 +199,37 @@
   },
   {
    "form": "cadastral",
-   "value": "Gent, 5e afdeling, sectie B, nummer 12 3C",
+   "value": "Gent, sectie B, nummers 123 en 124",
+   "valid": true,
+   "why": "several plain parcel numbers"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, sectie B, nummers 123C, 124 en 125D",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Antwerp, section A, numbers 7 and 8",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, sectie B, nummer 123, 4 are 20 centiare",
+   "valid": true,
+   "why": "the area after it"
+  },
+  {
+   "form": "cadastral",
+   "value": "selon nos informations, Liège, section A, numéro 12",
+   "valid": true,
+   "why": "'nos' alone is an ordinary word"
+  },
+  {
+   "form": "person_or_company",
+   "value": "Jan 85.05.14-243.90 en Ilse 85.05.14-243.61",
    "valid": false,
-   "why": "a number split in two"
+   "why": "a wrong register number is never outweighed"
   }
  ]
 }

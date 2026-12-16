@@ -47,8 +47,7 @@ _NINE = re.compile(r"^(?:BE\s?)?\d{3}[ .]\d{3}[ .]\d{3}$|^BE\s?\d{9}$")
 
 def valid(form: str, value: str) -> bool | None:
     """Whether the number in ``value`` can be right in its form; None when ``value`` holds no number of that form at all
-    (nothing to check: the value is shown as read, the passage check still applies). Of several numbers in the value,
-    one that is right is enough: the others may be a date, a phone number, a postcode."""
+    (nothing to check: the value is shown as read, the passage check still applies)."""
     if form == "iban":
         m = _IBAN.search(value.upper())
         return _iban.is_valid(m.group(1), check_country=False) if m else None
@@ -57,7 +56,7 @@ def valid(form: str, value: str) -> bool | None:
     lengths = {"national_register": (11,), "enterprise": (9, 10), "person_or_company": (9, 10, 11)}.get(form)
     if lengths is None:
         raise ValueError(f"unknown number form {form!r}")
-    found = []
+    found, wrong_person = [], False
     for m in _RUN.finditer(value):
         run = m.group(0).strip(" .-")
         digits = re.sub(r"\D", "", re.sub(r"^BE", "", run))
@@ -65,7 +64,10 @@ def valid(form: str, value: str) -> bool | None:
             found.append(False)  # a letter where a digit belongs: a scan's misreading
         elif len(digits) in lengths and (len(digits) != 9 or _NINE.match(run)):
             found.append(_person(digits) if len(digits) == 11 else vat.is_valid(digits))
-    return True if True in found else False if found else None
+            wrong_person = wrong_person or (len(digits) == 11 and not found[-1])
+    # Of several numbers, one that is right is enough: the others may be a phone number or a postcode, nine or ten digits.
+    # A wrong one of eleven digits, a register number's length, is never outweighed.
+    return False if wrong_person or (found and True not in found) else True if found else None
 
 
 def _person(digits: str) -> bool:
@@ -95,8 +97,6 @@ def _cadastral(value: str) -> bool | None:
             if not token or token.casefold() in _AND:
                 continue
             if CADASTRAL.fullmatch(token):
-                if last is not None and last.isdigit() and token[0].isdigit():
-                    return False  # "nummer 12 3C": a number split in two
                 parcels, last = parcels + 1, token
             elif re.fullmatch(r"(?i)[A-Z]\d{0,3}", token) and last is not None and last.isdigit():
                 last = token  # "123 C": the exponent after a space
