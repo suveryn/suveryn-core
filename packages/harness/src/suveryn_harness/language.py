@@ -142,8 +142,8 @@ def names_a_language(text: str) -> bool:
 # product). As word processors and the web tag language (Word's ``w:lang`` per run, HTML's ``lang`` per element), a
 # document has no single language but a profile: each of its passages read on its own (``written_in``), weighed by
 # its length; "und" (BCP 47: undetermined) for a passage that isn't clear. The content decides; the file name only
-# when the content says nothing, as a name says what its writer called the file, not what is in it ("Prospectus FR -
-# For Distribution" is an English name). Language tags the file itself carries (``w:lang``, a PDF's ``/Lang``) are
+# when the content says nothing, as a name says what its writer called the file, not what is in it ("Memorandum FR -
+# For Review" is an English name). Language tags the file itself carries (``w:lang``, a PDF's ``/Lang``) are
 # not read: they hold whatever a template or a computer was set to.
 UNDETERMINED = "und"
 MAIN = 0.7      # the share of a document's clear text one language must hold to be its language; less is mixed
@@ -181,7 +181,7 @@ _MARKERS = {lang: {fold(m) for m in t["file_markers"]} for lang, t in WORDS.item
 
 def file_name_language(filename: str) -> str | None:
     """The language a file's name speaks of: a marker of one language ("Akte (FR).pdf", "akte-ned.docx"), else the
-    language its words are written in ("Statutenwijziging 2011 kapitaal.pdf"); None when it says none or two."""
+    language its words are written in ("Statutenwijziging 2011 v2.pdf"); None when it says none or two."""
     words = [w for w in re.split(r"[^a-z]+", fold(filename.rsplit(".", 1)[0])) if w]
     marked = {lang for lang, markers in _MARKERS.items() if markers & set(words)}
     if marked:

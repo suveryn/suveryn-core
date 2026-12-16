@@ -55,7 +55,7 @@ describe("the files sūveryn reads", () => {
     setLang("en", false);
     // a file left out of a .zip says it was, from which archive, and why in a sentence of its own (suveryn-tracker#158)
     for (const t of Object.values(TEXT)) {
-      expect(t.cardNotAddedFrom({ file: "akte.pdf", archive: "Prospectus.zip" })).toMatch(/akte\.pdf.*Prospectus\.zip/);
+      expect(t.cardNotAddedFrom({ file: "akte.pdf", archive: "Dataroom.zip" })).toMatch(/akte\.pdf.*Dataroom\.zip/);
       for (const code of ["upload.unsupported", "upload.heic_unsupported", "upload.archive_inside_unsupported", "document.password_protected", "upload.empty",
                           "upload.content_mismatch", "document.damaged"] as const) expect(t.messages[code]).toMatch(/\.$/);
       expect(messageText({ code: "upload.too_large", params: { max_mb: 200 } }, t)).toContain("200");

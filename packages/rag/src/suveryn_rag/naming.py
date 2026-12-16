@@ -7,7 +7,7 @@ its language) and exactly one document in the choice fits, only that one is read
 When several fit, or none, nothing is narrowed: the search goes on over all of them, as before.
 
 What a document is comes from its file name (notaries and lawyers name files by kind: "Statutenwijziging
-2004", "Power of Attorney (FR)", "SHA - Final"); its language from passages spread over its text, by the
+2011", "Power of Attorney (FR)", "SHA - Final"); its language from passages spread over its text, by the
 harness's one reader of a text's language (``language.document_languages``). Deterministic, three languages, a
 short list of kinds: a question it doesn't recognise is searched as before.
 """
