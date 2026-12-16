@@ -67,9 +67,6 @@ _CASE_TYPE = re.compile(r"^[a-z][a-z0-9-]{0,49}$")
 # "be.vat", "iban", "eu.vat", "fr.siren"), one or several any of which the value may be, or our own "cadastral", which
 # no library holds; checked when the manifest loads
 OWN_FORMS = ("cadastral",)
-# The names deed intake and the packs used before 1.10, and the numbers they mean: kept for runs that recorded them and
-# for packs written before then (suveryn-tracker#100); they go when no run or pack from before 1.10 is in use.
-EARLIER_NAMES = {"national_register": "be.ssn", "enterprise": "be.vat", "person_or_company": "be.ssn be.vat", "iban": "iban"}
 NumberForm = str | list[str]
 
 
@@ -295,7 +292,7 @@ def validate_formats(facts: tuple[FactSpec, ...]) -> None:
             if x.format is not None and not names:
                 raise ValueError(f"fact {where!r}: 'format' names no form")
             for name in names:
-                if name not in OWN_FORMS and name not in EARLIER_NAMES and standard_number(name) is None:
+                if name not in OWN_FORMS and standard_number(name) is None:
                     raise ValueError(f"fact {where!r}: unknown format {name!r}: a python-stdnum module name such as be.ssn, "
                                      "be.vat or iban, or cadastral")
             if "cadastral" in names and len(names) > 1:

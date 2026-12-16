@@ -349,22 +349,6 @@
    "form": "iban",
    "value": "rekening BE68 5390 0754 7035",
    "valid": false
-  },
-  {
-   "form": "person_or_company",
-   "value": "Jan Peeters, 85.05.14-243.61",
-   "valid": false,
-   "why": "a name from before 1.10, kept for runs that recorded it"
-  },
-  {
-   "form": "national_register",
-   "value": "85.05.14-243.90",
-   "valid": true
-  },
-  {
-   "form": "enterprise",
-   "value": "0878.117.640",
-   "valid": true
   }
  ]
 }

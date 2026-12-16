@@ -30,7 +30,7 @@ from __future__ import annotations
 import re
 
 from stdnum.exceptions import InvalidChecksum, ValidationError
-from suveryn_playbooks.manifest import EARLIER_NAMES, standard_number
+from suveryn_playbooks.manifest import standard_number
 
 from .language import any_of, words
 
@@ -46,8 +46,7 @@ def valid(form: str, value: str) -> bool | None:
     still applies). An unknown name is an error: a manifest's names are checked when it loads."""
     if form == "cadastral":
         return _cadastral(value)
-    names = " ".join(EARLIER_NAMES.get(name, name) for name in form.split()).split()
-    modules = [standard_number(name) for name in names]
+    modules = [standard_number(name) for name in form.split()]
     if not modules or None in modules:
         raise ValueError(f"unknown number form {form!r}")
     verdicts = []
