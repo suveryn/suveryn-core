@@ -74,7 +74,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -117,7 +117,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [
         [
@@ -172,7 +172,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -202,7 +202,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -232,7 +232,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -260,7 +260,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -318,7 +318,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -376,7 +376,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -434,7 +434,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -462,7 +462,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -1783,7 +1783,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -1826,7 +1826,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -1876,7 +1876,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -1906,7 +1906,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -1936,7 +1936,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -1964,7 +1964,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -2022,7 +2022,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -2080,7 +2080,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -2138,7 +2138,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
@@ -2166,7 +2166,7 @@
      "citations": [
       {
        "context": null,
-       "decimals": null,
+       "decimals": "comma",
        "document_id": "11111111-1111-1111-1111-111111111111",
        "facts": [],
        "filename": "akte.pdf",
