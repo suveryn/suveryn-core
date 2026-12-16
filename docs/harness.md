@@ -158,7 +158,8 @@ Dutch, "Akte (FR)" French), only when under a quarter of the text is clear (`CLE
 what its writer called the file. When both speak and differ, the content's stands and the log says so, by codes.
 Language tags inside a file (Word's `w:lang`, a PDF's `/Lang`) are not read: they hold whatever a template was set
 to. For a question that names a language ("de Franstalige volmacht"), a document is in each language holding more
-than 30% of its clear text, so a bilingual deed is found for either.
+than 15% of its clear text (`PART`), so a bilingual deed is found for either, as is a document with a few pages in
+another language (suveryn-tracker#375).
 
 [`guard.py`](../packages/harness/src/suveryn_harness/guard.py) makes document text safe to quote:
 sequences that the model's chat template would read as a turn boundary (`<|im_start|>`, `[INST]`…)

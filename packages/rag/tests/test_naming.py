@@ -42,3 +42,11 @@ def test_a_bilingual_document_is_found_for_either_of_its_languages():
     docs = {"both": ("Volmacht - Procuration.pdf", [nl, fr, nl, fr]), "sha": DOCS["sha"]}
     assert named_document("Wat staat er in de Franstalige volmacht?", docs) == "both"
     assert named_document("Wat staat er in de Nederlandstalige volmacht?", docs) == "both"
+
+
+def test_a_document_with_a_part_in_another_language_is_found_for_it():
+    """suveryn-tracker#375: a French agreement whose first quarter is in English is "the English agreement" too."""
+    fr = "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme."
+    en = "This agreement is made between the parties for the transfer of the shares in the limited company."
+    docs = {"sha-fr": ("Convention d'actionnaires.pdf", [fr] * 4), "sha-mixed": ("SHA - signed.pdf", [en, fr, fr, fr])}
+    assert named_document("Wat zegt de Engelstalige aandeelhoudersovereenkomst over de prijs?", docs) == "sha-mixed"
