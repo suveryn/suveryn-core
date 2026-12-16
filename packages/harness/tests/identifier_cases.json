@@ -277,6 +277,29 @@
    "form": "isbn",
    "value": "ISBN 978-90-5356-829-4",
    "valid": false
+  },
+  {
+   "form": "fr.siren",
+   "value": "Société X, 12 rue de la Paix, 75002 Paris",
+   "valid": null,
+   "why": "an address: no number of the form"
+  },
+  {
+   "form": "eu.vat",
+   "value": "Brugwachter BV, Kerkstraat 10, 9000 Gent",
+   "valid": null
+  },
+  {
+   "form": "nl.bsn",
+   "value": "111222333 en 123456781",
+   "valid": false,
+   "why": "a wrong one of the form is never outweighed"
+  },
+  {
+   "form": "in_.pan",
+   "value": "ABCPE1234F",
+   "valid": true,
+   "why": "a module name with an underscore"
   }
  ]
 }

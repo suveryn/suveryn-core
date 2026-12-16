@@ -7,7 +7,7 @@ value read in that form that can't be right goes under *Check* at the checkpoint
 block. Plan of 10 November 2026, step 3.1; suveryn-tracker#100.
 
 The checks are python-stdnum's (principle 7: the standard library for standard numbers), not our own arithmetic. A
-playbook may name any of its 243 standard numbers by its module name (``format: eu.vat``, ``fr.siren``, ``isbn``;
+playbook may name any of its standard numbers by its module name (``format: eu.vat``, ``fr.siren``, ``isbn``;
 ``_standard``); ours are shorthands for what the be-notary pack reads:
 
 - ``national_register``: ``stdnum.be.nn``, or ``stdnum.be.bis`` for a BIS number (month + 20 or + 40). Eleven digits,
@@ -33,6 +33,7 @@ import re
 
 from stdnum import iban as _iban
 from stdnum.be import bis, nn, vat
+from stdnum.exceptions import InvalidChecksum, ValidationError
 
 from suveryn_playbooks.manifest import standard_number
 
@@ -83,21 +84,26 @@ _CANDIDATE = re.compile(r"(?<![\w])[A-Za-z0-9](?:[A-Za-z0-9]|[ .\-/](?=[A-Za-z0-
 
 
 def _standard(module, value: str) -> bool | None:
-    """Any of python-stdnum's standard numbers named by a playbook (``format: eu.vat``): right when the value, or a run
-    in it, is valid by the library's own rules; None when the value holds no digit at all; else it can't be right."""
-    if module.is_valid(value):
-        return True
-    runs = [m.group(0) for m in _CANDIDATE.finditer(value) if re.search(r"\d", m.group(0))]
-    if not runs:
-        return None
-    # a run's words around the number ("BTW NL004495445B01") are tried away one at a time, from either end
-    for run in runs:
-        parts = run.split(" ")
-        for a in range(len(parts)):
-            for z in range(len(parts), a, -1):
-                if module.is_valid(" ".join(parts[a:z])):
-                    return True
-    return False
+    """Any of python-stdnum's standard numbers named by a playbook (``format: eu.vat``), judged by the library's own
+    errors: a run of the value (or a span of its words) that is valid makes it right; one of the number's form and length
+    whose check digits are wrong (``InvalidChecksum``) makes it wrong, and is never outweighed by a
+    right one; runs of another form or length (an address, a date), or with a part it doesn't know (``InvalidComponent``:
+    for ``eu.vat``, any text without a known country code), are no number of that form: nothing to check."""
+    spans = [value]
+    for m in _CANDIDATE.finditer(value):
+        if re.search(r"\d", m.group(0)):
+            parts = m.group(0).split(" ")
+            spans += [" ".join(parts[a:z]) for a in range(len(parts)) for z in range(len(parts), a, -1)]
+    right = wrong = False
+    for span in dict.fromkeys(spans):
+        try:
+            module.validate(span)
+            right = True
+        except InvalidChecksum:
+            wrong = True
+        except ValidationError:
+            pass  # another form or length: not this number
+    return False if wrong else True if right else None
 
 
 def _person(digits: str) -> bool:

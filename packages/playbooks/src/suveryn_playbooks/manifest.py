@@ -294,7 +294,7 @@ def validate_formats(facts: tuple[FactSpec, ...]) -> None:
 
 def standard_number(name: str):
     """python-stdnum's module for a standard number by its name ("be.vat", "isbn"), or None when it has none."""
-    if not re.fullmatch(r"[a-z]{2,6}(?:\.[a-z_]+)?", name):
+    if not re.fullmatch(r"[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)?", name):
         return None
     try:
         module = importlib.import_module(f"stdnum.{name}")
