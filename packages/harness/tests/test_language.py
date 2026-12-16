@@ -156,13 +156,9 @@ def test_a_name_that_disagrees_with_the_content_is_logged_by_codes_only(caplog):
     assert "the content's fr, the file name's nl" in caplog.text and "soussign" not in caplog.text
 
 
-# Fictional passages of about the same length: a French agreement with an English part (suveryn-tracker#375).
-_FR = "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme."
-_EN = "This agreement is made between the parties for the transfer of the shares in the limited company."
 
-
-def test_a_second_language_counts_from_a_part_of_the_text_not_from_a_trace():
-    assert language.profile([_EN, _FR, _FR, _FR])["en"] < language.MAIN  # about a quarter English: French is the main
-    assert language.document_language([_EN, _FR, _FR, _FR]) == "fr"
-    assert language.document_languages([_EN, _FR, _FR, _FR]) == {"en", "fr"}   # about 25% English: both
-    assert language.document_languages([_EN] + [_FR] * 9) == {"fr"}            # about 10% English: French only
+@pytest.mark.parametrize("case", _ALL["parts"], ids=lambda c: c["why"])
+def test_a_second_language_counts_from_a_part_of_the_text_not_from_a_trace(case):
+    """suveryn-tracker#375: the main language needs ``MAIN``; a second language counts from ``PART``."""
+    assert language.document_language(case["passages"]) == case["main"]
+    assert language.document_languages(case["passages"]) == set(case["languages"])
