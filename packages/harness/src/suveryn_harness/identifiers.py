@@ -30,7 +30,7 @@ from __future__ import annotations
 import re
 
 from stdnum.exceptions import InvalidChecksum, ValidationError
-from suveryn_playbooks.manifest import standard_number
+from suveryn_playbooks.manifest import EARLIER_NAMES, standard_number
 
 from .language import any_of, words
 
@@ -38,11 +38,6 @@ from .language import any_of, words
 # "85.05.14 - 243.90"); commas, semicolons and brackets end them.
 _RUN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9]|[ .\-/]{1,3}(?=[A-Za-z0-9]))*")
 _FOR_A_DIGIT = str.maketrans({"O": "0", "o": "0", "I": "1", "l": "1"})
-
-
-# The names deed intake and the packs used before 1.10, kept for runs that recorded them and for packs written before
-# then (suveryn-tracker#100); they go when no run or pack from before 1.10 is in use.
-EARLIER_NAMES = {"national_register": "be.ssn", "enterprise": "be.vat", "person_or_company": "be.ssn be.vat", "iban": "iban"}
 
 
 def valid(form: str, value: str) -> bool | None:
