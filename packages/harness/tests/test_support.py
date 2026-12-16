@@ -165,8 +165,15 @@ def test_a_sentences_first_word_and_a_date_in_words_are_no_false_failure():
                    "The buyer is Jan Peeters.", "Based on the survey, the plot is 500 m².") == []
     assert flagged("Volgens de akte is de koper Jan Peeters [1].",
                    "De koper is Jan Peeters.", "Volgens het plan is het perceel groot.") == []
-    # A name the passages write inside a sentence is still checked, also where it opens the answer's sentence.
+    # A name the passages write inside a sentence is still checked, also where it opens the answer's sentence: after
+    # a title's abbreviation, after a colon, at the start of a line (the source marking's sentences).
     assert flagged("Peeters signed the deed [1].", "The seller signed.", "Witnessed by Mr Peeters.") == ["Peeters"]
+    assert flagged("Dupont vend le bien [2].", "Comparaît M. Dupont, né à Liège.", "Le bien est vendu.") == ["Dupont"]
+    assert flagged("Peeters verkoopt het goed [2].", "Verkoper: Dhr. Peeters, wonende te Gent.", "Het goed wordt verkocht.") == ["Peeters"]
+    assert flagged("Peeters verkoopt het goed [2].", "VERKOPER\nPeeters Jan, wonende te Gent.", "Het goed wordt verkocht.") == ["Peeters"]
+    # A first word in a list item or a table is a sentence's first word too.
+    assert flagged("Volgens de akte is de koper Jan Peeters [1].", "De koper is Jan Peeters.", "- Volgens het plan is het perceel groot.") == []
+    assert flagged("Based on the deed, the buyer is Jan Peeters [1].", "The buyer is Jan Peeters.", "| Based on | the survey |") == []
 
     # A date in words matches the same date in figures, either way round, in each language.
     assert flagged("The deed was signed on 12 March 2021 [1].",
@@ -177,6 +184,11 @@ def test_a_sentences_first_word_and_a_date_in_words_are_no_false_failure():
     # A year on its own matches a year in words.
     assert flagged("De akte dateert van 2021 [1].", "Verleden op twaalf maart tweeduizend eenentwintig.") == []
     assert flagged("The plan dates from 2021 [1].", "In the year two thousand and twenty-one.") == []
+    # The year joined to its month, as a Dutch or French deed writes it.
+    assert flagged("Verleden op 12 maart 2021 [1].", "Op twaalf maart van het jaar tweeduizend eenentwintig.") == []
+    assert flagged("Passé le 12 mars 2021 [1].", "Le douze mars de l'an deux mille vingt et un.") == []
+    # An amount in words is no year.
+    assert flagged("De akte dateert van 1950 [1].", "De prijs bedraagt duizend negenhonderd vijftig euro.") == ["1950"]
     # Another day, or another year, still fails.
     assert flagged("The deed was signed on 12 March 2021 [1].",
                    "Signed on the eleventh day of March two thousand and twenty-one.") == ["12 March 2021"]

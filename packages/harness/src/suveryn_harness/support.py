@@ -32,7 +32,7 @@ from decimal import Decimal
 
 from .calc import failed_marker
 from .language import words as language_words
-from .marking import answer_sentences, cited_style
+from .marking import answer_sentences, cited_style, sentence_ranges
 from .messages import message
 from .schemas import Calculation, Citation, CitationIssue, Message
 from .values import MONTHS, PERCENT_SIGN, Found, Style, decimal_style, fold, read
@@ -42,7 +42,6 @@ BOLD = re.compile(r"\*\*[^*]+\*\*")
 ONE = re.compile(r"\[(\d{1,2})\]")
 WORD = re.compile(r"[^\W\d_][\w'’-]*")
 MIN_NAME = 4
-OPENS = ".:;!?•\n"  # what a sentence or a line opens after
 YEAR = re.compile(r"(?<![\d.,/-])(?:1[89]|20)\d\d(?![\d.,/-]\d)")
 
 
@@ -113,7 +112,7 @@ def _years_held(text: str) -> set[str]:
     for f in read(text):
         if f.kind in ("date", "month"):
             held.add(str(f.value[-1]))
-        elif f.words and 1800 <= f.value <= 2099:
+        elif f.words and not f.measure and 1800 <= f.value <= 2099:  # "duizend negenhonderd vijftig euro" is no year
             held.add(str(f.value))
     return held
 
@@ -319,19 +318,14 @@ def citation_issues(answer: str, citations: list[Citation], calculations: list[C
 
 
 def _capitalised_inside(texts: list[str]) -> set[str]:
-    """The words the passages write with a capital inside a sentence, as a name is written; not those capitalised
-    only where a sentence or a line opens ("Based on the survey", "However,"). A sentence's first word in an answer is
-    a name to check only when it is one of these (suveryn-tracker#373)."""
+    """The words the passages write with a capital inside a sentence, as a name is written; not a sentence's first
+    word ("Based on the survey", "However,", "- Volgens het plan"). The sentences are the source marking's
+    (``marking.sentence_ranges``): "M. Dupont", "Dhr. Peeters" and a name at the start of a line are inside one. A
+    sentence's first word in an answer is a name to check only when it is one of these (suveryn-tracker#373)."""
     out: set[str] = set()
     for text in texts:
-        for m in WORD.finditer(text):
-            if not m.group(0)[0].isupper():
-                continue
-            j = m.start() - 1
-            while j >= 0 and text[j].isspace() and text[j] != "\n":
-                j -= 1
-            if j >= 0 and text[j] not in OPENS:
-                out.add(fold(m.group(0)))
+        for a, z in sentence_ranges(text):
+            out |= {fold(w) for w in WORD.findall(text, a, z)[1:] if w[0].isupper()}
     return out
 
 

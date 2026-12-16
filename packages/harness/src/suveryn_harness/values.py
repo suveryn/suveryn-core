@@ -38,10 +38,11 @@ _BIG = sorted(((w, n) for w, n in _SCALES.items() if n > 100), key=lambda x: -le
 _LONGEST = max(map(len, _NUMBERS))
 _JOIN = set(words("joins"))            # between the parts of a number: "vingt et un", "two hundred and five"
 _ORDINAL_DAYS = together(NUMBER_WORDS, "ordinal_days")  # a day written as an ordinal: "twelfth", "vingt et unième"
-_DAY_MONTH_JOINS = sorted((tuple(fold(t) for t in phrase.split()) for phrase in words("day_month_joins")), key=len, reverse=True)
 _DAY_ENDING = any_of(words("ordinal_endings"))            # after a day in figures: "1er", "12th", "3e"
 _ORDINAL_WORD_ENDING = re.compile(any_of(words("ordinal_word_endings")) + "$") if words("ordinal_word_endings") else None
 _TOKEN = re.compile(r"[^\W_]+|€", re.UNICODE)
+_DAY_MONTH_JOINS = sorted((tuple(fold(t) for t in _TOKEN.findall(p)) for p in words("day_month_joins")), key=len, reverse=True)
+_MONTH_YEAR_JOINS = sorted((tuple(fold(t) for t in _TOKEN.findall(p)) for p in words("month_year_joins")), key=len, reverse=True)
 
 
 def _after_join(key: str, i: int) -> list[int]:
@@ -321,19 +322,23 @@ def _written_dates(text: str) -> list[Found]:
             continue
         if fold(t.group(0)) in _NUMBERS and not text.startswith(".", t.end()) and not (i and words[i - 1].isdigit()):
             continue  # "sept" is seven before it is September: "quatre-vingt-sept mille huit cent" is no date
-        year, last = None, i
-        if i + 1 < len(toks) and re.fullmatch(r"\d{4}", words[i + 1]):
-            year, last = int(words[i + 1]), i + 1
+        year, last, y = None, i, i + 1  # y: where the year begins, after words joining it to the month ("van het jaar")
+        for phrase in _MONTH_YEAR_JOINS:
+            if tuple(fold(w) for w in words[y:y + len(phrase)]) == phrase:
+                y += len(phrase)
+                break
+        if y < len(toks) and re.fullmatch(r"\d{4}", words[y]):
+            year, last = int(words[y]), y
         else:
             run = []
-            for w in words[i + 1:i + 6]:
+            for w in words[y:y + 5]:
                 if _pieces(fold(w)) is None and fold(w) not in _JOIN:
                     break
                 run.append(w)
             for k in range(len(run), 0, -1):
                 n = number(run[:k])
                 if n is not None and 1800 <= n <= 2100:
-                    year, last = n, i + k
+                    year, last = n, y + k - 1
                     break
         if year is None:
             if found := _year_first(text, toks, words, i, month):
@@ -342,7 +347,7 @@ def _written_dates(text: str) -> list[Found]:
         day, first = _day_before(words, i)
         if day is not None and _real(day, month, year):
             out.append(Found(toks[first].start(), toks[last].end(), "date", (day, month, year)))
-        elif day is None and last == i + 1 and re.fullmatch(r"\d{4}", words[i + 1]):
+        elif day is None and last == y == i + 1 and re.fullmatch(r"\d{4}", words[i + 1]):
             out.append(Found(t.start(), toks[last].end(), "month", (month, year)))
     return out
 

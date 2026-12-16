@@ -31,6 +31,10 @@
   "le"
  ],
  "day_month_joins": [],
+ "month_year_joins": [
+  "de l'an",
+  "de l'annee"
+ ],
  "no_number_after": {},
  "number_only_near": {},
  "figure_scales": {

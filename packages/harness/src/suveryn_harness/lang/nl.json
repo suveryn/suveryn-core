@@ -31,6 +31,10 @@
   "den"
  ],
  "day_month_joins": [],
+ "month_year_joins": [
+  "van het jaar",
+  "in het jaar"
+ ],
  "no_number_after": {
   "acht": [
    "in"

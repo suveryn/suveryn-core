@@ -30,6 +30,9 @@
   "day of",
   "of"
  ],
+ "month_year_joins": [
+  "in the year"
+ ],
  "no_number_after": {},
  "number_only_near": {
   "ten": [
