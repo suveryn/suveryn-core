@@ -215,7 +215,10 @@ tested:
   The figures, dates, years and names before a marker must be in the passage that marker cites, not
   just somewhere in the documents. A name is a capitalised word the passages write as one: not a word they
   also write in lower case, and not a contract's defined term ("de Koper", "the Buyer": a capitalised word
-  that follows an article). A name spelled one letter off is flagged only against such names, so a
+  that follows an article). The first word of a sentence is a name only when the passages also write it with a
+  capital inside a sentence: "Based on" and "Volgens" open sentences in passages too (suveryn-tracker#373). A date
+  or a year matches however either side writes it, in figures or in words ("12 March 2021" and "the twelfth day of
+  March two thousand and twenty-one"). A name spelled one letter off is flagged only against such names, so a
   translated or inflected word is no misspelling (suveryn-tracker#108: on real contracts most name flags
   were defined terms). When a name is in another passage the model was given, it had the name and cited the
   wrong one (suveryn-tracker#109: 46 of 47 flagged names on real documents), so an answer with no figure in no

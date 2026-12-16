@@ -12,10 +12,6 @@
   "een",
   "'t"
  ],
- "ordinals": {
-  "eerste": 1,
-  "derde": 3
- },
  "ordinal_endings": [
   "e",
   "ste",
@@ -34,6 +30,7 @@
   "de",
   "den"
  ],
+ "day_month_joins": [],
  "no_number_after": {
   "acht": [
    "in"

@@ -7,7 +7,7 @@ French word in the code.
 
 | File | What | Written by |
 |---|---|---|
-| `<lang>.numbers.json` | Every number under a thousand as written, the words a number is written with, the words for a hundred, a thousand, a million and a milliard, the months' names full and short, and as a date is written out | [`tools/number_words.py`](../../../tools/number_words.py); never by hand |
+| `<lang>.numbers.json` | Every number under a thousand as written, the words a number is written with, the words for a hundred, a thousand, a million and a milliard, the days of a month as ordinals, the months' names full and short, and as a date is written out | [`tools/number_words.py`](../../../tools/number_words.py); never by hand |
 | `<lang>.json` | What no standard holds, below | By hand; a native speaker reviews it |
 
 Words are lower case. A phrase's space matches any white space. Lists hold words and phrases, never patterns: the
@@ -21,7 +21,8 @@ written without accents.
 | `joins` | The word between the parts of a number: "vingt et un" |
 | `one` | "One" before a unit, which alone is an article and no count |
 | `articles` | The articles: a capitalised word after one is a contract's defined term, not a name |
-| `ordinals`, `ordinal_endings`, `ordinal_word_endings` | A day written as an ordinal: the word, the ending after a figure, the ending of a number word |
+| `ordinal_endings`, `ordinal_word_endings` | A day written as an ordinal: the ending after a figure ("12th", "1er"), the ending of a number word ("drie en twintigste"); the ordinal words themselves are generated |
+| `day_month_joins` | The words between a day and its month: "the twelfth day of March" |
 | `year_first`, `day_intro` | The words that announce the year, then the day, where a deed writes its date year first: "Het jaar …, op …", "L'an …, le …" |
 | `no_number_after` | A number word that is no number after another word |
 | `number_only_near` | A number word that is another language's ordinary word: a number only near these words of its own language |

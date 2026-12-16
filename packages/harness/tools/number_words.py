@@ -11,7 +11,8 @@ pinned (``requirements.txt``), so the files can be made again and compared (``--
 
 Per language: every number under a thousand as written ("drieëntwintig", "quatre-vingt-dix", "two hundred and five"),
 the words a number is written with that are no number alone ("vingts"), the words for a hundred, a thousand, a
-million and a milliard, and the months' names, full and short. Keys are as
+million and a milliard, the days of a month as ordinals ("twelfth", "twaalfde", "douzième"), and the months' names,
+full and short. Keys are as
 ``values.fold`` folds a word, without spaces and hyphens. What a deed writes otherwise than the standard is added
 here by rule (``variants``), never in the reader.
 """
@@ -61,6 +62,7 @@ def table(locales: list[str]) -> dict:
     parts: set[str] = set()
     scales: dict[str, int] = {}
     months: dict[str, int] = {}
+    days: dict[str, int] = {}
     in_a_date = [name for _, name in sorted(get_month_names("wide", locale=locales[0]).items())]  # as a date is written out
     for locale in locales:
         for n in range(1000):
@@ -68,6 +70,8 @@ def table(locales: list[str]) -> dict:
             for k in variants(key(written)):
                 numbers.setdefault(k, n)
             parts |= {v for word in re.split(r"[\s\-]+", fold(written)) for v in variants(word)}
+        for day in range(1, 32):  # a day written as an ordinal: "twelfth", "twaalfde", "vingt et unième"
+            days.setdefault(key(num2words(day, lang=locale, to="ordinal")), day)
         for value in (100, 10**3, 10**6, 10**9):
             scales.setdefault(last_word(num2words(value, lang=locale)), value)
             many = num2words(2 * value, lang=locale)
@@ -80,7 +84,7 @@ def table(locales: list[str]) -> dict:
                 months.setdefault(fold(name).rstrip("."), month)
     parts -= set(numbers) | set(scales) | JOINS
     return {"numbers": dict(sorted(numbers.items())), "parts": sorted(parts), "scales": dict(sorted(scales.items())), "months": dict(sorted(months.items())),
-            "months_written": in_a_date}
+            "months_written": in_a_date, "ordinal_days": dict(sorted(days.items(), key=lambda x: x[1]))}
 
 
 def spelled() -> list[dict]:

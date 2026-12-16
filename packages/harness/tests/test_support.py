@@ -113,7 +113,8 @@ def test_a_contracts_defined_term_is_no_name():
     assert flagged("De Partij brengt de Mandataris op de hoogte [4]. Een Aandeelhouder beslist mee [4].") == []
     assert flagged("De Verkoper is Els Maes [2].") == ["Maes"]                    # the name is in passage 1
     assert flagged("Jan Peters is de Koper [1].") == ["Peters"]                   # a name misspelled
-    assert flagged("Notaris De Smet bevestigt de verkoop [2].") == ["Notaris", "Smet"]
+    # "Notaris" opens the sentence, and the passages only write it where a sentence opens: a title, not a name (#373)
+    assert flagged("Notaris De Smet bevestigt de verkoop [2].") == ["Smet"]
 
 
 def test_what_the_checks_found_is_sent_as_warnings_of_the_registry_and_nothing_else():
@@ -149,3 +150,34 @@ def test_what_the_checks_found_is_sent_as_warnings_of_the_registry_and_nothing_e
     described = ChatResponse.model_json_schema(mode="serialization")
     properties = set(described["properties"]) | set(described["$defs"]["Calculation"]["properties"])
     assert not {"unverified_figures", "citation_issues", "instruction_like_sources", "code", "figures_not_in_sources"} & properties
+
+
+def test_a_sentences_first_word_and_a_date_in_words_are_no_false_failure():
+    """suveryn-tracker#373, from the regression round of 14 December 2026: an English answer opening "Based on the
+    documents" failed because another passage opens a sentence with "Based", and a date written in words didn't match
+    the same date in figures. Both now pass; a name or a date truly missing from the cited passage still fails."""
+
+    def flagged(answer, *passages):
+        return [i.item for i in citation_issues(answer, [Citation(text=p) for p in passages], [])]
+
+    # A capitalised first word that the passages capitalise only where a sentence opens is no name.
+    assert flagged("Based on the documents, the buyer is Jan Peeters [1].",
+                   "The buyer is Jan Peeters.", "Based on the survey, the plot is 500 m².") == []
+    assert flagged("Volgens de akte is de koper Jan Peeters [1].",
+                   "De koper is Jan Peeters.", "Volgens het plan is het perceel groot.") == []
+    # A name the passages write inside a sentence is still checked, also where it opens the answer's sentence.
+    assert flagged("Peeters signed the deed [1].", "The seller signed.", "Witnessed by Mr Peeters.") == ["Peeters"]
+
+    # A date in words matches the same date in figures, either way round, in each language.
+    assert flagged("The deed was signed on 12 March 2021 [1].",
+                   "Signed on the twelfth day of March two thousand and twenty-one.") == []
+    assert flagged("The deed was signed on the twelfth of March 2021 [1].", "Signed on 12/03/2021.") == []
+    assert flagged("De akte werd verleden op twaalf maart tweeduizend eenentwintig [1].", "Verleden op 12/03/2021.") == []
+    assert flagged("L'acte a été passé le 21 mai 2020 [1].", "Fait le vingt et unième mai deux mille vingt.") == []
+    # A year on its own matches a year in words.
+    assert flagged("De akte dateert van 2021 [1].", "Verleden op twaalf maart tweeduizend eenentwintig.") == []
+    assert flagged("The plan dates from 2021 [1].", "In the year two thousand and twenty-one.") == []
+    # Another day, or another year, still fails.
+    assert flagged("The deed was signed on 12 March 2021 [1].",
+                   "Signed on the eleventh day of March two thousand and twenty-one.") == ["12 March 2021"]
+    assert flagged("De akte dateert van 2020 [1].", "Verleden op twaalf maart tweeduizend eenentwintig.") == ["2020"]

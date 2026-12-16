@@ -12,9 +12,6 @@
   "a",
   "an"
  ],
- "ordinals": {
-  "first": 1
- },
  "ordinal_endings": [
   "st",
   "nd",
@@ -28,6 +25,10 @@
  "day_intro": [
   "on",
   "the"
+ ],
+ "day_month_joins": [
+  "day of",
+  "of"
  ],
  "no_number_after": {},
  "number_only_near": {
