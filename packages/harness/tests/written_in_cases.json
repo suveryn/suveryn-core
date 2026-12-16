@@ -1,5 +1,5 @@
 {
- "_about": "Which language language.written_in reads a text as (suveryn-tracker#371): ISO 639-1 code, or null where it must not decide. Fictional; the questions are like those Qwen4 answered in the wrong language in the regression round of 14 December 2026. file_names: which language a file name speaks of (language.file_name_language). documents: a document's language (language.document_language) from its passages and its file name; null for a mixed one or one that says nothing.",
+ "_about": "Which language language.written_in reads a text as (suveryn-tracker#371): ISO 639-1 code, or null where it must not decide. Fictional; the questions are like those Qwen4 answered in the wrong language in the regression round of 14 December 2026. file_names: which language a file name speaks of (language.file_name_language). documents: a document's language (language.document_language) from its passages and its file name; null for a mixed one or one that says nothing. parts: the languages a document is written in (language.document_languages), from passages of about the same length: a second language counts from a part of the text, not a trace (suveryn-tracker#375).",
  "cases": [
   [
    "When is the shareholders' agreement dated?",
@@ -183,6 +183,41 @@
    "passages": [],
    "file": "scan_0001.pdf",
    "expected": null
+  }
+ ],
+ "parts": [
+  {
+   "passages": [
+    "This agreement is made between the parties for the transfer of the shares in the limited company.",
+    "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme.",
+    "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme.",
+    "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme."
+   ],
+   "main": "fr",
+   "languages": [
+    "en",
+    "fr"
+   ],
+   "why": "about a quarter English"
+  },
+  {
+   "passages": [
+    "This agreement is made between the parties for the transfer of the shares in the limited company.",
+    "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme.",
+    "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme.",
+    "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme.",
+    "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme.",
+    "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme.",
+    "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme.",
+    "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme.",
+    "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme.",
+    "La présente convention est conclue entre les parties pour la cession des actions de la société anonyme."
+   ],
+   "main": "fr",
+   "languages": [
+    "fr"
+   ],
+   "why": "about a tenth English"
   }
  ]
 }

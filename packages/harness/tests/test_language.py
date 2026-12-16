@@ -154,3 +154,11 @@ def test_a_name_that_disagrees_with_the_content_is_logged_by_codes_only(caplog):
     with caplog.at_level("INFO", logger="suveryn.harness"):
         assert language.document_language(_ALL["documents"][1]["passages"], "Volmacht (NL).pdf") == "fr"
     assert "the content's fr, the file name's nl" in caplog.text and "soussign" not in caplog.text
+
+
+
+@pytest.mark.parametrize("case", _ALL["parts"], ids=lambda c: c["why"])
+def test_a_second_language_counts_from_a_part_of_the_text_not_from_a_trace(case):
+    """suveryn-tracker#375: the main language needs ``MAIN``; a second language counts from ``PART``."""
+    assert language.document_language(case["passages"]) == case["main"]
+    assert language.document_languages(case["passages"]) == set(case["languages"])

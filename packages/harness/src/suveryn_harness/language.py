@@ -148,6 +148,8 @@ def names_a_language(text: str) -> bool:
 UNDETERMINED = "und"
 MAIN = 0.7      # the share of a document's clear text one language must hold to be its language; less is mixed
 CLEAR = 0.25    # the share of its text that must be clear for the content to say anything; else the file name
+PART = 0.15     # the share of its clear text a second language must hold for the document to be written in it too: a
+                # few pages in another language count, a stray phrase doesn't (measured on real documents, #375)
 
 
 def profile(passages: list[str]) -> dict[str, float]:
@@ -204,12 +206,12 @@ def document_language(passages: list[str], filename: str = "") -> str | None:
 
 
 def document_languages(passages: list[str], filename: str = "") -> set[str]:
-    """The languages a document is substantially written in: each holding more than ``1 - MAIN`` of its clear text
-    (both halves of a bilingual deed), or the file name's when the content says little. For "de Franstalige
-    volmacht": a document that is partly French is one."""
+    """The languages a document is substantially written in: each holding more than ``PART`` of its clear text (both
+    halves of a bilingual deed, an English part before a French one), or the file name's when the content says
+    little. For "de Franstalige volmacht": a document that is partly French is one."""
     shares = profile(passages)
     if says_little(shares):
         named = file_name_language(filename) if filename else None
         return {named} if named else set()
     clear = 1 - shares.get(UNDETERMINED, 0)
-    return {lang for lang, share in shares.items() if lang != UNDETERMINED and share / clear > 1 - MAIN}
+    return {lang for lang, share in shares.items() if lang != UNDETERMINED and share / clear > PART}
