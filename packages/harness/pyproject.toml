@@ -11,6 +11,9 @@ dependencies = [
     # The language a question or an answer is written in (suveryn-tracker#371): Lingua (Apache-2.0, offline, made for
     # short text), limited to our languages; about 290 MB installed, with all its 75 languages
     "lingua-language-detector>=2.2,<3",
+    # Numbers that carry their own check (identifiers.py, suveryn-tracker#100): python-stdnum (LGPL-2.1-or-later, pure
+    # Python, no dependencies), the Belgian national register, BIS and enterprise numbers and the IBAN
+    "python-stdnum>=2.2,<3",
     "suveryn-playbooks",  # the playbooks' instructions and facts (facts.py)
 ]
 

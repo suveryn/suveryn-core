@@ -62,8 +62,8 @@ _FACT_ID = re.compile(r"^[a-z][a-z0-9_]{0,49}$")   # the UI's vocabulary and the
 _CASE_TYPE = re.compile(r"^[a-z][a-z0-9-]{0,49}$")
 
 
-# Numbers that carry their own check (suveryn_harness.identifiers.FORMATS)
-NumberForm = Literal["national_register", "enterprise", "person_or_company", "iban"]
+# Numbers that carry their own check, and a cadastral reference's form (suveryn_harness.identifiers.FORMATS)
+NumberForm = Literal["national_register", "enterprise", "person_or_company", "iban", "cadastral"]
 
 
 class ManifestError(ValueError):
@@ -86,8 +86,8 @@ class FieldSpec(BaseModel):
                                  description="amount only: the amount fact a percentage written instead of an amount is a share of "
                                              "(\"10% of the price\": price); sūveryn works the amount out, and a person checks it")
     format: NumberForm | None = Field(default=None, description="text only: a number that carries its own check: national_register, "
-                                                    "enterprise, person_or_company (either), iban; a value whose check digits don't "
-                                                    "match goes under Check")
+                                                    "enterprise, person_or_company (either), iban; or a cadastral reference "
+                                                    "(cadastral); a value that can't be right goes under Check")
 
     @field_validator("kind")
     @classmethod
@@ -113,8 +113,8 @@ class FactSpec(BaseModel):
                                  description="amount only: the amount fact a percentage written instead of an amount is a share of "
                                              "(\"10% of the price\": price); sūveryn works the amount out, and a person checks it")
     format: NumberForm | None = Field(default=None, description="text only: a number that carries its own check: national_register, "
-                                                    "enterprise, person_or_company (either), iban; a value whose check digits don't "
-                                                    "match goes under Check")
+                                                    "enterprise, person_or_company (either), iban; or a cadastral reference "
+                                                    "(cadastral); a value that can't be right goes under Check")
 
     @field_validator("options")
     @classmethod

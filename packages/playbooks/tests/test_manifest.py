@@ -51,7 +51,7 @@ def test_deed_intake_reads_what_1_0_read():
     (as written, never guess, the documents' language) and differ only in the answer's shape."""
     old = json.loads((FIXTURES / "deed-intake-1.0.json").read_text(encoding="utf-8"))
     new = json.loads(json.dumps(dataclasses.asdict(DEED_INTAKE)))  # tuples to lists, as the snapshot has them
-    assert new["version"] == "1.9" and old["version"] == "1.0" and new["format"] == 3
+    assert new["version"] == "1.10" and old["version"] == "1.0" and new["format"] == 3
     for k in ("id", "pack", "name", "case_types"):
         assert new[k] == old[k], k
     assert [f["id"] for f in new["facts"]] == [f["id"] for f in old["facts"]]

@@ -45,7 +45,7 @@
 manifest: 3
 id: playbook/be-notary/deed-intake
 pack: pack/be-notary
-version: "1.9"
+version: "1.10"
 name: Deed intake
 case_types: [sale]
 
@@ -78,6 +78,7 @@ facts:
     ask: "the property sold: its address and description"
   - id: cadastral
     ask: "the cadastral identification of the property: municipality, division, section, number"
+    format: cadastral
   - id: price
     ask: the sale price
     kind: amount

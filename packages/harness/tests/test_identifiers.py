@@ -1,0 +1,22 @@
+"""Numbers that carry their own check, and a cadastral reference's form (``identifiers``, suveryn-tracker#100): the cases
+are data beside the test (identifier_cases.json)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from suveryn_harness.identifiers import FORMATS, valid
+
+CASES = json.loads((Path(__file__).parent / "identifier_cases.json").read_text(encoding="utf-8"))["cases"]
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda c: f"{c['form']}: {c['value']}")
+def test_a_value_in_its_form_can_be_right_or_not(case):
+    assert valid(case["form"], case["value"]) is case["valid"]
+
+
+def test_every_form_has_cases_and_an_unknown_form_is_an_error():
+    assert {c["form"] for c in CASES} == set(FORMATS)
+    with pytest.raises(ValueError):
+        valid("passport", "12345")
