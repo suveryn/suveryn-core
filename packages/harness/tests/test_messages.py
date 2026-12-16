@@ -232,10 +232,22 @@ def test_a_reference_is_handed_over_as_one_file_and_never_fails_the_failure(tmp_
     file, never the failure's own answer."""
     from suveryn_harness.messages import REFERENCE, hand_over, unplanned
 
+    from datetime import datetime
+
+    import suveryn_harness.messages as messages
+
     monkeypatch.setenv("SUVERYN_REFERENCES_DIR", str(tmp_path / "refs"))
     monkeypatch.setenv("SUVERYN_VERSION", "1.2.0 · core a34d3fb")
+
+    class Clock(datetime):  # a time with 412 in it, as 13:23:00.541204 had (suveryn-tracker#377)
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 16, 13, 23, 0, 412412, tzinfo=tz)
+
+    monkeypatch.setattr(messages, "datetime", Clock)
+    message = "Compromis_Peeters.pdf: price 412.500"  # a message that must never be handed over
     try:
-        raise ValueError("Compromis_Peeters.pdf: price 412.500")  # a message that must never be handed over
+        raise ValueError(message)
     except ValueError as e:
         ref, where = unplanned(e, "document")
     assert REFERENCE.fullmatch(ref) and "test_messages.py" in where
@@ -246,7 +258,10 @@ def test_a_reference_is_handed_over_as_one_file_and_never_fails_the_failure(tmp_
     assert (entry["ref"], entry["part"], entry["code"]) == (ref, "document", "system.internal")
     assert (entry["version"], entry["request"], entry["error"], entry["where"]) == \
         ("1.2.0 · core a34d3fb", None, "ValueError", where)  # no request: none was being answered
-    assert "Peeters" not in handed.read_text(encoding="utf-8") and "412" not in handed.read_text(encoding="utf-8")
+    # never the message, nor a word of it a person would know it by; the file's time may hold any digits
+    text = handed.read_text(encoding="utf-8")
+    assert "412" in entry["at"]
+    assert not [word for word in (message, "Compromis_Peeters.pdf", "Peeters", "412.500") if word in text]
 
     assert unplanned(ValueError(), None)[0] and len(list((tmp_path / "refs").iterdir())) == 1  # no part: not handed over
     with pytest.raises(ValueError):
