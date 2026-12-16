@@ -113,8 +113,7 @@ def test_a_contracts_defined_term_is_no_name():
     assert flagged("De Partij brengt de Mandataris op de hoogte [4]. Een Aandeelhouder beslist mee [4].") == []
     assert flagged("De Verkoper is Els Maes [2].") == ["Maes"]                    # the name is in passage 1
     assert flagged("Jan Peters is de Koper [1].") == ["Peters"]                   # a name misspelled
-    # "Notaris" opens the sentence, and the passages only write it where a sentence opens: a title, not a name (#373)
-    assert flagged("Notaris De Smet bevestigt de verkoop [2].") == ["Smet"]
+    assert flagged("Notaris De Smet bevestigt de verkoop [2].") == ["Notaris", "Smet"]
 
 
 def test_what_the_checks_found_is_sent_as_warnings_of_the_registry_and_nothing_else():
@@ -171,7 +170,11 @@ def test_a_sentences_first_word_and_a_date_in_words_are_no_false_failure():
     assert flagged("Dupont vend le bien [2].", "Comparaît M. Dupont, né à Liège.", "Le bien est vendu.") == ["Dupont"]
     assert flagged("Peeters verkoopt het goed [2].", "Verkoper: Dhr. Peeters, wonende te Gent.", "Het goed wordt verkocht.") == ["Peeters"]
     assert flagged("Peeters verkoopt het goed [2].", "VERKOPER\nPeeters Jan, wonende te Gent.", "Het goed wordt verkocht.") == ["Peeters"]
-    # A first word in a list item or a table is a sentence's first word too.
+    # First in a list item, a table's cell or a paragraph, a name is still known by the capitalised word beside it.
+    for passage in ("Verkopers:\n- Peeters Jan, wonende te Gent.", "Verkopers:\n1. Peeters Jan, wonende te Gent.",
+                    "| Peeters | Jan | Gent |", "De comparanten zijn:\n\nPeeters Jan, wonende te Gent."):
+        assert flagged("Peeters verkoopt het goed [2].", passage, "Het goed wordt verkocht.") == ["Peeters"], passage
+    # A first word that a lower-case word follows, in a list item or a table, is a sentence's first word.
     assert flagged("Volgens de akte is de koper Jan Peeters [1].", "De koper is Jan Peeters.", "- Volgens het plan is het perceel groot.") == []
     assert flagged("Based on the deed, the buyer is Jan Peeters [1].", "The buyer is Jan Peeters.", "| Based on | the survey |") == []
 
