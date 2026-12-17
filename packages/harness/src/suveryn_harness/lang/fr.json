@@ -35,6 +35,17 @@
   "de l'an",
   "de l'annee"
  ],
+ "cadastral_section": [
+  "section"
+ ],
+ "cadastral_number": [
+  "numéro de parcelle",
+  "numéro",
+  "n°",
+  "numéros de parcelle",
+  "numéros",
+  "nos."
+ ],
  "no_number_after": {},
  "number_only_near": {},
  "figure_scales": {

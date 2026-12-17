@@ -44,14 +44,14 @@ def test_deed_intake_reads_what_1_0_read():
     from the agreement's date when written as a term; 1.5 reads each fact from the documents that state it; 1.6 works a
     deposit written as a share of the price out, and working days on the pack's calendar; 1.7 checks a party's register
     number by its check digits; 1.8 widens the agreement's date and the deed's deadline to what the documents write;
-    1.9 says a seller and a buyer are one entry per person or company.
+    1.9 says a seller and a buyer are one entry per person or company; 1.10 checks the cadastral reference's form.
     The thirteen facts are 1.0's by id and order (their questions too, but for those two, widened in 1.8), and
     every 1.0 label is kept byte for byte, so a run made under 1.0 reads the same facts and a notary sees
     the same words; the three lists' entries have words of their own. The instructions keep 1.0's rules
     (as written, never guess, the documents' language) and differ only in the answer's shape."""
     old = json.loads((FIXTURES / "deed-intake-1.0.json").read_text(encoding="utf-8"))
     new = json.loads(json.dumps(dataclasses.asdict(DEED_INTAKE)))  # tuples to lists, as the snapshot has them
-    assert new["version"] == "1.9" and old["version"] == "1.0" and new["format"] == 3
+    assert new["version"] == "1.10" and old["version"] == "1.0" and new["format"] == 3
     for k in ("id", "pack", "name", "case_types"):
         assert new[k] == old[k], k
     assert [f["id"] for f in new["facts"]] == [f["id"] for f in old["facts"]]
@@ -190,6 +190,23 @@ def test_a_wrong_manifest_is_refused_and_the_error_names_the_field(old, new, sai
     with pytest.raises(ManifestError) as e:
         parse(text, where="example.yaml")
     assert "example.yaml" in str(e.value) and said in str(e.value), str(e.value)
+
+
+def test_a_facts_format_is_ours_or_a_standard_numbers_name():
+    """suveryn-tracker#100: ``format`` names one of ours (``cadastral``) or any of python-stdnum's standard numbers by its
+    module name (``eu.vat``); anything else is refused when the manifest loads, not when a value is read."""
+    for form in ("cadastral", "eu.vat", "fr.siren", "isbn"):
+        p = parse(MINIMAL.replace("  - id: sellers\n    ask: who sells\n", f"  - id: sellers\n    ask: who sells\n    format: {form}\n", 1),
+                  where="example.yaml")
+        assert next(f for f in p.facts if f.id == "sellers").format == form
+    p = parse(MINIMAL.replace("  - id: sellers\n    ask: who sells\n", "  - id: sellers\n    ask: who sells\n    format: [be.ssn, be.vat]\n", 1),
+              where="example.yaml")
+    assert DEED_INTAKE.fact("sellers").fields[2].format == "be.ssn be.vat"  # kept as names separated by spaces
+    for form in ("be.passport", "os.path", "../secret", "[cadastral, be.vat]", "[]", "person_or_company"):  # the last: a name
+        # from before deed intake 1.10, gone with no run or pack using it
+        with pytest.raises(ManifestError, match="unknown format|form of its own|names no form"):
+            parse(MINIMAL.replace("  - id: sellers\n    ask: who sells\n", f"  - id: sellers\n    ask: who sells\n    format: {form if form.startswith('[') else repr(form)}\n", 1),
+                  where="example.yaml")
 
 
 def test_not_yaml_and_not_a_mapping_are_refused_plainly():

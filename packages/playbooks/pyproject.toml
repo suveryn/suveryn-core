@@ -7,6 +7,7 @@ license = "AGPL-3.0-or-later"
 dependencies = [
     "pydantic>=2.8",
     "pyyaml>=6.0",
+    "python-stdnum>=2.2,<3",  # a fact's format may name one of its standard numbers (manifest.standard_number, #100)
 ]
 
 [project.urls]

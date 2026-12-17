@@ -1,0 +1,354 @@
+{
+ "_about": "What identifiers.valid says of a fact's value in its form: python-stdnum's names (one or several, separated by spaces) or cadastral (suveryn-tracker#100): true (it can be right), false (it can't: under Check), null (no number of that form in it: nothing to check). Fictional numbers, made to have the right or a wrong check.",
+ "cases": [
+  {
+   "form": "be.ssn",
+   "value": "85.05.14-243.90",
+   "valid": true,
+   "why": "born before 2000"
+  },
+  {
+   "form": "be.ssn",
+   "value": "04.03.12-157.05",
+   "valid": true,
+   "why": "born from 2000: a 2 in front"
+  },
+  {
+   "form": "be.ssn",
+   "value": "85.45.14-243.79",
+   "valid": true,
+   "why": "a BIS number: month + 40"
+  },
+  {
+   "form": "be.ssn",
+   "value": "85.05.14-243.61",
+   "valid": false,
+   "why": "wrong check digits"
+  },
+  {
+   "form": "be.ssn",
+   "value": "85.05.14-243.22",
+   "valid": false,
+   "why": "right only for a birth in 2085"
+  },
+  {
+   "form": "be.ssn",
+   "value": "85.O5.14-243.90",
+   "valid": false,
+   "why": "an O read for a 0"
+  },
+  {
+   "form": "be.ssn",
+   "value": "85.05.l4-243.90",
+   "valid": false,
+   "why": "an l read for a 1"
+  },
+  {
+   "form": "be.ssn",
+   "value": "born in 1961",
+   "valid": null
+  },
+  {
+   "form": "be.vat",
+   "value": "0878.117.640",
+   "valid": true
+  },
+  {
+   "form": "be.vat",
+   "value": "BE 878.117.640",
+   "valid": true,
+   "why": "nine digits, written before 2005"
+  },
+  {
+   "form": "be.vat",
+   "value": "0878 117 641",
+   "valid": false
+  },
+  {
+   "form": "be.vat",
+   "value": "O878.117.640",
+   "valid": false,
+   "why": "an O read for a 0"
+  },
+  {
+   "form": "be.ssn be.vat",
+   "value": "Brugwachter BV (0878.117.640)",
+   "valid": true
+  },
+  {
+   "form": "be.ssn be.vat",
+   "value": "Jan Peeters, 85.05.14-243.90",
+   "valid": true
+  },
+  {
+   "form": "be.ssn be.vat",
+   "value": "Jan Peeters, 85.05.14-243.91",
+   "valid": false
+  },
+  {
+   "form": "iban",
+   "value": "BE68 5390 0754 7034",
+   "valid": null,
+   "why": "a bank python-stdnum's list doesn't know: not a number it can judge"
+  },
+  {
+   "form": "iban",
+   "value": "BE68 5390 0754 7035",
+   "valid": false
+  },
+  {
+   "form": "iban",
+   "value": "NL91 ABNA 0417 1643 00",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie B, nummer 123C",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie B, perceelnummer 0123/02A000",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Liège, 3e division, section C, numéro 45/02D",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Antwerp, 2nd division, section A, number 7",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie 8, nummer 123C",
+   "valid": false,
+   "why": "a B read as an 8"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie B, nummer l23C",
+   "valid": false,
+   "why": "an l read for a 1"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie B, nummer 123C/O2",
+   "valid": false,
+   "why": "garbled"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling",
+   "valid": null
+  },
+  {
+   "form": "be.ssn",
+   "value": "85.05.14 - 243.90",
+   "valid": true,
+   "why": "separators in a row"
+  },
+  {
+   "form": "be.ssn be.vat",
+   "value": "Jan Peeters, tel. 09 123 45 67, 85.05.14-243.90",
+   "valid": true,
+   "why": "a phone number beside it: the number that is right counts"
+  },
+  {
+   "form": "be.ssn be.vat",
+   "value": "Jan Peeters, Kerkstraat 10/101, 9000 Gent",
+   "valid": null,
+   "why": "a house, its box and a postcode are no number to check"
+  },
+  {
+   "form": "be.ssn",
+   "value": "geboren op 14.05.1985",
+   "valid": null,
+   "why": "a date"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie B, nummers 123C en 124D",
+   "valid": true,
+   "why": "several parcels"
+  },
+  {
+   "form": "cadastral",
+   "value": "Liège, 3e division, section C, numéros 45/02D et 46",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afd. (sectie B, nr. 123)",
+   "valid": true,
+   "why": "in brackets"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, 5e afdeling, sectie b, nummer 123c",
+   "valid": true,
+   "why": "written in lower case"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, sectie B, nummer 123 C, groot 5 a 20 ca",
+   "valid": true,
+   "why": "the exponent after a space, then the area"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, sectie B, nummers 123 en 124",
+   "valid": true,
+   "why": "several plain parcel numbers"
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, sectie B, nummers 123C, 124 en 125D",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Antwerp, section A, numbers 7 and 8",
+   "valid": true
+  },
+  {
+   "form": "cadastral",
+   "value": "Gent, sectie B, nummer 123, 4 are 20 centiare",
+   "valid": true,
+   "why": "the area after it"
+  },
+  {
+   "form": "cadastral",
+   "value": "selon nos informations, Liège, section A, numéro 12",
+   "valid": true,
+   "why": "'nos' alone is an ordinary word"
+  },
+  {
+   "form": "be.ssn be.vat",
+   "value": "Jan 85.05.14-243.90 en Ilse 85.05.14-243.61",
+   "valid": false,
+   "why": "a wrong register number is never outweighed"
+  },
+  {
+   "form": "eu.vat",
+   "value": "BTW NL004495445B01",
+   "valid": true,
+   "why": "any EU VAT number, by python-stdnum's name"
+  },
+  {
+   "form": "eu.vat",
+   "value": "Brugwachter BV, BE 0428.759.497",
+   "valid": true
+  },
+  {
+   "form": "eu.vat",
+   "value": "BE 0428.759.498",
+   "valid": false
+  },
+  {
+   "form": "fr.siren",
+   "value": "SIREN 552 008 443",
+   "valid": true
+  },
+  {
+   "form": "fr.siren",
+   "value": "552 008 444",
+   "valid": false
+  },
+  {
+   "form": "fr.siren",
+   "value": "inconnu",
+   "valid": null,
+   "why": "no digit: nothing to check"
+  },
+  {
+   "form": "nl.bsn",
+   "value": "BSN 111222333",
+   "valid": true
+  },
+  {
+   "form": "isbn",
+   "value": "ISBN 978-90-5356-829-3",
+   "valid": true
+  },
+  {
+   "form": "isbn",
+   "value": "ISBN 978-90-5356-829-4",
+   "valid": false
+  },
+  {
+   "form": "fr.siren",
+   "value": "Société X, 12 rue de la Paix, 75002 Paris",
+   "valid": null,
+   "why": "an address: no number of the form"
+  },
+  {
+   "form": "eu.vat",
+   "value": "Brugwachter BV, Kerkstraat 10, 9000 Gent",
+   "valid": null
+  },
+  {
+   "form": "nl.bsn",
+   "value": "111222333 en 123456781",
+   "valid": false,
+   "why": "a wrong one of the form is never outweighed"
+  },
+  {
+   "form": "in_.pan",
+   "value": "ABCPE1234F",
+   "valid": true,
+   "why": "a module name with an underscore"
+  },
+  {
+   "form": "iban",
+   "value": "BE71 0961 2345 6769",
+   "valid": true
+  },
+  {
+   "form": "nl.bsn",
+   "value": "BSN 111222333, geboren 1960",
+   "valid": true,
+   "why": "a year is no BSN: stdnum would pad it"
+  },
+  {
+   "form": "nl.bsn",
+   "value": "111222333, Kerkstraat 12, 1234 AB Amsterdam",
+   "valid": true
+  },
+  {
+   "form": "nl.bsn",
+   "value": "BSN 111222333, tel. 06 12345678",
+   "valid": true
+  },
+  {
+   "form": "isbn",
+   "value": "978 0 306 40615 7",
+   "valid": true,
+   "why": "written with spaces"
+  },
+  {
+   "form": "be.ssn be.vat",
+   "value": "Jan Peeters, 85.05.14-243.90, gsm +32 478 12 34 56",
+   "valid": false,
+   "why": "a known limit: a +32 mobile number reads as a register number (suveryn-tracker: phone numbers)"
+  },
+  {
+   "form": "iban",
+   "value": "rekening NL91 ABNA 0417 1643 00",
+   "valid": true,
+   "why": "a word before an IBAN is not part of it"
+  },
+  {
+   "form": "iban",
+   "value": "rekening BE68 5390 0754 7034",
+   "valid": null
+  },
+  {
+   "form": "iban",
+   "value": "rekening BE68 5390 0754 7035",
+   "valid": false
+  }
+ ]
+}

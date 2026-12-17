@@ -35,6 +35,17 @@
   "van het jaar",
   "in het jaar"
  ],
+ "cadastral_section": [
+  "sectie"
+ ],
+ "cadastral_number": [
+  "perceelnummer",
+  "nummer",
+  "nr.",
+  "perceelnummers",
+  "nummers",
+  "nrs."
+ ],
  "no_number_after": {
   "acht": [
    "in"

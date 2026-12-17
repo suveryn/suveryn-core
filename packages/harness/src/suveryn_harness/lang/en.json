@@ -33,6 +33,18 @@
  "month_year_joins": [
   "in the year"
  ],
+ "cadastral_section": [
+  "section"
+ ],
+ "cadastral_number": [
+  "parcel number",
+  "plot number",
+  "number",
+  "no.",
+  "parcel numbers",
+  "numbers",
+  "nos."
+ ],
  "no_number_after": {},
  "number_only_near": {
   "ten": [

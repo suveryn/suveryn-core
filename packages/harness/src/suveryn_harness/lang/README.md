@@ -23,6 +23,7 @@ written without accents.
 | `articles` | The articles: a capitalised word after one is a contract's defined term, not a name |
 | `ordinal_endings`, `ordinal_word_endings` | A day written as an ordinal: the ending after a figure ("12th", "1er"), the ending of a number word ("drie en twintigste"); the ordinal words themselves are generated |
 | `day_month_joins`, `month_year_joins` | The words between a day and its month, and between a month and its year: "the twelfth day of March", "twaalf maart van het jaar …" |
+| `cadastral_section`, `cadastral_number` | The words a deed writes before a cadastral reference's section and its parcel number: "sectie B, nummer 123C" (`identifiers`, `format: cadastral`) |
 | `year_first`, `day_intro` | The words that announce the year, then the day, where a deed writes its date year first: "Het jaar …, op …", "L'an …, le …" |
 | `no_number_after` | A number word that is no number after another word |
 | `number_only_near` | A number word that is another language's ordinary word: a number only near these words of its own language |

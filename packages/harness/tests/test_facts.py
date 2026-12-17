@@ -543,9 +543,23 @@ def test_a_register_number_whose_check_digits_dont_match_goes_under_check():
     by = {f.id: f for f in read_facts(DEED_INTAKE, response(answer, passages), {DOC: "compromis.pdf"})}
     assert by["sellers[1].register"].needs is None and by["buyers[1].register"].needs is None
     assert by["sellers[2].register"].needs == "invalid_number" and by["sellers[2].register"].value == "85.05.14-243.61"
-    assert valid("iban", "BE68 5390 0754 7034") and valid("iban", "BE68 5390 0754 7035") is False
-    assert valid("enterprise", "0792.555.227") and valid("enterprise", "0878 117 641") is False
-    assert valid("national_register", "born in 1961") is None  # no number of that form: nothing to check
+    assert valid("iban", "BE71 0961 2345 6769") and valid("iban", "BE68 5390 0754 7035") is False
+    assert valid("be.vat", "0792.555.227") and valid("be.vat", "0878 117 641") is False
+    assert valid("be.ssn", "born in 1961") is None  # no number of that form: nothing to check
+
+
+def test_a_scans_misreading_in_a_number_or_a_cadastral_reference_goes_under_check():
+    """suveryn-tracker#100: an O read for a 0 in a register number, and a B read as an 8 in a cadastral section, can't be
+    right. Each goes under Check as read; nothing is corrected, and the correct ones don't."""
+    answer = {**ANSWER, "sellers": [{"name": leaf("Jan Peeters", 1), "address": leaf(None), "register": leaf("85.O5.14-243.90", 1)}],
+              "buyers": [{"name": leaf("Marie Claes", 1), "address": leaf(None), "register": leaf("85.05.14-243.90", 1)}],
+              "cadastral": leaf("Gent, 5e afdeling, sectie 8, nummer 123C", 1)}
+    passages = [Citation(text="Verkoper: Jan Peeters (85.O5.14-243.90). Koper: Marie Claes (85.05.14-243.90). "
+                              "Kadastraal bekend als Gent, 5e afdeling, sectie 8, nummer 123C.", source=SourceRef(document_id=DOC, page=1))]
+    by = {f.id: f for f in read_facts(DEED_INTAKE, response(answer, passages), {DOC: "compromis.pdf"})}
+    assert by["sellers[1].register"].needs == "invalid_number" and by["sellers[1].register"].value == "85.O5.14-243.90"
+    assert by["buyers[1].register"].needs is None
+    assert by["cadastral"].needs == "invalid_number" and by["cadastral"].value == "Gent, 5e afdeling, sectie 8, nummer 123C"
 
 
 def test_a_facts_passages_are_marked_by_the_server():

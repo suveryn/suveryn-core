@@ -41,6 +41,7 @@ The JSON Schema in ``schema/playbook-manifest.schema.json`` is generated from th
 
 from __future__ import annotations
 
+import importlib
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -62,8 +63,11 @@ _FACT_ID = re.compile(r"^[a-z][a-z0-9_]{0,49}$")   # the UI's vocabulary and the
 _CASE_TYPE = re.compile(r"^[a-z][a-z0-9-]{0,49}$")
 
 
-# Numbers that carry their own check (suveryn_harness.identifiers.FORMATS)
-NumberForm = Literal["national_register", "enterprise", "person_or_company", "iban"]
+# A fact's form (suveryn_harness.identifiers): python-stdnum's standard numbers by their module names ("be.ssn",
+# "be.vat", "iban", "eu.vat", "fr.siren"), one or several any of which the value may be, or our own "cadastral", which
+# no library holds; checked when the manifest loads
+OWN_FORMS = ("cadastral",)
+NumberForm = str | list[str]
 
 
 class ManifestError(ValueError):
@@ -85,9 +89,9 @@ class FieldSpec(BaseModel):
     share_of: str | None = Field(default=None, pattern=_FACT_ID.pattern,
                                  description="amount only: the amount fact a percentage written instead of an amount is a share of "
                                              "(\"10% of the price\": price); sūveryn works the amount out, and a person checks it")
-    format: NumberForm | None = Field(default=None, description="text only: a number that carries its own check: national_register, "
-                                                    "enterprise, person_or_company (either), iban; a value whose check digits don't "
-                                                    "match goes under Check")
+    format: NumberForm | None = Field(default=None, description="text only: the number it must be: a python-stdnum module name (be.ssn, be.vat, "
+                                                    "iban, eu.vat, fr.siren), several as a list (any of them), or cadastral; "
+                                                    "a value that can't be right goes under Check")
 
     @field_validator("kind")
     @classmethod
@@ -112,9 +116,9 @@ class FactSpec(BaseModel):
     share_of: str | None = Field(default=None, pattern=_FACT_ID.pattern,
                                  description="amount only: the amount fact a percentage written instead of an amount is a share of "
                                              "(\"10% of the price\": price); sūveryn works the amount out, and a person checks it")
-    format: NumberForm | None = Field(default=None, description="text only: a number that carries its own check: national_register, "
-                                                    "enterprise, person_or_company (either), iban; a value whose check digits don't "
-                                                    "match goes under Check")
+    format: NumberForm | None = Field(default=None, description="text only: the number it must be: a python-stdnum module name (be.ssn, be.vat, "
+                                                    "iban, eu.vat, fr.siren), several as a list (any of them), or cadastral; "
+                                                    "a value that can't be right goes under Check")
 
     @field_validator("options")
     @classmethod
@@ -278,11 +282,37 @@ class Manifest(BaseModel):
 
 
 def validate_formats(facts: tuple[FactSpec, ...]) -> None:
-    """A number's form (``format``) applies to a text value only: a fact, or a list's field."""
+    """A number's form (``format``) applies to a text value only: a fact, or a list's field; and it is one of ours or
+    one of python-stdnum's (``standard_number``)."""
     for spec in facts:
         for where, x in ((spec.id, spec), *((f"{spec.id}.{f.id}", f) for f in (spec.of if isinstance(spec.of, tuple) else ()))):
             if x.format is not None and (x.kind != "text"):
                 raise ValueError(f"fact {where!r}: 'format' only applies to kind text")
+            names = [x.format] if isinstance(x.format, str) else x.format or []
+            if x.format is not None and not names:
+                raise ValueError(f"fact {where!r}: 'format' names no form")
+            for name in names:
+                if name not in OWN_FORMS and standard_number(name) is None:
+                    raise ValueError(f"fact {where!r}: unknown format {name!r}: a python-stdnum module name such as be.ssn, "
+                                     "be.vat or iban, or cadastral")
+            if "cadastral" in names and len(names) > 1:
+                raise ValueError(f"fact {where!r}: cadastral is a form of its own, not one of several")
+
+
+def _form(format: str | list[str] | None) -> str:
+    """A fact's form as the playbook keeps it: its names separated by spaces ("be.ssn be.vat"), or nothing."""
+    return " ".join([format] if isinstance(format, str) else format or [])
+
+
+def standard_number(name: str):
+    """python-stdnum's module for a standard number by its name ("be.vat", "isbn"), or None when it has none."""
+    if not re.fullmatch(r"[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)?", name):
+        return None
+    try:
+        module = importlib.import_module(f"stdnum.{name}")
+    except ImportError:
+        return None
+    return module if hasattr(module, "is_valid") and hasattr(module, "compact") else None
 
 
 def validate_counts_from(facts: tuple[FactSpec, ...]) -> None:
@@ -319,10 +349,10 @@ def _fact(f: FactSpec) -> Fact:
     if f.kind == "choice":
         return Fact(f.id, f.ask, "choice", options=tuple(f.options or ()))
     if f.kind != "list":
-        return Fact(f.id, f.ask, f.kind, counts_from=f.counts_from or "", share_of=f.share_of or "", format=f.format or "")
+        return Fact(f.id, f.ask, f.kind, counts_from=f.counts_from or "", share_of=f.share_of or "", format=_form(f.format))
     if isinstance(f.of, tuple):
         return Fact(f.id, f.ask, "list", fields=tuple(Fact(x.id, x.ask, x.kind, counts_from=x.counts_from or "",
-                                                           share_of=x.share_of or "", format=x.format or "") for x in f.of))
+                                                           share_of=x.share_of or "", format=_form(x.format)) for x in f.of))
     return Fact(f.id, f.ask, "list", item_kind=f.of or "text")
 
 

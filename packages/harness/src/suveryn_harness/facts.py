@@ -51,8 +51,8 @@ class Unreadable(Exception):
     """The model's answer wasn't the JSON object asked for, also when asked a second time."""
 
 
-# Why a person has to look at a value: it gives no date, amount or number as such, an amount is approximate, a number's
-# check digits don't match, or sūveryn worked the value out from another fact. The one list of these (``RunFact.needs``).
+# Why a person has to look at a value: it gives no date, amount or number as such, an amount is approximate, a number
+# can't be right in its form (``identifiers``), or sūveryn worked the value out from another fact. The one list of these (``RunFact.needs``).
 Needs = Literal["not_a_date", "not_an_amount", "not_a_number", "approximate", "invalid_number", "computed"]
 
 
@@ -280,7 +280,7 @@ def _leaf(path: str, kind: str, raw: object, citations: list[Citation], filename
         if issue and not any(i in value for i in issues):  # unless the check already named its figure or date
             issues.append(issue)
     if form and valid(form, value) is False:
-        needs = "invalid_number"  # its check digits don't match: a typo, or a scan's misreading (``identifiers``)
+        needs = "invalid_number"  # it can't be right in its form: a typo, or a scan's misreading (``identifiers``)
     # a value is kept to MAX_VALUE characters: a fact is a line, not a page; what is cut is still in the passage
     return RunFact(id=path, value=value[:MAX_VALUE], citations=cited, issues=list(dict.fromkeys(issues)), found=True,
                    source="document", needs=needs)
