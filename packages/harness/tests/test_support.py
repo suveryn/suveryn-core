@@ -91,6 +91,15 @@ def test_a_date_in_the_older_notarial_form_is_read_as_a_date():
     assert check("De akte werd verleden op 24/03/1996 [1].") != []  # a wrong day is still flagged
 
 
+def test_a_date_glued_to_the_next_word_is_still_in_its_passage():
+    """suveryn-tracker#384, from the GPU round of 17 December 2026: text taken from a PDF's table glued the next word
+    onto a date's year, so a right answer citing it was flagged. Other languages: reading_cases.json."""
+    sources = [passage("kick-off 12 March 2027Next step 2 April 2027")]
+    check = lambda a: [(i.n, i.item) for i in citation_issues(a, sources, [])]  # noqa: E731
+    assert check("The kick-off is on 12 March 2027 [1].") == []
+    assert check("The kick-off is on 13 March 2027 [1].") != []  # a wrong day is still flagged
+
+
 def test_a_contracts_defined_term_is_no_name():
     """suveryn-tracker#108, from real contracts: a capitalised defined term ("de Koper") was checked as a name, and a
     translated or inflected word as a misspelled one ("Partij" for the French "Partie", "Aandeelhouder" for
