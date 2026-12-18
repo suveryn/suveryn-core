@@ -54,3 +54,5 @@ def test_positions_point_at_the_written_form():
     text = "De prijs is 1,2 miljoen euro, te betalen op 12 maart 2021."
     found = read(text)
     assert [text[f.start:f.end] for f in found] == ["1,2 miljoen", "12 maart 2021"]
+    glued = "kick-off 12 March 2027Next step; twelve March two thousand and twenty-sevenNext"
+    assert [glued[f.start:f.end] for f in read(glued) if f.kind == "date"] == ["12 March 2027", "twelve March two thousand and twenty-seven"]

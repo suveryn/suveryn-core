@@ -41,6 +41,11 @@ _ORDINAL_DAYS = together(NUMBER_WORDS, "ordinal_days")  # a day written as an or
 _DAY_ENDING = any_of(words("ordinal_endings"))            # after a day in figures: "1er", "12th", "3e"
 _ORDINAL_WORD_ENDING = re.compile(any_of(words("ordinal_word_endings")) + "$") if words("ordinal_word_endings") else None
 _TOKEN = re.compile(r"[^\W_]+|€", re.UNICODE)
+# A year in figures after a month, the next word glued onto it as text taken from a PDF's table may be: "12 March
+# 2027Next" (suveryn-tracker#384). Only four figures and then a letter or nothing: "20271" is no year.
+_YEAR = re.compile(r"\d{4}(?=[^\W\d_]|$)")
+# A word in words with the next one glued on where a small letter meets a capital: "zevenentwintigVolgende".
+_GLUED = re.compile(r"([^\W\d_]*?[a-zà-ÿ])(?=[A-ZÀ-ÖØ-Þ])")
 _DAY_MONTH_JOINS = sorted((tuple(fold(t) for t in _TOKEN.findall(p)) for p in words("day_month_joins")), key=len, reverse=True)
 _MONTH_YEAR_JOINS = sorted((tuple(fold(t) for t in _TOKEN.findall(p)) for p in words("month_year_joins")), key=len, reverse=True)
 
@@ -330,18 +335,26 @@ def _written_dates(text: str) -> list[Found]:
             if tuple(fold(w) for w in words[y:y + len(phrase)]) == phrase:
                 y += len(phrase)
                 break
-        if y < len(toks) and re.fullmatch(r"\d{4}", words[y]):
-            year, last = int(words[y]), y
+        end, in_figures = None, False  # end: where the date ends, when a word is glued onto its year
+        if y < len(toks) and (glued := _YEAR.match(words[y])):
+            year, last, in_figures = int(glued.group(0)), y, True
+            end = toks[y].start() + glued.end()
         else:
-            run = []
+            run, cut = [], None
             for w in words[y:y + 5]:
                 if _pieces(fold(w)) is None and fold(w) not in _JOIN:
+                    head = _GLUED.match(w)  # "zevenentwintigVolgende": the year's last word, the next one glued on
+                    if head and _pieces(fold(head.group(1))) is not None:
+                        run.append(head.group(1))
+                        cut = len(run) - 1, head.end(1)
                     break
                 run.append(w)
             for k in range(len(run), 0, -1):
                 n = number(run[:k])
                 if n is not None and 1800 <= n <= 2100:
                     year, last = n, y + k - 1
+                    if cut and cut[0] == k - 1:
+                        end = toks[last].start() + cut[1]
                     break
         if year is None:
             if found := _year_first(text, toks, words, i, month):
@@ -349,9 +362,9 @@ def _written_dates(text: str) -> list[Found]:
             continue
         day, first = _day_before(words, i)
         if day is not None and _real(day, month, year):
-            out.append(Found(toks[first].start(), toks[last].end(), "date", (day, month, year)))
-        elif day is None and last == y == i + 1 and re.fullmatch(r"\d{4}", words[i + 1]):
-            out.append(Found(t.start(), toks[last].end(), "month", (month, year)))
+            out.append(Found(toks[first].start(), end or toks[last].end(), "date", (day, month, year)))
+        elif day is None and last == y == i + 1 and in_figures:
+            out.append(Found(t.start(), end, "month", (month, year)))
     return out
 
 
