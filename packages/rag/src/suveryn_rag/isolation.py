@@ -22,6 +22,16 @@ How (``IsolatedExtractor``):
   is replaced first. A reader taken over by one user's malicious PDF never sees, or answers for,
   another user's document (security review 2026-10-11). Consecutive documents of one owner share
   a reader, so the models aren't reloaded for each.
+- **The next fresh reader is started ahead** (suveryn-tracker#385): starting one takes seconds (Python,
+  Docling's models), which every other owner's document used to wait for. So while a reader works, a
+  spare one starts beside it. It has read nothing; it takes over when a fresh reader is needed (another
+  owner, a crash, a time-out, a cancel), after the old one is killed, and only then clears the leftovers
+  in the work folder (``own_workspace``, ``clear_leftovers``). ``SUVERYN_EXTRACT_SPARE=off`` starts readers
+  only when needed, as before. Every reader makes itself not dumpable (``not_dumpable``) and says so
+  (``{"locked": true}``) before anything else it sends; the working reader gets its document only once the
+  spare has said it. So a reader a document took over can't open the spare's pipes through /proc and slip it
+  an answer, not even while the spare is starting. A spare that was stopped (SIGSTOP) is continued when it
+  takes over.
 - **A crash or a hang** (``SUVERYN_EXTRACT_TIMEOUT_S``, default 30 minutes per document) fails that
   document only: its process group is killed (OCRmyPDF's Ghostscript and Tesseract with it) and a
   fresh reader is started for the next one. No core dumps (they would contain document text).
@@ -41,6 +51,7 @@ in-process again (debugging only).
 """
 
 import json
+import logging
 import os
 import re
 import selectors
@@ -63,9 +74,13 @@ from .extract import Extraction
 from .formats import Passage
 from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
 
+log = logging.getLogger("suveryn.rag")
+
 STARTUP_TIMEOUT_S = 600          # loading Docling's models: 20-40 s on a GPU, longer on a CPU
 CANCEL_CHECK_S = 0.25            # how often a cancel request is looked at while the reader works
 MAX_MESSAGE_BYTES = 512 << 20    # a 60-page deed's document is a few MB of JSON
+SPARE_FLAG = "--spare"            # the reader's last argument when it starts beside another
+LOCK_TIMEOUT_S = 30              # a spare says it is not dumpable after its imports: under a second on the L40S
 # Environment variables the reader never gets. Matched anywhere in the name, case-insensitive.
 SECRET_ENV = re.compile(r"SECRET|PASSW|TOKEN|CREDENTIAL|API_?KEY|PRIVATE|_KEY$|DATABASE_URL|^PG|^SUVERYN_OIDC"
                         r"|^AWS_|^AZURE_|^GOOGLE_APPLICATION|^RUNPOD|^SSH_", re.IGNORECASE)
@@ -165,34 +180,129 @@ class IsolatedExtractor:
         self._lock = threading.Lock()
         self._owner: str | None = None  # whose document the reader last read
         self._served = False
+        self._spare: tuple[threading.Thread, dict] | None = None  # the next fresh reader, starting or ready
+        self._used = False  # whether the working reader has been given a document
         self._start()
 
     # ------------------------------------------------------------------ the reader process
     def _start(self) -> None:
-        self._proc = subprocess.Popen(self._command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                      env=child_env(), start_new_session=True, bufsize=0)
-        self._pending = bytearray()
-        try:
-            hello = self._receive(time.monotonic() + STARTUP_TIMEOUT_S, "loading took too long")
-        except ExtractionFailed as e:
-            raise ExtractionFailed(f"the document reader didn't start: {e}") from None
-        if not hello.get("ready"):
-            self._stop()
-            raise ExtractionFailed(f"the document reader didn't start: {str(hello.get('error'))[:300]}")
+        """A reader started when no other is alive: it clears the work folder's leftovers at once."""
+        self._proc, self._pending = self._launch()
+
+    def _launch(self, started: dict | None = None) -> tuple[subprocess.Popen, bytearray]:
+        """A new reader process, once it says it is ready (its models loaded); what it sent after that.
+        ``started`` (a spare) gets the process as soon as it exists, so ``close`` can kill a spare still loading;
+        a spare is told so (``--spare``) and clears the work folder only on its first document."""
+        command = [*self._command, SPARE_FLAG] if started is not None else self._command
+        proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                env=child_env(), start_new_session=True, bufsize=0)
+        if started is not None:
+            started["proc"] = proc
+        pending = bytearray()
+        deadline = time.monotonic() + STARTUP_TIMEOUT_S
+        with selectors.DefaultSelector() as sel:
+            sel.register(proc.stdout, selectors.EVENT_READ)
+            while True:
+                while b"\n" not in pending and len(pending) <= MAX_MESSAGE_BYTES:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        _kill(proc)
+                        raise ExtractionFailed("the document reader didn't start: loading took too long")
+                    if not sel.select(min(left, CANCEL_CHECK_S)):
+                        if started is not None and started.get("dropped"):  # the gateway stopped this spare
+                            _kill(proc)
+                            raise ExtractionFailed("the document reader didn't start: it was stopped")
+                        continue
+                    block = os.read(proc.stdout.fileno(), 1 << 20)
+                    if not block:
+                        _kill(proc)
+                        raise ExtractionFailed("the document reader didn't start: it stopped")
+                    pending += block
+                line, _, rest = bytes(pending).partition(b"\n")
+                pending = bytearray(rest)
+                try:
+                    hello = json.loads(line)
+                except ValueError:
+                    hello = None
+                if isinstance(hello, dict) and hello.get("locked") is True and started is not None and "locked" not in started:
+                    started["locked"] = True  # not dumpable now: the working reader may get its document
+                    if (event := started.get("event")) is not None:
+                        event.set()
+                    continue
+                if isinstance(hello, dict) and hello.get("locked") is True and started is None:
+                    continue
+                break
+        if not isinstance(hello, dict) or not hello.get("ready"):
+            _kill(proc)
+            error = hello.get("error") if isinstance(hello, dict) else "an unreadable answer"
+            raise ExtractionFailed(f"the document reader didn't start: {str(error)[:300]}")
+        return proc, pending
 
     def _stop(self) -> None:
         """Kill the reader and everything it started (OCRmyPDF runs Ghostscript and Tesseract)."""
         proc, self._proc = self._proc, None
-        if proc is None:
+        if proc is not None:
+            _kill(proc)
+
+    # ------------------------------------------------------------------ the next fresh reader, started ahead
+    def _prepare_spare(self) -> None:
+        """Start the next fresh reader beside the working one, unless one is already there or starting. Returns
+        once the spare has made itself not dumpable (``{"locked": true}``), before the working reader gets a
+        document: until then another process of the reader's user could open the spare's pipes through /proc.
+        A spare that doesn't say so in time (or fails) is dropped: the next reader then starts when needed."""
+        if self._spare is not None or not self.settings.extract_spare:
             return
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            proc.kill()
-        proc.wait()
-        for pipe in (proc.stdin, proc.stdout):
-            if pipe:
-                pipe.close()
+        box: dict = {"event": threading.Event()}
+
+        def start() -> None:
+            try:
+                box["reader"] = self._launch(box)
+            except Exception as e:  # noqa: BLE001 - the next fresh reader is then started when needed, as before
+                box["error"] = e
+                if not box.get("dropped"):  # not when the gateway itself stopped it (closing)
+                    log.warning("spare document reader not started (%s): readers start when needed",
+                                type(e).__name__)
+            box["event"].set()
+
+        thread = threading.Thread(target=start, name="reader-spare", daemon=True)
+        thread.start()
+        self._spare = (thread, box)
+        box["event"].wait(LOCK_TIMEOUT_S)
+        if not box.get("locked"):
+            if "error" not in box:
+                log.warning("spare document reader didn't say it was locked within %d s: dropped", LOCK_TIMEOUT_S)
+            self._drop_spare()
+
+    def _take_spare(self) -> bool:
+        """Make the spare the reader (the old one is already killed); False if there is none that works."""
+        if self._spare is None:
+            return False
+        thread, box = self._spare
+        self._spare = None
+        if (proc := box.get("proc")) is not None:
+            _continue(proc)  # stopped while loading or waiting (by the reader before it): it goes on
+        thread.join()  # still loading: what's left of its start-up, never more than a start from scratch
+        if "reader" not in box:
+            return False
+        proc, pending = box["reader"]
+        if proc.poll() is not None:  # it died while waiting
+            _kill(proc)
+            return False
+        _continue(proc)  # stopped after its start-up
+        self._proc, self._pending = proc, pending
+        return True
+
+    def _drop_spare(self) -> None:
+        if self._spare is None:
+            return
+        thread, box = self._spare
+        self._spare = None
+        box["dropped"] = True
+        if (proc := box.get("proc")) is not None:
+            _signal_kill(proc)  # its start fails; its own thread closes the pipes it waits on, never this one
+        thread.join()
+        if (proc := box.get("proc")) is not None:
+            _kill(proc)  # reaped and its pipes closed (again, harmlessly, if its thread did)
 
     def _receive(self, deadline: float, too_slow: str, watch: Watch | None = None) -> dict:
         """The reader's next JSON line before ``deadline``; kills the reader on any problem, and when
@@ -236,15 +346,30 @@ class IsolatedExtractor:
         when ``watch`` says so: the reader is stopped at once (OCR and all) and a fresh one reads the next."""
         with self._lock:
             # Someone else's document: a reader that read another owner's PDF is not trusted with it.
+            took = False
             if self._proc is None or self._proc.poll() is not None or (self._served and owner != self._owner):
-                self._stop()
-                self._start()
+                self._stop()  # first: the spare clears the work folder's leftovers on its first document
+                took = self._take_spare()
+                if not took:
+                    self._start()
+                self._used = False
             self._owner, self._served = owner, True
+            if not self._used:  # a spare starts only beside a reader that has read nothing yet, so it can't be
+                self._prepare_spare()  # reached by a document; and it's not dumpable before this one gets one
+            request = json.dumps({"file": str(pdf)}).encode() + b"\n"
             try:
-                self._proc.stdin.write(json.dumps({"file": str(pdf)}).encode() + b"\n")
+                self._proc.stdin.write(request)
             except OSError:
                 self._stop()
-                raise ExtractionFailed("the document reader stopped") from None
+                if not took:
+                    raise ExtractionFailed("the document reader stopped") from None
+                self._start()  # the spare died just as it took over (killed by the reader before it): a fresh one
+                try:
+                    self._proc.stdin.write(request)
+                except OSError:
+                    self._stop()
+                    raise ExtractionFailed("the document reader stopped") from None
+            self._used = True
             deadline = time.monotonic() + self.timeout_s
             too_slow = f"reading took longer than {max(1, round(self.timeout_s / 60))} minutes"
             r = self._receive(deadline, too_slow, watch)
@@ -277,6 +402,33 @@ class IsolatedExtractor:
     def close(self) -> None:
         with self._lock:
             self._stop()
+            self._drop_spare()
+
+
+def _continue(proc: subprocess.Popen) -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGCONT)
+    except (ProcessLookupError, PermissionError):  # gone, or (sandboxed as another user) not ours to signal
+        pass
+
+
+def _signal_kill(proc: subprocess.Popen) -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        try:
+            proc.kill()
+        except ProcessLookupError:
+            pass
+
+
+def _kill(proc: subprocess.Popen) -> None:
+    """Kill a reader and everything it started (OCRmyPDF runs Ghostscript and Tesseract)."""
+    _signal_kill(proc)
+    proc.wait()
+    for pipe in (proc.stdin, proc.stdout):
+        if pipe:
+            pipe.close()
 
 
 def _progress_from_json(data) -> Progress | None:
@@ -309,10 +461,13 @@ def make_extractor(settings: RagSettings):
 
 
 # ---------------------------------------------------------------------- the reader's side
-def serve(extract: Callable[..., Extraction], requests: IO[bytes], answers: IO[bytes]) -> None:
+def serve(extract: Callable[..., Extraction], requests: IO[bytes], answers: IO[bytes],
+          before_first: Callable[[], None] | None = None) -> None:
     """Answer ``{"file": path}`` lines with one JSON line each, until the gateway closes ``requests``;
     before it, ``{"progress": ...}`` lines as reading goes (``reading.Progress``). A failure carries its
-    ``code`` and ``detail`` (``reading.Unreadable``), so the interface can say why in its own language."""
+    ``code`` and ``detail`` (``reading.Unreadable``), so the interface can say why in its own language.
+    ``before_first`` runs when the first request arrives: a spare reader clears the work folder only then,
+    once the reader before it is killed."""
     lock = threading.Lock()  # OCRmyPDF reports progress from its own thread
 
     def send(message: dict) -> None:
@@ -324,6 +479,9 @@ def serve(extract: Callable[..., Extraction], requests: IO[bytes], answers: IO[b
 
     send({"ready": True})
     for line in requests:
+        if before_first is not None:
+            before_first, first = None, before_first
+            first()
         try:
             ex = extract(Path(json.loads(line)["file"]), watch=watch)
             doc = ex.document.export_to_dict() if hasattr(ex.document, "export_to_dict") else ex.document
@@ -339,25 +497,54 @@ def serve(extract: Callable[..., Extraction], requests: IO[bytes], answers: IO[b
             send({"ok": False, "crashed": type(e).__name__, "where": unplanned(e)[1]})
 
 
+def not_dumpable() -> None:
+    """Make this reader's /proc files (its pipes in /proc/<pid>/fd, its memory) closed to other processes of
+    its user, as OpenSSH does for its own processes (prctl PR_SET_DUMPABLE 0). A spare waits beside a working
+    reader as the same user (suveryn-tracker#385): without this, a reader a document took over could write a
+    forged answer into the spare's pipe, to be taken as the next owner's document. Linux only; elsewhere a no-op."""
+    if not sys.platform.startswith("linux"):
+        return
+    import ctypes
+
+    if ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0) != 0:  # PR_SET_DUMPABLE
+        raise OSError(ctypes.get_errno(), "could not make the reader not dumpable")
+
+
 def protocol_streams() -> tuple[IO[bytes], IO[bytes]]:
-    """(requests, answers) for the reader. Libraries that print to stdout would corrupt the answers,
-    so the answers get a private copy of stdout and stdout itself is pointed at stderr."""
+    """(requests, answers) for the reader, on private copies of stdin and stdout that programs the reader starts
+    don't inherit (Python's new descriptors are not inheritable, PEP 446): stdin becomes /dev/null and stdout
+    points at stderr. Libraries that print to stdout would corrupt the answers; and a program a library runs
+    (Docling's import runs ``uname``) is dumpable again, so another reader could reach the gateway's pipes
+    through it (Inspector Clauseau, suveryn-tracker#385). First the reader is made not dumpable (``not_dumpable``),
+    then it says so (``{"locked": true}``), before anything else."""
+    not_dumpable()
+    requests = os.fdopen(os.dup(sys.stdin.fileno()), "rb")
     answers = os.fdopen(os.dup(sys.stdout.fileno()), "wb")
+    null = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(null, sys.stdin.fileno())
+    os.close(null)
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
-    return sys.stdin.buffer, answers
+    answers.write(b'{"locked": true}\n')
+    answers.flush()
+    return requests, answers
 
 
 def own_workspace(work_dir: Path) -> None:
-    """The reader's scratch space: its work folder (0700), also for temporary files, minus crash leftovers.
+    """The reader's scratch space: its work folder (0700), also for temporary files.
 
     The inherited TMPDIR is the gateway's private folder, which a sandboxed reader (another user)
-    can't write to; and OCR work folders of a reader that was killed are removed here, by their owner.
+    can't write to. The leftovers of a reader that was killed are removed later (``clear_leftovers``).
     """
     work_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(work_dir, 0o700)
+    os.environ["TMPDIR"] = tempfile.tempdir = str(work_dir)
+
+
+def clear_leftovers(work_dir: Path) -> None:
+    """Remove the OCR work folders of a reader that was killed, by their owner. A reader started alone does it at
+    its start; a spare on its first document, as it starts while another reader still works in the same folder."""
     for leftover in work_dir.glob("doc-*"):
         shutil.rmtree(leftover, ignore_errors=True)
-    os.environ["TMPDIR"] = tempfile.tempdir = str(work_dir)
 
 
 def main() -> None:
@@ -377,12 +564,15 @@ def main() -> None:
                                table_batch_size=int(options.get("table_batch_size", RagSettings.table_batch_size)),
                                isolate_extraction=False)
         own_workspace(settings.work_dir)
+        spare = sys.argv[-1] == SPARE_FLAG
+        if not spare:  # no other reader is alive: clear a killed reader's leftovers now
+            clear_leftovers(settings.work_dir)
         extractor = Extractor(settings)
     except Exception as e:  # noqa: BLE001 - reported to the gateway, which fails its start-up
         answers.write(json.dumps({"ready": False, "error": type(e).__name__}).encode() + b"\n")  # never its message
         answers.flush()
         raise SystemExit(1) from None
-    serve(extractor.extract, requests, answers)
+    serve(extractor.extract, requests, answers, before_first=(lambda: clear_leftovers(settings.work_dir)) if spare else None)
 
 
 if __name__ == "__main__":
