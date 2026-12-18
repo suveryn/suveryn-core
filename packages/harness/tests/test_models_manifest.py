@@ -77,8 +77,9 @@ def test_a_mistake_in_a_models_options_stops_the_presets():
 
 
 def test_a_model_that_thinks_is_fast_by_default_and_ends_its_thinking_at_the_budget():
-    """A model that can think (its ``thinking.switch``) starts *Fast*: its presets set the switch off, and a request turns
-    it on (``llm``). At the budget each request gives (``THINKING_TOKENS``, the harness's only, suveryn-tracker#320),
+    """A model that can think (its ``thinking.switch``) starts *Fast*: its presets switch reasoning off the way the pinned
+    llama.cpp supports (``reasoning: off``; ``enable_thinking`` through ``chat-template-kwargs`` is deprecated there,
+    suveryn-tracker#369), and a request turns it on with the switch (``llm``). At the budget each request gives (``THINKING_TOKENS``, the harness's only, suveryn-tracker#320),
     llama-server ends its reasoning with the manifest's sentence, one value in the presets; the budget itself is not in
     the presets. A model that can't think has no switch set."""
     ini = configparser.ConfigParser(interpolation=None)
@@ -88,7 +89,9 @@ def test_a_model_that_thinks_is_fast_by_default_and_ends_its_thinking_at_the_bud
         assert "reasoning-budget" not in preset
         switch = (model.get("thinking") or {}).get("switch")
         if switch:
-            assert json.loads(preset["chat-template-kwargs"]) == {switch: False}, model["id"]
+            assert preset["reasoning"] == "off" and "chat-template-kwargs" not in preset, model["id"]
+            # llama-server's --reasoning sets this one switch, and a request turns it back on by the same name
+            assert switch == "enable_thinking", model["id"]
             assert preset["jinja"] == "true" and preset["reasoning-budget-message"].strip(), model["id"]
         else:
             assert "reasoning-budget-message" not in preset, model["id"]

@@ -14,7 +14,7 @@
       ],
       "license": "Apache-2.0",
       "thinking": {"switch": "enable_thinking"},
-      "llama_server_args": "-ngl 99 --jinja --chat-template-kwargs '{\"enable_thinking\":false}'"
+      "llama_server_args": "-ngl 99 --jinja --reasoning off"
     },
     {
       "id": "plain-8b",
