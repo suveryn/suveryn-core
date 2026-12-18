@@ -45,6 +45,8 @@ class RagSettings:
     # Without a wrapper the reader runs as the gateway's own user, with network access: refused unless
     # this is set (SUVERYN_EXTRACT_UNSANDBOXED=1, development only; security review 2026-10-11).
     extract_unsandboxed: bool = False
+    # start the next fresh reader while one works (suveryn-tracker#385); off: start readers only when needed
+    extract_spare: bool = True
     max_pages: int = 2000  # a PDF with more pages is refused before OCR (a 2,000-page scan takes about an hour)
     # Pages Docling's layout and table models take at once on the GPU, and passages the embedder takes at
     # once: Docling's and our defaults until measured (suveryn-tracker#58). Larger batches use more GPU
@@ -79,6 +81,7 @@ class RagSettings:
             extract_inbox=Path(v) if (v := os.environ.get("SUVERYN_EXTRACT_INBOX")) else None,
             extract_work_dir=Path(v) if (v := os.environ.get("SUVERYN_EXTRACT_WORK_DIR")) else None,
             extract_unsandboxed=os.environ.get("SUVERYN_EXTRACT_UNSANDBOXED", "") == "1",
+            extract_spare=os.environ.get("SUVERYN_EXTRACT_SPARE", "").lower() != "off",
             max_pages=int(os.environ.get("SUVERYN_MAX_PAGES", d.max_pages)),
             layout_batch_size=int(os.environ.get("SUVERYN_LAYOUT_BATCH_SIZE", d.layout_batch_size)),
             table_batch_size=int(os.environ.get("SUVERYN_TABLE_BATCH_SIZE", d.table_batch_size)),

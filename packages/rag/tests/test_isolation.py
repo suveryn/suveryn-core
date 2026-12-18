@@ -4,7 +4,10 @@ The reader here is ``fake_reader.py`` (the real reader loop with a fake extracti
 are needed; test_e2e.py runs the real one on the GPU machine.
 """
 
+import os
+import signal
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -188,6 +191,194 @@ def test_another_owners_document_gets_a_fresh_reader(reader):
     assert reader._proc.pid != first  # someone else's: a reader that never saw user-a's PDFs
 
 
+# ---------------------------------------------------------------- the next fresh reader, started ahead (suveryn-tracker#385)
+
+def _spare_pid(reader) -> int:
+    thread, box = reader._spare
+    thread.join(10)
+    return box["reader"][0].pid
+
+
+def test_the_next_fresh_reader_is_started_while_one_reads_and_takes_over_for_another_owner(reader):
+    assert reader._spare is None  # nothing read yet: no second reader
+    reader.extract(Path("a1.pdf"), owner="user-a")
+    first, spare = reader._proc.pid, _spare_pid(reader)
+    assert spare != first
+    reader.extract(Path("a2.pdf"), owner="user-a")
+    assert (reader._proc.pid, _spare_pid(reader)) == (first, spare)  # the same owner: same reader, the spare waits
+    reader.extract(Path("b1.pdf"), owner="user-b")
+    assert reader._proc.pid == spare  # someone else's: the spare, which has read nothing
+    with pytest.raises(ProcessLookupError):
+        os.kill(first, 0)  # the reader that read user-a's documents is gone
+    assert _spare_pid(reader) not in (first, spare)  # and the next one is starting
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="prctl is Linux's")
+def test_a_reader_is_not_dumpable_so_another_reader_cant_open_its_pipes(reader):
+    """The spare and the working reader run as one user. Not dumpable, the spare's /proc/<pid>/fd belongs to root:
+    the working reader can't write a forged answer into its pipe (the attack: sandbox test on the GPU machine)."""
+    with pytest.raises(ExtractionFailed, match="dumpable 0"):
+        reader.extract(Path("dumpable.pdf"), owner="user-a")
+    pid = _spare_pid(reader)
+    assert os.stat(f"/proc/{pid}/fd").st_uid == 0 and os.stat(f"/proc/{reader._proc.pid}/fd").st_uid == 0
+
+
+def test_the_working_reader_gets_its_document_only_once_the_spare_is_not_dumpable(reader, monkeypatch, caplog):
+    order = []
+    real = IsolatedExtractor._prepare_spare
+    def prepare(self):
+        real(self)
+        order.append(("spare locked", bool(self._spare and self._spare[1].get("locked"))))
+    monkeypatch.setattr(IsolatedExtractor, "_prepare_spare", prepare)
+    reader.extract(Path("a1.pdf"), owner="user-a")
+    assert order == [("spare locked", True)]  # _prepare_spare returns before the document is written
+
+    # a spare that doesn't say it is locked in time is dropped; the document is read all the same
+    from suveryn_rag import isolation
+    reader.close()
+    monkeypatch.setattr(isolation, "LOCK_TIMEOUT_S", 0.2)
+    def never_locks(self, started=None):
+        time.sleep(1)
+        raise ExtractionFailed("the document reader didn't start: it stopped")
+    monkeypatch.setattr(IsolatedExtractor, "_launch", never_locks)
+    with caplog.at_level("WARNING", logger="suveryn.rag"):
+        reader._prepare_spare()
+    assert reader._spare is None
+    assert "spare document reader didn't say it was locked" in caplog.text  # seen, not silent
+
+
+def test_a_spare_starts_only_beside_a_reader_that_has_read_nothing(reader):
+    reader.extract(Path("a1.pdf"), owner="user-a")
+    reader._drop_spare()  # e.g. it didn't say it was locked in time
+    reader.extract(Path("a2.pdf"), owner="user-a")
+    assert reader._spare is None  # not beside a reader that has read a document: it could reach the spare
+    reader.extract(Path("b1.pdf"), owner="user-b")
+    assert reader._spare is not None  # beside the fresh reader, before b1 was sent to it
+
+
+def test_a_spare_killed_as_it_takes_over_is_replaced_and_the_document_read(reader, monkeypatch):
+    reader.extract(Path("a1.pdf"), owner="user-a")
+    real = IsolatedExtractor._take_spare
+    def killed_just_after(self):
+        took = real(self)
+        os.killpg(self._proc.pid, signal.SIGKILL)
+        self._proc.wait()  # the write that follows fails for certain
+        return took
+    monkeypatch.setattr(IsolatedExtractor, "_take_spare", killed_just_after)
+    assert reader.extract(Path("b1.pdf"), owner="user-b").pages == 1
+
+
+def test_a_spare_stopped_while_waiting_goes_on_when_it_takes_over(reader):
+    reader.extract(Path("a1.pdf"), owner="user-a")
+    os.kill(_spare_pid(reader), signal.SIGSTOP)  # what a reader a document took over could do to it
+    start = time.monotonic()
+    assert reader.extract(Path("b1.pdf"), owner="user-b").pages == 1
+    assert time.monotonic() - start < 20  # not the time-out (600 s)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="/proc is Linux's")
+def test_programs_a_reader_starts_dont_get_its_pipes(reader):
+    """A program a library runs is dumpable again: with the request pipe as its stdin, another reader could reach
+    the spare through it (Inspector Clauseau, #385). The reader keeps its pipes on private, non-inherited copies."""
+    with pytest.raises(ExtractionFailed, match="reader /dev/null child /dev/null"):
+        reader.extract(Path("stdin.pdf"), owner="user-a")
+
+
+def test_a_spare_stopped_while_still_loading_goes_on_when_it_takes_over(tmp_path, monkeypatch):
+    monkeypatch.setenv("SUVERYN_FAKE_SPARE_LOADING_S", "2")
+    r = IsolatedExtractor(RagSettings(work_dir=tmp_path), command=FAKE, timeout_s=10)
+    try:
+        r.extract(Path("a1.pdf"), owner="user-a")  # the spare said it is locked and is now "loading" for 2 s
+        thread, box = r._spare
+        os.kill(box["proc"].pid, signal.SIGSTOP)
+        start = time.monotonic()
+        assert r.extract(Path("b1.pdf"), owner="user-b").pages == 1
+        assert time.monotonic() - start < 20  # its loading (2 s), not the start-up time-out (600 s)
+    finally:
+        r.close()
+
+
+def test_a_spare_that_died_or_didnt_start_is_not_used(reader, monkeypatch):
+    reader.extract(Path("a1.pdf"), owner="user-a")
+    dead = _spare_pid(reader)
+    os.kill(dead, signal.SIGKILL)
+    reader.extract(Path("b1.pdf"), owner="user-b")
+    assert reader._proc.pid != dead and reader.extract(Path("b2.pdf"), owner="user-b").pages == 1
+
+    reader.close()
+    def fails(self, started=None):
+        raise ExtractionFailed("the document reader didn't start: it stopped")
+    monkeypatch.setattr(IsolatedExtractor, "_launch", fails)
+    reader._prepare_spare()
+    assert not reader._take_spare()  # the caller then starts one the usual way
+
+
+def test_a_cancelled_or_crashed_document_hands_over_to_the_spare(reader):
+    reader.extract(Path("a1.pdf"), owner="user-a")
+    spare = _spare_pid(reader)
+    with pytest.raises(ExtractionFailed):
+        reader.extract(Path("crash.pdf"), owner="user-a")
+    assert reader.extract(Path("a2.pdf"), owner="user-a").pages == 1 and reader._proc.pid == spare
+
+
+def test_closing_while_the_spare_loads_stops_it_without_a_warning(tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv("SUVERYN_FAKE_SPARE_LOADING_S", "5")
+    r = IsolatedExtractor(RagSettings(work_dir=tmp_path), command=FAKE, timeout_s=10)
+    r.extract(Path("a1.pdf"), owner="user-a")
+    pid = r._spare[1]["proc"].pid
+    with caplog.at_level("WARNING", logger="suveryn.rag"):
+        r.close()
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
+    assert "spare document reader" not in caplog.text  # stopped by the gateway: nothing went wrong
+
+
+def test_closing_stops_the_spare_too(reader):
+    reader.extract(Path("a1.pdf"), owner="user-a")
+    spare = _spare_pid(reader)
+    reader.close()
+    with pytest.raises(ProcessLookupError):
+        os.kill(spare, 0)
+
+
+def test_without_a_spare_readers_start_only_when_needed(tmp_path):
+    r = IsolatedExtractor(RagSettings(work_dir=tmp_path, extract_spare=False), command=FAKE, timeout_s=3)
+    try:
+        first = r._proc.pid
+        r.extract(Path("a1.pdf"), owner="user-a")
+        assert r._spare is None
+        r.extract(Path("b1.pdf"), owner="user-b")
+        assert r._proc.pid != first and r._spare is None
+    finally:
+        r.close()
+
+
+def test_the_spare_setting(monkeypatch):
+    assert RagSettings.from_env().extract_spare
+    monkeypatch.setenv("SUVERYN_EXTRACT_SPARE", "off")
+    assert not RagSettings.from_env().extract_spare
+
+
+def test_a_reader_clears_the_work_folder_on_its_first_document_not_at_its_start():
+    """A spare starts while another reader works in the same folder: clearing it then would delete that reader's
+    OCR files mid-document. It clears on its first document, when the reader before it has been killed."""
+    import io
+
+    from suveryn_rag.isolation import serve
+
+    events = []
+    def extract(pdf, watch=None):
+        events.append(f"read {pdf.name}")
+        raise ValueError("not a real reader")
+    requests = io.BytesIO(b'{"file": "a.pdf"}\n{"file": "b.pdf"}\n')
+    answers = io.BytesIO()
+    serve(extract, requests, answers, before_first=lambda: events.append("clear"))
+    assert events == ["clear", "read a.pdf", "read b.pdf"]
+    assert answers.getvalue().startswith(b'{"ready": true}')
+    serve(extract, io.BytesIO(b""), io.BytesIO(), before_first=lambda: events.append("clear again"))
+    assert "clear again" not in events  # a spare never used clears nothing
+
+
 def test_a_reader_without_a_sandbox_is_refused_unless_asked_for(tmp_path, monkeypatch):
     monkeypatch.setattr(IsolatedExtractor, "_start", lambda self: None)
     with pytest.raises(RuntimeError, match="needs a sandbox"):
@@ -233,7 +424,7 @@ def test_the_reader_works_in_its_own_folder(tmp_path, monkeypatch):
     import os
     import tempfile
 
-    from suveryn_rag.isolation import own_workspace
+    from suveryn_rag.isolation import clear_leftovers, own_workspace
 
     monkeypatch.setattr(IsolatedExtractor, "_start", lambda self: None)
     r = IsolatedExtractor(RagSettings(work_dir=tmp_path / "gateway", extract_work_dir=tmp_path / "reader", extract_unsandboxed=True))
@@ -245,11 +436,12 @@ def test_the_reader_works_in_its_own_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(tempfile, "tempdir", None)
     own_workspace(reader)
     assert os.environ["TMPDIR"] == str(reader) and tempfile.gettempdir() == str(reader)
-    assert not list(reader.glob("doc-*")) and (reader.stat().st_mode & 0o777) == 0o700
+    assert list(reader.glob("doc-*")) and (reader.stat().st_mode & 0o777) == 0o700  # not at start: a spare (#374)
+    clear_leftovers(reader)
+    assert not list(reader.glob("doc-*"))
 
 
 # ---------------------------------------------------------------------- progress, cancelling, reasons (chat-ui.md §5)
-import time
 
 from suveryn_rag.reading import Cancelled, Progress, Watch
 
