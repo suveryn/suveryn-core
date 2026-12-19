@@ -110,6 +110,8 @@ def test_read_playbook_asks_with_the_schema_and_once_more_with_a_stricter_remind
 
     def answering(*answers):
         async def answer(req):
+            if req.excerpt_chars:  # a fact the read missed, asked for on its own (#394): not found there either
+                return response({fid: leaf(None) for fid in req.json_schema["properties"]})
             asked.append(req.messages[-1].content)
             assert req.document_ids == [DOC] and req.case_id == CASE and req.max_tokens == 6144
             assert req.json_schema == read_schema(DEED_INTAKE.facts) and req.json_schema["required"][0] == "sellers"
@@ -128,11 +130,15 @@ def test_read_playbook_asks_with_the_schema_and_once_more_with_a_stricter_remind
 
 
 def test_a_read_step_over_some_facts_asks_for_those_only():
+    asked = []
+
     async def answer(req):
-        assert set(req.json_schema["properties"]) == {"price", "deposit"} and "only these facts" in req.messages[-1].content
-        return response({"price": leaf("EUR 412.500,00", 1), "deposit": leaf(None)})
+        asked.append(sorted(req.json_schema["properties"]))
+        assert "only these facts" in req.messages[-1].content
+        return response({"price": leaf("EUR 412.500,00", 1), "deposit": leaf(None)} if len(asked) == 1 else {"deposit": leaf(None)})
     facts, _ = asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "a.pdf"}, CASE, fact_ids={"price", "deposit"}))
-    assert [(f.id, f.found) for f in facts] == [("price", True), ("deposit", False)]
+    assert asked == [["deposit", "price"], ["deposit"]]  # the step's facts; then the one missed, alone (#394)
+    assert [(f.id, f.found) for f in facts] == [("price", True), ("deposit", False)]  # not there: stays not found
 
 
 def test_a_read_searches_the_documents_for_its_facts_in_every_language():
@@ -179,14 +185,22 @@ def test_a_read_in_part_looks_again_for_what_it_missed_one_document_at_a_time():
         [f.id.split("[")[0].split(".")[0] for f in facts], key=[x.id for x in DEED_INTAKE.facts].index)
 
 
-def test_a_whole_read_is_not_read_again():
+def test_a_whole_read_asks_only_a_missing_fact_again_on_its_own():
+    """suveryn-tracker#394: a read of whole documents is not read again document by document, but a fact it missed is
+    asked for once more on its own; a read that found everything asks nothing more."""
     calls = []
 
     async def answer(req):
-        calls.append(req.document_ids)
-        return response({**ANSWER, "price": leaf(None)})  # complete is None from the fake: as a whole read
-    asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE))
-    assert len(calls) == 1
+        calls.append((req.document_ids, sorted(req.json_schema["properties"]), req.excerpt_chars))
+        if len(calls) == 1:
+            return response({**ANSWER, "price": leaf(None)})  # complete is None from the fake: as a whole read
+        return response({"price": leaf("EUR 412.500,00", 1)})
+    facts, _ = asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE, fact_ids={"price", "property"}))
+    assert calls[1:] == [([DOC], ["price"], ALONE_CHARS)]  # alone, over its best passages; no read per document
+    assert {f.id: f for f in facts}["price"].value == "EUR 412.500,00"
+    calls.clear()
+    asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE, fact_ids={"sellers", "buyers"}))
+    assert len(calls) == 1  # everything asked for was found
 
 
 def test_an_unreadable_answers_shape_is_counts_only():
@@ -657,9 +671,10 @@ def test_a_fact_a_read_in_part_missed_is_asked_for_once_more_on_its_own():
     assert (by["deed_deadline"].value, by["deed_deadline"].needs) == ("12 februari 2027", "computed")
 
 
-def test_a_read_of_whole_documents_asks_nothing_more_and_the_reads_alone_are_bounded(monkeypatch, caplog):
-    """suveryn-tracker#348: a read of whole documents (``complete``) asks no fact again: what it didn't find isn't
-    there. A read in part asks at most ``ALONE_FACTS`` facts on their own, and the log says how many it left."""
+def test_a_read_of_whole_documents_asks_a_missed_fact_alone_and_the_reads_alone_are_bounded(monkeypatch, caplog):
+    """suveryn-tracker#348, #394: a read of whole documents (``complete``) isn't read again document by document; a
+    fact it missed is asked for on its own (#394). Either read asks at most ``ALONE_FACTS`` facts on their own, and
+    the log says how many it left."""
     import logging
     from suveryn_harness import facts as facts_module
     calls = []
@@ -669,8 +684,13 @@ def test_a_read_of_whole_documents_asks_nothing_more_and_the_reads_alone_are_bou
         calls.append(sorted(req.json_schema["properties"]))
         return response({**ANSWER, "agreement_date": leaf(None)}, PASSAGES).model_copy(update={"complete": complete})
 
-    asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE))
-    assert len(calls) == 1
+    asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE, fact_ids={"agreement_date", "price"}))
+    assert calls[1:] == [["agreement_date"]]  # the read, then the missed fact alone
+    calls.clear()
+    monkeypatch.setattr(facts_module, "ALONE_FACTS", 2)
+    asyncio.run(read_playbook(answer, DEED_INTAKE, {DOC: "compromis.pdf"}, CASE))  # missed: cadastral, title, epc, soil, the date
+    assert calls[1:] == [["cadastral"], ["agreement_date"]]  # bounded after a whole read too, in the playbook's order
+    monkeypatch.setattr(facts_module, "ALONE_FACTS", ALONE_FACTS)
     calls.clear()
     complete = False
     monkeypatch.setattr(facts_module, "ALONE_FACTS", 0)

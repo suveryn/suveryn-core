@@ -383,7 +383,7 @@ def answer_shape(playbook: Playbook, response: ChatResponse) -> dict[str, int | 
             "finish": response.finish_reason, "reasoning_chars": len(response.reasoning or "")}
 
 
-# A fact a read in part didn't find is asked for once more on its own (suveryn-tracker#348): over its best passages,
+# A fact a read didn't find, in part (suveryn-tracker#348) or whole (#394), is asked for once more on its own: over its best passages,
 # about six of the pack's, not the whole budget; so many facts at most, each one call more.
 ALONE_CHARS = 8_000
 ALONE_FACTS = 6
@@ -431,14 +431,17 @@ async def read_playbook(answer: Callable[[ChatRequest], Awaitable[ChatResponse]]
     (``follow_up``). A fact found stays as found: a later document never replaces it. A fact still not found then is
     asked for once more on its own, over its own best passages only (``ALONE_CHARS``; at most ``ALONE_FACTS``):
     one field at a time over the passages retrieved for it, as extraction over long documents is usually done
-    (suveryn-tracker#348). The response returned is the first one (what was read in
-    part), with the passages addressing an AI of every call."""
+    (suveryn-tracker#348). That second ask is made after a read of whole documents too: a model can miss a fact
+    that is there, and did, when the read's instructions grew longer (suveryn-tracker#394: Mistral missed an
+    agreement's date 5 times in 5, and found it 5 times in 5 asked for it alone). Asking again only for the fields
+    still missing is how extraction is usually made more complete (several passes for recall, LangExtract's
+    ``extraction_passes``; retries for the failed fields only). The response returned is the first one (what was
+    read in part, or whole), with the passages addressing an AI of every call."""
     wanted = {f.id for f in playbook.facts if fact_ids is None or f.id in fact_ids}
     facts, response = await _read_once(answer, playbook, filenames, case_id, on_retry, wanted)
-    if response.complete is not False:
-        return facts, response
     suspicious = bool(response.instruction_like_sources)
-    for document_id, name in filenames.items():
+    # one document at a time only when they were read in part: read whole, each was already read in full
+    for document_id, name in (filenames.items() if response.complete is False else ()):
         missing = {f.id for f in facts if not f.found and "[" not in f.id and "." not in f.id}
         if not missing:
             break
