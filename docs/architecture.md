@@ -11,7 +11,7 @@ This document is for people reviewing or extending `suveryn-core`. It covers:
 
 Related repositories:
 
-- [suveryn-docs](https://github.com/suveryn/suveryn-docs): installation and administration documentation, and the [October 2026 hardware benchmark](https://github.com/suveryn/suveryn-docs/blob/main/benchmarks/2026-10-hardware-benchmark.md) that the model, OCR and sizing decisions below rely on.
+- [suveryn-docs](https://github.com/suveryn/suveryn-docs): administration documentation, and the [October 2026 hardware benchmark](https://github.com/suveryn/suveryn-docs/blob/main/benchmarks/2026-10-hardware-benchmark.md) that the model, OCR and sizing decisions below rely on.
 - [suveryn-appliance](https://github.com/suveryn/suveryn-appliance): the OS image and the runtime services this repository uses but doesn't bundle (PostgreSQL with pgvector, Keycloak, the model server).
 - [suveryn-brand](https://github.com/suveryn/suveryn-brand): the mark, fonts and design tokens the chat UI copies in (see [packages/chat-ui](../packages/chat-ui/README.md#brand-elements)).
 
