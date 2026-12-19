@@ -137,7 +137,6 @@ CREATE INDEX IF NOT EXISTS case_facts_run ON case_facts (run_id, seq);
 Status = Literal["reading", "waiting", "paused", "done", "stopped", "cancelled", "failed"]
 ACTIVE: tuple[str, ...] = ("reading", "waiting", "paused")
 StepStatus = Literal["pending", "active", "done", "skipped"]
-FactStatus = Literal["proposed", "confirmed", "not_established", "superseded"]
 MAX_RUNS_LISTED = 100
 MAX_ANSWER = 4000
 

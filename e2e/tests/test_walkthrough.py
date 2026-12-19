@@ -202,7 +202,7 @@ def test_a_case_with_a_colleague_and_deed_intake_to_its_summary(page, deed):
     dialog(page).get_by_role("button", name="Save", exact=True).click()
     # the deed goes into the case, and the playbook runs as a conversation: Automatic for this run (the founder's
     # choice on #288), so its summary is in the language of the deed it reads, Dutch, while the case stays French
-    upload(page, deed, into_case=True)
+    upload(page, deed)
     page.get_by_role("button", name="Apply a playbook to this case").click()
     language = page.get_by_role("menuitem", name=re.compile("^Document language"))
     expect(language).to_contain_text("Français")  # the case's setting, until one is chosen for this run

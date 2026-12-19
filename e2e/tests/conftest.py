@@ -147,7 +147,7 @@ def account_menu(page):
     return page
 
 
-def upload(page, pdf: Path, into_case: bool = False) -> None:
+def upload(page, pdf: Path) -> None:
     """Add a document from the composer and wait until it is read (the card says so)."""
     card = page.get_by_text(pdf.name).first
     for attempt in range(2):
