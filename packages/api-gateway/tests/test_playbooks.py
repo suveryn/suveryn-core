@@ -216,11 +216,14 @@ def test_deed_intake_asks_reads_asks_waits_for_a_person_and_stores_the_summary(o
     docs.docs[DOC] = (Scope.case(uuid.UUID(cid)), "uploaded")
     r = deliver(c, RUN.format(cid=cid, rid=rid), alice, text="Het compromis staat erin.")
     assert r.status_code == 200 and r.json()["status"] == "reading" and r.json()["step"] == "agreement_read" and r.json()["documents"] == [DOC]
-    assert '"sellers": [\n    {\n      "name": {"value": <' in captured[-1]["messages"][-1]["content"]  # the playbook's instructions went to the model
-    assert captured[-1]["response_format"]["json_schema"]["schema"]["required"][0] == "sellers"  # and the shape the server enforces
+    read = next(b for b in captured if "sellers" in b["response_format"]["json_schema"]["schema"]["properties"])
+    assert '"sellers": [\n    {\n      "name": {"value": <' in read["messages"][-1]["content"]  # the playbook's instructions went to the model
+    assert read["response_format"]["json_schema"]["schema"]["required"][0] == "sellers"  # and the shape the server enforces
     # the model answered; the cadastral data wasn't in the documents, so the playbook asks for it, in Dutch, and waits
     run = wait_for(c, RUN.format(cid=cid, rid=rid), bob, "waiting")
     assert run["step"] == "missing" and run["steps"]["agreement_read"]["status"] == "done" and run["model"] == "Thinker-12B-Q4_K_M-00001-of-00002.gguf"
+    # the whole read missed it, so it was asked for once more on its own (suveryn-tracker#394), and wasn't there either
+    assert ["cadastral"] in [sorted(b["response_format"]["json_schema"]["schema"]["properties"]) for b in captured]
     by = {f["id"]: f for f in run["facts"]}
     assert by["price"]["value"] == "EUR 412.500,00" and by["price"]["citations"][0]["filename"] == "akte.pdf" and by["price"]["source"] == "document"
     assert by["cadastral"]["found"] is False and by["cadastral"]["source"] == "none" and by["cadastral"]["confirmed"] is None
@@ -501,8 +504,10 @@ def test_an_unreadable_answer_is_asked_for_once_more_with_a_stricter_reminder(ru
         rid = c.post(f"/v1/cases/{cid}/playbooks/deed-intake/runs", json={}, headers=alice).json()["id"]
         deliver(c, RUN.format(cid=cid, rid=rid), alice)
         run = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
-        # each of the three reads asked twice: the first answer can't be read, the second, reminded, can
-        assert len(captured) == 6 and all("could not be read" in captured[i]["messages"][-1]["content"] for i in (1, 3, 5))
+        # every call asked twice: the first answer can't be read, the second, reminded, can. The three reads, and the
+        # facts they didn't find, each asked for once more on its own (suveryn-tracker#394)
+        reminded = ["could not be read" in b["messages"][-1]["content"] for b in captured]
+        assert len(captured) > 6 and reminded == [False, True] * (len(captured) // 2)
         assert captured[1]["max_tokens"] == 6144 and len(run["facts"]) == 21  # READ_TOKENS: the JSON with room for a list; 1.3's lines
 
 
@@ -1233,10 +1238,12 @@ def test_company_formation_reads_a_list_of_founders_and_a_person_adds_one(runs):
         assert run["step"] == "missing"
         # three reads, each aimed at its request's document and asking for its own facts only; the reports' read never ran
         shapes = [b["response_format"]["json_schema"]["schema"]["properties"] for b in captured if "response_format" in b]
-        assert [sorted(s) for s in shapes] == [["founders"], sorted(["company_name", "seat", "contribution_kind", "contribution", "shares"]),
-                                              ["bank_certificate", "certified_amount"]]
+        reads = [["founders"], sorted(["company_name", "seat", "contribution_kind", "contribution", "shares"]), ["bank_certificate", "certified_amount"]]
+        assert [sorted(s) for s in shapes if sorted(s) in reads] == reads
+        assert all(len(s) == 1 for s in shapes if sorted(s) not in reads)  # a fact a read missed, asked alone (#394)
         assert shapes[0]["founders"]["type"] == "array" and run["requested"] == {"identity": [DOC], "plan": [DOC], "bank": [DOC]}
-        assert shapes[1]["contribution_kind"]["properties"]["value"] == {"enum": ["cash", "in_kind", "mixed", None]}
+        plan = next(s for s in shapes if len(s) > 1 and "contribution_kind" in s)
+        assert plan["contribution_kind"]["properties"]["value"] == {"enum": ["cash", "in_kind", "mixed", None]}
         # the choice, answered in words, is its option; the in-kind branch was skipped and the thread says why
         by = {f["id"]: f for f in run["facts"]}
         assert by["contribution_kind"]["value"] == "cash" and by["contribution_kind"]["source"] == "person"
