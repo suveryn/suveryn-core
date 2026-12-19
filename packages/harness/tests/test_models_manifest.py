@@ -95,3 +95,51 @@ def test_a_model_that_thinks_is_fast_by_default_and_ends_its_thinking_at_the_bud
             assert preset["jinja"] == "true" and preset["reasoning-budget-message"].strip(), model["id"]
         else:
             assert "reasoning-budget-message" not in preset, model["id"]
+
+
+def test_the_prompt_cache_is_fitted_to_the_machines_memory():
+    """suveryn-tracker#140: llama-server's prompt cache (-cram, system memory, per model loaded) grows to its cap, and the
+    manifest's 32 GB got the model server killed on a 31 GB machine. The cap is the lowest of the manifest's value and an
+    even share of the memory left beside everything else; a share under 1 GB turns the cache off, and says so."""
+    m = _presets_module()
+    fit, reserve, least = m.fit_cache_ram, m.RESERVE_MIB, m.CACHE_MIN_MIB
+    args = "-c 65536 -cram 32768 --jinja"
+    assert fit(args, 262144) == ("-c 65536 -cram 32768 --jinja", 32768,
+                                 "prompt cache 32,768 MiB, the manifest's (262,144 MiB of memory, 1 model at once)")
+    assert fit(args, 31000)[1] == 31000 - reserve  # never above what the machine has left
+    assert fit(args, 64000, models_max=2)[1] == (64000 - reserve) // 2  # two models loaded: half each
+    for memory, models_max in ((reserve + least - 1, 1), (reserve + 2 * least - 1, 2), (4000, 1)):
+        fitted, value, why = fit(args, memory, models_max)
+        assert value == 0 and "-cram 0 " in fitted and why.startswith("prompt cache off"), (memory, models_max)
+    assert fit(args, reserve + least)[1] == least
+    assert fit("-c 8192 --cache-ram -1", 31000)[0] == f"-c 8192 --cache-ram {31000 - reserve}"  # no limit: the share is
+    assert fit("-cram 500", 262144)[1] == 500  # a small value the manifest chose is kept, not turned off
+    assert fit("-cram 0", 262144)[1:] == (0, "prompt cache off, as the manifest says")
+    for wrong in ("-cram 1 --cache-ram 2", "-c 8192"):  # given twice, or not at all: llama.cpp would pick per model type
+        with pytest.raises(ValueError):
+            fit(wrong, 262144)
+    with pytest.raises(ValueError):
+        fit(args, 262144, models_max=0)
+    for model in LLMS:  # every model gives its cache, and its presets carry the fitted value
+        ini = configparser.ConfigParser(interpolation=None)
+        ini.read_string(m.presets(MANIFEST, "/models", memory=31000))
+        assert int(ini[model["id"]]["cram"]) == min(31000 - reserve, int(m._CACHE.search(model["llama_server_args"])[2]))
+
+
+def test_the_machines_memory_is_a_containers_limit_when_that_is_lower(tmp_path):
+    """In a container, such as a rented GPU pod, /proc/meminfo shows the host's memory: the container's own limit
+    (cgroup v2's memory.max, v1's memory.limit_in_bytes) counts when it is lower, as the JVM's container support does."""
+    memory_mib = _presets_module().memory_mib
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text("MemTotal:       263979008 kB\nMemFree:        1000 kB\n")  # 257,792 MiB
+    limit = tmp_path / "memory.max"
+    assert memory_mib(str(meminfo), (str(tmp_path / "none"),)) == 257792
+    limit.write_text("max\n")
+    assert memory_mib(str(meminfo), (str(limit),)) == 257792
+    limit.write_text(f"{31 * 2**30}\n")
+    assert memory_mib(str(meminfo), (str(tmp_path / "none"), str(limit))) == 31744
+    limit.write_text("9223372036854771712\n")  # cgroup v1 without a limit
+    assert memory_mib(str(meminfo), (str(limit),)) == 257792
+    meminfo.write_text("MemFree: 1 kB\n")
+    with pytest.raises(ValueError):
+        memory_mib(str(meminfo), ())
