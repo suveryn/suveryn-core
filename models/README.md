@@ -12,3 +12,8 @@
   llama-server's options. Swapping a model is a change here; the code reads it all (`suveryn_harness.models`).
 - [`scripts/presets.py`](scripts/presets.py): writes llama-server's router presets from the manifest, so a model's
   settings are written in one place (suveryn-tracker#133). How to run it: the repository's README, *Run locally*.
+  The manifest's prompt cache (`-cram`, MiB of the machine's own memory for each model loaded) is a ceiling: llama.cpp
+  lets the cache grow to it, and 32 GB got llama-server killed on a machine with 31 GB (suveryn-tracker#140). So the
+  presets fit it to the machine (`fit_cache_ram`): the lowest of the manifest's value and the memory left (a container's
+  limit when lower) beside a 12 GiB reserve for everything else (the whole machine peaked at 9,017 MiB on an L40S, #193), shared by the models
+  loaded at once; under 1 GiB a model's cache is off, and the tool says so. The GPU round serves with the same value.

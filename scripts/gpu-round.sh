@@ -151,7 +151,12 @@ for tag in $LLAMA_TAG $COMPARE; do step "llama.cpp $tag"; build_llama "$tag"; do
 manifest() { uv run python -c "import json,sys; m=next(m for m in json.load(open('models/manifest.json'))['models'] if m.get('default') and m['role']=='llm'); print(m[sys.argv[1]])" "$1"; }
 # the default model's files, one per line: name, sha256 (a model may be several files, suveryn-tracker#335)
 model_files() { uv run python -c "import json; m=next(m for m in json.load(open('models/manifest.json'))['models'] if m.get('default') and m['role']=='llm'); print('\n'.join(f['file'] + ' ' + f['sha256'] for f in m['files']))"; }
-MODEL_SRC="$(manifest source)"; MODEL_ARGS="$(manifest llama_server_args)"
+MODEL_SRC="$(manifest source)"
+# the model's options with its prompt cache fitted to this machine's memory, one model at a time (suveryn-tracker#140):
+# the manifest's 32 GB cache got llama-server killed on a 31 GB machine
+MODEL_ARGS="$(uv run python models/scripts/presets.py --args "$(manifest id)" 2>"$RESULTS/prompt-cache.txt")" \
+  || die "the model's options: $(cat "$RESULTS/prompt-cache.txt")"
+echo "  $(cat "$RESULTS/prompt-cache.txt")"
 MODEL_REV="$(manifest revision)"   # the publisher's commit that holds these files: `main` moves (suveryn-tracker#134)
 mkdir -p "$WORK/models"
 MODEL=""
@@ -313,6 +318,7 @@ step "summary"
   nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader | sed 's/^/card: /'
   echo "suveryn-core: $(git -C "$CORE" rev-parse --short HEAD) ($(git -C "$CORE" rev-parse --abbrev-ref HEAD))"
   echo "model: $(basename "$MODEL")"
+  cat "$RESULTS/prompt-cache.txt"
   for csv in "$RESULTS"/memory-*.csv; do   # this run's and any earlier run's kept in $WORK
     tag="$(basename "$csv" .csv)"; tag="${tag#memory-}"
     echo "llama.cpp $tag (${LLAMA_COMMIT[$tag]:0:7}): peak $(sort -n "$csv" | tail -1) MiB used"
