@@ -49,7 +49,7 @@
       ],
       "base_model": "https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506",
       "license": "Apache-2.0",
-      "gpu_memory_mib": 23552,
+      "gpu_memory_mib": 25600,
       "llama_server_args": "-ngl 99 -fa on -ctk q8_0 -ctv q8_0 -np 4 -kvu -c 65536 -cram 32768"
     },
     {
