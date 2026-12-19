@@ -31,7 +31,6 @@ ANSWER = {
     "conditions": [{"condition": leaf("Financiering", 1), "term": leaf("2 november 2026", 1)}], "title": leaf(None), "epc": leaf(""),
     "soil": leaf("niet gevonden"), "occupancy": leaf("Vrij van gebruik", 1),
 }
-LEAVES = [f.id for f in DEED_INTAKE.facts if f.kind != "list"]
 PASSAGES = [
     Citation(text="Verkopers: Jan Peeters en Marie Claes. Koper: Tom Janssens. Woning, Kerkstraat 12, 9000 Gent. "
                   "De koopprijs bedraagt EUR 412.500,00. Getekend te Gent op 3 oktober 2026. De akte wordt verleden "
