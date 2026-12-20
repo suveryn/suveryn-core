@@ -214,19 +214,23 @@ tested:
   checked one by one.
 - **Each citation against its own passage** ([`support.py`](../packages/harness/src/suveryn_harness/support.py)).
   The figures, dates, years and names before a marker must be in the passage that marker cites, not
-  just somewhere in the documents. A name is a capitalised word the passages write as one: not a word they
-  also write in lower case, and not a contract's defined term ("de Koper", "the Buyer": a capitalised word
-  that follows an article). The first word of a sentence is a name only when the passages also write it with a
-  capital inside one of their sentences, as the source marking splits them ("M. Dupont", "Dhr. Peeters"), or first
-  with a name's company: another capitalised word beside it ("- Peeters Jan, …") or alone in a table's cell. "Based
-  on" and "Volgens het" open sentences in passages too (suveryn-tracker#373). So a name the passages only ever write
-  first in a sentence, before a lower-case word ("Peeters verklaart …"), isn't checked where it opens one of the
-  answer's; and an opener the passages write before a capitalised word ("Volgens Jan Maes") is still taken for a
-  name. A date or a year
+  just somewhere in the documents. Names are found by a standard name recogniser
+  ([`names.py`](../packages/harness/src/suveryn_harness/names.py), suveryn-tracker#402): [spaCy](https://spacy.io)'s
+  trained pipeline of the answer's language (else its passages'; else every language's). It reads the whole answer
+  and each claim, as each reading finds names the other misses. spaCy's `EntityRuler` adds declared patterns for
+  what a trained pipeline can't know: a capitalised word beside a legal form is an organisation ("Lindenhof BV";
+  the forms are the ISO 20275 list's, `lang/legal-forms.json`), and a surname opening with a particle is a person's
+  ("Van de Plas"). A title before a name ("Mevr.", "Maître") and a legal form are no part of it. The pipeline is a
+  trained model: same text, same names, but it can miss a name or take a word for one; what it is measured on is
+  [`tests/name_cases.json`](../packages/harness/tests/name_cases.json). A contract's defined term ("de Koper", "the
+  Buyer"), which it takes for a name, is left out: a capitalised word the passages write after an article in a fair
+  share of its uses (`_terms`, suveryn-tracker#108). A person's or an organisation's name in no passage is reported.
+  A place is reported only when another passage holds it as written: one in none may be translated ("Ghent" for
+  "Gent"); a name the pipeline takes for a place is treated as one. A translated organisation's name ("the Federal
+  Public Service Finance" for "de FOD Financiën") is reported word by word. A date or a year
   matches in figures or in words, as the reader reads them ("12 March 2021", "the twelfth day of March two thousand
-  and twenty-one", "twaalf maart van het jaar tweeduizend eenentwintig"); an amount in words is no year. A name spelled one letter off is flagged only against such names, so a
-  translated or inflected word is no misspelling (suveryn-tracker#108: on real contracts most name flags
-  were defined terms). When a name is in another passage the model was given, it had the name and cited the
+  and twenty-one", "twaalf maart van het jaar tweeduizend eenentwintig"); an amount in words is no year. A name in no passage that is one letter off a word the passages write only with a capital is
+  reported with that spelling ("Peters" for "Peeters"). When a name is in another passage the model was given, it had the name and cited the
   wrong one (suveryn-tracker#109: 46 of 47 flagged names on real documents), so an answer with no figure in no
   passage is asked for once more, told per name which passage holds it; the second answer is kept when it has
   fewer citation issues, no figure in no passage, and still states every misplaced name as a word, else the first,

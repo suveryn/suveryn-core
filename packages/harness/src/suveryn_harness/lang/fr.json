@@ -20,6 +20,8 @@
   "l'",
   "d'"
  ],
+ "titles": ["monsieur", "madame", "mademoiselle", "mme", "mlle", "mm.", "m.", "maître", "me", "notaire", "docteur", "dr", "professeur", "veuve", "vve", "feu", "feue", "époux", "épouse", "avocat", "huissier", "géomètre", "réviseur", "baron", "baronne", "comte", "comtesse", "chevalier", "sieur", "dame"],
+ "name_openers": [],
  "ordinal_endings": [
   "er"
  ],

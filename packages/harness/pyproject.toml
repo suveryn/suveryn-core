@@ -14,11 +14,21 @@ dependencies = [
     # Numbers that carry their own check (identifiers.py, suveryn-tracker#100): python-stdnum (LGPL-2.1-or-later, pure
     # Python, no dependencies), the Belgian national register, BIS and enterprise numbers and the IBAN
     "python-stdnum>=2.2,<3",
+    # The names in an answer (names.py, suveryn-tracker#402): spaCy (MIT) and its large pipelines for our languages,
+    # installed as packages, so nothing is fetched at run time; about 1.6 GB together. Their licences: English MIT,
+    # Dutch CC BY-SA 4.0, French LGPL-LR
+    "spacy>=3.8,<3.9",
+    "nl-core-news-lg",
+    "fr-core-news-lg",
+    "en-core-web-lg",
     "suveryn-playbooks",  # the playbooks' instructions and facts (facts.py)
 ]
 
 [tool.uv.sources]
 suveryn-playbooks = { workspace = true }
+nl-core-news-lg = { url = "https://github.com/explosion/spacy-models/releases/download/nl_core_news_lg-3.8.0/nl_core_news_lg-3.8.0-py3-none-any.whl" }
+fr-core-news-lg = { url = "https://github.com/explosion/spacy-models/releases/download/fr_core_news_lg-3.8.0/fr_core_news_lg-3.8.0-py3-none-any.whl" }
+en-core-web-lg = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_lg-3.8.0/en_core_web_lg-3.8.0-py3-none-any.whl" }
 
 [project.urls]
 Homepage = "https://github.com/suveryn/suveryn-core"

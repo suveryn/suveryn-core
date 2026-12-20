@@ -158,7 +158,12 @@ Say German (`de`). In this order:
    **What the harness reads.** Add the language to `LANGUAGES` in `packages/harness/tools/number_words.py` and run
    the tool (its README): it writes `lang/de.numbers.json` and the numbers the reader is tested on. Copy `lang/en.json`
    to `lang/de.json` and fill every list; add reading cases for what German writes its own way
-   (`tests/reading_cases.json`). The harness's code is not touched.
+   (`tests/reading_cases.json`).
+   **The names the harness checks.** Add the language's spaCy pipeline to `MODELS` in the harness's `names.py` and
+   to its `pyproject.toml` (pinned, as the others); fill `titles` and `name_openers` in `lang/de.json`; add to `ADDED` in
+   `tools/legal_forms.py` the legal forms of its countries that the ISO list gives no abbreviation, and run it; add German names to `tests/name_cases.json`.
+   `tests/test_names.py` fails on a language without its pipeline or its lists. No other code of the harness is
+   touched.
    **What the rag reads and the gateway writes.** Copy `lang/en.json` to `lang/de.json` in
    `packages/rag/src/suveryn_rag/` and `packages/api-gateway/src/suveryn_api_gateway/`, and fill it.
 5. **Plural forms** are ICU's: a language with more than two (Polish's `few` and `many`) writes one text per
