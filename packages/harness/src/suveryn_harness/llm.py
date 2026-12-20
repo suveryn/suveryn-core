@@ -148,6 +148,29 @@ class LlamaServerClient:
         except (KeyError, TypeError, ValueError) as e:  # it answered, and not with a list of models (#164)
             raise UnreadableAnswer(f"model backend returned an unexpected list of models: {type(e).__name__}") from e
 
+    async def cache_ram(self) -> int | None:
+        """The loaded model's prompt cache in MiB, as llama-server runs it: 0 when it is off (suveryn-tracker#397).
+
+        In router mode ``/models`` gives each model's command line in ``status.args``, its ``-cram`` written as
+        ``--cache-ram <MiB>`` (llama.cpp b13171, ``common_preset::to_args``). ``None`` when it doesn't say: no model
+        loaded (or asleep), a single-model server (its ``/models`` lists no status), no ``--cache-ram``, or -1 (no
+        limit, not a size). With several models loaded, the first one's. Never raises: Status shows nothing then,
+        and its check doesn't fail because of it.
+        """
+        try:
+            r = await self._http.get("/models", timeout=5.0)
+            if r.status_code != 200:
+                return None
+            for m in r.json()["data"]:
+                status = m.get("status") or {}
+                if status.get("value") == "loaded":
+                    args = status.get("args") or []
+                    mib = int(args[args.index("--cache-ram") + 1])
+                    return mib if mib >= 0 else None
+        except (httpx.HTTPError, AttributeError, IndexError, KeyError, TypeError, ValueError):
+            return None
+        return None
+
     async def model_name(self, requested: str | None = None) -> str:
         """Name of the model that answers: the requested one, else the served or default one.
 

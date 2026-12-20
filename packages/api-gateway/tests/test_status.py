@@ -26,6 +26,35 @@ def test_the_checks_are_for_administrators_and_say_since_when_one_fails(setup, t
     assert again["reading"]["since"] == first
 
 
+def test_answering_carries_the_prompt_cache_and_never_fails_for_it(setup, monkeypatch):  # noqa: F811
+    """suveryn-tracker#397: the loaded model's prompt cache in MiB beside the answering check, 0 when off, nothing when
+    the model server doesn't say; the check works either way."""
+    from suveryn_api_gateway.routes import status
+
+    c, kc, _ = setup
+    monkeypatch.setattr(status, "FRESH_S", 0)
+    admin = as_user(kc, ALICE, admin=True)
+    for reported in (18432, 0, None):
+        async def cache_ram(mib=reported):
+            return mib
+        monkeypatch.setattr(c.app.state.llm, "cache_ram", cache_ram)
+        answering = c.get("/v1/admin/status", headers=admin).json()["checks"][0]
+        assert answering["id"] == "answering" and answering["ok"] and answering["cache_mib"] == reported
+
+    # a model server that doesn't answer isn't asked again for its cache: the check says it, the cache stays unsaid
+    from suveryn_harness.llm import BackendHealth
+
+    async def down():
+        return BackendHealth(reachable=False, status="unreachable", detail="ConnectError")
+
+    async def never():
+        raise AssertionError("asked a model server that is down")
+    monkeypatch.setattr(c.app.state.llm, "health", down)
+    monkeypatch.setattr(c.app.state.llm, "cache_ram", never)
+    answering = c.get("/v1/admin/status", headers=admin).json()["checks"][0]
+    assert not answering["ok"] and answering["cache_mib"] is None
+
+
 def test_a_nearly_full_disk_is_not_enough(setup, monkeypatch):  # noqa: F811
     from suveryn_api_gateway.routes import status
 
@@ -76,6 +105,10 @@ def test_every_answer_of_status_is_what_the_description_says(setup, tmp_path, mo
     monkeypatch.setattr(status, "_disk", lambda: (300 * 1024**3, 900 * 1024**3))  # not this machine's disk: room enough
     monkeypatch.setattr(status, "FRESH_S", 0)  # checked now, not what the monitor found when the app started
 
+    async def cache_ram():  # the loaded model's prompt cache, as an appliance's model server reports it (#397)
+        return 18432
+    monkeypatch.setattr(c.app.state.llm, "cache_ram", cache_ram)
+
     def same_every_run(body):  # the moment a check was first seen failing
         for row in body["checks"]:
             row["since"] = row["since"] and "2026-11-22T09:00:00Z"
@@ -87,6 +120,7 @@ def test_every_answer_of_status_is_what_the_description_says(setup, tmp_path, mo
     assert [x["id"] for x in answer["checks"]] == ["answering", "reading", "signin", "data", "disk", "clock"]
     disk = answer["checks"][4]
     assert (disk["ok"], disk["since"], disk["free"], disk["total"]) == (True, None, 300 * 1024**3, 900 * 1024**3)
+    assert answer["checks"][0]["cache_mib"] == 18432
 
     # the references of the last 30 days (suveryn-tracker#294): an administrator's; without the database, 503
     from datetime import UTC, datetime, timedelta

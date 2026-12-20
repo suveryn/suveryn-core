@@ -700,6 +700,7 @@ export const CheckId = {
 } as const;
 
 export interface Check {
+  cache_mib: number | null;
   free: number | null;
   id: CheckId;
   in_progress: number | null;

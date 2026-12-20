@@ -36,7 +36,11 @@ checks every minute, so "since" is when a failure began.
   getest sinds 21 juli. Test elke drie maanden."), or "nog nooit getest" when none did.
 - *Is everything working?*: answering questions (the model), reading documents, signing in
   (Keycloak), keeping your data (the database), disk space (a full disk says "Almost full"). A teal check with "Working", or an ink cross
-  with "Not working since 09:12" and what still works (39). Signing in asks Keycloak each time, not a copy read at
+  with "Not working since 09:12" and what still works (39). *Answering questions* also gives the loaded model's prompt cache, as
+  the model server runs it, the most it may take ("Promptcache tot 19 GB"; `--cache-ram` in llama-server's
+  `/models`, suveryn-tracker#397), or "Promptcache uitgeschakeld. De appliance heeft er te weinig geheugen voor, …":
+  the manifest gives every model a cache, so it is off only where the machine's memory is too small (#140). With no model loaded, or a server that doesn't say, nothing; the check
+  never fails for it. Signing in asks Keycloak each time, not a copy read at
   start, in two steps: does it answer (its discovery document), and can it sign
   someone in, which needs its database (the number of accounts, read with the directory's service
   account; Keycloak serves its discovery document while its database is down, and then every sign-in

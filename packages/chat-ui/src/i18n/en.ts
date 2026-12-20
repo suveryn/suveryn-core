@@ -1093,6 +1093,8 @@ const en = {
   nInProgress: m("{n, number} in progress", "n"),
   nWaiting: m("{n, number} waiting", "n"),
   freeOf: m("{free} free of {total}", "free", "total"),
+  promptCache: m("Prompt cache up to {size}", "size"),
+  promptCacheOff: "Prompt cache off. The appliance has too little memory for it, so a long question asked again takes longer.",
   checkedAt: m("Checked at {time}.", "time"),
   readStillWorks: "Questions about documents already read still work.",
   statusUnavailable: "Status unavailable.",

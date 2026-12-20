@@ -121,6 +121,8 @@ def test_the_prompt_cache_is_fitted_to_the_machines_memory():
     with pytest.raises(ValueError):
         fit(args, 262144, models_max=0)
     for model in LLMS:  # every model gives its cache, and its presets carry the fitted value
+        # never 0: Status says a cache that is off is off for too little memory (suveryn-tracker#397)
+        assert int(m._CACHE.search(model["llama_server_args"])[2]) != 0, model["id"]
         ini = configparser.ConfigParser(interpolation=None)
         ini.read_string(m.presets(MANIFEST, "/models", memory=31000))
         assert int(ini[model["id"]]["cram"]) == min(31000 - reserve, int(m._CACHE.search(model["llama_server_args"])[2]))

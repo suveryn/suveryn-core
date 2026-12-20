@@ -1044,6 +1044,8 @@ const fr: Messages = {
   nInProgress: m("{n, number} en cours"),
   nWaiting: m("{n, number} en attente"),
   freeOf: m("{free} libres sur {total}"),
+  promptCache: m("Cache des prompts : jusqu''à {size}"),
+  promptCacheOff: "Cache des prompts désactivé. L'appliance n'a pas assez de mémoire pour ce cache : une longue question posée à nouveau prend donc plus de temps.",
   checkedAt: m("Vérifié à {time}."),
   readStillWorks: "Les questions sur les documents déjà lus fonctionnent.",
   statusUnavailable: "État indisponible.",

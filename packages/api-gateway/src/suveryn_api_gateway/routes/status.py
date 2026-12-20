@@ -3,8 +3,8 @@
 Six checks in plain words, for the administrator: answering questions (the model), reading documents,
 signing in, keeping your data (the databases), disk space and the clock (``clock.py``: a time server keeps it, or
 how far off it is by the browsers' measurements; two-step codes fail from about 30 seconds). Each says whether it works, since when it
-doesn't, and a count or two (answers being written, documents in progress and waiting, free space). Counts
-only: never what is asked or read.
+doesn't, and a count or two (answers being written and the model's prompt cache, documents in progress and waiting,
+free space). Counts only: never what is asked or read.
 
 A monitor runs the checks every minute while the gateway runs, so "not working since 09:12" is the time it
 was first seen failing, not the time someone looked. Kept in memory: a restart starts afresh.
@@ -50,6 +50,7 @@ class Check(Answer):
     ok: bool
     since: datetime | None = None  # when it was first seen failing, while it fails
     in_progress: int | None = None  # answering: answers being written; reading: documents being read
+    cache_mib: int | None = None  # answering: the loaded model's prompt cache in MiB, 0 when off; None: not reported
     waiting: int | None = None  # reading: documents waiting
     free: int | None = None  # disk: bytes free, and of
     total: int | None = None
@@ -103,7 +104,8 @@ class StatusMonitor:
             disk = await run_in_threadpool(_disk)
             disk_ok = disk is None or (disk[0] >= LOW_SHARE * disk[1] and disk[0] >= LOW_BYTES)
             checks = [
-                Check(id="answering", ok=h.status == "ok", in_progress=getattr(state.chat, "answering", None)),
+                Check(id="answering", ok=h.status == "ok", in_progress=getattr(state.chat, "answering", None),
+                      cache_mib=await state.llm.cache_ram() if h.reachable else None),
                 Check(id="reading", ok=reading_ok, in_progress=in_progress, waiting=waiting),
                 Check(id="signin", ok=signin_ok),
                 Check(id="data", ok=data_ok),

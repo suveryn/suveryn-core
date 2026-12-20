@@ -247,8 +247,12 @@ function SetClock({ offset, rowOff, onDone, onOutcome }: { offset: number; rowOf
   );
 }
 
-function detail(c: StatusCheck, m: ReturnType<typeof useT>): string {
-  if (c.id === "answering" && c.in_progress) return m.nInProgress({ n: c.in_progress });
+/** The line under a check: its counts, and for answering the model's prompt cache. */
+export function detail(c: StatusCheck, m: ReturnType<typeof useT>): string {
+  if (c.id === "answering") {  // and the model's prompt cache, as its server runs it; nothing when it doesn't say (#397)
+    const cache = c.cache_mib == null ? "" : c.cache_mib > 0 ? m.promptCache({ size: fmt.bytes(c.cache_mib * 1024 ** 2) }) : m.promptCacheOff;
+    return [c.in_progress ? m.nInProgress({ n: c.in_progress }) : "", cache].filter(Boolean).join(" · ");
+  }
   if (c.id === "reading") {
     return [c.in_progress ? m.nInProgress({ n: c.in_progress }) : "", c.waiting ? m.nWaiting({ n: c.waiting }) : ""].filter(Boolean).join(" · ");
   }
