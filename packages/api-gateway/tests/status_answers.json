@@ -4,6 +4,7 @@
    "checked_at": "2026-11-22T09:00:05Z",
    "checks": [
     {
+     "cache_mib": 18432,
      "free": null,
      "id": "answering",
      "in_progress": 0,
@@ -15,6 +16,7 @@
      "waiting": null
     },
     {
+     "cache_mib": null,
      "free": null,
      "id": "reading",
      "in_progress": null,
@@ -26,6 +28,7 @@
      "waiting": null
     },
     {
+     "cache_mib": null,
      "free": null,
      "id": "signin",
      "in_progress": null,
@@ -37,6 +40,7 @@
      "waiting": null
     },
     {
+     "cache_mib": null,
      "free": null,
      "id": "data",
      "in_progress": null,
@@ -48,6 +52,7 @@
      "waiting": null
     },
     {
+     "cache_mib": null,
      "free": 322122547200,
      "id": "disk",
      "in_progress": null,
@@ -59,6 +64,7 @@
      "waiting": null
     },
     {
+     "cache_mib": null,
      "free": null,
      "id": "clock",
      "in_progress": null,

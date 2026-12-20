@@ -16,7 +16,7 @@ import { CASE_118, CASE_124, CONVERSATION, MANAGES_109, MANAGES_118 } from "./sa
 import { Steps, type Step } from "./steps";
 import { hold, offline, replace } from "./fakeApi";
 import { AS_READER_123, CASE_TAKEN, CONVERSATIONS_DOWN, SHARED_TO_CHECK, TO_CHECK, UNREADABLE, USAGE_DOWN, VERSIONS, VERSIONS_STOPPED_FAILED } from "./sample";
-import { AS_READER, EMPTY_OFFICE, KEY_TEST_DUE, NO_REFERENCES, NO_RUN, RUN_DONE, RUN_CANCELLED, RUN_FAILED, RUN_PAUSED, RUN_READING, RUN_STOPPED, RUN_SUGGESTING } from "./sample";
+import { AS_READER, CACHE_OFF, EMPTY_OFFICE, KEY_TEST_DUE, NO_REFERENCES, NO_RUN, RUN_DONE, RUN_CANCELLED, RUN_FAILED, RUN_PAUSED, RUN_READING, RUN_STOPPED, RUN_SUGGESTING } from "./sample";
 import type { Lang } from "../i18n";
 
 type Preview = {
@@ -209,6 +209,8 @@ export const PREVIEWS: Preview[] = [
   // B: administration (Dutch, as the boards)
   { id: "b01-status", board: "B01", lang: "nl", title: "Status", render: admin("Status") },
   { id: "b01-attention", board: "B01", lang: "nl", title: "Status: vraagt aandacht (herstelsleutel niet getest)", setup: () => replace(KEY_TEST_DUE),
+    render: admin("Status") },
+  { id: "b01-cache-off", board: "B01", lang: "nl", title: "Status: promptcache uit (te weinig geheugen)", setup: () => replace(CACHE_OFF),
     render: admin("Status") },
   { id: "b83-references-found", board: "83", lang: "nl", title: "Status: een referentie gevonden (getypt \"7f3k92qd\")",
     render: admin("Status", { type: "7f3k92qd", into: "Referentie zoeken" }) },

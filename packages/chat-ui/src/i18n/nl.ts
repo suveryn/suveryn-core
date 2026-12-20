@@ -1044,6 +1044,8 @@ const nl: Messages = {
   nInProgress: m("{n, number} bezig"),
   nWaiting: m("{n, number} in de wachtrij"),
   freeOf: m("{free} vrij van {total}"),
+  promptCache: m("Promptcache tot {size}"),
+  promptCacheOff: "Promptcache uitgeschakeld. De appliance heeft er te weinig geheugen voor, dus een lange vraag die opnieuw gesteld wordt, duurt langer.",
   checkedAt: m("Gecontroleerd om {time}."),
   readStillWorks: "Vragen over gelezen documenten werken gewoon.",
   statusUnavailable: "Status niet beschikbaar.",

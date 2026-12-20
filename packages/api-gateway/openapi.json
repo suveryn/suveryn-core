@@ -2127,6 +2127,17 @@
    },
    "Check": {
     "properties": {
+     "cache_mib": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cache Mib"
+     },
      "free": {
       "anyOf": [
        {
@@ -2227,6 +2238,7 @@
      "ok",
      "since",
      "in_progress",
+     "cache_mib",
      "waiting",
      "free",
      "total",

@@ -233,7 +233,7 @@ const check = (id: string, extra: Record<string, unknown> = {}) => ({
 });
 const ADMIN_STATUS = {
   checked_at: ago(0), version: "2026.11.1",
-  checks: [check("answering", { in_progress: 1, waiting: 0 }), check("reading", { in_progress: 0, waiting: 0 }), check("signin"),
+  checks: [check("answering", { in_progress: 1, waiting: 0, cache_mib: 18432 }), check("reading", { in_progress: 0, waiting: 0 }), check("signin"),
            check("data"), check("disk", { free: 1_420_000_000_000, total: 2_000_000_000_000 }), check("clock", { offset_ms: 120, synced: true })],
 };
 /** Three errors with a reference in the last 30 days (board 83), newest first, each with its log line (#300). */
@@ -587,6 +587,9 @@ export const AS_READER_123: Route[] = [["GET", /^\/v1\/cases\/c123$/, { ...CASE_
 
 /** No error with a reference in the last 30 days (board 83). */
 export const NO_REFERENCES: Route[] = [["GET", /^\/v1\/admin\/references/, { days: 30, references: [], time_zone: "Europe/Brussels" }]];
+/** The model's prompt cache off: the machine has too little memory for one (#397, #140). */
+export const CACHE_OFF: Route[] = [["GET", /^\/v1\/admin\/status$/, {
+  ...ADMIN_STATUS, checks: ADMIN_STATUS.checks.map((c) => (c.id === "answering" ? { ...c, in_progress: 0, cache_mib: 0 } : c)) }]];
 /** The recovery key last tested four months ago (board B01): Status asks for attention. */
 export const KEY_TEST_DUE: Route[] = [["GET", /^\/v1\/admin\/backups$/, { ...BACKUPS, key_test: { at: ago(120 * DAY), ok: true } }]];
 /** The run finished and confirmed (board P04, 9): a new run starts a new conversation. */
