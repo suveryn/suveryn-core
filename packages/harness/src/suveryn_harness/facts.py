@@ -19,6 +19,7 @@ a read's searches were left out, when any are (``search_for``).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import unicodedata
@@ -483,7 +484,9 @@ async def _read_once(answer, playbook: Playbook, filenames: dict[str, str], case
                           case_id=case_id, max_tokens=READ_TOKENS, json_schema=schema, search=search_for(playbook, facts),
                           excerpt_chars=excerpt_chars)
         response = await answer(req)
-        facts_read = read_facts(playbook, response, filenames, None if len(facts) == len(playbook.facts) else wanted)
+        # in a worker thread, as the checks may load the name recogniser (service.py)
+        facts_read = await asyncio.to_thread(read_facts, playbook, response, filenames,
+                                             None if len(facts) == len(playbook.facts) else wanted)
         if facts_read is not None:
             return facts_read, response
         if on_retry is not None:

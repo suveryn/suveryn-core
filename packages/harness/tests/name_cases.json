@@ -1,0 +1,2284 @@
+{
+ "_about": "Fictional name cases for the citation check's names (suveryn-tracker#402): an answer, the passages its markers cite, and the name words to flag (none: a correct answer). 'held_out' was written by a session that saw no detector and no other set (20 December 2026); 'second' by another such session (20 December 2026), with places and hyphenated names, its hyphenated names listed by their parts, 'translated' by the build session after the review (correct answers whose places are translated from their passages); 'first' is the set the approach was chosen on (#376). A real public body's name (a register, an agency) stands only in correct answers.",
+ "sets": {
+  "held_out": {
+   "passages": {
+    "nl_compromis": [
+     "ONDERHANDSE VERKOOPOVEREENKOMST\n\nTussen de ondergetekenden:\n1. De heer VERMEIREN Koenraad, geboren te Lier op 4 maart 1961, en zijn echtgenote mevrouw DE BACKER Liesbeth, samenwonende te 2500 Lier, Kapucijnenvest 18, hierna genoemd \"de Verkoper\";\n2. Mevrouw Van den Bossche Annelies, wonende te 2800 Mechelen, Zandpoortvest 7, hierna genoemd \"de Koper\".",
+     "Artikel 3. Prijs\nDe verkoop is toegestaan en aanvaard voor de prijs van driehonderd vijfenveertigduizend euro (345.000 EUR). De Koper betaalt een voorschot van 34.500 EUR op de derdenrekening van notaris Hilde Roggeman te Lier. Het saldo is betaalbaar bij het verlijden van de authentieke akte, uiterlijk op vrijdag 26 maart 2027.",
+     "Artikel 7. Opschortende voorwaarde\nDeze verkoop wordt gesloten onder de opschortende voorwaarde van het bekomen door de Koper van een hypothecair krediet van maximum 280.000 EUR. De Koper duidt als notaris aan: Meester Joris Claeys, te Mechelen. Het Goed is gelegen te Lier, Begijnhofstraat 22."
+    ],
+    "nl_oprichting": [
+     "OPRICHTING BESLOTEN VENNOOTSCHAP\n\nHet jaar tweeduizend zesentwintig, op dinsdag negen juni.\nVoor mij, Meester Evelien Sterckx, notaris met standplaats te Hasselt.\n\nZIJN VERSCHENEN:\n- De heer Wout Vander Linden, wonende te 3500 Hasselt, Kempische Steenweg 114;\n- Mevrouw Nadia El Amrani, wonende te 3600 Genk, Weg naar As 9.\nDe comparanten verzoeken mij de statuten vast te stellen van een besloten vennootschap met de naam \"Lindenhof BV\".",
+     "Artikel 2. Zetel\nDe zetel van de vennootschap is gevestigd in het Vlaams Gewest.\n\nArtikel 5. Inbrengen\nEr werden honderd (100) aandelen uitgegeven. De vennootschap beschikt over een startvermogen van 20.000 EUR, volledig volstort op een bijzondere rekening bij de bank vermeld in het bankattest.",
+     "SLOT- EN OVERGANGSBEPALINGEN\n1. Het eerste boekjaar eindigt op 31 december 2027.\n2. Wordt benoemd tot niet-statutair bestuurder voor onbepaalde duur: de heer Wout Vander Linden, voornoemd, die aanvaardt.\n3. Bijzondere volmacht wordt verleend aan Accountantskantoor Driesen & Pauwels BV, te Diepenbeek, voor de inschrijving in de Kruispuntbank van Ondernemingen."
+    ],
+    "nl_zorgvolmacht": [
+     "ZORGVOLMACHT\n\nDe ondergetekende, mevrouw Godelieve Maria Janssens, weduwe van de heer Albert Wuyts, wonende te 9300 Aalst, Gentsesteenweg 251, hierna \"de Lastgever\", stelt aan als lasthebber: haar dochter, mevrouw Katrien Wuyts, wonende te 9320 Erembodegem. Indien deze de opdracht niet kan of wil uitvoeren, wordt als opvolgend lasthebber aangesteld: haar zoon, de heer Pieter-Jan Wuyts.",
+     "Artikel 4. Inwerkingtreding\nDe volmacht treedt in werking zodra de Lastgever niet meer in staat is haar belangen zelf waar te nemen, hetgeen wordt vastgesteld door een verklaring van de huisarts van de Lastgever, dokter Bart Goossens te Aalst.\n\nArtikel 6. Vergoeding\nDe lasthebber oefent zijn opdracht kosteloos uit. Voor de verkoop van de gezinswoning is het voorafgaand akkoord van de opvolgend lasthebber vereist."
+    ],
+    "nl_schenking": [
+     "SCHENKING VAN ROERENDE GOEDEREN\n\n| Hoedanigheid | Naam | Woonplaats |\n|---|---|---|\n| Schenker | Declercq Marcel | Kortrijk |\n| Schenker | Vanhoutte Rita | Kortrijk |\n| Begiftigde | Declercq Sofie | Gent |\n| Begiftigde | Declercq Thomas | Brugge |",
+     "De Schenkers schenken aan elk van de Begiftigden, die aanvaarden, een som van 75.000 EUR, bij wijze van voorschot op erfenis. De schenking gebeurt door overschrijving vanaf de rekening van de Schenkers bij Westkrediet NV.",
+     "Beding van conventionele terugkeer: de geschonken goederen keren terug naar de Schenkers indien de Begiftigde vóór hen overlijdt zonder afstammelingen. Aldus verleden te Kortrijk, op het kantoor van notaris Lieven D'Hondt, op 14 oktober 2026."
+    ],
+    "nl_testament": [
+     "Dit is mijn testament.\nIk, ondergetekende, Hubert Van Steenkiste, geboren te Roeselare op 2 februari 1943, wonende te 8800 Roeselare, Ardooisesteenweg 310, herroep alle vroegere uiterste wilsbeschikkingen.\nIk vermaak het vruchtgebruik van mijn hele nalatenschap aan mijn echtgenote, Monique Lambrechts.",
+     "Ik vermaak bij wijze van bijzonder legaat:\n• aan mijn petekind Jasper Desmet: mijn muntenverzameling;\n• aan de VZW Hospice De Morgenster, te Izegem: een som van 10.000 EUR;\n• aan mijn buurvrouw, mevrouw Yvette Callewaert: mijn wagen.\nIk stel aan als testamentuitvoerder: mijn neef, Dries Van Steenkiste.\nGeschreven, gedagtekend en ondertekend te Roeselare op 5 mei 2025.\n(get.) H. Van Steenkiste"
+    ],
+    "nl_huur": [
+     "WONINGHUUROVEREENKOMST\n\nPartijen\nVerhuurder: Scheldezicht NV, met zetel te 2000 Antwerpen, Ernest Van Dijckkaai 40, hier vertegenwoordigd door haar gedelegeerd bestuurder, de heer Filip Maes.\nHuurder: de heer Youssef Benali en mevrouw Charlotte De Smet, samen \"de Huurder\".",
+     "Artikel 1. Voorwerp\nDe Verhuurder verhuurt aan de Huurder een appartement op de derde verdieping, gelegen te 2000 Antwerpen, Sint-Paulusplaats 5 bus 301.\nArtikel 2. Duur\nDe huur gaat in op 1 januari 2027 voor een duur van negen jaar.\nArtikel 3. Huurprijs\nDe basishuurprijs bedraagt 1.150 EUR per maand.",
+     "Artikel 9. Huurwaarborg\nDe Huurder stelt een waarborg van drie maanden huur op een geïndividualiseerde rekening.\n\nOpgemaakt te Antwerpen op 3 december 2026 in drie exemplaren.\n\nDe Verhuurder                          De Huurder\n(get.) F. Maes                         (get.) Y. Benali   (get.) C. De Smet"
+    ],
+    "nl_hypotheek": [
+     "HYPOTHECAIRE KREDIETAKTE\nVoor mij, Meester An-Sofie Verbruggen, notaris te Leuven, zijn verschenen:\nA. De naamloze vennootschap \"Dijlekrediet\", met zetel te 3000 Leuven, Bondgenotenlaan 88, hierna \"de Bank\", vertegenwoordigd door mevrouw Ilse Peeters, krachtens volmacht;\nB. De heer Tom Willems en mevrouw Sarah O'Brien, echtgenoten, wonende te 3001 Heverlee, hierna \"de Kredietnemer\".",
+     "De Bank verleent aan de Kredietnemer een krediet van 260.000 EUR, terugbetaalbaar in 240 maandelijkse termijnen. Tot zekerheid verleent de Kredietnemer aan de Bank een hypotheek in eerste rang op een woning te Heverlee, Naamsesteenweg 402, voor een bedrag van 260.000 EUR in hoofdsom en 26.000 EUR aan aanhorigheden."
+    ],
+    "fr_compromis": [
+     "COMPROMIS DE VENTE\n\nEntre les soussignés :\nMonsieur LEJEUNE Bernard, né à Namur le 12 août 1958, et son épouse Madame DUBOIS Françoise, domiciliés à 5000 Namur, rue des Carmes 31, ci-après dénommés « le Vendeur » ;\nEt\nMonsieur Mehdi Bouzid, domicilié à 5100 Jambes, avenue Jean Materne 77, ci-après dénommé « l'Acquéreur ».",
+     "Article 2 – Prix\nLa vente est consentie et acceptée pour le prix de deux cent nonante mille euros (290.000 EUR). L'Acquéreur verse ce jour un acompte de 29.000 EUR sur le compte tiers de Maître Céline Hanquet, notaire à Namur. Le solde sera payé à la signature de l'acte authentique, au plus tard le lundi 15 février 2027.",
+     "Article 5 – Occupation\nLe Bien, sis à Namur, rue des Carmes 31, est vendu libre d'occupation. Le Vendeur déclare que l'installation électrique a fait l'objet d'un contrôle par l'organisme agréé Électro-Contrôle Mosan ASBL le 3 novembre 2026."
+    ],
+    "fr_constitution": [
+     "CONSTITUTION D'UNE SOCIÉTÉ À RESPONSABILITÉ LIMITÉE\n\nL'an deux mille vingt-six, le jeudi dix-sept septembre.\nDevant Maître Olivier de Radiguès, notaire à la résidence de Liège.\nONT COMPARU :\n1) Madame Aurélie Lambert, domiciliée à 4000 Liège, quai de Rome 15 ;\n2) Monsieur Jean-François Le Clercq, domicilié à 4020 Liège, rue Grétry 60.\nLesquels requièrent le notaire d'acter la constitution d'une société à responsabilité limitée dénommée « Ourthebois SRL ».",
+     "Article 4 – Objet\nLa société a pour objet la conception et la fabrication de mobilier sur mesure.\nArticle 6 – Apports\nEn rémunération des apports, cent (100) actions ont été émises. La société dispose de capitaux propres de départ de 15.000 EUR.",
+     "DISPOSITIONS FINALES\n- Le premier exercice social se clôturera le 31 décembre 2027.\n- Est nommée administratrice non statutaire : Madame Aurélie Lambert, prénommée, qui accepte.\n- Procuration est donnée à la Fiduciaire Collignon & Associés SA, à Chênée, pour les formalités auprès de la Banque-Carrefour des Entreprises."
+    ],
+    "fr_testament": [
+     "Ceci est mon testament.\nJe soussignée, Marguerite Dupont, veuve de Monsieur Émile Grégoire, née à Mons le 9 janvier 1940, domiciliée à 7000 Mons, boulevard Dolez 12, révoque toutes dispositions antérieures.\nJ'institue pour légataire universelle ma nièce, Hélène Grégoire-Delvaux.",
+     "Je lègue à titre particulier :\n– à ma filleule, Noémie Petit, mes bijoux ;\n– à l'ASBL Les Amis du Beffroi, à Mons, la somme de 5.000 EUR ;\n– à mon voisin, Monsieur André Vandenberghe, ma bibliothèque.\nJe désigne comme exécuteur testamentaire Maître Benoît Hallet, notaire à Mons.\nFait à Mons, le 21 mars 2024.\n(signé) M. Dupont"
+    ],
+    "fr_bail": [
+     "BAIL DE RÉSIDENCE PRINCIPALE\n\n| Qualité | Nom et prénom | Domicile |\n|---|---|---|\n| Bailleur | MASSART Philippe | Wavre |\n| Preneur | NGUYEN Thi Lan | Ottignies |\n| Preneur | ROSSI Matteo | Ottignies |\n| Garant | ROSSI Paolo | Charleroi |",
+     "Article 1 – Objet\nLe Bailleur donne en location au Preneur une maison d'habitation sise à 1300 Wavre, chaussée de Louvain 218.\nArticle 3 – Loyer\nLe loyer mensuel de base est fixé à 1.250 EUR, payable par ordre permanent avant le cinq de chaque mois.",
+     "Article 8 – Garantie\nLe Preneur constitue une garantie locative de deux mois de loyer. Le Garant se porte caution solidaire des obligations du Preneur.\nArticle 11 – État des lieux\nUn état des lieux d'entrée sera dressé par l'expert Xavier Delfosse avant le 1er mars 2027."
+    ],
+    "fr_procuration": [
+     "PROCURATION\n\nLe soussigné, Monsieur Henri Vander Elst, domicilié à 1180 Uccle, avenue Brugmann 402, ci-après « le Mandant », déclare constituer pour mandataire spécial Madame Isabelle Vander Elst, sa fille, domiciliée à 1050 Ixelles, ci-après « le Mandataire », à qui il donne pouvoir de vendre l'appartement sis à 8300 Knokke-Heist, Zeedijk 150.",
+     "Le Mandataire pourra fixer le prix, qui ne sera pas inférieur à 420.000 EUR, signer tout compromis et tout acte authentique, et recevoir le prix. La présente procuration est valable jusqu'au 30 juin 2027. L'acte de vente sera reçu par le notaire Sébastien Wathelet, à Bruxelles."
+    ],
+    "fr_succession": [
+     "DÉCLARATION DE SUCCESSION\n\nDéfunt : Monsieur Jacques Fontaine, décédé à Charleroi le 8 mai 2026, domicilié en dernier lieu à 6000 Charleroi, rue de Marcinelle 45.\nHéritiers légaux :\n1. Madame Nicole Fontaine, sa fille ;\n2. Monsieur Stéphane Fontaine, son fils ;\n3. Mademoiselle Chloé Fontaine-Mertens, sa petite-fille, venant par substitution de son père prédécédé.",
+     "ACTIF\nA. Immeuble : une maison sise à Charleroi, rue de Marcinelle 45, estimée à 185.000 EUR.\nB. Avoirs bancaires : compte à vue et compte d'épargne auprès de la Banque du Hainaut SA, pour un total de 62.340,18 EUR.\nC. Véhicule : estimé à 6.500 EUR.",
+     "PASSIF\n- Frais funéraires : 5.200 EUR (Pompes funèbres Lacroix SRL).\n- Solde d'un prêt à tempérament contracté par le défunt : 3.870 EUR.\nLes déclarants font élection de domicile en l'étude de Maître Valérie Jacquemin, notaire à Gosselies."
+    ],
+    "fr_pacte": [
+     "CONVENTION D'ACTIONNAIRES\n\nEntre :\n(1) Valsambre SA, dont le siège est établi à 6000 Charleroi, représentée par Monsieur Laurent Deprez, administrateur délégué (« l'Investisseur ») ;\n(2) Madame Inès Carlier et Monsieur Tanguy de Hemptinne (ensemble « les Fondateurs ») ;\nen présence de Novalys SA (« la Société »).",
+     "Article 3 – Composition du conseil\nLe conseil d'administration de la Société est composé de cinq membres : deux proposés par les Fondateurs, deux proposés par l'Investisseur, et un administrateur indépendant désigné de commun accord.\nArticle 7 – Droit de préemption\nToute cession d'actions est soumise à un droit de préemption au profit des autres actionnaires.",
+     "Article 12 – Non-concurrence\nLes Fondateurs s'interdisent, pendant trois ans après leur départ, toute activité concurrente à celle de la Société en Belgique et au Luxembourg.\nArticle 15 – Litiges\nTout litige sera tranché par le tribunal de l'entreprise du Hainaut, division Charleroi."
+    ],
+    "en_sha": [
+     "SHAREHOLDERS' AGREEMENT\n\nThis Agreement is made on 12 November 2026 between:\n(1) Kestrel NV, a company incorporated under Belgian law, with registered office at Mechelsesteenweg 271, 2018 Antwerp (the \"Investor\");\n(2) Ms Hannah De Wolf and Mr Ruben Aerts (together the \"Founders\"); and\n(3) Tidewater BV, with registered office in Ghent (the \"Company\").",
+     "4. Board of Directors\n4.1 The Board shall consist of four directors. The Investor is entitled to nominate one director; the Founders are entitled to nominate two directors.\n4.2 The chairperson shall be an independent director appointed by the Board.\n9. Drag-Along\n9.1 If shareholders holding at least 75% of the Shares accept a bona fide offer, the remaining shareholders shall sell on the same terms.",
+     "14. Governing Law\nThis Agreement is governed by Belgian law. Any dispute shall be finally settled by the Dutch-speaking Enterprise Court of Ghent.\n\nSigned in three originals.\nFor the Investor: Pieter Van Riet, director\nThe Founders: Hannah De Wolf, Ruben Aerts\nFor the Company: Hannah De Wolf, director"
+    ],
+    "en_deed": [
+     "DEED OF SALE (free translation)\n\nIn the year two thousand and twenty-six, on Wednesday the fourteenth of October.\nBefore me, Charlotte Verstraeten, notary in Brussels.\nAPPEARED:\n1. Mr James O'Sullivan and Mrs Priya Raman, spouses, residing at 1040 Etterbeek, hereinafter \"the Seller\";\n2. Ms Ingrid Sørensen, residing at 1000 Brussels, hereinafter \"the Buyer\".",
+     "DESCRIPTION OF THE PROPERTY\nMunicipality of Etterbeek: an apartment on the second floor of the building \"Residence Cinquantenaire\", located at Avenue de Tervueren 96. The Property is sold for the price of EUR 512,000, which the Seller acknowledges having received through the notary's client account.",
+     "URBAN PLANNING AND SOIL\nThe Seller declares that no building permit infringement has been notified. A soil certificate was issued by Brussels Environment on 2 September 2026.\nThe Buyer was assisted by her own notary, Maître Antoine Gillard, in Woluwe-Saint-Pierre."
+    ],
+    "en_poa": [
+     "POWER OF ATTORNEY\n\nThe undersigned, Dr. Eleanor Whitcombe-Hayes, residing at 14 Larch Close, Cambridge, United Kingdom (the \"Principal\"), hereby appoints Mr Maarten Goethals, lawyer, with offices at Louizalaan 200, 1050 Brussels (the \"Attorney\"), to represent her at the extraordinary general meeting of Brabo Shipping NV to be held on Monday 18 January 2027.",
+     "The Attorney may vote on all items on the agenda, including the capital increase and the amendment of the articles of association, sign the attendance list and the minutes, and in general do all that is necessary. This power of attorney remains valid for any adjourned meeting with the same agenda.\n\nSigned in Cambridge on 5 January 2027.\n(signed) E. Whitcombe-Hayes"
+    ],
+    "en_lease": [
+     "COMMERCIAL LEASE AGREEMENT\n\n| Party | Name | Represented by |\n|---|---|---|\n| Landlord | HARBOURGATE PROPERTIES NV | Mr Dirk Lauwers |\n| Tenant | GREEN FIG BAKERY LTD | Ms Amara Okafor |\n| Guarantor | OAKHURST LTD | Mr Chidi Okafor |",
+     "2. Premises\nThe Landlord lets to the Tenant the ground-floor retail unit at Vlaamsekaai 33, 2000 Antwerp.\n3. Term and Rent\nThe lease runs for nine years from 1 February 2027. The annual rent is EUR 48,000, payable quarterly in advance, and is indexed each year in February.",
+     "11. Guarantee\nThe Guarantor guarantees all obligations of the Tenant under this lease up to an amount of EUR 24,000.\n12. Registration\nThe Landlord shall register this lease. The costs of the notarial deed, to be executed before notary Bram Ceulemans in Antwerp, are borne by the Tenant."
+    ],
+    "en_will": [
+     "LAST WILL\n\nI, Margaret Anne Thornbury, born in Leeds on 30 July 1948, residing at Kustlaan 88, 8300 Knokke-Heist, Belgium, revoke all earlier wills. I choose the law of England and Wales to govern my succession as a whole.\nI appoint my son, Oliver Thornbury, as executor.",
+     "I give:\n(a) to my daughter, Sophie Thornbury-Maes, my apartment in Knokke-Heist;\n(b) to my grandson, Finn Maes, my shares in Thornbury Mills Ltd;\n(c) to the charity Coastal Paws VZW, the sum of EUR 15,000.\nThe residue of my estate goes to my two children in equal shares."
+    ],
+    "en_mortgage": [
+     "MORTGAGE LOAN DEED (courtesy translation)\n\nBetween:\n- Leiebank NV, with registered office at Graslei 14, 9000 Ghent, represented by Mrs Veerle Timmermans (the \"Lender\"); and\n- Mr Rajesh Kumar and Mrs Elke Van Damme, residing in 9050 Gentbrugge (the \"Borrower\").",
+     "Article 1 - Loan\nThe Lender grants the Borrower a loan of EUR 310,000 at a fixed annual interest rate of 3.15%, repayable in 300 monthly instalments.\nArticle 2 - Security\nThe Borrower grants the Lender a first-ranking mortgage over the house located at Brusselsesteenweg 640, 9050 Gentbrugge.",
+     "Article 6 - Insurance\nThe Borrower shall keep the property insured against fire with an insurer accepted by the Lender. The outstanding balance insurance was taken out with Noorderlicht Verzekeringen NV under policy 55-2026-0417.\nDone in Ghent on Thursday 19 November 2026 before notary Sven De Meulenaere."
+    ]
+   },
+   "cases": [
+    {
+     "lang": "nl",
+     "passages": "nl_compromis",
+     "answer": "De verkopers zijn Koenraad Vermeiren en zijn echtgenote Liesbeth De Backer, beiden wonende te Lier [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_compromis",
+     "answer": "Volgens artikel 3 betaalt de Koper een voorschot van 34.500 EUR op de derdenrekening van notaris Hilde Roggeman [2]. Het saldo is uiterlijk op vrijdag 26 maart 2027 verschuldigd [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_compromis",
+     "answer": "De koper is Annelies Van den Bossche [2].",
+     "flag": [
+      "Annelies",
+      "Bossche"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_compromis",
+     "answer": "De Koper moet een hypothecair krediet van maximum 280.000 EUR bekomen; mevrouw Van den Bossche heeft daarvoor Meester Joris Claeys als notaris aangeduid [3].",
+     "flag": [
+      "Bossche"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_compromis",
+     "answer": "Het voorschot wordt gestort op de derdenrekening van notaris Hilde Roggemans te Lier [2].",
+     "flag": [
+      "Roggemans"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_oprichting",
+     "answer": "**Oprichters**: Wout Vander Linden en Nadia El Amrani [1]. De akte werd op dinsdag 9 juni verleden voor Meester Evelien Sterckx, notaris te Hasselt [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_oprichting",
+     "answer": "Accountantskantoor Driesen & Pauwels BV kreeg een bijzondere volmacht voor de inschrijving in de Kruispuntbank van Ondernemingen [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_oprichting",
+     "answer": "Het eerste boekjaar eindigt op 31 december 2027 en de zetel is gevestigd in het Vlaams Gewest [2][3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_oprichting",
+     "answer": "Lindenhof BV beschikt over een startvermogen van 20.000 EUR en heeft honderd aandelen uitgegeven [2].",
+     "flag": [
+      "Lindenhof"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_oprichting",
+     "answer": "Nadia El Amrani werd benoemd tot niet-statutair bestuurder [3].",
+     "flag": [
+      "Nadia",
+      "Amrani"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_oprichting",
+     "answer": "De volstorting van het startvermogen blijkt uit een attest van bedrijfsrevisor Stijn Hoogmartens [2].",
+     "flag": [
+      "Stijn",
+      "Hoogmartens"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_zorgvolmacht",
+     "answer": "Mevr. Godelieve Janssens heeft haar dochter Katrien Wuyts als lasthebber aangesteld, met Pieter-Jan Wuyts als opvolger [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_zorgvolmacht",
+     "answer": "Conform artikel 6 oefent de lasthebber zijn opdracht kosteloos uit [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_zorgvolmacht",
+     "answer": "De Lastgever is Godelieve Jansen, weduwe van Albert Wuyts [1].",
+     "flag": [
+      "Jansen"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_zorgvolmacht",
+     "answer": "De volmacht treedt in werking zodra dokter Bart Goossens vaststelt dat Godelieve Janssens haar belangen niet meer zelf kan waarnemen [2].",
+     "flag": [
+      "Godelieve",
+      "Janssens"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_schenking",
+     "answer": "De schenkers zijn Marcel Declercq en Rita Vanhoutte, beiden uit Kortrijk; de begiftigden zijn Sofie en Thomas Declercq [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_schenking",
+     "answer": "De overschrijving gebeurt vanaf de rekening bij Westkrediet NV [2]. De akte werd verleden te Kortrijk voor notaris Lieven D'Hondt op 14 oktober 2026 [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_schenking",
+     "answer": "Sofie Declercq en Thomas Declercq ontvangen elk 75.000 EUR als voorschot op erfenis [2].",
+     "flag": [
+      "Sofie",
+      "Declercq",
+      "Thomas"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_schenking",
+     "answer": "Naast de kinderen ontvangt ook kleindochter Elise Maertens een som van 75.000 EUR [2].",
+     "flag": [
+      "Elise",
+      "Maertens"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_testament",
+     "answer": "Hubert Van Steenkiste vermaakt het vruchtgebruik van zijn hele nalatenschap aan zijn echtgenote Monique Lambrechts [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_testament",
+     "answer": "De bijzondere legaten zijn:\n- Jasper Desmet: de muntenverzameling\n- VZW Hospice De Morgenster: 10.000 EUR\n- Yvette Callewaert: de wagen [2]",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_testament",
+     "answer": "Het vruchtgebruik van de nalatenschap gaat naar zijn echtgenote, Monique Lambrecht [1].",
+     "flag": [
+      "Lambrecht"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_testament",
+     "answer": "Als testamentuitvoerder is Dries Van Steenkiste aangesteld [1].",
+     "flag": [
+      "Dries"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_huur",
+     "answer": "De Huurder — Youssef Benali en Charlotte De Smet — huurt van Scheldezicht NV, vertegenwoordigd door Filip Maes [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_huur",
+     "answer": "Het appartement ligt aan de Sint-Paulusplaats 5 bus 301 te Antwerpen; de huur gaat in op 1 januari 2027 en bedraagt 1.150 EUR per maand [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_huur",
+     "answer": "De overeenkomst werd op 3 december 2026 te Antwerpen ondertekend door F. Maes voor de Verhuurder en door Y. Benali en C. De Smet als Huurder [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_huur",
+     "answer": "Scheldezicht NV verhuurt het appartement voor een duur van negen jaar [2].",
+     "flag": [
+      "Scheldezicht"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_huur",
+     "answer": "Charlotte De Smet en Youssef Benali stellen een waarborg van drie maanden huur [3].",
+     "flag": [
+      "Charlotte",
+      "Youssef"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_hypotheek",
+     "answer": "De kredietnemers, Tom Willems en Sarah O'Brien, wonen te Heverlee [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_hypotheek",
+     "answer": "De Bank krijgt een hypotheek in eerste rang op de woning aan de Naamsesteenweg 402 te Heverlee [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_hypotheek",
+     "answer": "De Bank werd bij de akte vertegenwoordigd door mevrouw Ilse Peters [1].",
+     "flag": [
+      "Peters"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_hypotheek",
+     "answer": "Dijlekrediet NV verleent een krediet van 260.000 EUR, terugbetaalbaar in 240 maandelijkse termijnen [2].",
+     "flag": [
+      "Dijlekrediet"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_hypotheek",
+     "answer": "De akte werd verleden voor Meester An-Sofie Verbruggen, met tussenkomst van notaris Geert Vanoverbeke voor de kredietnemers [1].",
+     "flag": [
+      "Geert",
+      "Vanoverbeke"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_compromis",
+     "answer": "Les vendeurs sont Bernard Lejeune et son épouse Françoise Dubois, domiciliés à Namur ; l'acquéreur est Monsieur Mehdi Bouzid [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_compromis",
+     "answer": "Selon l'article 2, l'Acquéreur verse un acompte de 29.000 EUR sur le compte tiers de Maître Céline Hanquet, notaire à Namur, le solde étant dû au plus tard le lundi 15 février 2027 [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_compromis",
+     "answer": "L'acquéreur est Monsieur Mehdi Bouzidi, domicilié à Jambes [1].",
+     "flag": [
+      "Bouzidi"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_compromis",
+     "answer": "Le contrôle de l'installation électrique a été réalisé par Électro-Contrôle Mosan ASBL [2].",
+     "flag": [
+      "Électro-Contrôle",
+      "Mosan"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_constitution",
+     "answer": "**Comparants** : Aurélie Lambert et Jean-François Le Clercq, devant Maître Olivier de Radiguès, notaire à Liège [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_constitution",
+     "answer": "Procuration est donnée à la Fiduciaire Collignon & Associés SA pour les formalités auprès de la Banque-Carrefour des Entreprises [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_constitution",
+     "answer": "Ourthebois SRL a pour objet la conception et la fabrication de mobilier sur mesure et dispose de capitaux propres de départ de 15.000 EUR [2].",
+     "flag": [
+      "Ourthebois"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_constitution",
+     "answer": "Madame Aurélie Lambrecht a été nommée administratrice non statutaire [3].",
+     "flag": [
+      "Lambrecht"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_constitution",
+     "answer": "Monsieur Jean-François Le Clercq est nommé administrateur non statutaire [3].",
+     "flag": [
+      "Jean-François",
+      "Clercq"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_testament",
+     "answer": "Marguerite Dupont, veuve d'Émile Grégoire, institue sa nièce Hélène Grégoire-Delvaux comme légataire universelle [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_testament",
+     "answer": "Legs particuliers :\n- Noémie Petit : les bijoux\n- ASBL Les Amis du Beffroi : 5.000 EUR\n- André Vandenberghe : la bibliothèque [2]",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_testament",
+     "answer": "La testatrice, Marguerite Dupond, institue sa nièce légataire universelle [1].",
+     "flag": [
+      "Dupond"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_testament",
+     "answer": "Maître Benoît Hallet est désigné comme exécuteur testamentaire [1].",
+     "flag": [
+      "Benoît",
+      "Hallet"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_testament",
+     "answer": "Les bijoux reviennent à sa filleule Noémie Petit et la voiture à son neveu Lucas Marchal [2].",
+     "flag": [
+      "Lucas",
+      "Marchal"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_bail",
+     "answer": "Le bailleur est Philippe Massart, de Wavre ; les preneurs sont Thi Lan Nguyen et Matteo Rossi, et Paolo Rossi intervient comme garant [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_bail",
+     "answer": "Le Bailleur loue au Preneur une maison sise chaussée de Louvain 218 à Wavre, pour un loyer mensuel de 1.250 EUR [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_bail",
+     "answer": "Un état des lieux d'entrée sera dressé par l'expert Xavier Delfosse avant le 1er mars 2027 [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_bail",
+     "answer": "Paolo Rossi se porte caution solidaire des obligations du Preneur [3].",
+     "flag": [
+      "Paolo",
+      "Rossi"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_bail",
+     "answer": "L'état des lieux d'entrée sera dressé par Xavier Delfosse [2].",
+     "flag": [
+      "Xavier",
+      "Delfosse"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_procuration",
+     "answer": "Henri Vander Elst donne pouvoir à sa fille, Isabelle Vander Elst, de vendre l'appartement sis Zeedijk 150 à Knokke-Heist [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_procuration",
+     "answer": "L'acte de vente sera reçu par le notaire Sébastien Wathelet, à Bruxelles, et la procuration reste valable jusqu'au 30 juin 2027 [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_procuration",
+     "answer": "L'acte sera reçu par le notaire Sébastien Vathelet [2].",
+     "flag": [
+      "Vathelet"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_procuration",
+     "answer": "En cas d'empêchement de sa fille, le mandant désigne son gendre, Monsieur Christophe Lemaire [1].",
+     "flag": [
+      "Christophe",
+      "Lemaire"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_succession",
+     "answer": "Jacques Fontaine est décédé à Charleroi le 8 mai 2026 et laisse trois héritiers : Nicole Fontaine, Stéphane Fontaine et Chloé Fontaine-Mertens [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_succession",
+     "answer": "D'après la déclaration, les avoirs auprès de la Banque du Hainaut SA s'élèvent à 62.340,18 EUR [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_succession",
+     "answer": "Les frais funéraires de 5.200 EUR ont été facturés par les pompes funèbres Lacroix [2].",
+     "flag": [
+      "Lacroix"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_succession",
+     "answer": "Le prêt à tempérament de Jacques Fontaine présente un solde de 3.870 EUR [3].",
+     "flag": [
+      "Jacques",
+      "Fontaine"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_pacte",
+     "answer": "La convention est conclue entre Valsambre SA, représentée par Laurent Deprez, et les Fondateurs, Inès Carlier et Tanguy de Hemptinne, en présence de Novalys SA [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_pacte",
+     "answer": "Toutefois, toute cession d'actions reste soumise à un droit de préemption au profit des autres actionnaires [2]. Les litiges relèvent du tribunal de l'entreprise du Hainaut, division Charleroi [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_pacte",
+     "answer": "Les Fondateurs s'interdisent toute activité concurrente en Belgique et au Luxembourg pendant trois ans après leur départ [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_pacte",
+     "answer": "Le conseil d'administration de Novalys SA compte cinq membres, dont deux proposés par Valsambre SA [2].",
+     "flag": [
+      "Novalys",
+      "Valsambre"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_pacte",
+     "answer": "L'administrateur indépendant désigné de commun accord est Madame Brigitte Stassart [2].",
+     "flag": [
+      "Brigitte",
+      "Stassart"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "en",
+     "passages": "en_sha",
+     "answer": "**Parties**: Kestrel NV as Investor, the Founders Hannah De Wolf and Ruben Aerts, and Tidewater BV as the Company [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_sha",
+     "answer": "The Board has four directors: the Investor nominates one and the Founders nominate two [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_sha",
+     "answer": "However, any dispute goes to the Dutch-speaking Enterprise Court of Ghent, and the Agreement is governed by Belgian law [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_sha",
+     "answer": "Kestrel NV may nominate one of the four directors of Tidewater BV [2].",
+     "flag": [
+      "Kestrel",
+      "Tidewater"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "en",
+     "passages": "en_sha",
+     "answer": "Pieter Van Riet signed for the Investor [1].",
+     "flag": [
+      "Pieter",
+      "Riet"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "en",
+     "passages": "en_sha",
+     "answer": "The Founders are Hannah De Wolf and Ruben Aarts [1].",
+     "flag": [
+      "Aarts"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "en",
+     "passages": "en_deed",
+     "answer": "The sellers are James O'Sullivan and Priya Raman; the buyer is Ingrid Sørensen [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_deed",
+     "answer": "Based on the deed, the apartment is in Residence Cinquantenaire at Avenue de Tervueren 96 in Etterbeek and was sold for EUR 512,000 [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_deed",
+     "answer": "The Buyer was assisted by Maître Antoine Gillard, and a soil certificate was issued by Brussels Environment on 2 September 2026 [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_deed",
+     "answer": "The deed was passed before notary Charlotte Verstraete in Brussels [1].",
+     "flag": [
+      "Verstraete"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "en",
+     "passages": "en_deed",
+     "answer": "The apartment was valued beforehand by surveyor Malcolm Whitfield [2].",
+     "flag": [
+      "Malcolm",
+      "Whitfield"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "en",
+     "passages": "en_poa",
+     "answer": "Dr. Eleanor Whitcombe-Hayes appoints Mr Maarten Goethals to represent her at the extraordinary general meeting of Brabo Shipping NV on Monday 18 January 2027 [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_poa",
+     "answer": "The power of attorney was signed in Cambridge on 5 January 2027 by E. Whitcombe-Hayes and stays valid for an adjourned meeting [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_poa",
+     "answer": "Maarten Goethals may vote on the capital increase and sign the minutes [2].",
+     "flag": [
+      "Maarten",
+      "Goethals"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "en",
+     "passages": "en_poa",
+     "answer": "If Mr Goethals is unavailable, his colleague Ms Fiona Abernathy may act in his place [1].",
+     "flag": [
+      "Fiona",
+      "Abernathy"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "en",
+     "passages": "en_lease",
+     "answer": "Harbourgate Properties NV, represented by Mr Dirk Lauwers, is the Landlord; Green Fig Bakery Ltd, represented by Ms Amara Okafor, is the Tenant [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_lease",
+     "answer": "The lease starts on 1 February 2027, and the rent of EUR 48,000 a year is indexed each February [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_lease",
+     "answer": "Oakhurst Ltd guarantees the Tenant's obligations up to EUR 24,000 [3].",
+     "flag": [
+      "Oakhurst"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "en",
+     "passages": "en_lease",
+     "answer": "The notarial deed will be executed before notary Bram Ceulemans [2].",
+     "flag": [
+      "Bram",
+      "Ceulemans"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "en",
+     "passages": "en_lease",
+     "answer": "The Tenant's obligations are additionally secured by a guarantee from Northquay NV [3].",
+     "flag": [
+      "Northquay"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "en",
+     "passages": "en_will",
+     "answer": "Margaret Anne Thornbury chose the law of England and Wales for her succession and appointed her son Oliver Thornbury as executor [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_will",
+     "answer": "Her daughter Sophie Thornbury-Maes receives the Knokke-Heist apartment, Finn Maes the shares in Thornbury Mills Ltd, and Coastal Paws VZW EUR 15,000 [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_will",
+     "answer": "Oliver Thornbury is appointed executor of the estate [2].",
+     "flag": [
+      "Oliver"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "en",
+     "passages": "en_will",
+     "answer": "Finn Maas inherits the shares in Thornbury Mills Ltd [2].",
+     "flag": [
+      "Maas"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "en",
+     "passages": "en_will",
+     "answer": "The residue goes in equal shares to her children, with her sister Judith Calloway as substitute beneficiary [2].",
+     "flag": [
+      "Judith",
+      "Calloway"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "en",
+     "passages": "en_mortgage",
+     "answer": "The Lender is Leiebank NV, represented by Mrs Veerle Timmermans; the Borrower is Mr Rajesh Kumar together with Mrs Elke Van Damme [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_mortgage",
+     "answer": "The deed was signed in Ghent on Thursday 19 November 2026 before notary Sven De Meulenaere [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_mortgage",
+     "answer": "Leiebank NV lends EUR 310,000 to Rajesh Kumar and Elke Van Damme at a fixed rate of 3.15% [2].",
+     "flag": [
+      "Leiebank",
+      "Rajesh",
+      "Kumar",
+      "Elke",
+      "Damme"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "en",
+     "passages": "en_mortgage",
+     "answer": "The outstanding balance insurance is with Noorderlicht Verzekeringen NV [2].",
+     "flag": [
+      "Noorderlicht",
+      "Verzekeringen"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "en",
+     "passages": "en_mortgage",
+     "answer": "The mortgage deed was passed before notary Sven De Meulenaer [3].",
+     "flag": [
+      "Meulenaer"
+     ],
+     "kind": "misspelled"
+    }
+   ]
+  },
+  "first": {
+   "passages": {
+    "nl_sale": [
+     "De verkoper, de heer Jan Peeters, verkoopt aan de Koper het Goed.",
+     "Mevrouw Els Maes, hierna de Koper, betaalt de Prijs bij de Akte."
+    ],
+    "nl_list": [
+     "Verkopers:\n- Peeters Jan, wonende te Gent.\n- Maes Els, wonende te Brugge.",
+     "Het goed wordt verkocht voor de prijs vermeld in de akte."
+    ],
+    "nl_open": [
+     "Volgens het plan is het perceel 500 m² groot.",
+     "Peeters verklaart het goed te verkopen."
+    ],
+    "nl_title": [
+     "Notaris De Smet bevestigt de verkoop. Dhr. Peeters tekent.",
+     "De akte wordt verleden te Gent."
+    ],
+    "fr_sale": [
+     "Comparaît M. Dupont, vendeur, qui vend à l'Acheteur le Bien.",
+     "Madame Claire Lambert, ci-après l'Acheteur, paie le Prix à la signature."
+    ],
+    "fr_open": [
+     "Selon le plan, la parcelle mesure 500 m².",
+     "Maître Leroy reçoit l'acte à Liège."
+    ],
+    "en_sale": [
+     "The Seller, Mr John Smith, sells the Property to the Buyer.",
+     "Mrs Anna Brown, hereinafter the Buyer, pays the Price on signing."
+    ],
+    "en_open": [
+     "Based on the survey, the plot is 500 m².",
+     "However, the deposit is not refundable."
+    ],
+    "en_table": [
+     "| Shareholder | Shares |\n| Smith | 60 |\n| Brown | 40 |",
+     "The company has two shareholders."
+    ]
+   },
+   "cases": [
+    {
+     "lang": "nl",
+     "passages": "nl_sale",
+     "answer": "De verkoper is Jan Peeters [1]. De Koper betaalt de Prijs [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_sale",
+     "answer": "Volgens de akte verkoopt Jan Peeters het Goed [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_sale",
+     "answer": "Mevrouw Els Maes is de Koper [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_open",
+     "answer": "Volgens het plan is het perceel 500 m² groot [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_open",
+     "answer": "Conform het plan meet het perceel 500 m² [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_title",
+     "answer": "Notaris De Smet bevestigt de verkoop [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_list",
+     "answer": "De verkopers zijn Jan Peeters en Els Maes [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_sale",
+     "answer": "**Partijen**: de verkoper is Jan Peeters [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_sale",
+     "answer": "In maart betaalt de Koper de Prijs [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_sale",
+     "answer": "Le vendeur est M. Dupont [1]. L'Acheteur paie le Prix [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_sale",
+     "answer": "Selon l'acte, Claire Lambert est l'Acheteur [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_open",
+     "answer": "Selon le plan, la parcelle mesure 500 m² [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_open",
+     "answer": "Maître Leroy reçoit l'acte [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_sale",
+     "answer": "The Seller is John Smith [1]. The Buyer pays the Price on signing [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_open",
+     "answer": "Based on the survey, the plot is 500 m² [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_open",
+     "answer": "However, the deposit is not refundable [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_sale",
+     "answer": "According to the deed, Anna Brown is the Buyer [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "en_table",
+     "answer": "Smith holds 60 shares [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "nl_sale",
+     "answer": "The seller is Jan Peeters [1]. The Buyer pays the Price [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "fr_sale",
+     "answer": "The buyer, Claire Lambert, pays the Price on signing [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_sale",
+     "answer": "De verkoper is Jan Peeters [2].",
+     "flag": [
+      "Peeters"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_sale",
+     "answer": "Peeters verkoopt het Goed [2].",
+     "flag": [
+      "Peeters"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_list",
+     "answer": "Peeters verkoopt het goed [2].",
+     "flag": [
+      "Peeters"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_title",
+     "answer": "De akte wordt verleden door Notaris De Smet [2].",
+     "flag": [
+      "Smet"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_open",
+     "answer": "Peeters verklaart te verkopen [1].",
+     "flag": [
+      "Peeters"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_sale",
+     "answer": "Dupont vend le Bien [2].",
+     "flag": [
+      "Dupont"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_sale",
+     "answer": "L'Acheteur est Claire Lambert [1].",
+     "flag": [
+      "Lambert"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_open",
+     "answer": "Maître Leroy mesure la parcelle [1].",
+     "flag": [
+      "Leroy"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "en",
+     "passages": "en_sale",
+     "answer": "The Buyer is Anna Brown [1].",
+     "flag": [
+      "Brown"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "en",
+     "passages": "en_sale",
+     "answer": "Smith sells the Property [2].",
+     "flag": [
+      "Smith"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "en",
+     "passages": "en_table",
+     "answer": "Brown holds 40 shares [2].",
+     "flag": [
+      "Brown"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "en",
+     "passages": "nl_sale",
+     "answer": "The buyer is Els Maes [1].",
+     "flag": [
+      "Maes"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_sale",
+     "answer": "De verkoper is Jan Peters [1].",
+     "flag": [
+      "Peters"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_sale",
+     "answer": "Le vendeur est M. Dupond [1].",
+     "flag": [
+      "Dupond"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "en",
+     "passages": "en_sale",
+     "answer": "The Seller is John Smyth [1].",
+     "flag": [
+      "Smyth"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_sale",
+     "answer": "De verkoper is Jan Janssens [1].",
+     "flag": [
+      "Janssens"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "fr",
+     "passages": "fr_sale",
+     "answer": "Le vendeur est M. Martin [1].",
+     "flag": [
+      "Martin"
+     ],
+     "kind": "planted"
+    },
+    {
+     "lang": "en",
+     "passages": "en_sale",
+     "answer": "The Seller is John Taylor [1].",
+     "flag": [
+      "Taylor"
+     ],
+     "kind": "planted"
+    }
+   ]
+  },
+  "second": {
+   "passages": {
+    "n1_verkoop": [
+     "VERKOOPAKTE. Op heden, twaalf maart tweeduizend zesentwintig, verschijnen voor Meester Hilde VANDENABEELE, notaris te Deinze: de heer Koenraad Verstichel en mevrouw Griet De Smedt-Lammens, wonende te 9800 Deinze, Kortrijkstraat 214, hierna genoemd 'de Verkoper'.",
+     "En: de heer Yusuf Bensaïd, wonende te 9000 Gent, Sleepstraat 61, hierna genoemd 'de Koper'. De Verkoper verklaart te verkopen aan de Koper, die aanvaardt, een woonhuis gelegen te Nazareth, Drapstraat 7, kadastraal bekend sectie B nummer 412K.",
+     "PRIJS. De verkoop is toegestaan en aanvaard voor de prijs van tweehonderdzesenveertigduizend euro (€ 246.000). De Koper betaalt het saldo op het ogenblik van het verlijden van de authentieke akte. Het voorschot van tien procent werd betaald op de derdenrekening van notaris Vandenabeele."
+    ],
+    "n2_oprichting_bv": [
+     "OPRICHTING. De comparanten richten een besloten vennootschap op onder de naam 'Brouwerij Tieltse Hoppe', afgekort 'Tieltse Hoppe BV', hierna 'de Vennootschap'. De zetel is gevestigd in het Vlaamse Gewest, op het adres Markt 3, 8700 Tielt.",
+     "OPRICHTERS. 1. De heer Jurgen Van Hoorebeke, geboren te Roeselare. 2. De naamloze vennootschap 'Gistfabriek Callewaert', afgekort Callewaert NV, met zetel te Izegem, vertegenwoordigd door haar bestuurder mevrouw Saskia Dewulf.",
+     "BESTUUR. De Vennootschap wordt bestuurd door één of meer bestuurders. Tot eerste niet-statutaire bestuurder wordt benoemd: de heer Jurgen Van Hoorebeke voornoemd, die aanvaardt. Zijn mandaat is onbezoldigd.",
+     "INBRENG. Elke oprichter brengt in geld in. Callewaert NV schrijft in op zeshonderd aandelen; de heer Van Hoorebeke schrijft in op vierhonderd aandelen. De inbreng werd gestort op een bijzondere rekening bij Spaarbank Leiedal."
+    ],
+    "n3_krediet": [
+     "KREDIETOPENING. Tussen de naamloze vennootschap Kempische Hypotheekkas, met zetel te 2300 Turnhout, Grote Markt 41, hierna 'de Kredietgever', en de heer Dries Op de Beeck en mevrouw Naima El Khattabi, samen 'de Kredietnemer'.",
+     "HYPOTHEEK. Tot waarborg van de kredietopening verleent de Kredietnemer hypotheek op een appartement gelegen te Mol, Statiestraat 18 bus 3, ten belope van honderdvijfentachtigduizend euro in hoofdsom.",
+     "VOLMACHT. De Kredietnemer verleent een hypothecair mandaat ten belope van vijfentwintigduizend euro. De Kredietgever doet woonstkeuze in zijn zetel te Turnhout."
+    ],
+    "n4_nalatenschap": [
+     "VERKLARING VAN NALATENSCHAP. Overleden: mevrouw Godelieve VERMEIREN, weduwe van de heer Marcel Huysentruyt, laatst wonende te 9160 Lokeren, Zelebaan 52, overleden te Lokeren op 4 juni 2026.",
+     "ERFGENAMEN. De nalatenschap komt toe aan haar twee kinderen: de heer Patrick Huysentruyt, wonende te Sint-Niklaas, en mevrouw Ann Huysentruyt, wonende te Waasmunster, elk voor de helft in volle eigendom.",
+     "TESTAMENT. Er werd een eigenhandig testament teruggevonden, neergelegd bij notaris Wouter Van der Linden te Lokeren, waarbij een legaat wordt toegekend aan de vzw Dierenasiel Durmevallei."
+    ],
+    "n5_handelshuur": [
+     "HANDELSHUUROVEREENKOMST. De verhuurder, de commanditaire vennootschap Vastgoed Mertens-Claeys CommV, met zetel te 3000 Leuven, Tiensestraat 99, hierna 'de Verhuurder', verhuurt aan de Huurder.",
+     "De huurder is de besloten vennootschap Bakkerij Ooms BV, vertegenwoordigd door de heer Stijn Ooms, hierna 'de Huurder'. Het gehuurde goed is een handelsgelijkvloers te Leuven, Brusselsestraat 12.",
+     "DUUR EN HUURPRIJS. De huur wordt aangegaan voor negen jaar vanaf 1 januari 2027. De Huurder betaalt een maandelijkse huurprijs van tweeduizend driehonderd euro, te betalen op rekening van de Verhuurder bij Bank Dijleland."
+    ],
+    "n6_notulen_nv": [
+     "NOTULEN VAN DE BUITENGEWONE ALGEMENE VERGADERING van de naamloze vennootschap Logistiek Schelde-Rupel NV, gehouden te Boom, Kapelstraat 5, op 15 oktober 2026. De vergadering wordt voorgezeten door de heer Bart D'Hondt.",
+     "AANWEZIGHEDEN. Zijn aanwezig of vertegenwoordigd: de vennootschap Holding Peeters-Van Laer BV, eigenaar van 7.500 aandelen, en mevrouw Lotte Vanden Bossche, eigenaar van 2.500 aandelen. De voorzitter stelt vast dat de vergadering geldig kan beraadslagen.",
+     "BESLUITEN. Eerste besluit: de vergadering beslist de zetel te verplaatsen naar 2845 Niel, Hoekstraat 40. Tweede besluit: de vergadering benoemt mevrouw Lotte Vanden Bossche tot bestuurder."
+    ],
+    "n7_mail_schenking": [
+     "Van: kantoor notaris Ruben Ghysels. Beste mevrouw Dumoulin, in bijlage vindt u het ontwerp van de akte van schenking. De ondertekening is voorzien op ons kantoor te Brugge, Langestraat 88, op dinsdag 9 december.",
+     "Van: Chantal Dumoulin. Beste notaris, mijn zoon Arno Dumoulin zal aanwezig zijn als begiftigde. Mijn ex-echtgenoot Freddy Vercruysse hoeft niet te tekenen, toch?",
+     "Van: kantoor notaris Ruben Ghysels. Inderdaad, de heer Vercruysse moet niet tussenkomen. Gelieve wel uw identiteitskaart en die van de Begiftigde mee te brengen."
+    ],
+    "n8_volmacht": [
+     "VOLMACHT. Ondergetekende, mevrouw Elke Wauters-Desmet, wonende te 3500 Hasselt, Kuringersteenweg 301, hierna 'de Volmachtgever', stelt aan tot bijzondere lasthebber: de heer Thibault Moens, bediende op het kantoor van notaris Sofie Lambrechts te Genk.",
+     "OPDRACHT. De lasthebber krijgt de macht om in naam van de Volmachtgever te verkopen aan de heer Kenan Yilmaz een bouwgrond gelegen te Zonhoven, Heidestraat, met een oppervlakte van acht aren twaalf centiaren."
+    ],
+    "f1_vente": [
+     "ACTE DE VENTE. L'an deux mille vingt-six, le vingt mai, par-devant Maître Bénédicte du Roy de Blicquy, notaire à Namur, ont comparu: Madame Josiane LEMAIRE, domiciliée à 5000 Namur, rue de Fer 23, ci-après dénommée « la Venderesse ».",
+     "Et: Monsieur Grégoire d'Aubremont et Madame Inès Haddouchi, domiciliés à Jambes, avenue Jean Materne 140, ci-après dénommés « les Acquéreurs ». La Venderesse déclare vendre aux Acquéreurs une maison sise à Profondeville, chemin de la Hulle 9.",
+     "PRIX. La vente est consentie pour le prix de trois cent dix mille euros. Les Acquéreurs ont payé un acompte de trente et un mille euros sur le compte de tiers du notaire du Roy de Blicquy."
+    ],
+    "f2_srl": [
+     "CONSTITUTION. Les comparants constituent une société à responsabilité limitée sous la dénomination « Ateliers Fontaine-Leclercq », en abrégé « AFL SRL », ci-après « la Société ». Le siège est établi en Région wallonne, à 7500 Tournai, rue Royale 61.",
+     "FONDATEURS. Monsieur Laurent Fontaine, domicilié à Mouscron, et Madame Céline Leclercq, domiciliée à Ath. Chaque fondateur souscrit cinq cents actions.",
+     "ADMINISTRATION. La Société est administrée par un administrateur unique, Monsieur Laurent Fontaine, nommé pour une durée illimitée. Son mandat est gratuit."
+    ],
+    "f3_credit": [
+     "OUVERTURE DE CRÉDIT. Entre la société anonyme Crédit Mosan SA, ayant son siège à 4000 Liège, boulevard d'Avroy 77, ci-après « le Prêteur », et Monsieur Mehdi Benali, ci-après « l'Emprunteur ».",
+     "HYPOTHÈQUE. L'Emprunteur consent une hypothèque en premier rang sur un appartement situé à Seraing, rue du Molinay 15, pour sûreté d'un montant de cent soixante mille euros.",
+     "Le présent acte est reçu par Maître Arnaud Van Cauwenberghe, notaire à Liège, en présence de Maître Delphine Lhoest, notaire à Huy, assistant l'Emprunteur."
+    ],
+    "f4_succession": [
+     "DÉCLARATION DE SUCCESSION. Défunt: Monsieur Raymond DUBUISSON, veuf de Madame Yvette Gilson, décédé à Charleroi le 2 août 2026, domicilié en dernier lieu à 6001 Marcinelle, rue Destrée 8.",
+     "HÉRITIERS. La succession est recueillie par Madame Martine Dubuisson, domiciliée à Fleurus, et par Monsieur Olivier Dubuisson, domicilié à Gosselies, chacun pour moitié.",
+     "PASSIF. Est déclarée une dette envers l'ASBL Maison de Repos Les Tilleuls, établie à Montignies-sur-Sambre, pour frais d'hébergement."
+    ],
+    "f5_bail": [
+     "BAIL DE RÉSIDENCE PRINCIPALE. Le bailleur, Monsieur Philippe Delvaux, domicilié à 1400 Nivelles, rue de Namur 33, ci-après « le Bailleur », donne en location au Preneur.",
+     "Le preneur est Mademoiselle Aïcha Mbuyi, ci-après « le Preneur ». Le bien loué est un studio situé à Ottignies, avenue des Combattants 4 boîte 2.",
+     "LOYER ET GARANTIE. Le loyer mensuel est fixé à six cent quatre-vingts euros. La garantie locative de deux mois est constituée auprès de la Banque Brabançonne de Wavre."
+    ],
+    "f6_pv_sa": [
+     "PROCÈS-VERBAL DE L'ASSEMBLÉE GÉNÉRALE EXTRAORDINAIRE de la société anonyme Verreries Sambre-et-Meuse SA, tenue à Jumet, rue de Gosselies 210, le 3 novembre 2026, sous la présidence de Monsieur Jean-Luc Van Damme.",
+     "BUREAU. Le président désigne comme secrétaire Madame Nathalie Lefebvre-Wauthier et comme scrutateur Monsieur Kevin Dethier.",
+     "RÉSOLUTIONS. L'assemblée décide d'augmenter le capital à concurrence de deux cent mille euros par apport en numéraire de la société Participations Hennuyères SA. L'assemblée confère tous pouvoirs à Maître Sylvie Hanquet, notaire à Charleroi, pour la coordination des statuts."
+    ],
+    "f7_mail_donation": [
+     "De: étude du notaire Pascal Gérard. Chère Madame Collignon, veuillez trouver ci-joint le projet d'acte de donation. La signature aura lieu en notre étude à Arlon, Grand-Rue 17, le jeudi 15 janvier.",
+     "De: Simone Collignon. Cher Maître, ma fille Élodie Collignon-Schmit sera présente. Mon voisin, Monsieur Fernand Thill, souhaite également acheter la parcelle à Messancy.",
+     "De: étude du notaire Pascal Gérard. Bien noté. Pour l'achat par Monsieur Thill, nous ouvrirons un dossier séparé. La Donataire devra apporter sa carte d'identité."
+    ],
+    "f8_asbl": [
+     "STATUTS. Il est constitué une association sans but lucratif dénommée « Les Amis du Moulin de Bierges », en abrégé « AMB ASBL », ci-après « l'Association ». Son siège est établi à 1300 Wavre, chemin du Moulin 2.",
+     "ORGANE D'ADMINISTRATION. Sont nommés administrateurs: Madame Hélène Vanderborght, présidente, Monsieur Sébastien Lejeune, trésorier, et Monsieur Abdel Ouarzazi, secrétaire.",
+     "PROCURATION. L'Association donne procuration à Madame Hélène Vanderborght pour accomplir les formalités auprès du greffe du tribunal de l'entreprise du Brabant wallon."
+    ],
+    "e1_spa": [
+     "SHARE PURCHASE AGREEMENT. This agreement is made between Harrowgate Software Ltd, a company incorporated in England with registered office at 14 Calder Lane, Leeds, hereinafter 'the Seller', and Brugmann Digital NV, hereinafter 'the Purchaser'.",
+     "SHARES. The Seller sells to the Purchaser all 10,000 shares in Kestrel Analytics BV, hereinafter 'the Company', with registered office at Lange Lozanastraat 210, 2018 Antwerp.",
+     "COMPLETION. Completion shall take place at the offices of notary Mr Pieter-Jan Goossens in Antwerp. The Purchaser shall pay the price to the escrow account held by Wexford & Baines LLP."
+    ],
+    "e2_incorporation": [
+     "DEED OF INCORPORATION (unofficial English translation). Before Mrs Tine Verhaegen, notary in Mechelen, appeared: Dr Rajesh Venkataraman, residing in Bonheiden, and Mrs Olga Kowalczyk, residing in Lier, hereinafter 'the Founders'.",
+     "NAME AND SEAT. The Founders incorporate a private limited company under the name 'Northbridge Clinical Research', abbreviated 'NCR BV', hereinafter 'the Company'. Its registered office is at Bruul 45, 2800 Mechelen.",
+     "DIRECTORS. Dr Rajesh Venkataraman is appointed sole director for an indefinite period. The Company's first financial year ends on 31 December 2027."
+    ],
+    "e3_mortgage": [
+     "MORTGAGE DEED summary. The lender is Brabant Mutual Bank NV, with registered office at Rue Belliard 120, 1040 Brussels, hereinafter 'the Bank'. The borrower is Mr Callum O'Sullivan, hereinafter 'the Borrower'.",
+     "SECURITY. The Borrower grants a first-ranking mortgage on a house located at Avenue des Cerisiers 31, Woluwe-Saint-Lambert, to secure a loan of 420,000 euros.",
+     "GUARANTOR. Mrs Fiona O'Sullivan-Reid, spouse of the Borrower, intervenes as joint guarantor. The deed is executed before notary Mr Didier Vandermeulen in Brussels."
+    ],
+    "e4_inheritance": [
+     "CERTIFICATE OF INHERITANCE. Deceased: Mr Geoffrey ASHWORTH, British national, last residing at Kerkstraat 9, 8300 Knokke-Heist, died on 11 September 2026.",
+     "HEIRS. The estate devolves to his daughters Mrs Harriet Ashworth-Lyle, residing in Bath, and Ms Imogen Ashworth, residing in Ghent, in equal shares.",
+     "ASSETS ABROAD. The deceased held an account with Penrose & Hale Private Bank in Guernsey. The executor named in the will is Mr Nigel Penhallow, solicitor at Trelawny Penhallow LLP in Truro."
+    ],
+    "e5_office_lease": [
+     "OFFICE LEASE. The landlord is Quayside Estates SA, with registered office at Place du Luxembourg 6, 1050 Ixelles, hereinafter 'the Landlord'. The tenant is Lumen Translation Services VOF, hereinafter 'the Tenant'.",
+     "PREMISES. The Landlord lets to the Tenant the third floor of the building at Rue de la Loi 155, Brussels, together with two parking spaces.",
+     "RENT. The Tenant shall pay a monthly rent of 4,800 euros. The rent is indexed annually on the anniversary of the lease. Partners of the Tenant are Ms Anouk Verbruggen and Mr Tomasz Wiśniewski."
+    ],
+    "e6_poa": [
+     "POWER OF ATTORNEY. I, the undersigned, Mrs Margaret Delacroix-Whitfield, residing at 22 Primrose Hill Road, London, hereinafter 'the Principal', appoint as attorney: Ms Lieve Callebaut, employee of the office of notary Mr Joris Vanhecke in Kortrijk.",
+     "SCOPE. The attorney may, in the name of the Principal, accept the inheritance of the late Mr Albert Delacroix and sign the deed of partition with Mr Hugo Delacroix, brother of the Principal."
+    ],
+    "e7_mail_sale": [
+     "From: office of notary Mrs Evelien Daems. Dear Mr Thornbury, please find attached the draft deed of sale for the flat at Zeedijk 120, Ostend. Signing is scheduled at our office in Ostend on Friday 23 January.",
+     "From: Alistair Thornbury. Dear notary, my partner Mr Joaquim Ferreira-Santos will also sign as co-purchaser. Our bank is Northsea Savings Ltd; their contact is Ms Priya Ramaswamy.",
+     "From: office of notary Mrs Evelien Daems. Noted. We will need the loan offer from Northsea Savings Ltd before signing. Both Purchasers must bring their passports."
+    ],
+    "e8_agm": [
+     "MINUTES OF THE ANNUAL GENERAL MEETING of Silverbirch Pharma NV, held at Ottergemsesteenweg 400, 9000 Ghent, on 20 June 2026. The meeting is chaired by Dr Marieke Van Acker.",
+     "ATTENDANCE. Present are the shareholders Pinewood Ventures Ltd, holding 60,000 shares, and Mr Desmond Achterberg, holding 15,000 shares. Mr Ward De Clercq acts as secretary.",
+     "RESOLUTIONS. The meeting approves the annual accounts, grants discharge to the directors and appoints Bollaert & Partners Auditors CommV, represented by Mrs Kathleen Bollaert, as statutory auditor."
+    ]
+   },
+   "cases": [
+    {
+     "lang": "nl",
+     "passages": "n1_verkoop",
+     "answer": "De Verkoper bestaat uit de heer Koenraad Verstichel en mevrouw Griet De Smedt-Lammens, wonende te Deinze [1]. De Koper is de heer Yusuf Bensaïd [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n1_verkoop",
+     "answer": "De Koper betaalt het saldo bij het verlijden van de authentieke akte [3]. Het voorschot werd betaald op de derdenrekening van notaris VANDENABEELE [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n1_verkoop",
+     "answer": "Het verkochte woonhuis ligt in de Drapstraat te Nazareth en de akte wordt verleden door notaris Vandenabeele [2].",
+     "flag": [
+      "Vandenabeele"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "nl",
+     "passages": "n1_verkoop",
+     "answer": "De Koper woont in de Kortrijkstraat te Gent [2].",
+     "flag": [
+      "Kortrijkstraat"
+     ],
+     "kind": "place"
+    },
+    {
+     "lang": "nl",
+     "passages": "n1_verkoop",
+     "answer": "De Verkoper is de heer Koenraad Verstigel [1].",
+     "flag": [
+      "Verstigel"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "nl",
+     "passages": "n2_oprichting_bv",
+     "answer": "Tieltse Hoppe BV heeft haar zetel op de Markt 3 in Tielt [1]. Callewaert NV is een van de oprichters en wordt vertegenwoordigd door mevrouw Saskia Dewulf [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n2_oprichting_bv",
+     "answer": "Eerste bestuurder is de heer Jurgen VAN HOOREBEKE [3]. De inbreng werd gestort bij Spaarbank Leiedal [4].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n2_oprichting_bv",
+     "answer": "Mevrouw Saskia Dewulf vertegenwoordigt de oprichter die zeshonderd aandelen neemt [4].",
+     "flag": [
+      "Saskia",
+      "Dewulf"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "nl",
+     "passages": "n2_oprichting_bv",
+     "answer": "De Vennootschap wordt bestuurd door de heer Jurgen Van Hoorebeke en zijn echtgenote Marleen Coppens [3].",
+     "flag": [
+      "Marleen",
+      "Coppens"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "nl",
+     "passages": "n2_oprichting_bv",
+     "answer": "Callewaert NV heeft haar zetel te Tielt [2].",
+     "flag": [
+      "Tielt"
+     ],
+     "kind": "place"
+    },
+    {
+     "lang": "nl",
+     "passages": "n3_krediet",
+     "answer": "De Kredietgever is Kempische Hypotheekkas, met zetel aan de Grote Markt 41 te Turnhout [1]. Het gehypothekeerde appartement ligt in de Statiestraat te Mol [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n3_krediet",
+     "answer": "Volgens de akte doet de Kredietgever woonstkeuze in Turnhout [3]. De Kredietnemer zijn de heer Dries Op de Beeck en mevrouw Naima El Khattabi [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n3_krediet",
+     "answer": "De kredietnemers zijn Dries Op de Beek en Naima El Khattabi [1].",
+     "flag": [
+      "Beek"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "nl",
+     "passages": "n3_krediet",
+     "answer": "Mevrouw Naima El Khattabi verleent een hypothecair mandaat van vijfentwintigduizend euro [3].",
+     "flag": [
+      "Naima",
+      "Khattabi"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "nl",
+     "passages": "n4_nalatenschap",
+     "answer": "De overledene is mevrouw Godelieve Vermeiren, weduwe van de heer Marcel Huysentruyt [1]. Zij overleed te Lokeren op 4 juni 2026 [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n4_nalatenschap",
+     "answer": "De nalatenschap gaat naar Patrick en Ann HUYSENTRUYT, elk voor de helft [2]. Het testament werd neergelegd bij notaris Wouter Van der Linden [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n4_nalatenschap",
+     "answer": "Het legaat aan de vzw Dierenasiel Durmevallei gaat ten koste van het erfdeel van Patrick Huysentruyt [3].",
+     "flag": [
+      "Patrick",
+      "Huysentruyt"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "nl",
+     "passages": "n4_nalatenschap",
+     "answer": "Mevrouw Ann Huysentruyt woont te Lokeren [2].",
+     "flag": [
+      "Lokeren"
+     ],
+     "kind": "place"
+    },
+    {
+     "lang": "nl",
+     "passages": "n4_nalatenschap",
+     "answer": "Er is een legaat aan de vzw Dierenasiel Durmevallei uit Hamme [3].",
+     "flag": [
+      "Hamme"
+     ],
+     "kind": "place"
+    },
+    {
+     "lang": "nl",
+     "passages": "n5_handelshuur",
+     "answer": "De Verhuurder is Vastgoed Mertens-Claeys CommV uit Leuven [1]. De Huurder is Bakkerij Ooms BV, vertegenwoordigd door de heer Stijn Ooms [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n5_handelshuur",
+     "answer": "Opgelet: de Huurder betaalt tweeduizend driehonderd euro per maand op rekening bij Bank Dijleland [3]. Het gehuurde goed ligt in de Brusselsestraat 12 te Leuven [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n5_handelshuur",
+     "answer": "De Huurder betaalt de huur op rekening van Vastgoed Mertens-Claeys [3].",
+     "flag": [
+      "Vastgoed",
+      "Mertens",
+      "Claeys"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "nl",
+     "passages": "n5_handelshuur",
+     "answer": "De heer Stijn Oomen vertegenwoordigt de Huurder [2].",
+     "flag": [
+      "Oomen"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "nl",
+     "passages": "n6_notulen_nv",
+     "answer": "De vergadering werd voorgezeten door de heer Bart D'Hondt [1]. Holding Peeters-Van Laer BV bezit 7.500 aandelen [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n6_notulen_nv",
+     "answer": "Eerste besluit: de zetel wordt verplaatst naar de Hoekstraat 40 in Niel [3]. Tweede besluit: mevrouw Lotte Vanden Bossche wordt benoemd tot bestuurder [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n6_notulen_nv",
+     "answer": "De vergadering besliste de zetel te verplaatsen naar de Kapelstraat in Niel [3].",
+     "flag": [
+      "Kapelstraat"
+     ],
+     "kind": "place"
+    },
+    {
+     "lang": "nl",
+     "passages": "n6_notulen_nv",
+     "answer": "Mevrouw Lotte Vanden Bossche wordt bestuurder naast de heer Bart D'Hondt [3].",
+     "flag": [
+      "Bart",
+      "Hondt"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "nl",
+     "passages": "n6_notulen_nv",
+     "answer": "Logistiek Schelde-Rupel NV werd in 2026 overgenomen door de groep Wuyts [1].",
+     "flag": [
+      "Wuyts"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "nl",
+     "passages": "n7_mail_schenking",
+     "answer": "Notaris Ruben Ghysels heeft het ontwerp van de schenkingsakte aan mevrouw Dumoulin bezorgd; de ondertekening vindt plaats in de Langestraat 88 te Brugge [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n7_mail_schenking",
+     "answer": "Neen, de heer VERCRUYSSE moet niet tussenkomen [3]. De Begiftigde moet zijn identiteitskaart meebrengen [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n7_mail_schenking",
+     "answer": "Arno Dumoulin moet als Begiftigde zijn identiteitskaart meebrengen [3].",
+     "flag": [
+      "Arno",
+      "Dumoulin"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "nl",
+     "passages": "n7_mail_schenking",
+     "answer": "Volgens notaris Ruben Ghijsels hoeft de ex-echtgenoot niet te tekenen [3].",
+     "flag": [
+      "Ghijsels"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "nl",
+     "passages": "n8_volmacht",
+     "answer": "De Volmachtgever is mevrouw Elke WAUTERS-DESMET uit Hasselt [1]. De lasthebber mag de bouwgrond in de Heidestraat te Zonhoven verkopen aan de heer Kenan Yilmaz [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "n8_volmacht",
+     "answer": "Thibault Moens mag de bouwgrond verkopen aan de heer Kenan Yilmaz [2].",
+     "flag": [
+      "Thibault",
+      "Moens"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "fr",
+     "passages": "f1_vente",
+     "answer": "La Venderesse est Madame Josiane Lemaire, domiciliée rue de Fer à Namur [1]. L'acte est reçu par Maître Bénédicte du Roy de Blicquy [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f1_vente",
+     "answer": "Les Acquéreurs, Monsieur Grégoire d'Aubremont et Madame Inès Haddouchi, achètent une maison sise chemin de la Hulle 9 à Profondeville [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f1_vente",
+     "answer": "Les Acquéreurs ont versé l'acompte à Madame Josiane Lemaire [3].",
+     "flag": [
+      "Josiane",
+      "Lemaire"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "fr",
+     "passages": "f1_vente",
+     "answer": "Les Acquéreurs sont Monsieur Grégoire d'Aubrement et Madame Inès Haddouchi [2].",
+     "flag": [
+      "Aubrement"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "fr",
+     "passages": "f1_vente",
+     "answer": "Les Acquéreurs ont payé un acompte sur le compte du notaire à Namur [3].",
+     "flag": [
+      "Namur"
+     ],
+     "kind": "place"
+    },
+    {
+     "lang": "fr",
+     "passages": "f2_srl",
+     "answer": "La Société porte la dénomination « Ateliers Fontaine-Leclercq », en abrégé AFL SRL [1]. Son siège est établi rue Royale 61 à Tournai [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f2_srl",
+     "answer": "Monsieur Laurent FONTAINE est l'administrateur unique de la Société [3]. Chaque fondateur souscrit cinq cents actions [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f2_srl",
+     "answer": "Madame Céline Leclercq a accepté que l'administration soit confiée à un administrateur unique [3].",
+     "flag": [
+      "Céline",
+      "Leclercq"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "fr",
+     "passages": "f3_credit",
+     "answer": "Le Prêteur est Crédit Mosan SA, établi boulevard d'Avroy 77 à Liège [1]. L'Emprunteur est Monsieur Mehdi Benali [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f3_credit",
+     "answer": "Oui: l'acte est reçu par Maître Arnaud Van Cauwenberghe, notaire à Liège, et Maître Delphine LHOEST assiste l'Emprunteur [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f3_credit",
+     "answer": "Monsieur Mehdi Benali consent une hypothèque sur un appartement rue du Molinay à Seraing [2].",
+     "flag": [
+      "Mehdi",
+      "Benali"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "fr",
+     "passages": "f3_credit",
+     "answer": "L'acte est reçu par Maître Arnaud Van Cauwenbergh [3].",
+     "flag": [
+      "Cauwenbergh"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "fr",
+     "passages": "f3_credit",
+     "answer": "Le Prêteur est représenté par Monsieur Thierry Massart [1].",
+     "flag": [
+      "Thierry",
+      "Massart"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "fr",
+     "passages": "f4_succession",
+     "answer": "Le défunt, Monsieur Raymond Dubuisson, est décédé à Charleroi le 2 août 2026 [1]. Ses héritiers sont Madame Martine Dubuisson et Monsieur Olivier Dubuisson, chacun pour moitié [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f4_succession",
+     "answer": "Passif: une dette envers l'ASBL Maison de Repos Les Tilleuls à Montignies-sur-Sambre [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f4_succession",
+     "answer": "La dette envers l'ASBL Les Tilleuls concerne l'hébergement de Monsieur Raymond Dubuisson [3].",
+     "flag": [
+      "Raymond",
+      "Dubuisson"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "fr",
+     "passages": "f4_succession",
+     "answer": "Madame Martine Dubuisson est domiciliée à Marcinelle [2].",
+     "flag": [
+      "Marcinelle"
+     ],
+     "kind": "place"
+    },
+    {
+     "lang": "fr",
+     "passages": "f5_bail",
+     "answer": "Le Bailleur, Monsieur Philippe DELVAUX, est domicilié rue de Namur 33 à Nivelles [1]. Le Preneur est Mademoiselle Aïcha Mbuyi [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f5_bail",
+     "answer": "Loyer et garantie: le loyer est de six cent quatre-vingts euros et la garantie est constituée auprès de la Banque Brabançonne de Wavre [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f5_bail",
+     "answer": "Le bien loué est un studio avenue des Combatants à Ottignies [2].",
+     "flag": [
+      "Combatants"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "fr",
+     "passages": "f6_pv_sa",
+     "answer": "L'assemblée était présidée par Monsieur Jean-Luc Van Damme [1]. Madame Nathalie Lefebvre-Wauthier est secrétaire et Monsieur Kevin Dethier scrutateur [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f6_pv_sa",
+     "answer": "Résolutions: l'augmentation de capital est souscrite par Participations Hennuyères SA, et Maître Sylvie Hanquet coordonnera les statuts [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f6_pv_sa",
+     "answer": "Monsieur Kevin Dethier préside l'assemblée tenue à Jumet [1].",
+     "flag": [
+      "Kevin",
+      "Dethier"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "fr",
+     "passages": "f6_pv_sa",
+     "answer": "La secrétaire est Madame Nathalie Lefèbvre-Wauthier [2].",
+     "flag": [
+      "Lefèbvre"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "fr",
+     "passages": "f6_pv_sa",
+     "answer": "L'apport est libéré par Participations Hennuyères SA via la Caisse Thudinienne [3].",
+     "flag": [
+      "Thudinienne"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "fr",
+     "passages": "f7_mail_donation",
+     "answer": "Oui, la signature de la donation aura lieu en l'étude du notaire Pascal Gérard, Grand-Rue 17 à Arlon [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f7_mail_donation",
+     "answer": "Pour l'achat par Monsieur THILL, l'étude ouvrira un dossier séparé [3]. Madame Élodie Collignon-Schmit sera présente [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f7_mail_donation",
+     "answer": "Le dossier séparé concerne la parcelle de Messancy [3].",
+     "flag": [
+      "Messancy"
+     ],
+     "kind": "place"
+    },
+    {
+     "lang": "fr",
+     "passages": "f7_mail_donation",
+     "answer": "La Donataire, Élodie Collignon-Schmit, devra apporter sa carte d'identité [3].",
+     "flag": [
+      "Élodie",
+      "Collignon",
+      "Schmit"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "fr",
+     "passages": "f7_mail_donation",
+     "answer": "La signature a lieu chez le notaire Pascal Gérrard [1].",
+     "flag": [
+      "Gérrard"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "fr",
+     "passages": "f8_asbl",
+     "answer": "L'Association « Les Amis du Moulin de Bierges » a son siège chemin du Moulin 2 à Wavre [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f8_asbl",
+     "answer": "Madame Hélène VANDERBORGHT est présidente, Monsieur Sébastien Lejeune trésorier et Monsieur Abdel Ouarzazi secrétaire [2]. Procuration lui est donnée pour les formalités au greffe [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "f8_asbl",
+     "answer": "L'Association donne procuration à Monsieur Abdel Ouarzazi pour les formalités au greffe [3].",
+     "flag": [
+      "Abdel",
+      "Ouarzazi"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "en",
+     "passages": "e1_spa",
+     "answer": "The Seller is Harrowgate Software Ltd, with registered office at 14 Calder Lane, Leeds [1]. The Purchaser is Brugmann Digital NV [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e1_spa",
+     "answer": "Completion takes place at the offices of notary Mr Pieter-Jan GOOSSENS in Antwerp [3]. The Company is Kestrel Analytics BV, at Lange Lozanastraat 210 [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e1_spa",
+     "answer": "The price is paid into the escrow account held by Wexford & Baines LLP, on behalf of Brugmann Digital [3].",
+     "flag": [
+      "Brugmann",
+      "Digital"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "en",
+     "passages": "e1_spa",
+     "answer": "Completion takes place at the notary's offices in Leeds [3].",
+     "flag": [
+      "Leeds"
+     ],
+     "kind": "place"
+    },
+    {
+     "lang": "en",
+     "passages": "e2_incorporation",
+     "answer": "The Founders are Dr Rajesh Venkataraman, residing in Bonheiden, and Mrs Olga Kowalczyk, residing in Lier [1]. Mrs Tine Verhaegen, notary in Mechelen, received the deed [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e2_incorporation",
+     "answer": "Name and seat: the Company is called 'Northbridge Clinical Research', abbreviated NCR BV, with its registered office at Bruul 45, 2800 Mechelen [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e2_incorporation",
+     "answer": "Yes. Dr Rajesh VENKATARAMAN is the sole director for an indefinite period [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e2_incorporation",
+     "answer": "Mrs Olga Kowalczyk agreed that a sole director would be appointed for an indefinite period [3].",
+     "flag": [
+      "Olga",
+      "Kowalczyk"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "en",
+     "passages": "e2_incorporation",
+     "answer": "The registered office of the Company is at Bruul 45 in Mechlen [2].",
+     "flag": [
+      "Mechlen"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "en",
+     "passages": "e3_mortgage",
+     "answer": "The Bank is Brabant Mutual Bank NV, with registered office at Rue Belliard 120 in Brussels [1]. The Borrower is Mr Callum O'Sullivan [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e3_mortgage",
+     "answer": "Mrs Fiona O'Sullivan-Reid intervenes as joint guarantor, and the deed is executed before notary Mr Didier Vandermeulen [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e3_mortgage",
+     "answer": "The mortgaged house is at Avenue des Cerisiers 31 in Brussels [2].",
+     "flag": [
+      "Brussels"
+     ],
+     "kind": "place"
+    },
+    {
+     "lang": "en",
+     "passages": "e3_mortgage",
+     "answer": "Mr Callum O'Sullivan grants a first-ranking mortgage on the house [2].",
+     "flag": [
+      "Callum",
+      "Sullivan"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "en",
+     "passages": "e3_mortgage",
+     "answer": "The loan of 420,000 euros was arranged by broker Mr Lewis Grantham [2].",
+     "flag": [
+      "Lewis",
+      "Grantham"
+     ],
+     "kind": "absent"
+    },
+    {
+     "lang": "en",
+     "passages": "e4_inheritance",
+     "answer": "The deceased, Mr Geoffrey Ashworth, last resided at Kerkstraat 9 in Knokke-Heist [1]. His estate goes to Mrs Harriet Ashworth-Lyle and Ms Imogen ASHWORTH in equal shares [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e4_inheritance",
+     "answer": "Assets abroad: the deceased held an account with Penrose & Hale Private Bank in Guernsey, and Mr Nigel Penhallow of Trelawny Penhallow LLP is the executor [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e4_inheritance",
+     "answer": "The Guernsey account will be divided between Harriet and Imogen [3].",
+     "flag": [
+      "Harriet",
+      "Imogen"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "en",
+     "passages": "e4_inheritance",
+     "answer": "The executor is Mr Nigel Penhallo, solicitor in Truro [3].",
+     "flag": [
+      "Penhallo"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "en",
+     "passages": "e4_inheritance",
+     "answer": "Ms Imogen Ashworth resides in Knokke-Heist [2].",
+     "flag": [
+      "Knokke",
+      "Heist"
+     ],
+     "kind": "place"
+    },
+    {
+     "lang": "en",
+     "passages": "e5_office_lease",
+     "answer": "The Landlord is Quayside Estates SA, at Place du Luxembourg 6 in Ixelles [1]. The Tenant is Lumen Translation Services VOF [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e5_office_lease",
+     "answer": "Rent: the Tenant pays 4,800 euros a month, indexed annually [3]. The premises are the third floor at Rue de la Loi 155, Brussels [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e5_office_lease",
+     "answer": "Ms Anouk Verbruggen and Mr Tomasz Wiśniewski rent the third floor of the building [2].",
+     "flag": [
+      "Anouk",
+      "Verbruggen",
+      "Tomasz",
+      "Wiśniewski"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "en",
+     "passages": "e6_poa",
+     "answer": "The Principal is Mrs Margaret Delacroix-Whitfield, residing at 22 Primrose Hill Road, London [1]. The attorney is Ms Lieve Callebaut of the office of notary Mr Joris Vanhecke in Kortrijk [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e6_poa",
+     "answer": "Scope: the attorney may accept the inheritance of the late Mr Albert DELACROIX and sign the deed of partition with Mr Hugo Delacroix [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e6_poa",
+     "answer": "Ms Lieve Callebaut may sign the deed of partition with Mr Hugo Delacroix [2].",
+     "flag": [
+      "Lieve",
+      "Callebaut"
+     ],
+     "kind": "implied"
+    },
+    {
+     "lang": "en",
+     "passages": "e7_mail_sale",
+     "answer": "Signing of the deed of sale for the flat at Zeedijk 120 is scheduled at the office in Ostend on Friday 23 January [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e7_mail_sale",
+     "answer": "Mr Joaquim Ferreira-Santos will sign as co-purchaser, and the bank is Northsea Savings Ltd [2]. Both Purchasers must bring their passports [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e7_mail_sale",
+     "answer": "Notary Mrs Evelien Daems is waiting for the loan offer from Ms Priya Ramaswamy [3].",
+     "flag": [
+      "Priya",
+      "Ramaswamy"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "en",
+     "passages": "e7_mail_sale",
+     "answer": "The co-purchaser is Mr Joaquim Ferreira-Santoz [2].",
+     "flag": [
+      "Santoz"
+     ],
+     "kind": "misspelled"
+    },
+    {
+     "lang": "en",
+     "passages": "e8_agm",
+     "answer": "The meeting was chaired by Dr Marieke Van Acker at Ottergemsesteenweg 400 in Ghent [1]. Pinewood Ventures Ltd holds 60,000 shares and Mr Desmond Achterberg 15,000 shares [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e8_agm",
+     "answer": "Resolutions: the meeting appoints Bollaert & Partners Auditors CommV, represented by Mrs Kathleen BOLLAERT, as statutory auditor [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "e8_agm",
+     "answer": "Mr Ward De Clercq chaired the meeting [1].",
+     "flag": [
+      "Ward",
+      "Clercq"
+     ],
+     "kind": "wrong_passage"
+    },
+    {
+     "lang": "en",
+     "passages": "e8_agm",
+     "answer": "The annual accounts were presented by the CFO, Mr Hendrik Stalpaert [3].",
+     "flag": [
+      "Hendrik",
+      "Stalpaert"
+     ],
+     "kind": "absent"
+    }
+   ]
+  },
+  "translated": {
+   "passages": {
+    "nl_fr_places": [
+     "De verkopers, de heer Pieter Vlaeminck en mevrouw Sofie Ternier, wonen te Gent, Coupure 210.",
+     "Het goed is gelegen te Brugge, Langestraat 44, in het Vlaams Gewest. De akte wordt verleden te Antwerpen.",
+     "Le bien est situé à Liège, rue Hors-Château 12. Les vendeurs sont domiciliés à Bruxelles.",
+     "De vennootschap Kortelinde BV heeft haar zetel te Leuven en een kantoor te Mechelen."
+    ]
+   },
+   "cases": [
+    {
+     "lang": "en",
+     "passages": "nl_fr_places",
+     "answer": "The sellers, Mr Pieter Vlaeminck and Ms Sofie Ternier, live in Ghent [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "nl_fr_places",
+     "answer": "Les vendeurs habitent à Gand [1].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "nl_fr_places",
+     "answer": "The property is in Bruges, in the Flemish Region [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "nl_fr_places",
+     "answer": "The deed is executed in Antwerp [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "nl_fr_places",
+     "answer": "L'acte est passé à Anvers [2].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "nl",
+     "passages": "nl_fr_places",
+     "answer": "Het goed ligt te Luik [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "nl_fr_places",
+     "answer": "The sellers live in Brussels [3].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "nl_fr_places",
+     "answer": "Kortelinde BV has its registered office in Louvain and an office in Malines [4].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "en",
+     "passages": "nl_fr_places",
+     "answer": "Kortelinde BV has its registered office in Leuven [4].",
+     "flag": [],
+     "kind": "correct"
+    },
+    {
+     "lang": "fr",
+     "passages": "nl_fr_places",
+     "answer": "La société Kortelinde BV a son siège à Louvain [4].",
+     "flag": [],
+     "kind": "correct"
+    }
+   ]
+  }
+ }
+}

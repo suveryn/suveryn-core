@@ -9,6 +9,16 @@ import pytest
 from suveryn_api_gateway.conversations import Conversation, ConversationSummary, cited_documents, readable_turns, redact
 
 
+@pytest.fixture(autouse=True, scope="session")
+def name_pipelines_loaded():
+    """The name recogniser's pipelines, loaded once before the tests: the first load takes seconds (in a worker
+    thread, as on an appliance), and a test that waits for a playbook's read must not count them."""
+    from suveryn_harness.names import MODELS, pipeline
+
+    for language in MODELS:
+        pipeline(language)
+
+
 @pytest.fixture(autouse=True)
 def fictional_models(monkeypatch):
     """The harness tests' fictional models, for each gateway test only (as there: the GPU tests see the real ones)."""

@@ -642,6 +642,8 @@ def test_the_login_cookie_is_encrypted_and_cant_be_altered(client, kc):
     assert q["nonce"] not in cookie and "private-path" not in cookie  # not readable, not even base64
     raw = bytearray(base64.urlsafe_b64decode(cookie + "=" * (-len(cookie) % 4)))
     raw[20] ^= 1  # one bit changed
+    # Replaced, not set beside the original: with two, which one the server reads depends on the HTTP client's order.
+    client.cookies.delete(LOGIN_COOKIE)
     client.cookies.set(LOGIN_COOKIE, base64.urlsafe_b64encode(bytes(raw)).rstrip(b"=").decode())
     kc.codes["c"] = {"nonce": q["nonce"], "challenge": q["code_challenge"]}
     assert refused(client.get("/auth/callback", params={"code": "c", "state": q["state"]}, follow_redirects=False))

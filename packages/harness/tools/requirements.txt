@@ -2,3 +2,5 @@
 num2words==0.5.14
 docopt==0.6.2
 babel==2.18.0
+# What tools/legal_forms.py runs with: the ISO 20275 Entity Legal Forms code list (MIT, data from GLEIF)
+iso-20275==0.0.18

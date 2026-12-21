@@ -6,7 +6,7 @@ amounts, numbers and dates, so a check and the source marking can't disagree).
 passages it cites, not merely somewhere in the documents. A claim is the text from the previous
 marker group (or the start of the sentence) up to a marker group such as ``[2]`` or ``[1][3]``.
 
-Facts checked, deterministically and without another model call:
+Facts checked, without another call to the language model (names are found by a name recogniser, a trained model):
 - **figures**: amounts and other numbers with a separator, of 5+ digits, with a scale word ("1,2 miljoen") or
   in words from a thousand (as ``unverified_figures``), compared by value ("410.000" matches "410.000,00");
   figures that are a calculation's result, or in no passage at all (already reported), are skipped;
@@ -15,11 +15,12 @@ Facts checked, deterministically and without another model call:
 - **years** on their own (1800-2099): a cited year must be in the cited passage, also inside a date
   there ("1989" in "12 maart 1989"), or written in words. Unlike other four-digit numbers (article numbers, counts), a year
   is a fact a reader checks; one in no passage at all is reported too, as nothing else reports it;
-- **names**: capitalised words (outside the model's **bold labels**) that the passages only ever write capitalised (so "Artikel" in a passage
-  that also says "artikel" is a common word, not a name). A sentence's first word is one only when the passages also
-  capitalise it inside a sentence ("Based on" opens sentences there too; suveryn-tracker#373). A name in no passage at all is reported only
-  when a passage has a near spelling ("Peters" for "Peeters"): the benchmark saw models misspell
-  names, while translated words in an English answer about a Dutch deed are not near spellings.
+- **names**: the persons, organisations and places a standard name recogniser finds in the claim (``names``: spaCy's pipeline
+  of the answer's language with declared patterns for legal forms; suveryn-tracker#402), outside the model's **bold
+  labels**. Each word of a name must be in a cited passage. One in another passage is reported with where it is; one in
+  no passage at all is reported too, with the near spelling a passage has when there is one ("Peters" for "Peeters").
+  An answer whose language isn't clear is read in its passages' language; when that isn't clear either, in every
+  language's pipeline.
 
 The result lists, per marker occurrence (the k-th valid marker in the answer, as the chat UI counts),
 the facts its passages don't contain and which other given passages do. What this can't see: a claim
@@ -32,16 +33,16 @@ from decimal import Decimal
 
 from .calc import failed_marker
 from .language import words as language_words
-from .marking import answer_sentences, cited_style, sentence_ranges
+from .language import written_in
+from .marking import answer_sentences, cited_style
 from .messages import message
+from .names import MIN_NAME, MODELS, WORD, named_each
 from .schemas import Calculation, Citation, CitationIssue, Message
-from .values import MONTHS, PERCENT_SIGN, Found, Style, decimal_style, fold, read
+from .values import PERCENT_SIGN, Found, Style, decimal_style, fold, read
 
 GROUP = re.compile(r"(?:\[\d{1,2}\])+")
 BOLD = re.compile(r"\*\*[^*]+\*\*")
 ONE = re.compile(r"\[(\d{1,2})\]")
-WORD = re.compile(r"[^\W\d_][\w'’-]*")
-MIN_NAME = 4
 YEAR = re.compile(r"(?<![\d.,/-])(?:1[89]|20)\d\d(?![\d.,/-]\d)")
 
 
@@ -175,10 +176,10 @@ def _terms(passages: str) -> set[str]:
             elided = next((a for a in ELIDED if w.lower().startswith(a) and w[len(a):len(a) + 1].isupper()), None)
             word, after_article = w, False
             if elided:
-                word, after_article = w[len(elided):], True
+                # "l'Acheteur", or "L'Acheteur" opening a sentence; "D'Hondt" inside one is a name, as "De Smet" is
+                word, after_article = w[len(elided):], w[0].islower() or _opens(passages[:m.start()])
             elif w[0].isupper() and not passages[previous_end:m.start()].strip():
-                head = passages[:previous_start]
-                opens = not head.strip() or head.rstrip()[-1:] in ".:;!?" or "\n" in head[len(head.rstrip()):]
+                opens = _opens(passages[:previous_start])
                 inside_a_name = before_previous[:1].isupper() and fold(before_previous) not in terms
                 after_article = (previous.lower() in ARTICLES and opens) or (previous in ARTICLES and not inside_a_name)
             if word[0].isupper() and len(word) >= MIN_NAME:
@@ -190,18 +191,9 @@ def _terms(passages: str) -> set[str]:
     return terms
 
 
-def _names(claim: str, sentence_start: bool, lowercase_in_sources: set[str], terms: set[str] = frozenset()) -> list[tuple[str, bool]]:
-    """Capitalised words in the claim that the passages never write in lower case and don't use as a defined term
-    (``_terms``), each with whether it opens the sentence (then it may just be a capitalised common word: see
-    ``citation_issues``)."""
-    out: list[tuple[str, bool]] = []
-    for i, m in enumerate(WORD.finditer(claim)):
-        w = m.group(0)
-        if len(w) < MIN_NAME or not w[0].isupper() or fold(w) in MONTHS or fold(w) in terms:
-            continue
-        if fold(w) not in lowercase_in_sources and w not in (x for x, _ in out):
-            out.append((w, i == 0 and sentence_start))
-    return out
+def _opens(head: str) -> bool:
+    """Whether a word after ``head`` opens a sentence or a line."""
+    return not head.strip() or head.rstrip()[-1:] in ".:;!?" or "\n" in head[len(head.rstrip()):]
 
 
 def _near(word: str, vocabulary: set[str]) -> str | None:
@@ -227,7 +219,7 @@ def _distance(a: str, b: str, limit: int) -> int:
 
 
 def _claims(answer: str, available: int):
-    """(claim text, is sentence start, marker numbers, index of the group's first valid marker)."""
+    """(claim text, marker numbers, index of the group's first valid marker)."""
     occurrence = 0
     # The same sentences as the source card's marking (marking.py): "art. 3" doesn't end one.
     for sentence in answer_sentences(answer):
@@ -235,7 +227,7 @@ def _claims(answer: str, available: int):
         for g in GROUP.finditer(sentence):
             numbers = [int(n) for n in ONE.findall(g.group(0))]
             valid = [n for n in numbers if 1 <= n <= available]
-            yield sentence[start:g.start()], start == 0, valid, occurrence
+            yield sentence[start:g.start()], valid, occurrence
             occurrence += len(valid)
             start = g.end()
 
@@ -244,7 +236,7 @@ def misplaced_names(issues: list[CitationIssue]) -> list[CitationIssue]:
     """The issues that are a name cited to a passage that doesn't hold it while another passage given does
     (suveryn-tracker#109): the model had the name and pointed at the wrong source. Not a name spelled differently
     (``written_as``): that is spelling, not citing. Not a figure or a date: an issue's item is a name when it is one
-    word, as ``_names`` reads them (figures and dates hold a digit or are words written lower case)."""
+    word, as ``names`` gives them (figures and dates hold a digit or are words written lower case)."""
     return [i for i in issues if i.found_in and i.written_as is None and WORD.fullmatch(i.item) and i.item[0].isupper()]
 
 
@@ -265,20 +257,32 @@ def citation_issues(answer: str, citations: list[Citation], calculations: list[C
     dates = [_dates(t) for t in texts]
     words = [_words(t) for t in texts]
     years = [_years_held(t) for t in texts]
-    vocabulary = set().union(*words)
+    # the passages' words as a name's are compared: "l'Acheteur" holds "Acheteur" (an elided article is no part of it)
+    name_words = [w | {part for word in w for part in word.replace("’", "'").split("'")} for w in words]
+    # What a name in no passage may be a misspelling of: a word the passages write with a capital and never without.
+    # Only to say which spelling the passages have; whether it is a name is the recogniser's.
     lowercase = {fold(w) for w in WORD.findall(everything) if w[0].islower()}
+    capitalised = {fold(w) for w in WORD.findall(everything) if w[0].isupper()} - lowercase
+    # the answer's language, else its passages'; a short answer over passages in several languages is read in each
+    languages = [language] if (language := written_in(answer) or written_in(everything)) else list(MODELS)
     terms = _terms(everything)
-    # What a name in the claim may be a misspelling of: a word the passages write as a name (always with a capital,
-    # not a defined term), never an ordinary word. "Partij" is no misspelling of the French "partie", nor "Actieve"
-    # of "Active", nor "Aandeelhouder" of "Aandeelhouders" (suveryn-tracker#108).
-    names_in_sources = {fold(w) for w in WORD.findall(everything) if w[0].isupper()} - lowercase - terms
-    inside = _capitalised_inside(texts)
     for c in calculations:  # the shown "a + b = c" isn't a claim about the sources
         if c.result is not None:
             answer = answer.replace(f"{c.expression} = {c.result}", " ")
+    # The recogniser reads the whole answer and each claim: a trained model reads a word by the words around it, and
+    # each reading found names the other lost (a claim cut at its marker lost "Knokke-Heist", the whole answer a
+    # surname at the end of a long sentence). Markers are blanked, and bold text is the model's own label
+    # ("**Kettingbeding en Bodemrapport**: …"), not a fact from the source: its words aren't names (figures and
+    # dates in bold still are checked). Seen on the pod.
+    read = BOLD.sub(lambda b: " " * len(b.group(0)), GROUP.sub(lambda g: " " * len(g.group(0)), answer))
+    claims = list(_claims(answer, len(citations)))
+    unbold = [BOLD.sub(" ", claim) if cited else "" for claim, cited, _ in claims]  # a claim that cites nothing isn't checked
+    # one batch per language: the whole answer, then each claim
+    by_language = [named_each([read, *unbold], language) for language in languages]
+    answer_named = [n for read_ in by_language for n in read_[0]]
 
     issues: list[CitationIssue] = []
-    for claim, sentence_start, cited, first in _claims(answer, len(citations)):
+    for k, (claim, cited, first) in enumerate(claims):
         if not cited:
             continue
         found: list[tuple[str, list[int], str | None]] = []
@@ -294,19 +298,25 @@ def citation_issues(answer: str, citations: list[Citation], calculations: list[C
         for d in _dates(claim):
             if not _in_cited(dates, d, cited):
                 found.append((_written_date(claim, d), _elsewhere(dates, d, cited), None))
-        # Bold text is the model's own label ("**Kettingbeding en Bodemrapport**: …"), not a fact from the
-        # source: its words aren't checked as names (figures and dates in bold still are). Seen on the pod.
-        for name, opens_sentence in _names(BOLD.sub(" ", claim), sentence_start, lowercase, terms):
+        in_claim = {part for w in WORD.findall(unbold[k]) for part in [w, *w.replace("’", "'").split("'")]}
+        read_here = [n for n in answer_named if n[0] in in_claim] + [n for read_ in by_language for n in read_[k + 1]]
+        # a place is checked only against the passages as written: one translated ("Ghent" for "Gent") is in none
+        place = {w for w, p in read_here if p} - {w for w, p in read_here if not p}
+        for name in dict.fromkeys(w for w, _ in read_here):
             key = fold(name)
-            if _in_cited(words, key, cited):
+            if key in terms:
+                continue  # a contract's defined term ("de Koper", "the Company"), which the recogniser takes for a name
+            if _in_cited(name_words, key, cited):
                 continue
-            if opens_sentence and key not in inside:
-                continue  # a sentence's capitalised first word ("Based on", "Volgens"), unless the passages write it as a name
-            if key in vocabulary:
-                found.append((name, _elsewhere(words, key, cited), None))
-            elif not opens_sentence and (near := _near(name, names_in_sources)) is not None:
+            if any(key in w for w in name_words):
+                found.append((name, _elsewhere(name_words, key, cited), None))
+            elif name in place:
+                continue  # in no passage as written: maybe translated, so not reported
+            elif (near := _near(name, capitalised)) is not None:
                 spelled = next(w for w in WORD.findall(everything) if fold(w) == near)
                 found.append((name, [n for n in range(1, len(texts) + 1) if near in words[n - 1]], spelled))
+            else:
+                found.append((name, [], None))  # in no passage at all
         if not found:
             continue
         k = first
@@ -315,26 +325,6 @@ def citation_issues(answer: str, citations: list[Citation], calculations: list[C
                 issues.append(CitationIssue(marker=k, n=n, item=item, found_in=other, written_as=spelled))
             k += 1
     return issues
-
-
-def _capitalised_inside(texts: list[str]) -> set[str]:
-    """The words the passages write as a name is written: with a capital inside a sentence, or first in a sentence
-    with a name's company: another capitalised word right after it ("Peeters Jan") or alone in a
-    table's cell ("| Peeters |"). Not a sentence's first word that a lower-case word follows ("Based on the survey",
-    "- Volgens het plan"). The sentences are the source marking's (``marking.sentence_ranges``): "M. Dupont" and
-    "Dhr. Peeters" are inside one. A sentence's first word in an answer is a name to check only when it is one of
-    these (suveryn-tracker#373)."""
-    out: set[str] = set()
-    for text in texts:
-        for a, z in sentence_ranges(text):
-            found = list(WORD.finditer(text, a, z))
-            out |= {fold(m.group(0)) for m in found[1:] if m.group(0)[0].isupper()}
-            if found and found[0].group(0)[0].isupper():
-                first, after = found[0], text[found[0].end():z].lstrip(" \t")
-                if after.startswith("|") or not after or (len(found) > 1 and found[1].group(0)[0].isupper()
-                                                          and not text[first.end():found[1].start()].strip(" \t")):
-                    out.add(fold(first.group(0)))
-    return out
 
 
 def _in_cited(per_source: list, item, cited: list[int]) -> bool:

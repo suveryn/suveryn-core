@@ -9,8 +9,9 @@ French word in the code.
 |---|---|---|
 | `<lang>.numbers.json` | Every number under a thousand as written, the words a number is written with, the words for a hundred, a thousand, a million and a milliard, the days of a month as ordinals, the months' names full and short, and as a date is written out | [`tools/number_words.py`](../../../tools/number_words.py); never by hand |
 | `<lang>.json` | What no standard holds, below | By hand; a native speaker reviews it |
+| `legal-forms.json` | The abbreviations of legal forms ("BV", "SRL", "Ltd") of every language's countries, from the ISO 20275 list: a capitalised word beside one is an organisation's name (`names.py`). One file, as a form is no language's word | [`tools/legal_forms.py`](../../../tools/legal_forms.py); never by hand |
 
-Words are lower case. A phrase's space matches any white space. Lists hold words and phrases, never patterns: the
+Words are lower case (legal forms as they are written). A phrase's space matches any white space. Lists hold words and phrases, never patterns: the
 code makes its patterns from them. Where the reader folds text before comparing (number and term words), a word is
 written without accents.
 
@@ -20,7 +21,8 @@ written without accents.
 |---|---|
 | `joins` | The word between the parts of a number: "vingt et un" |
 | `one` | "One" before a unit, which alone is an article and no count |
-| `articles` | The articles: a capitalised word after one is a contract's defined term, not a name |
+| `articles` | The articles: a capitalised word after one is a contract's defined term, not a name; and no part of an organisation's name before its legal form (`names.py`) |
+| `titles` | What is written before a person's name and is no part of it: "Mevr.", "Maître", "Mr" (`names.py`) |
 | `ordinal_endings`, `ordinal_word_endings` | A day written as an ordinal: the ending after a figure ("12th", "1er"), the ending of a number word ("drie en twintigste"); the ordinal words themselves are generated |
 | `day_month_joins`, `month_year_joins` | The words between a day and its month, and between a month and its year: "the twelfth day of March", "twaalf maart van het jaar …" |
 | `cadastral_section`, `cadastral_number` | The words a deed writes before a cadastral reference's section and its parcel number: "sectie B, nummer 123C" (`identifiers`, `format: cadastral`) |
@@ -38,6 +40,7 @@ written without accents.
 | `language_names` | Language -> how this language calls it in a question ("Franstalige", "en français"): a question that names a language asks for that document (the rag's `naming.py`) or that answer, and is told no language |
 | `file_markers` | The codes that mark a file name as this language's ("Akte (FR).pdf", "Akte-ned.pdf"); codes, not words. Used only when a document's content says little (`language.document_language`) |
 | `name_particles` | Lower-case words inside a name |
+| `name_openers` | The particles a surname opens with and no ordinary sentence does: "van" in "Van de Plas" (`names.py`'s pattern for such a surname). Empty where a language's particles are ordinary words too |
 | `not_found`, `not_known_yet` | How the model or a person says a value is absent, or not known yet |
 | `ai_*` | Text in a document that addresses an AI (`guard.py`): the words of "ignore the previous instructions", a change of role, an address, a role header |
 | `formal_address` | The line of the prompt that says how this language addresses a person formally |

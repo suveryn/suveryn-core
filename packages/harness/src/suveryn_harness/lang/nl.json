@@ -12,6 +12,8 @@
   "een",
   "'t"
  ],
+ "titles": ["mevr.", "mevrouw", "mw.", "mej.", "mejuffrouw", "dhr.", "heer", "meester", "mter.", "mr.", "notaris", "dr.", "drs.", "ir.", "ing.", "prof.", "professor", "lic.", "advocaat", "gerechtsdeurwaarder", "landmeter", "bedrijfsrevisor", "weduwe", "echtgenote", "echtgenoot", "wijlen", "jonkheer", "jonkvrouw", "baron", "barones", "graaf", "gravin", "ridder"],
+ "name_openers": ["van", "von", "vander", "vanden", "vande"],
  "ordinal_endings": [
   "e",
   "ste",

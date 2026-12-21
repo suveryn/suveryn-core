@@ -12,6 +12,8 @@
   "a",
   "an"
  ],
+ "titles": ["mr", "mr.", "mrs", "mrs.", "ms", "ms.", "miss", "mx", "sir", "lady", "lord", "esq.", "notary", "doctor", "dr", "dr.", "professor", "prof.", "solicitor", "barrister", "surveyor", "judge", "widow", "late", "hon.", "rev."],
+ "name_openers": [],
  "ordinal_endings": [
   "st",
   "nd",

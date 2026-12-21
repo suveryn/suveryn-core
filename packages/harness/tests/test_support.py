@@ -48,7 +48,8 @@ def test_names_and_dates_from_another_source():
 def test_each_claim_is_the_text_before_its_own_markers():
     """Facts before an earlier marker group belong to that group, not to the next one."""
     assert issues("Jan Peeters [1] verkoopt voor 410.000 euro [2].") == []
-    assert issues("Jan Peeters [2] verkoopt voor 410.000 euro [1].") == [(0, 2, "Peeters", [1], None),
+    # every word of a name its passage doesn't hold: the first name too (suveryn-tracker#402)
+    assert issues("Jan Peeters [2] verkoopt voor 410.000 euro [1].") == [(0, 2, "Jan", [1], None), (0, 2, "Peeters", [1], None),
                                                                          (1, 1, "410.000", [2], None)]
 
 
@@ -120,9 +121,9 @@ def test_a_contracts_defined_term_is_no_name():
 
     assert flagged("De Koper betaalt de Prijs van 250.000 euro bij de Akte [2].") == []
     assert flagged("De Partij brengt de Mandataris op de hoogte [4]. Een Aandeelhouder beslist mee [4].") == []
-    assert flagged("De Verkoper is Els Maes [2].") == ["Maes"]                    # the name is in passage 1
+    assert flagged("De Verkoper is Els Maes [2].") == ["Els", "Maes"]             # the name is in passage 1
     assert flagged("Jan Peters is de Koper [1].") == ["Peters"]                   # a name misspelled
-    assert flagged("Notaris De Smet bevestigt de verkoop [2].") == ["Notaris", "Smet"]
+    assert flagged("Notaris De Smet bevestigt de verkoop [2].") == ["Smet"]
 
 
 def test_what_the_checks_found_is_sent_as_warnings_of_the_registry_and_nothing_else():

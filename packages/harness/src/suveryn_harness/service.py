@@ -242,7 +242,8 @@ class ChatService:
     async def _grounded(self, response: ChatResponse, citations: list[Citation], req: ChatRequest, owner: str) -> ChatResponse:
         """A grounded answer's checks: its calculations made, its figures and citations checked against the passages."""
         calc = CalcRewriter(_source(citations), _written(citations))
-        text, calculations, unverified, issues = _finish(calc, calc.feed(response.answer) + calc.flush(), citations, req)
+        # in a worker thread: the name recogniser takes seconds to load the first time, and the service answers others meanwhile
+        text, calculations, unverified, issues = await asyncio.to_thread(_finish, calc, calc.feed(response.answer) + calc.flush(), citations, req)
         suspicious = _suspicious(citations, owner, response.model)
         return response.model_copy(update={"answer": text, "citations": citations, "calculations": calculations,
                                            "unverified_figures": unverified, "citation_issues": issues,
@@ -372,7 +373,8 @@ class ChatService:
             parts.append(rest)
             yield Delta(rest)
         answer = "".join(parts)
-        answer, calculations, unverified, issues = _finish(calc, answer, citations, req) if calc else (answer, [], [], [])
+        answer, calculations, unverified, issues = (await asyncio.to_thread(_finish, calc, answer, citations, req) if calc
+                                                    else (answer, [], [], []))
         if not answer.strip():
             # Finished, and nothing to show (after the second try, when it thought first; also when all it wrote was a
             # marker that is taken out): said as its own message, never as an answer with nothing in it
