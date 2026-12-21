@@ -66,10 +66,20 @@ def names(text: str, language: str) -> list[str]:
 
 def named(text: str, language: str) -> list[tuple[str, bool]]:
     """Each name word with whether its entity is a place."""
+    return named_each([text], language)[0]
+
+
+def named_each(texts: list[str], language: str) -> list[list[tuple[str, bool]]]:
+    """``named`` for several texts, read together as spaCy reads a batch (``Language.pipe``): one call for an
+    answer's claims instead of one each."""
+    with _LOCK:
+        docs = list(pipeline(language).pipe(texts))
+    return [_named_in(text, doc.ents) for text, doc in zip(texts, docs)]
+
+
+def _named_in(text: str, entities) -> list[tuple[str, bool]]:
     out: list[tuple[str, bool]] = []
     words = list(WORD.finditer(text))
-    with _LOCK:
-        entities = pipeline(language)(text).ents
     for entity in entities:
         if entity.label_ not in LABELS:
             continue

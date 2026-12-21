@@ -802,7 +802,8 @@ def test_only_so_many_runs_read_at_once(runs, monkeypatch):
             busy = c.get(RUNS.format(cid=busy_cid), headers=alice).json()[0]
             assert busy["status"] == "failed" and busy["failure"]["code"] == "run.too_many"  # the refused run is a record too; start it again later
             release.set()
-            wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
+            # three reads finish at once, each checked by the name recogniser: on a two-core runner that takes seconds
+            wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting", tries=200)
             for _ in range(50):  # every place given back once the readings end
                 if not route.slots_of(app).taken:
                     break

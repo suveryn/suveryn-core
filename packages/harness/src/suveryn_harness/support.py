@@ -36,7 +36,7 @@ from .language import words as language_words
 from .language import written_in
 from .marking import answer_sentences, cited_style
 from .messages import message
-from .names import MIN_NAME, MODELS, WORD, named
+from .names import MIN_NAME, MODELS, WORD, named_each
 from .schemas import Calculation, Citation, CitationIssue, Message
 from .values import PERCENT_SIGN, Found, Style, decimal_style, fold, read
 
@@ -275,10 +275,14 @@ def citation_issues(answer: str, citations: list[Citation], calculations: list[C
     # ("**Kettingbeding en Bodemrapport**: …"), not a fact from the source: its words aren't names (figures and
     # dates in bold still are checked). Seen on the pod.
     read = BOLD.sub(lambda b: " " * len(b.group(0)), GROUP.sub(lambda g: " " * len(g.group(0)), answer))
-    answer_named = [n for language in languages for n in named(read, language)]
+    claims = list(_claims(answer, len(citations)))
+    unbold = [BOLD.sub(" ", claim) if cited else "" for claim, cited, _ in claims]  # a claim that cites nothing isn't checked
+    # one batch per language: the whole answer, then each claim
+    by_language = [named_each([read, *unbold], language) for language in languages]
+    answer_named = [n for read_ in by_language for n in read_[0]]
 
     issues: list[CitationIssue] = []
-    for claim, cited, first in _claims(answer, len(citations)):
+    for k, (claim, cited, first) in enumerate(claims):
         if not cited:
             continue
         found: list[tuple[str, list[int], str | None]] = []
@@ -294,9 +298,8 @@ def citation_issues(answer: str, citations: list[Citation], calculations: list[C
         for d in _dates(claim):
             if not _in_cited(dates, d, cited):
                 found.append((_written_date(claim, d), _elsewhere(dates, d, cited), None))
-        unbold = BOLD.sub(" ", claim)
-        in_claim = {part for w in WORD.findall(unbold) for part in [w, *w.replace("’", "'").split("'")]}
-        read_here = [n for n in answer_named if n[0] in in_claim] + [n for language in languages for n in named(unbold, language)]
+        in_claim = {part for w in WORD.findall(unbold[k]) for part in [w, *w.replace("’", "'").split("'")]}
+        read_here = [n for n in answer_named if n[0] in in_claim] + [n for read_ in by_language for n in read_[k + 1]]
         # a place is checked only against the passages as written: one translated ("Ghent" for "Gent") is in none
         place = {w for w, p in read_here if p} - {w for w, p in read_here if not p}
         for name in dict.fromkeys(w for w, _ in read_here):
