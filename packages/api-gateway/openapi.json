@@ -398,7 +398,6 @@
       "type": "object"
      },
      "cost": {
-      "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
       "title": "Cost",
       "type": "string"
      },
@@ -1318,6 +1317,7 @@
     "properties": {
      "file": {
       "contentMediaType": "application/octet-stream",
+      "format": "binary",
       "title": "File",
       "type": "string"
      }
@@ -4761,7 +4761,6 @@
         "type": "number"
        },
        {
-        "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,4}0*$",
         "type": "string"
        }
       ],
@@ -4775,7 +4774,6 @@
         "type": "number"
        },
        {
-        "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,4}0*$",
         "type": "string"
        }
       ],
@@ -4822,12 +4820,10 @@
       "type": "string"
      },
      "input_per_million": {
-      "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,4}0*$",
       "title": "Input Per Million",
       "type": "string"
      },
      "output_per_million": {
-      "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,4}0*$",
       "title": "Output Per Million",
       "type": "string"
      },
@@ -8014,7 +8010,6 @@
      "cost": {
       "anyOf": [
        {
-        "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
         "type": "string"
        },
        {

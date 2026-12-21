@@ -750,9 +750,7 @@ export interface UserUsage {
 export interface RatesOutput {
   /** @pattern ^[A-Z]{3}$ */
   currency: string;
-  /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d{0,4}0*$ */
   input_per_million: string;
-  /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d{0,4}0*$ */
   output_per_million: string;
   updated_at: string | null;
   updated_by: string | null;
@@ -768,7 +766,6 @@ export interface UsageBucket {
 
 export interface AdminUsageReport {
   by_kind: Partial<Record<'chat' | 'summary' | 'playbook-step', UsageTotals>>;
-  /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   cost: string;
   end: string;
   per_user: UserUsage[];
