@@ -8,7 +8,7 @@ facts read from its table). No storage, rights or screens: those are the gateway
 from .config import LLMSettings
 from .grounding import GROUNDED_INSTRUCTIONS, cited_numbers, grounded_messages
 from .history import conversation_history
-from .llm import BackendError, BackendHealth, BackendState, EmptyAnswer, LlamaServerClient, StreamChunk
+from .llm import BackendError, BackendHealth, BackendState, EmptyAnswer, LlamaServerClient, OverSlot, StreamChunk, TooLong
 from .schemas import (
     Calculation,
     ChatMessage,
@@ -62,6 +62,7 @@ __all__ = [
     "LLMSettings",
     "LlamaServerClient",
     "ModelInfo",
+    "OverSlot",
     "PassageContext",
     "Retriever",
     "SourceRef",
@@ -73,6 +74,7 @@ __all__ = [
     "StreamSources",
     "StreamStatus",
     "StreamThinking",
+    "TooLong",
     "Thinking",
     "Usage",
     "UsageRecord",

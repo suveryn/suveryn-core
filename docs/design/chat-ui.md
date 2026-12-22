@@ -698,25 +698,21 @@ narrow screen's pill): *Ask about: all documents* ▾.
   attachments are, so a reopened or shared conversation shows what each question read; deleting a
   document empties its name there.
 
-**The reading budget (48,000 characters).** It can be raised, at a cost; the dev chat measures
-before choosing a number.
+**The reading budget (48,000 characters), within the most one request may hold** (suveryn-tracker#187).
 
-- The limit comes from the context: `-c 65536 -np 4 -kvu` gives four parallel slots one shared
-  KV cache, and 48,000 characters (~14k tokens of Dutch) leaves each slot room for history and the
-  answer while four people ask at once.
-- Ways to raise it, cheapest first:
-  1. Count in tokens, not characters (the open item in docs/architecture.md): Dutch and French fit
-     more than the character estimate allows for.
-  2. A larger budget only for a question with chosen documents: it is what the person asked for, and
-     the unified cache lends the slot room when the others are idle. The budget then depends on the
-     load, and the answer says when it had to fall back to passages.
-  3. A larger context (`-c 131072`): about twice the KV memory, so it depends on the appliance's GPU
-     and on the model's own context limit.
-  4. Fewer parallel slots (`-np 2`): more room each, more waiting when several people ask.
+- A model whose manifest gives `--kv-unified-per-slot N` (with `-np 4` and no `-c`) holds at most N tokens per
+  request, prompt and answer together, so llama-server's shared cache can't overflow; a fifth request waits for
+  a slot. Under `-c 65536 -kvu` one overflow failed every request in flight (#187, 21 December). N is set once
+  it is measured on a 32 GB card; until then no model has it, and nothing below happens.
+- For such a model the harness has llama-server count each request before it is sent
+  (`/v1/chat/completions/input_tokens`; `LlamaServerClient.fit`), keeping the answer's room (`max_tokens`,
+  thinking included). When it doesn't fit, the conversation's oldest turns go first, then the passages are
+  taken again within a smaller budget (`service._retrieve`), and the answer says it read the documents in part.
+  A question that still doesn't fit says `conversation.too_long`.
+- Whether more room gives better answers is measured next, on a GPU, at 16,000, 32,000 and 64,000 tokens for
+  one person working alone (#187, step 2); only then a budget that depends on the load.
 - Whole documents over 99 passages also hit the two-digit citation markers
   (`WHOLE_DOCUMENT_CHUNKS`); a larger budget needs three-digit markers or a coarser unit.
-- To measure on the Pod: the 58-page deed and two deeds chosen together, at 48k, 80k and 120k
-  characters, with one and with four questions at once, for right facts, answer time and memory.
 
 ## 11. A strictly confidential case (artboards 23 and 24)
 
@@ -878,5 +874,5 @@ The interface's strings are in `packages/chat-ui/src/i18n/` (`en.ts`, `nl.ts`, `
   playbook, and an editor for it, are not built, nor decided.
 - **A dark-theme check of artboard 02**: `case-surface` has a dark value, but no dark screen has
   been drawn.
-- **The reading budget** (section 10): measure on a GPU machine before raising the whole-document budget.
+- **The reading budget** (section 10): measure on a GPU machine whether more room gives better answers (#187, step 2).
 - *Administration*: the pages not built yet (*Licence*, *Network*, *Updates and models*), in admin.md.

@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shlex
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
@@ -31,6 +32,9 @@ class LanguageModel:
     files: tuple[str, ...]        # the model's files, the first one given to llama-server
     thinking_switch: str | None   # the chat template's switch that turns thinking on and off; None: it can't think
     default: bool = False
+    # The most one request may hold, prompt and answer together, in tokens: llama-server's ``--kv-unified-per-slot``
+    # (suveryn-tracker#187). None: the manifest sets no limit per request, and nothing is counted.
+    slot_tokens: int | None = None
 
     @property
     def thinks(self) -> bool:
@@ -53,8 +57,23 @@ def _load(path: str) -> tuple[LanguageModel, ...]:
         if m.get("role") != "llm":
             continue
         out.append(LanguageModel(id=m["id"], name=m.get("name") or m["id"], files=tuple(f["file"] for f in m.get("files", [])),
-                                 thinking_switch=(m.get("thinking") or {}).get("switch"), default=bool(m.get("default"))))
+                                 thinking_switch=(m.get("thinking") or {}).get("switch"), default=bool(m.get("default")),
+                                 slot_tokens=_slot_tokens(m.get("llama_server_args") or "")))
     return tuple(out)
+
+
+def _slot_tokens(args: str) -> int | None:
+    """``--kv-unified-per-slot N`` (or ``=N``) in a model's llama-server options: N. None without it, or unreadable."""
+    try:
+        words = shlex.split(args)
+    except ValueError:
+        return None
+    for i, w in enumerate(words):
+        value = words[i + 1] if w == "--kv-unified-per-slot" and i + 1 < len(words) else \
+            w.split("=", 1)[1] if w.startswith("--kv-unified-per-slot=") else None
+        if value is not None:
+            return int(value) if value.isdigit() and int(value) > 0 else None
+    return None
 
 
 def language_models() -> tuple[LanguageModel, ...]:

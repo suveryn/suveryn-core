@@ -26,7 +26,7 @@ from .grounding import (
 )
 from .guard import instruction_like
 from .language import english_name, written_in
-from .llm import BackendError, EmptyAnswer, LlamaServerClient, UnreadableAnswer
+from .llm import BackendError, EmptyAnswer, LlamaServerClient, OverSlot, TooLong, UnreadableAnswer
 from .thinking import THINKING_SLACK, THINKING_TOKENS
 from .schemas import (
     Calculation,
@@ -72,6 +72,11 @@ Similarity = Callable[[list[str], list[str]], Awaitable[list[list[float]]]]
 # Marking by meaning waits at most this long for the embedding model (busy reading a document, say): the answer
 # isn't held up, and its sources are marked by their words only.
 MEANING_SECONDS = 3.0
+
+# A request too long for its model's slot (``_retrieve``, suveryn-tracker#187): its passages taken again in a smaller
+# budget at most this many times, and never below this many characters (a few passages: fewer can't answer).
+FIT_TRIES = 3
+FIT_MIN_CHARS = 4_000
 
 # The fewest passages a larger document gives (the budget usually allows far more): the right passage
 # was in the top 3 for all 19 real-deed questions.
@@ -165,19 +170,55 @@ class ChatService:
 
     async def _retrieve(self, req: ChatRequest, owner: str) -> tuple[ChatRequest, list[Citation], bool, str | None]:
         """The grounded request, its passages, whether they are the documents' complete text, and the one
-        document read when the question named it (the retriever may say so as a third value)."""
+        document read when the question named it (the retriever may say so as a third value).
+
+        It fits the most one request may hold (``LlamaServerClient.fit``, suveryn-tracker#187). When it doesn't, the
+        conversation's oldest turns go first, a question and its answer at a time (the founder's choice, 22 December
+        2026); then the passages are taken again within a smaller budget, as a read that asks for one does
+        (``excerpt_chars``), at most ``FIT_TRIES`` times and never below ``FIT_MIN_CHARS``. Raises ``TooLong`` when
+        even that doesn't fit."""
+        messages = list(req.messages)
         if not req.document_ids:
-            return _with_register(req), [], False, None
+            while True:
+                prepared = _with_register(req.model_copy(update={"messages": messages}))
+                fit = await self.llm.fit(prepared)
+                if fit is None or fit.over <= 0:
+                    _log_dropped(req.messages, messages)
+                    return prepared, [], False, None
+                if not (messages := _without_oldest_turn(messages)):
+                    log.info("request too long for its model: %d tokens over, no documents to read less of", fit.over)
+                    raise TooLong("the conversation is too long to ask in")
         if self.retriever is None:
             raise DocumentsUnavailable("document search is not available on this server")
-        *history, last = req.messages
-        budget = {"max_chars": req.excerpt_chars} if req.excerpt_chars else {}  # only when asked: retrievers without it work
-        hits, complete, *named = await self.retriever(req.search or search_text(req.messages), req.document_ids, PASSAGES, owner,
-                                                     req.case_id, **budget)
-        citations = [c for c, _ in hits]
-        messages = grounded_messages(history, last.content, citations, [name for _, name in hits], complete,
-                                     say_language=req.json_schema is None)
-        return req.model_copy(update={"messages": messages}), citations, complete, (named[0] if named else None)
+        excerpt, shrunk, searched = req.excerpt_chars, 0, None
+        while True:
+            *history, last = messages
+            if searched is None or searched[0] != excerpt:  # a turn left out needs no new search: the same passages
+                budget = {"max_chars": excerpt} if excerpt else {}  # only when asked: retrievers without it work
+                searched = (excerpt, await self.retriever(req.search or search_text(req.messages), req.document_ids,
+                                                          PASSAGES, owner, req.case_id, **budget))
+            hits, complete, *named = searched[1]
+            citations = [c for c, _ in hits]
+            grounded = grounded_messages(history, last.content, citations, [name for _, name in hits], complete,
+                                         say_language=req.json_schema is None)
+            prepared = req.model_copy(update={"messages": grounded})
+            fit = await self.llm.fit(prepared)
+            if fit is None or fit.over <= 0:
+                _log_dropped(req.messages, messages)
+                if shrunk:
+                    log.info("passages read in a smaller budget to fit the request's model: %d characters", excerpt)
+                return prepared, citations, complete, (named[0] if named else None)
+            if fewer := _without_oldest_turn(messages):
+                messages = fewer  # the oldest turn goes before any passage does
+                continue
+            passages = sum(len(c.text) for c in citations)
+            chars = sum(len(m.content) for m in grounded)
+            # what the passages may still take, by the prompt's own characters per token, a tenth less to be sure
+            smaller = int((passages - fit.over * chars / max(1, fit.prompt)) * 0.9)
+            if smaller < FIT_MIN_CHARS or shrunk == FIT_TRIES or (excerpt is not None and smaller >= excerpt):
+                log.info("request too long for its model: %d tokens over with %d characters of passages", fit.over, passages)
+                raise TooLong("the conversation is too long to ask in, even with less of its documents")
+            excerpt, shrunk = smaller, shrunk + 1
 
     async def _prepare(self, req: ChatRequest, owner: str) -> tuple[ChatRequest, list[Citation], bool, str | None]:
         return await self._retrieve(req, owner)
@@ -290,7 +331,8 @@ class ChatService:
         again = prepared.model_copy(update={"messages": [*history, last.model_copy(update={"content": last.content + told})]})
         try:
             response = await self.llm.complete(again.model_copy(update={"thinking": False}), user=owner, kind="chat")
-        except (BackendError, UnreadableAnswer) as e:  # the first answer stands, with its warning
+        except (BackendError, UnreadableAnswer, OverSlot) as e:  # the first answer stands, with its warning (OverSlot: the
+            # words added to ask again weren't counted, suveryn-tracker#187)
             log.warning("answer asked again: no second answer (%s); the first stands", type(e).__name__)
             return first.model_copy(update={"asked_again": True})
         second = await self._grounded(response.model_copy(update={"narrowed_to": first.narrowed_to, "complete": first.complete}),
@@ -317,12 +359,17 @@ class ChatService:
         model finished without a word of answer: never ``Done`` with nothing in it. Closing the generator stops the
         model (``LLMClient.stream``).
         """
+        loading = await self._model_to_load(req)
+        # counting the request (``_retrieve``) loads a model that isn't loaded yet: said before it, not after (#187)
+        if early := bool(loading and self.llm.counts(req)):
+            yield Status("loading_model", model=loading)
+            await self.llm.fit(_with_register(req))  # the load happens here, while the screen says so
         if req.document_ids:
             yield Status("searching")
         prepared, citations, complete, named = await self._retrieve(req, owner)
         if req.document_ids:
             yield Sources(citations)
-        if loading := await self._model_to_load(req):
+        if loading and not early:
             yield Status("loading_model", model=loading)
         elif req.document_ids:
             yield Status("reading", passages=len(citations), complete=complete)
@@ -474,6 +521,22 @@ def _finish(calc: CalcRewriter, answer: str, citations: list[Citation],
     asked = "\n".join(m.content for m in req.messages if m.role == "user")
     return (answer, calculations, unverified_figures(answer, calculations, _source(citations), asked, cited_style(citations)),
             citation_issues(answer, citations, calculations))
+
+
+def _without_oldest_turn(messages: list[ChatMessage]) -> list[ChatMessage] | None:
+    """The messages without the conversation's oldest turn (a question and its answer, suveryn-tracker#187), a system
+    message kept; None when only the question being asked is left."""
+    kept = [m for m in messages if m.role == "system"]
+    turns = [m for m in messages if m.role != "system"]
+    if len(turns) <= 1:
+        return None
+    drop = 2 if len(turns) > 2 and turns[0].role == "user" and turns[1].role == "assistant" else 1
+    return kept + turns[drop:]
+
+
+def _log_dropped(before: list[ChatMessage], after: list[ChatMessage]) -> None:
+    if len(after) < len(before):
+        log.info("oldest turns left out to fit the request's model: %d messages", len(before) - len(after))
 
 
 def _with_register(req: ChatRequest) -> ChatRequest:

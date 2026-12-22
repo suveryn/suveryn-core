@@ -145,3 +145,13 @@ def test_the_machines_memory_is_a_containers_limit_when_that_is_lower(tmp_path):
     meminfo.write_text("MemFree: 1 kB\n")
     with pytest.raises(ValueError):
         memory_mib(str(meminfo), ())
+
+
+def test_a_limit_per_request_comes_without_a_fixed_context():
+    """suveryn-tracker#187: ``--kv-unified-per-slot N`` sizes llama-server's shared cache to the slots times N only when
+    no ``-c`` is given; with ``-c`` kept, the cache stays as small and one overflow still fails every request in flight
+    (tried on 22 December 2026, llama.cpp b13171)."""
+    for model in LLMS:
+        words = model["llama_server_args"].split()
+        if any(w.startswith("--kv-unified-per-slot") for w in words):
+            assert not {"-c", "--ctx-size"} & set(words) and not any(w.startswith("--ctx-size=") for w in words), model["id"]
