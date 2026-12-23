@@ -87,6 +87,7 @@ import { type Failure, FailureBanner, FailureNotice, failureText, said } from ".
 import { chooseLanguage, keepUnkept, openingLanguage } from "./lib/accountLanguage";
 import { worded } from "./lib/listed";
 import type { StoreStatus } from "./generated/gateway";
+import { limits } from "./generated/limits";
 
 const TAGLINE = "AI for work that can't leave the premises"; // English in every language, as on the website
 const SIDEBAR_KEY = "suveryn.sidebar";  // "collapsed" when the rail is chosen (this browser only)
@@ -103,8 +104,8 @@ let counter = 0;
  *  read but waits for the person's choice before it is a source (docs/design/chat-ui.md §6): never
  *  blocked, never used unasked. */
 const nextId = () => `t${Date.now().toString(36)}-${++counter}`;
-const HEALTH_EVERY = 10_000;
-const MODELS_EVERY = 60_000;
+const HEALTH_EVERY = limits.screen.health_every_ms;
+const MODELS_EVERY = limits.screen.models_every_ms;
 
 /**
  * Sign-in gate. Signed out on arrival (first visit, after signing out): straight to Keycloak's

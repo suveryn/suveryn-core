@@ -4,7 +4,9 @@
  * with the value is quoted, with "…" where the passage goes on; the whole passage stays behind the source link.
  */
 
-const SHORT = 240; // a passage this short is quoted whole
+import { limits } from "../generated/limits";
+
+const SHORT = limits.screen.quote_whole_chars;
 
 const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 const words = (s: string) => new Set(fold(s).match(/[\p{L}\p{N}]{3,}/gu) ?? []);

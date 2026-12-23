@@ -14,8 +14,9 @@ import { dayLabel } from "../lib/conversations";
 import { asWritten, clipboardText, found, toAsk } from "../lib/references";
 import { CopyButton, DataTable, InlineNotice, NARROW, Pager, SearchField, useMedia, type TableColumn } from "../ui";
 import { worded } from "../lib/listed";
+import { limits } from "../generated/limits";
 
-const PAGE = 10;
+const PAGE = limits.screen.references_page_rows;
 
 /** "Today 10:21", "Yesterday 16:05", "28 Nov 02:31": as the access log writes when. */
 const when = (iso: string) => `${dayLabel(iso)} ${fmt.time(iso)}`;

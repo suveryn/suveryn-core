@@ -28,7 +28,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 # What a limit counts: the end of its name.
-UNITS = ("tokens", "chars", "seconds", "passages", "messages", "tries", "chars_per_token", "documents", "share", "times", "places", "facts", "bytes", "uploads", "entries", "pixels", "dpi", "cells", "levels", "parts", "words", "repairs", "sentences", "searches", "days", "ms", "users", "events", "sessions", "keys", "runs", "turns", "results", "references", "oclock")
+UNITS = ("tokens", "chars", "seconds", "passages", "messages", "tries", "chars_per_token", "documents", "share", "times", "places", "facts", "bytes", "uploads", "entries", "pixels", "dpi", "cells", "levels", "parts", "words", "repairs", "sentences", "searches", "days", "ms", "users", "events", "sessions", "keys", "runs", "turns", "results", "references", "oclock", "rows", "conversations", "cases", "hours")
 FILE = Path(__file__).resolve().parents[2] / "limits.json"  # for the chat UI's generator; kept in the repository
 
 
@@ -556,6 +556,72 @@ class Directory(Area):
         "Chosen.")
 
 
+class Screen(Area):
+    """The chat UI's own limits, which the server doesn't use: here so there is one register (the UI reads its
+    generated copy)."""
+
+    references_page_rows: int = a_limit(
+        10, "The references Administration shows per page.",
+        "Chosen.")
+    overview_page_rows: int = a_limit(
+        25, "The rows an overview (cases, conversations, documents) shows per page.",
+        "Chosen.")
+    deletion_warning_days: int = a_limit(
+        30, "A closed case warns this many days before it is deleted.",
+        "docs/design/cases.md, stage 3.")
+    recent_conversations: int = a_limit(
+        8, "The conversations listed under Recent.",
+        "Chosen.")
+    run_poll_ms: int = a_limit(
+        1500, "How often the screen asks how a playbook's run is doing.",
+        "Chosen.")
+    picture_frame_pixels: int = a_limit(
+        240, "The side of the canvas a picture is edited on, in CSS pixels.",
+        "Chosen.")
+    picture_sent_pixels: int = a_limit(
+        512, "The side of the square picture sent to the server.",
+        "Chosen: twice what the server stores.")
+    picture_zoom_times: int = a_limit(
+        4, "How far a picture can be zoomed in while it is edited.",
+        "Chosen.")
+    chip_cases: int = a_limit(
+        8, "The cases offered in the question box's case chip before searching.",
+        "Chosen.")
+    health_every_ms: int = a_limit(
+        10_000, "How often the screen asks whether the server is well.",
+        "Chosen.")
+    models_every_ms: int = a_limit(
+        60_000, "How often the screen asks which models are installed and loaded.",
+        "Chosen.")
+    pin_hint_conversations: int = a_limit(
+        5, "The hint to pin a conversation shows once a person has this many.",
+        "Chosen.")
+    clock_report_tries: int = a_limit(
+        3, "How many times a browser measures the server's time for one report.",
+        "Chosen: the quickest round trip counts.")
+    clock_report_every_ms: int = a_limit(
+        3_600_000, "How often a browser reports the time to the server.",
+        "Chosen: hourly.")
+    backup_stale_hours: int = a_limit(
+        48, "A last backup older than this is shown as overdue.",
+        "Chosen: two nights.")
+    key_test_days: int = a_limit(
+        90, "A recovery-key test older than this is shown as due again.",
+        "Chosen.")
+    signin_loop_ms: int = a_limit(
+        60_000, "Coming back signed out this soon after signing in means the sign-in didn't complete: no second redirect.",
+        "Chosen.")
+    quote_whole_chars: int = a_limit(
+        240, "A passage this short is quoted whole.",
+        "Chosen.")
+    upload_wait_tries: int = a_limit(
+        60, "How many times an upload waits its turn before giving up.",
+        "Chosen: ten minutes of a full queue, more of the rate limit.")
+    upload_wait_seconds: int = a_limit(
+        120, "The longest one wait for an upload's turn.",
+        "Chosen.")
+
+
 class Limits(Area):
     pool: Pool = Pool()
     fit: Fit = Fit()
@@ -586,6 +652,7 @@ class Limits(Area):
     status: Status = Status()
     picture: Picture = Picture()
     directory: Directory = Directory()
+    screen: Screen = Screen()
 
 
 limits = Limits()

@@ -49,8 +49,9 @@ import type { AssistantTurn, Attachment } from "../types";
 import { type Failure, FailureNotice, failureText, lookIcon, said } from "./FailureNotice";
 import { unlisted, worded } from "../lib/listed";
 import type { CheckOut, TermComputed } from "../generated/gateway";
+import { limits } from "../generated/limits";
 
-const POLL_MS = 1500;
+const POLL_MS = limits.screen.run_poll_ms;
 const LIVE: RunStatus[] = ["reading", "waiting", "paused"];
 type Words = ReturnType<typeof useT>;
 

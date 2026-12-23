@@ -21,6 +21,7 @@ import { modelName } from "../lib/model";
 import { ActionMenu, Button, DocumentPicker, IconButton, TextArea, useFilePicker, type MenuEntry, type PickItem } from "../ui";
 import { UploadCards } from "./Chips";
 import { defaultModel, loadingNote, ModelPicker } from "./ModelPicker";
+import { limits } from "../generated/limits";
 
 /** Ask about (docs/design/chat-ui.md §10): the case's documents to choose from, and the choice. */
 type AskAbout = {
@@ -83,7 +84,7 @@ type Props = {
   workInCase?: { cases: Case[]; onChoose: (c: Case) => void; onNew: (() => void) | null } | null;
 };
 
-const CASES_IN_CHIP = 8;
+const CASES_IN_CHIP = limits.screen.chip_cases;
 
 /** What the Playbook menu's language row holds (#288): the choice for the next run, or null for the case's setting.
  *  A choice stays until a run is started with it or another case opens; a start that fails keeps it. */

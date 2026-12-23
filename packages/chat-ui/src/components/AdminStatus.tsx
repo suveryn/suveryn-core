@@ -22,12 +22,13 @@ import type { AdminPage } from "./Admin";
 import { AdminReferences } from "./AdminReferences";
 import { type Failure, canRetry, failureIcon } from "./FailureNotice";
 import { worded } from "../lib/listed";
+import { limits } from "../generated/limits";
 
 const ICON: Record<StatusCheck["id"], ReactNode> = {
   answering: <Brain size={16} aria-hidden />, reading: <FileText size={16} aria-hidden />, signin: <Lock size={16} aria-hidden />,
   data: <Database size={16} aria-hidden />, disk: <HardDrive size={16} aria-hidden />, clock: <Clock size={16} aria-hidden />,
 };
-const CLOCK_WARN_MS = 10_000; // as the gateway's clock.WARN_MS: codes fail from about 30 s
+const CLOCK_WARN_MS = limits.clock.warn_ms;
 
 const clock = (iso: string) => fmt.time(iso);
 

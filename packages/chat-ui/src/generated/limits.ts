@@ -181,5 +181,27 @@ export const limits = {
     "cache_seconds": 30,
     "working_counts_seconds": 15,
     "results": 20
+  },
+  "screen": {
+    "references_page_rows": 10,
+    "overview_page_rows": 25,
+    "deletion_warning_days": 30,
+    "recent_conversations": 8,
+    "run_poll_ms": 1500,
+    "picture_frame_pixels": 240,
+    "picture_sent_pixels": 512,
+    "picture_zoom_times": 4,
+    "chip_cases": 8,
+    "health_every_ms": 10000,
+    "models_every_ms": 60000,
+    "pin_hint_conversations": 5,
+    "clock_report_tries": 3,
+    "clock_report_every_ms": 3600000,
+    "backup_stale_hours": 48,
+    "key_test_days": 90,
+    "signin_loop_ms": 60000,
+    "quote_whole_chars": 240,
+    "upload_wait_tries": 60,
+    "upload_wait_seconds": 120
   }
 } as const;

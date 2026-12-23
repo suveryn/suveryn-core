@@ -6,8 +6,10 @@
  * sign-in that didn't complete (see shouldRedirect).
  */
 
+import { limits } from "../generated/limits";
+
 const KEY = "suveryn.signin-redirect";
-export const LOOP_WINDOW_MS = 60_000;
+export const LOOP_WINDOW_MS = limits.screen.signin_loop_ms;
 
 /**
  * Whether to redirect to the login page now. Not again within a minute of the last redirect:

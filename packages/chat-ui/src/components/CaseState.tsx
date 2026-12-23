@@ -14,8 +14,9 @@ import { useT } from "../i18n";
 import { dayInYear } from "../i18n/format";
 import { TextButton } from "../ui";
 import { type Failure, FailureNotice, said } from "./FailureNotice";
+import { limits } from "../generated/limits";
 
-const DUE_WARNING_DAYS = 30;  // the warning before a closed case's deletion (docs/design/cases.md, stage 3)
+const DUE_WARNING_DAYS = limits.screen.deletion_warning_days;
 
 export const isDue = (c: Case, now: Date = new Date()): boolean =>
   c.state === "closed" && !c.keep && c.keep_until !== null &&

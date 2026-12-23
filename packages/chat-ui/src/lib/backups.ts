@@ -4,6 +4,7 @@
  * nights since failed or didn't run.
  */
 import type { BackupStatus } from "../api";
+import { limits } from "../generated/limits";
 
 type BackupState =
   | { kind: "unavailable" }                                  // no backup service has run (not an appliance yet)
@@ -11,7 +12,7 @@ type BackupState =
   | { kind: "never"; failing: BackupStatus["last_error"] }   // set up, nothing written yet
   | { kind: "ok" | "stale" | "failing"; status: BackupStatus };
 
-const STALE_HOURS = 48;
+const STALE_HOURS = limits.screen.backup_stale_hours;
 
 export function backupState(s: BackupStatus | null, now: Date = new Date()): BackupState {
   if (!s || !s.available) return { kind: "unavailable" };
@@ -23,7 +24,7 @@ export function backupState(s: BackupStatus | null, now: Date = new Date()): Bac
 }
 
 /** How often the office should test its recovery key: a lost key shows only on the day of a restore. */
-const KEY_TEST_DAYS = 90;
+const KEY_TEST_DAYS = limits.screen.key_test_days;
 const DAY = 24 * 3600_000;
 
 type KeyTestState =

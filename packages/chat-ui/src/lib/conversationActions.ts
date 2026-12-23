@@ -9,12 +9,13 @@
  * - *Move to a case*: one's own personal conversation, into an open case one contributes to.
  */
 import type { Case, ConversationSummary } from "../api";
+import { limits } from "../generated/limits";
 
 export type ConversationAction = "pin" | "unpin" | "rename" | "move" | "delete";
 type ActionState = { id: ConversationAction; disabled: boolean; reason?: "followsCase" };
 
 /** More than this many pinned conversations shows the hint "Five pinned. A case keeps them together." */
-export const PIN_HINT_AFTER = 5;
+export const PIN_HINT_AFTER = limits.screen.pin_hint_conversations;
 
 function isOwn(c: Pick<ConversationSummary, "owner">, me: string | undefined): boolean {
   return !c.owner || c.owner === me;
