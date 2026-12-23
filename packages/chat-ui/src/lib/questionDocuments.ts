@@ -8,9 +8,10 @@
  * MAX_DOCUMENTS, the server's limit.
  */
 import type { StoredDocument } from "../api";
+import { limits } from "../generated/limits";
 import { originKind } from "./origin";
 
-export const MAX_DOCUMENTS = 50;  // ChatRequest.document_ids (suveryn_harness.schemas)
+export const MAX_DOCUMENTS = limits.request.documents;  // the server's limit, from its limits register
 
 export function questionDocuments(chosen: Iterable<string>, caseDocuments: StoredDocument[] | null): string[] {
   const ids = [...new Set(chosen)];

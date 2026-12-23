@@ -42,6 +42,7 @@ from .schemas import (
 )
 from .marking import Meaning, cited_style, needs_meaning, support_spans
 from .support import answer_warnings, citation_issues, misplaced_names, stated_values, states_words, unverified_figures
+from .limits import limits
 
 log = logging.getLogger("suveryn.harness")
 
@@ -77,15 +78,15 @@ MEANING_SECONDS = 3.0
 
 # A request too long for its model's slot (``_retrieve``, suveryn-tracker#187): its passages taken again in a smaller
 # budget at most this many times, and never below this many characters (a few passages: fewer can't answer).
-FIT_TRIES = 3
-FIT_MIN_CHARS = 4_000
+FIT_TRIES = limits.fit.smaller_read_tries
+FIT_MIN_CHARS = limits.fit.fewest_read_chars
 # Characters of passages a token of room is taken to hold when a request asks for its share's worth (``_retrieve``):
 # Dutch and French run to about 3.4 (48,000 characters were ~14,000 tokens), so 3 seldom needs a second search.
-READ_CHARS_PER_TOKEN = 3.0
+READ_CHARS_PER_TOKEN = limits.fit.estimate_chars_per_token
 
 # The fewest passages a larger document gives (the budget usually allows far more): the right passage
 # was in the top 3 for all 19 real-deed questions.
-PASSAGES = 6
+PASSAGES = limits.read.fewest_passages
 
 
 def search_text(messages) -> str:

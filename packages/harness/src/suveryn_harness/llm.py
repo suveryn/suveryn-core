@@ -32,12 +32,13 @@ from .guard import neutralise
 from .schemas import ChatRequest, ChatResponse, ModelInfo, Usage
 from .thinking import THINKING_SLACK, THINKING_TOKENS, ThinkSplitter
 from .usage import Kind, UsageRecord, UsageRecorder
+from .limits import limits
 
 log = logging.getLogger("suveryn.harness")
 
 # Tokens kept free beyond a request's counted prompt and answer (``fit``): a question asked once more is told what was
 # wrong with its first answer (``service._asked_again``), a few hundred characters the count didn't see.
-FIT_MARGIN = 512
+FIT_MARGIN = limits.fit.margin_tokens
 
 
 class BackendError(RuntimeError):

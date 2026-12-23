@@ -17,6 +17,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
+from .limits import limits
+
 Role = Literal["system", "user", "assistant"]
 
 
@@ -32,7 +34,7 @@ class Answer(BaseModel):
 # may bring along, before the documents' passages are added (up to ``WHOLE_DOCUMENT_CHARS``, 48,000).
 # Checked before any search or model call, so an oversized request costs nothing (audit of
 # 21 October 2026, finding 6). A conversation the server keeps brings at most ``HISTORY_CHARS`` of earlier turns (history.py).
-MAX_TOTAL_CHARS = 150_000
+MAX_TOTAL_CHARS = limits.request.chars
 
 
 class ChatMessage(BaseModel):
@@ -65,7 +67,7 @@ class ChatRequest(BaseModel):
     temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     # Stored documents to answer from. Empty: a plain, unsourced answer. Set: the answer is grounded
     # in passages from these documents and cites them as [n] (see ChatResponse).
-    document_ids: list[str] = Field(default_factory=list, max_length=50)
+    document_ids: list[str] = Field(default_factory=list, max_length=limits.request.documents)
     # The case the documents are in (suveryn-tracker#10). None: the user's personal space. The
     # gateway checks the user may read the case; the documents must all be in it.
     case_id: str | None = Field(default=None, pattern=r"^[0-9a-fA-F-]{36}$")

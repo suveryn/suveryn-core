@@ -14,9 +14,10 @@ copied their uncited style and follow-ups cited nothing. Only the last ``MAX_HIS
 from collections.abc import Iterable
 
 from .schemas import MAX_TOTAL_CHARS, ChatMessage
+from .limits import limits
 
-MAX_HISTORY = 40
-HISTORY_CHARS = 60_000
+MAX_HISTORY = limits.history.kept_messages
+HISTORY_CHARS = limits.history.kept_chars
 
 
 def conversation_history(pairs: Iterable[tuple[str, str | None]], question: str = "") -> list[ChatMessage]:

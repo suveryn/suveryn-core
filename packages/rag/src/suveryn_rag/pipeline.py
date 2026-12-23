@@ -13,6 +13,7 @@ from pathlib import Path
 
 from suveryn_harness import Citation, PassageContext, SourceRef
 from suveryn_harness.audit import audit
+from suveryn_harness.limits import limits
 from suveryn_harness.values import decimal_style
 from suveryn_harness.guard import instruction_like
 
@@ -71,12 +72,12 @@ class RetrievedChunk:
 # Whole-document grounding limits. ~48,000 characters is ~14k tokens of Dutch or French: about 15-20
 # pages of a deed, leaving room in the shared 64k context for history, answer and parallel users.
 # The chunk cap kept excerpt numbers within two digits; citation markers ([n]) take three since suveryn-tracker#187.
-WHOLE_DOCUMENT_CHARS = 48_000
-WHOLE_DOCUMENT_CHUNKS = 99
+WHOLE_DOCUMENT_CHARS = limits.read.usual_chars
+WHOLE_DOCUMENT_CHUNKS = limits.read.usual_passages
 # A read given more room than that (``passages``' ``max_chars``: the request's share of the model server's cache when
 # few people are at work, suveryn-tracker#187): the most it may ask for, and its chunk cap (three-digit markers).
-LARGE_READ_CHARS = 300_000
-LARGE_READ_CHUNKS = 999
+LARGE_READ_CHARS = limits.read.largest_chars
+LARGE_READ_CHUNKS = limits.read.largest_passages
 
 
 def _hit(r, context: PassageContext | None = None) -> RetrievedChunk:
