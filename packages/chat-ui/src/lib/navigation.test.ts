@@ -73,7 +73,7 @@ describe("conversations", () => {
         attached: [], model: null, thinking: true },
       { seq: 2, role: "assistant", by: "assistant", at, text: "EUR 1.275.000,00", kind: "answer", parent: 1, outcome: "done", model: null,
         citations: [], calculations: [], warnings: [], support_spans: [], reasoning: "", thought_seconds: null, thinking_cut: false,
-        narrowed_to: null, complete: null, asked_again: false, finish_reason: "stop", failure: null }];
+        narrowed_to: null, complete: null, busy: false, asked_again: false, finish_reason: "stop", failure: null }];
     const r = reopened(stored, false, "c", (id) => (id === "d1" ? "akte.pdf" : undefined));
     expect(r.about).toEqual([{ documentId: "d1", filename: "akte.pdf" }]);
     expect(r.thinking).toBe(true);

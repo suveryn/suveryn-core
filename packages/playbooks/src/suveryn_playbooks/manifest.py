@@ -363,7 +363,7 @@ def _fact(f: FactSpec) -> Fact:
 LEAF_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {"value": {"type": ["string", "null"], "maxLength": 2000},
-                   "sources": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 99}, "maxItems": 8}},
+                   "sources": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 999}, "maxItems": 8}},
     "required": ["value", "sources"],
     "additionalProperties": False,
 }

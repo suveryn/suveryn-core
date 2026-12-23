@@ -1904,6 +1904,7 @@ export interface SupportSpan {
 export interface AnswerTurn {
   asked_again: boolean;
   at: string;
+  busy: boolean;
   by: string;
   calculations: Calculation[];
   citations: KeptCitation[];
@@ -2115,6 +2116,7 @@ export const StreamStatusStep = {
   reading: 'reading',
   writing: 'writing',
   thinking: 'thinking',
+  waiting: 'waiting',
 } as const;
 
 /**
@@ -2124,7 +2126,8 @@ export const StreamStatusStep = {
  * ``searching`` the documents, ``loading_model`` (a switched-to model is being loaded into the
  * GPU), ``reading`` the passages (the model processes them; ``passages``, and ``complete`` when
  * they are the documents' whole text), ``writing`` (a plain answer is being prepared), ``thinking``
- * (*Thorough*: the model reasons before it answers; its reasoning follows as ``thinking`` events).
+ * (*Thorough*: the model reasons before it answers; its reasoning follows as ``thinking`` events),
+ * ``waiting`` (the model is busy with others' questions; this one starts when there is room, suveryn-tracker#187).
  */
 export interface StreamStatus {
   complete: boolean | null;
@@ -2190,6 +2193,7 @@ export interface Usage {
 export interface ChatResponse {
   answer: string;
   asked_again: boolean;
+  busy: boolean;
   calculations: Calculation[];
   citations: Citation[];
   complete: boolean | null;

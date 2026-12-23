@@ -106,7 +106,7 @@ describe("a conversation's turn this version can't read (the founder's \"Grey li
   const answer = (seq: number, parent: number, more: Partial<AnswerTurn> = {}): AnswerTurn =>
     ({ seq, role: "assistant", by: "assistant", at, text: `a${seq}`, kind: "answer", parent, outcome: "done", model: null, citations: [],
        calculations: [], warnings: [], support_spans: [], reasoning: "", thought_seconds: null, thinking_cut: false, narrowed_to: null,
-       complete: null, asked_again: false, finish_reason: "stop", failure: null, ...more });
+       complete: null, busy: false, asked_again: false, finish_reason: "stop", failure: null, ...more });
   const unreadable = (seq: number, role: "user" | "assistant", parent: number | null): UnreadableTurn =>
     ({ seq, role, by: "u", at, text: role === "user" ? `q${seq}` : "unchecked words", kind: "unreadable", parent });
 

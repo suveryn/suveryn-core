@@ -318,7 +318,7 @@ def _utf16(text: str):
     return lambda i: prefix[i]
 
 
-GROUP = re.compile(r"(?:\[\d{1,2}\])+")
+GROUP = re.compile(r"(?:\[\d{1,3}\])+")
 
 
 def marker_claims(answer: str, available: int) -> list[tuple[int, str]]:
@@ -329,7 +329,7 @@ def marker_claims(answer: str, available: int) -> list[tuple[int, str]]:
         for g in GROUP.finditer(sentence):
             claim = clean_claim(sentence[start:g.start()])
             start = g.end()
-            out.extend((n, claim) for n in map(int, re.findall(r"\d{1,2}", g.group(0))) if 1 <= n <= available)
+            out.extend((n, claim) for n in map(int, re.findall(r"\d{1,3}", g.group(0))) if 1 <= n <= available)
     return out
 
 

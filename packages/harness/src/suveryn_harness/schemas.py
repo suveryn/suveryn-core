@@ -271,6 +271,9 @@ class ChatResponse(Answer):
     # Grounded answers: whether the passages were the documents' whole text (True) or a selection of the best-matching
     # passages because the documents are longer than one reading takes (False). None without documents.
     complete: bool | None = None
+    # Grounded answers read in part (``complete`` False) with less room than one person alone gets, because others
+    # were at work (suveryn-tracker#187): asked when it is quiet, the same question may read more.
+    busy: bool = False
     # Grounded answers: the model was asked once more, because the first answer wrote figures in no passage that the
     # server didn't compute, or else cited a name to a passage that doesn't hold it while another passage it was given
     # does (suveryn-tracker#109); this is the second answer if it was better by the same check, else the first.
@@ -297,10 +300,11 @@ class StreamStatus(Answer):
     ``searching`` the documents, ``loading_model`` (a switched-to model is being loaded into the
     GPU), ``reading`` the passages (the model processes them; ``passages``, and ``complete`` when
     they are the documents' whole text), ``writing`` (a plain answer is being prepared), ``thinking``
-    (*Thorough*: the model reasons before it answers; its reasoning follows as ``thinking`` events).
+    (*Thorough*: the model reasons before it answers; its reasoning follows as ``thinking`` events),
+    ``waiting`` (the model is busy with others' questions; this one starts when there is room, suveryn-tracker#187).
     """
 
-    step: Literal["searching", "loading_model", "reading", "writing", "thinking"]
+    step: Literal["searching", "loading_model", "reading", "writing", "thinking", "waiting"]
     passages: int | None = None
     complete: bool | None = None
     model: str | None = None

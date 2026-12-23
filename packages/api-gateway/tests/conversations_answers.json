@@ -77,6 +77,7 @@
     "data": {
      "answer": "De koopprijs is EUR 412.500,00 [1].",
      "asked_again": false,
+     "busy": false,
      "calculations": [],
      "citations": [],
      "complete": null,
@@ -260,6 +261,7 @@
     {
      "asked_again": false,
      "at": "2026-11-23T09:00:00Z",
+     "busy": false,
      "by": "assistant",
      "calculations": [],
      "citations": [],

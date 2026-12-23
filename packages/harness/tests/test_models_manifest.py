@@ -147,11 +147,15 @@ def test_the_machines_memory_is_a_containers_limit_when_that_is_lower(tmp_path):
         memory_mib(str(meminfo), ())
 
 
-def test_a_limit_per_request_comes_without_a_fixed_context():
-    """suveryn-tracker#187: ``--kv-unified-per-slot N`` sizes llama-server's shared cache to the slots times N only when
-    no ``-c`` is given; with ``-c`` kept, the cache stays as small and one overflow still fails every request in flight
-    (tried on 22 December 2026, llama.cpp b13171)."""
+def test_a_limit_per_request_comes_with_its_pool_and_slots():
+    """suveryn-tracker#187: a model with ``--kv-unified-per-slot N`` also gives its pool (``-c``) and slots (``-np``),
+    which the gateway shares out by the load (``pool.TokenPool``). The pool holds at least N: with ``-c`` given,
+    llama-server caps each request at N but doesn't size the pool from it (llama.cpp b13171)."""
+    from suveryn_harness import models
     for model in LLMS:
-        words = model["llama_server_args"].split()
-        if any(w.startswith("--kv-unified-per-slot") for w in words):
-            assert not {"-c", "--ctx-size"} & set(words) and not any(w.startswith("--ctx-size=") for w in words), model["id"]
+        args = model["llama_server_args"]
+        n = models._slot_tokens(args)
+        if n is not None:
+            pool, slots = models._option(args, "-c", "--ctx-size"), models._option(args, "-np", "--parallel")
+            assert pool and slots and pool >= n, model["id"]
+            assert {"-kvu", "--kv-unified"} & set(args.split()), model["id"]  # without it llama-server splits -c between the slots

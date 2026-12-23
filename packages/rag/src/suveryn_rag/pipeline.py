@@ -70,9 +70,13 @@ class RetrievedChunk:
 
 # Whole-document grounding limits. ~48,000 characters is ~14k tokens of Dutch or French: about 15-20
 # pages of a deed, leaving room in the shared 64k context for history, answer and parallel users.
-# The chunk cap keeps excerpt numbers within the two digits that citation markers ([n]) use.
+# The chunk cap kept excerpt numbers within two digits; citation markers ([n]) take three since suveryn-tracker#187.
 WHOLE_DOCUMENT_CHARS = 48_000
 WHOLE_DOCUMENT_CHUNKS = 99
+# A read given more room than that (``passages``' ``max_chars``: the request's share of the model server's cache when
+# few people are at work, suveryn-tracker#187): the most it may ask for, and its chunk cap (three-digit markers).
+LARGE_READ_CHARS = 300_000
+LARGE_READ_CHUNKS = 999
 
 
 def _hit(r, context: PassageContext | None = None) -> RetrievedChunk:
@@ -295,18 +299,20 @@ class Rag:
         their best-matching passages (at least ``k``), in reading order (``Store.best_chunks``).
         Before, they got only the ``k`` best hits: a 58-page deed showed the model 6 passages,
         about 4% of its text, and broad questions found nothing. Several questions (a playbook's read, one per fact)
-        give the passages best for any of them (``Store.best_chunks``). ``max_chars``: a smaller budget than the
-        whole-document one, for a read asking once more for one fact (suveryn-tracker#348).
+        give the passages best for any of them (``Store.best_chunks``). ``max_chars``: another budget than the
+        whole-document one: smaller for a read asking once more for one fact (suveryn-tracker#348), or for a request
+        that must fit its model; larger, up to ``LARGE_READ_CHARS``, when the request has the room (suveryn-tracker#187).
         """
-        budget = min(max_chars or WHOLE_DOCUMENT_CHARS, WHOLE_DOCUMENT_CHARS)
-        whole = self.store.document_chunks(document_ids, budget, WHOLE_DOCUMENT_CHUNKS)
+        budget = min(max_chars or WHOLE_DOCUMENT_CHARS, LARGE_READ_CHARS)
+        chunks = WHOLE_DOCUMENT_CHUNKS if budget <= WHOLE_DOCUMENT_CHARS else LARGE_READ_CHUNKS
+        whole = self.store.document_chunks(document_ids, budget, chunks)
         if whole:
             return self._with_decimals(with_context(self.store, whole)), True
         if isinstance(question, list):
             query = list(self.embedder.embed(question))
         else:
             query = self.embedder.embed([question])[0]
-        best = self.store.best_chunks(query, question, document_ids, budget, WHOLE_DOCUMENT_CHUNKS, k)
+        best = self.store.best_chunks(query, question, document_ids, budget, chunks, k)
         return self._with_decimals(with_context(self.store, best)), False
 
     def _with_decimals(self, hits: list[RetrievedChunk]) -> list[RetrievedChunk]:

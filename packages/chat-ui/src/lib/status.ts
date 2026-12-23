@@ -19,6 +19,8 @@ export function statusText(status: StreamStatus | undefined): string | null {
     }
     case "loading_model":
       { const model = modelName(status.model)?.full; return model ? m.statusLoadingModel({ model }) : m.statusLoading; }
+    case "waiting":
+      return m.statusWaiting;
     case "writing":
       return m.statusWriting;
     case "thinking":

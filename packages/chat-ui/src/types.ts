@@ -54,6 +54,8 @@ export type AssistantTurn = {
   warnings?: AnswerWarning[];
   /** The chosen documents were too large to read whole: their best-matching passages were read (§10). */
   partial?: boolean;
+  /** … and that was because others were asking at the same time (suveryn-tracker#187): asked again when it is quiet, more is read. */
+  busy?: boolean;
   /** Saved to its case as a document (docs/design/chat-ui.md §5): which one. */
   saved?: { documentId: string; filename: string };
   // stopped: the person stopped it; the text so far stays, unchecked. unreadable: stored in a shape this version can't

@@ -201,8 +201,11 @@ def test_passages_hand_every_search_to_the_ranking():
     assert rag.store.budgets == [WHOLE_DOCUMENT_CHARS] * 2
     rag.passages("the price", [uuid.uuid4()], 6, 8000)  # a fact asked once more, its best passages only (#348)
     assert rag.store.budgets == [8000, 8000]
-    rag.passages("the price", [uuid.uuid4()], 6, 10 * WHOLE_DOCUMENT_CHARS)  # never more than the whole-document budget
-    assert rag.store.budgets == [WHOLE_DOCUMENT_CHARS] * 2
+    from suveryn_rag.pipeline import LARGE_READ_CHARS
+    rag.passages("the price", [uuid.uuid4()], 6, 2 * WHOLE_DOCUMENT_CHARS)  # a request with the room for it (#187)
+    assert rag.store.budgets == [2 * WHOLE_DOCUMENT_CHARS] * 2
+    rag.passages("the price", [uuid.uuid4()], 6, 10 * LARGE_READ_CHARS)  # never more than the largest read
+    assert rag.store.budgets == [LARGE_READ_CHARS] * 2
 
 
 def test_a_reads_excerpt_budget_reaches_the_passages(tmp_path):

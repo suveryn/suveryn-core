@@ -698,21 +698,32 @@ narrow screen's pill): *Ask about: all documents* ▾.
   attachments are, so a reopened or shared conversation shows what each question read; deleting a
   document empties its name there.
 
-**The reading budget (48,000 characters), within the most one request may hold** (suveryn-tracker#187).
+**The reading budget follows the load** (suveryn-tracker#187; the founder's choice of 22 December 2026).
 
-- A model whose manifest gives `--kv-unified-per-slot N` (with `-np 4` and no `-c`) holds at most N tokens per
-  request, prompt and answer together, so llama-server's shared cache can't overflow; a fifth request waits for
-  a slot. Under `-c 65536 -kvu` one overflow failed every request in flight (#187, 21 December). N is set once
-  it is measured on a 32 GB card; until then no model has it, and nothing below happens.
-- For such a model the harness has llama-server count each request before it is sent
-  (`/v1/chat/completions/input_tokens`; `LlamaServerClient.fit`), keeping the answer's room (`max_tokens`,
-  thinking included). When it doesn't fit, the conversation's oldest turns go first, then the passages are
-  taken again within a smaller budget (`service._retrieve`), and the answer says it read the documents in part.
-  A question that still doesn't fit says `conversation.too_long`.
-- Whether more room gives better answers is measured next, on a GPU, at 16,000, 32,000 and 64,000 tokens for
-  one person working alone (#187, step 2); only then a budget that depends on the load.
-- Whole documents over 99 passages also hit the two-digit citation markers
-  (`WHOLE_DOCUMENT_CHUNKS`); a larger budget needs three-digit markers or a coarser unit.
+- A model's manifest gives llama-server one shared cache (`-c`, the pool), its requests at once (`-np`), and the
+  most one request may hold (`--kv-unified-per-slot N`). llama-server refuses a request over N itself; the gateway
+  keeps the requests at work within the pool together ([`pool.py`](../../packages/harness/src/suveryn_harness/pool.py)),
+  as TGI admits requests against a token budget. Under `-c 65536 -kvu` alone, one overflow failed every request
+  in flight (#187, 21 December). The numbers are set once measured on a 32 GB card; until a model has all
+  three, nothing below happens and a question reads 48,000 characters as before.
+- **A request's share:** at most N, no more than the pool has free, less room kept for a question in each slot
+  still free (8,192 tokens, to be measured). One person alone gets N (on a pool too small for that, what it
+  leaves beside that room); with others at work, less; with every slot taken, or no room, the question waits
+  and the screen says so (`waiting`), as long as the person lets it. A playbook's read waits ten minutes at
+  most, then its run fails as `run.too_many` and can be started again. A share is given back when the answer
+  has ended; stopped by the person, three seconds later, as llama-server still works on it until it notices.
+- **What a share buys:** the passages asked for are as many as the share has room for, up to 300,000 characters
+  and 999 passages (citation markers take three digits). Alone, a long deed is read whole; with others at work,
+  its best-matching passages, and the answer says that was why (`busy`: "asked again at a quiet moment, more
+  is read").
+- **Fitting:** the harness has llama-server count each request before it is sent
+  (`/v1/chat/completions/input_tokens`; `LlamaServerClient.fit`), keeping the answer's room (`max_tokens`, thinking
+  included). When it doesn't fit its share, the conversation's oldest turns go first, then fewer passages
+  (`service._retrieve`). A request too long for a small share waits for what one alone gets, and newcomers
+  wait behind it; too long for that, it says `conversation.too_long`.
+- **To measure on a GPU:** the pool and N that fit a 32 GB card beside the reader; four deed intakes at once;
+  and the same broad questions alone and with others at work, for right facts and the time to the first word
+  (a larger read starts later, and a model may overlook the middle of a very long text).
 
 ## 11. A strictly confidential case (artboards 23 and 24)
 
@@ -874,5 +885,5 @@ The interface's strings are in `packages/chat-ui/src/i18n/` (`en.ts`, `nl.ts`, `
   playbook, and an editor for it, are not built, nor decided.
 - **A dark-theme check of artboard 02**: `case-surface` has a dark value, but no dark screen has
   been drawn.
-- **The reading budget** (section 10): measure on a GPU machine whether more room gives better answers (#187, step 2).
+- **The reading budget** (section 10): the pool's numbers, and whether more room gives better answers, measured on a GPU (#187).
 - *Administration*: the pages not built yet (*Licence*, *Network*, *Updates and models*), in admin.md.

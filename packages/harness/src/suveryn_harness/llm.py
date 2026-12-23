@@ -272,12 +272,13 @@ class LlamaServerClient:
         spec = models.find(req.model or self.settings.default_model)
         return spec is not None and spec.slot_tokens is not None
 
-    async def fit(self, req: ChatRequest) -> Fit | None:
+    async def fit(self, req: ChatRequest, limit: int | None = None) -> Fit | None:
         """How the request stands against the most one request may hold (suveryn-tracker#187), counted by llama-server
         itself: the request as it will be sent, to its token-count route (``POST /v1/chat/completions/input_tokens``,
         llama.cpp's counterpart of Anthropic's ``/v1/messages/count_tokens``), with the model's own tokenizer and chat
         template, the same count ``usage`` records afterwards. What is kept for the answer: its ``max_tokens``, thinking
-        included, and ``FIT_MARGIN``.
+        included, and ``FIT_MARGIN``. Counted against ``limit`` when given (the request's share of the pool,
+        ``pool.TokenPool``), else against the most one request may hold.
 
         None when the manifest sets no limit for the model (nothing is asked then), or when the server can't count it
         (an older server, or one that's down): the request goes as it would have, and llama-server is still the last
@@ -295,7 +296,7 @@ class LlamaServerClient:
             log.warning("request not counted before it was sent (%s): sent as it is", type(e).__name__)
             return None
         spec = models.find(req.model or self.settings.default_model)
-        return Fit(slot=spec.slot_tokens, prompt=tokens, answer=payload["max_tokens"] + FIT_MARGIN)
+        return Fit(slot=limit or spec.slot_tokens, prompt=tokens, answer=payload["max_tokens"] + FIT_MARGIN)
 
     async def _record(self, user: str | None, kind: Kind, model: str | None, usage: Usage | None) -> None:
         """Hand one call's token counts to ``on_usage``. Never raises: usage is informational."""

@@ -66,7 +66,7 @@ export function answerPatch(done: ChatResponse, o: { thought: string; thinkSecon
     ...(done.thinking_cut ? { thinkingCut: true } : {}),
     ...(done.narrowed_to ? { narrowedTo: done.narrowed_to } : {}),
     ...(done.finish_reason === "length" ? { truncated: true } : {}),
-    status: "done", model: done.model, ...(o.partial ? { partial: true } : {}),
+    status: "done", model: done.model, ...(o.partial ? { partial: true } : {}), ...(o.partial && done.busy ? { busy: true } : {}),
   };
 }
 

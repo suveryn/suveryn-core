@@ -24,7 +24,7 @@ const question = (seq: number, text: string, parent: number | null, more: Partia
 const answer = (seq: number, text: string, parent: number, more: Partial<AnswerTurn> = {}): AnswerTurn =>
   ({ seq, role: "assistant", by: "assistant", at: AT, text, kind: "answer", parent, outcome: "done", model: "Thinker 12B", citations: [],
      calculations: [], warnings: [], support_spans: [], reasoning: "", thought_seconds: null,
-     thinking_cut: false, narrowed_to: null, complete: null, asked_again: false, finish_reason: "stop", failure: null, ...more });
+     thinking_cut: false, narrowed_to: null, complete: null, busy: false, asked_again: false, finish_reason: "stop", failure: null, ...more });
 const stored = (...turns: StoredTurn[]) => turns;
 
 describe("a conversation the server keeps as a tree", () => {

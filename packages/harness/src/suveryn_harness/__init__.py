@@ -27,6 +27,7 @@ from .schemas import (
     Usage,
 )
 from .marking import Meaning
+from .pool import Busy
 from .service import (
     PASSAGES,
     ChatService,
@@ -46,6 +47,7 @@ __all__ = [
     "BackendError",
     "BackendHealth",
     "BackendState",
+    "Busy",
     "Calculation",
     "ChatMessage",
     "ChatRequest",

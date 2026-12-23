@@ -35,6 +35,10 @@ class LanguageModel:
     # The most one request may hold, prompt and answer together, in tokens: llama-server's ``--kv-unified-per-slot``
     # (suveryn-tracker#187). None: the manifest sets no limit per request, and nothing is counted.
     slot_tokens: int | None = None
+    # llama-server's shared cache (``-c``), which the requests at work share, and how many run at once (``-np``):
+    # the pool the gateway shares out by the load (``pool.TokenPool``). None when the manifest doesn't say.
+    pool_tokens: int | None = None
+    slots: int | None = None
 
     @property
     def thinks(self) -> bool:
@@ -58,22 +62,30 @@ def _load(path: str) -> tuple[LanguageModel, ...]:
             continue
         out.append(LanguageModel(id=m["id"], name=m.get("name") or m["id"], files=tuple(f["file"] for f in m.get("files", [])),
                                  thinking_switch=(m.get("thinking") or {}).get("switch"), default=bool(m.get("default")),
-                                 slot_tokens=_slot_tokens(m.get("llama_server_args") or "")))
+                                 slot_tokens=_slot_tokens(m.get("llama_server_args") or ""),
+                                 pool_tokens=_option(m.get("llama_server_args") or "", "-c", "--ctx-size"),
+                                 slots=_option(m.get("llama_server_args") or "", "-np", "--parallel")))
     return tuple(out)
 
 
-def _slot_tokens(args: str) -> int | None:
-    """``--kv-unified-per-slot N`` (or ``=N``) in a model's llama-server options: N. None without it, or unreadable."""
+def _option(args: str, *names: str) -> int | None:
+    """A whole-number option in a model's llama-server options, by any of its names (``-c 65536``, ``--ctx-size=65536``):
+    its value. None without it, or unreadable."""
     try:
         words = shlex.split(args)
     except ValueError:
         return None
     for i, w in enumerate(words):
-        value = words[i + 1] if w == "--kv-unified-per-slot" and i + 1 < len(words) else \
-            w.split("=", 1)[1] if w.startswith("--kv-unified-per-slot=") else None
+        value = words[i + 1] if w in names and i + 1 < len(words) else \
+            w.split("=", 1)[1] if w.startswith(tuple(f"{n}=" for n in names if n.startswith("--"))) else None
         if value is not None:
             return int(value) if value.isdigit() and int(value) > 0 else None
     return None
+
+
+def _slot_tokens(args: str) -> int | None:
+    """``--kv-unified-per-slot N`` (or ``=N``) in a model's llama-server options: N. None without it, or unreadable."""
+    return _option(args, "--kv-unified-per-slot")
 
 
 def language_models() -> tuple[LanguageModel, ...]:
