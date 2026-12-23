@@ -409,7 +409,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
   useEffect(() => {
     if (!caseId || !documentsReady || administers) return;
     const again = () => { if (document.visibilityState === "visible") refreshDocuments(); };
-    const t = setInterval(again, 30_000);
+    const t = setInterval(again, limits.screen.documents_every_ms);
     window.addEventListener("focus", again);
     document.addEventListener("visibilitychange", again);
     return () => { clearInterval(t); window.removeEventListener("focus", again); document.removeEventListener("visibilitychange", again); };
@@ -448,7 +448,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
   const [backupBarDismissed, setBackupBarDismissed] = useState(false);
   const backupsReadAt = useRef(0);
   useEffect(() => {
-    if (!me.admin || view !== "chat" || Date.now() - backupsReadAt.current < 600_000) return;
+    if (!me.admin || view !== "chat" || Date.now() - backupsReadAt.current < limits.screen.backups_reread_ms) return;
     backupsReadAt.current = Date.now();
     getBackups().then((s) => setBackupReason(backupAttention(s))).catch(() => setBackupReason(null));
   }, [me.admin, view]);
@@ -480,7 +480,7 @@ function Chat({ me, onMe }: { me: Me; onMe: (me: Me) => void }) {
       else setRunsHere([]);
     };
     load();
-    const t = window.setInterval(load, 15_000);
+    const t = window.setInterval(load, limits.screen.runs_every_ms);
     return () => { stopped = true; window.clearInterval(t); };
   }, [view, caseId]);
 

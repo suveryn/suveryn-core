@@ -58,8 +58,7 @@ NOT_LIMITS = {
 
 
 def test_no_module_types_a_number_that_bounds_something():
-    """A module-level number is a limit of the register, or is listed above with why it isn't. (A number written
-    inside a call, as a field's ``max_length``, isn't seen by this test: the reviewer's eye.)"""
+    """A module-level number is a limit of the register, or is listed above with why it isn't."""
     typed = set()
     for p in PACKAGES.glob("*/src/**/*.py"):
         if p.name == "limits.py":
@@ -67,3 +66,26 @@ def test_no_module_types_a_number_that_bounds_something():
         for name in re.findall(r"^([A-Z][A-Z0-9_]*) *(?:: *[a-z]+)? *= *[0-9]", p.read_text(encoding="utf-8"), re.MULTILINE):
             typed.add((p.relative_to(PACKAGES).parts[0], p.name, name))
     assert typed == set(NOT_LIMITS)
+
+
+# Numbers written inside a call that are no limit of the register, each with why.
+NOT_LIMITS_IN_A_CALL = {
+    ("harness", "schemas.py", "ge=0.0"): "a temperature's range is the model server's, not ours",
+    ("harness", "schemas.py", "le=2.0"): "a temperature's range is the model server's, not ours",
+    ("api-gateway", "backups.py", "le=23"): "the hours of a day",
+}
+
+
+def test_no_call_types_a_number_that_bounds_something():
+    """A field's length or range, a wait or a cache time written as a number inside a call is a limit of the register
+    too. Not seen: a number in a tuple or a ``timedelta``, the playbooks package (below the harness: its manifest's
+    own lengths stay with it), and the chat UI, where a limit is read from ``generated/limits`` by the reviewer's eye."""
+    typed = set()
+    for package in ("harness", "api-gateway", "rag"):
+        for p in (PACKAGES / package / "src").rglob("*.py"):
+            if p.name == "limits.py":
+                continue
+            for found in re.findall(r"\b((?:max_length|min_length|le|ge|lt|gt|timeout|tesseract_timeout|max-age)=[0-9][0-9_.]+)",
+                                    p.read_text(encoding="utf-8")):
+                typed.add((package, p.name, found))
+    assert typed == set(NOT_LIMITS_IN_A_CALL)

@@ -1,5 +1,5 @@
 """The limits register: every number in sūveryn that bounds something (a size, a count, a time, a budget), known here
-and nowhere else (the handbook's principle 6; the founder's decision of 23 December 2026, suveryn-tracker#187).
+(the handbook's principle 6; the founder's decision of 23 December 2026, suveryn-tracker#187).
 
     from .limits import limits
     KEEP = limits.pool.kept_per_free_slot_tokens
@@ -15,7 +15,10 @@ The chat UI reads the same limits: ``python -m suveryn_harness.limits`` writes t
 from which its ``npm run generate`` writes ``src/generated/limits.ts``. The screen's own limits (the ``screen`` area)
 live here too, so there is one register.
 
-Being filled package by package: a number not yet moved still lives beside its code.
+Also not here, each for its reason: a fact of a file format or of a method (``tests/test_limits.py`` lists them);
+the playbooks package's own lengths, as that package sits below this one; a series or a scale (the waits between
+tries to reach the database, the steps of a usage chart, the periods an office may keep a case); and how long the
+screen shows a passing sign.
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 # What a limit counts: the end of its name.
-UNITS = ("tokens", "chars", "seconds", "passages", "messages", "tries", "chars_per_token", "documents", "share", "times", "places", "facts", "bytes", "uploads", "entries", "pixels", "dpi", "cells", "levels", "parts", "words", "repairs", "sentences", "searches", "days", "ms", "users", "events", "sessions", "keys", "runs", "turns", "results", "references", "oclock", "rows", "conversations", "cases", "hours")
+UNITS = ("tokens", "chars", "seconds", "passages", "messages", "tries", "chars_per_token", "documents", "share", "times", "places", "facts", "bytes", "uploads", "entries", "pixels", "dpi", "cells", "levels", "parts", "words", "repairs", "sentences", "searches", "days", "ms", "users", "events", "sessions", "keys", "runs", "turns", "results", "references", "oclock", "rows", "conversations", "cases", "hours", "per_million")
 FILE = Path(__file__).resolve().parents[2] / "limits.json"  # for the chat UI's generator; kept in the repository
 
 
@@ -127,6 +130,18 @@ class Request(Area):
         "Chosen: a playbook's read has one per fact.")
     search_chars: int = a_limit(
         8000, "The most characters one search may hold.",
+        "Chosen.")
+    messages: int = a_limit(
+        200, "The most messages one request may bring.",
+        "Chosen.")
+    message_chars: int = a_limit(
+        100000, "The most characters one message may hold.",
+        "Chosen when a model held about 25,000 tokens: more than fitted it.")
+    answer_most_tokens: int = a_limit(
+        8192, "The most tokens a request may ask its answer to have.",
+        "Chosen.")
+    excerpt_least_chars: int = a_limit(
+        1000, "The fewest characters of passages a request may ask to be given.",
         "Chosen.")
 
 
@@ -306,6 +321,18 @@ class Reader(Area):
     message_bytes: int = a_limit(
         536_870_912, "The largest message the isolated reader may send back.",
         "Chosen: a 60-page deed's document is a few MB of JSON.")
+    sandbox_check_seconds: int = a_limit(
+        10, "The longest checking whether the converter's sandbox works may take.",
+        "Chosen.")
+    ocr_page_seconds: int = a_limit(
+        180, "The longest reading the text of one scanned page may take.",
+        "Chosen.")
+    image_least_dpi: int = a_limit(
+        50, "Below this, a picture's stated resolution is taken as not written by a scanner or camera.",
+        "Chosen.")
+    image_most_dpi: int = a_limit(
+        2400, "Above this, a picture's stated resolution is taken as not written by a scanner or camera.",
+        "Chosen.")
 
 
 class Search(Area):
@@ -328,6 +355,18 @@ class Accounts(Area):
     one_change_seconds: int = a_limit(
         2, "Events of one account this close together are one change, shown as one line.",
         "Chosen: what one change does in several calls, one right after the other.")
+    name_chars: int = a_limit(
+        120, "The most characters a person's name may have.",
+        "Chosen.")
+    email_chars: int = a_limit(
+        254, "The most characters an email address may have.",
+        "The longest address a mail server takes (RFC 5321).")
+    reply_seconds: int = a_limit(
+        15, "The longest the accounts service may take to reply.",
+        "Chosen.")
+    first_events: int = a_limit(
+        20, "The events the screen lists before it offers all of them.",
+        "Chosen.")
 
 
 class Events(Area):
@@ -368,6 +407,12 @@ class Clock(Area):
     largest_reported_ms: int = a_limit(
         31_622_400_000, "The largest difference a browser may report; more isn't a clock that is off.",
         "Chosen: a year.")
+    asked_seconds: int = a_limit(
+        3, "The longest asking the system whether a time server keeps the clock may take.",
+        "Chosen.")
+    slowest_trip_ms: int = a_limit(
+        60000, "The longest round trip a browser's clock report may state.",
+        "Chosen: a minute.")
 
 
 class Signin(Area):
@@ -396,6 +441,9 @@ class Signin(Area):
         "Chosen: the sign-in cookie must stay small.")
     again_seconds: int = a_limit(
         120, "How long a sign-in started again by itself is remembered, so a second in a row isn't.",
+        "Chosen.")
+    reply_seconds: int = a_limit(
+        10, "The longest the sign-in service may take to reply.",
         "Chosen.")
 
 
@@ -456,6 +504,21 @@ class Run(Area):
     silent_seconds: int = a_limit(
         1800, "A run reading this long without a word has lost its model call, and is ended as interrupted.",
         "Chosen: half an hour.")
+    answered_step_chars: int = a_limit(
+        50, "The most characters the id of a step that is answered may have.",
+        "Chosen.")
+    sent_step_chars: int = a_limit(
+        64, "The most characters the id of a step documents are sent for may have.",
+        "Chosen.")
+    fact_id_chars: int = a_limit(
+        120, "The most characters a fact's id, or its path into a list, may have.",
+        "Chosen.")
+    confirmed_facts: int = a_limit(
+        1000, "The most facts one confirmation may bring.",
+        "Chosen.")
+    reason_chars: int = a_limit(
+        500, "The most characters the reason for stopping a run may have.",
+        "Chosen.")
 
 
 class Conversation(Area):
@@ -490,6 +553,18 @@ class Cases(Area):
     deletion_flush_seconds: float = a_limit(
         5.0, "Deletions in a row are flushed once, this long after the last.",
         "Chosen: a case's documents go one by one.")
+    reference_chars: int = a_limit(
+        100, "The most characters a case's reference may have.",
+        "Chosen.")
+    name_chars: int = a_limit(
+        200, "The most characters a case's name may have.",
+        "Chosen.")
+    type_chars: int = a_limit(
+        50, "The most characters a case's type may have.",
+        "Chosen.")
+    member_chars: int = a_limit(
+        200, "The most characters the id of a person given access may have.",
+        "Chosen.")
 
 
 class Office(Area):
@@ -509,6 +584,18 @@ class Backup(Area):
     nightly_oclock: int = a_limit(
         2, "The hour of the night the backup is made, until the office chooses another.",
         "Chosen: two o'clock, when nobody works.")
+    disk_chars: int = a_limit(
+        160, "The most characters a backup disk's name may have.",
+        "Chosen.")
+    address_chars: int = a_limit(
+        512, "The most characters a backup place's address may have.",
+        "Chosen.")
+    user_chars: int = a_limit(
+        256, "The most characters the user name for a backup place may have.",
+        "Chosen.")
+    password_chars: int = a_limit(
+        512, "The most characters the password for a backup place may have.",
+        "Chosen.")
 
 
 class Status(Area):
@@ -540,6 +627,9 @@ class Picture(Area):
     pixels: int = a_limit(
         24_000_000, "The most pixels an uploaded picture may have; the decoder refuses more.",
         "Chosen: a 6000 x 4000 photo.")
+    cached_seconds: int = a_limit(
+        3600, "How long a browser may keep a person's picture before asking again.",
+        "Chosen: an hour.")
 
 
 class Directory(Area):
@@ -553,6 +643,28 @@ class Directory(Area):
         "Chosen.")
     results: int = a_limit(
         20, "The most people a search of the directory gives.",
+        "Chosen.")
+    reply_seconds: int = a_limit(
+        10, "The longest the directory of people may take to reply.",
+        "Chosen.")
+
+
+class Usage(Area):
+    """What was used, and what it is priced at (``usage.py``)."""
+
+    span_days: int = a_limit(
+        1830, "The longest period one question about usage may span.",
+        "Chosen: five years.")
+    price_most_per_million: int = a_limit(
+        10000, "The highest price per million tokens an office may set.",
+        "Chosen.")
+
+
+class Model(Area):
+    """The language model's server, as the harness asks it (``llm.py``)."""
+
+    status_seconds: float = a_limit(
+        5.0, "The longest the model's server may take to say how it is.",
         "Chosen.")
 
 
@@ -620,6 +732,27 @@ class Screen(Area):
     upload_wait_seconds: int = a_limit(
         120, "The longest one wait for an upload's turn.",
         "Chosen.")
+    status_every_ms: int = a_limit(
+        60000, "How often the status page asks again.",
+        "Chosen.")
+    backups_every_ms: int = a_limit(
+        3000, "How often the backups page asks again while a backup runs.",
+        "Chosen.")
+    documents_every_ms: int = a_limit(
+        30000, "How often a case's documents are asked again while the page is in view.",
+        "Chosen.")
+    runs_every_ms: int = a_limit(
+        15000, "How often the runs at work are asked again.",
+        "Chosen.")
+    backups_reread_ms: int = a_limit(
+        600000, "The shortest time between two reads of the backups' state for the administrator's warning.",
+        "Chosen: ten minutes.")
+    sidebar_title_chars: int = a_limit(
+        80, "The most characters of a first question shown as a conversation's name.",
+        "Chosen.")
+    file_name_chars: int = a_limit(
+        80, "The most characters of a source's name in the name of a copied file.",
+        "Chosen.")
 
 
 class Limits(Area):
@@ -652,6 +785,8 @@ class Limits(Area):
     status: Status = Status()
     picture: Picture = Picture()
     directory: Directory = Directory()
+    usage: Usage = Usage()
+    model: Model = Model()
     screen: Screen = Screen()
 
 

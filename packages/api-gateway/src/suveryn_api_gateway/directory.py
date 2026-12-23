@@ -82,7 +82,7 @@ class Directory:
 
     def __init__(self, settings: DirectorySettings, transport: httpx.AsyncBaseTransport | None = None):
         self.settings = settings
-        self._http = httpx.AsyncClient(timeout=10.0, transport=transport)
+        self._http = httpx.AsyncClient(timeout=limits.directory.reply_seconds, transport=transport)
         self._token: tuple[str, float] = ("", 0.0)
         self._cache: dict[str, tuple[float, list[Person]]] = {}
         self._admins: tuple[float, set[str]] | None = None

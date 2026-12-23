@@ -175,12 +175,12 @@ class QuestionIn(BaseModel):
     conversation has one); asked again (``again``, the question's ``seq``: *Regenerate*), it gets another answer beside the earlier
     ones, which stay, so a question can have several answers and what follows each of them."""
 
-    text: str | None = Field(default=None, min_length=1, max_length=100_000)
+    text: str | None = Field(default=None, min_length=1, max_length=limits.request.message_chars)
     # What the answer is grounded in (as ``ChatRequest.document_ids``): empty, a plain, unsourced answer.
-    document_ids: list[str] = Field(default_factory=list, max_length=50)
+    document_ids: list[str] = Field(default_factory=list, max_length=limits.request.documents)
     # What the question shows with it, by id: the documents chosen with *Ask about*, and the ones attached to it.
-    about: list[DocumentId] = Field(default_factory=list, max_length=50)
-    attached: list[DocumentId] = Field(default_factory=list, max_length=50)
+    about: list[DocumentId] = Field(default_factory=list, max_length=limits.request.documents)
+    attached: list[DocumentId] = Field(default_factory=list, max_length=limits.request.documents)
     # The case a new conversation is in (None: the personal space); a conversation stays where it was started.
     case_id: str | None = Field(default=None, pattern=r"^[0-9a-fA-F-]{36}$")
     model: str | None = Field(default=None, pattern=r"^[\w.:-]{1,120}$")

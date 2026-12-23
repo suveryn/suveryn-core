@@ -34,10 +34,11 @@ from suveryn_harness import Kind, UsageRecord
 
 from .db import PgStore
 from .description import Answer
+from suveryn_harness.limits import limits
 
 # The published price of a comparable large cloud model (USD per million tokens, October 2026).
 DEFAULT_RATES = (Decimal(3), Decimal(15), "USD")
-MAX_SPAN = timedelta(days=5 * 366)
+MAX_SPAN = timedelta(days=limits.usage.span_days)
 ORIGIN = datetime(2000, 1, 3)  # a Monday: weekly buckets start on Mondays
 
 SCHEMA = """
@@ -108,8 +109,8 @@ class UsageBucket(UsageTotals):
 class Rates(Answer):
     """Notional cost per million tokens, as on a comparable cloud API (admin-editable)."""
 
-    input_per_million: Decimal = Field(ge=0, le=10_000, decimal_places=4)
-    output_per_million: Decimal = Field(ge=0, le=10_000, decimal_places=4)
+    input_per_million: Decimal = Field(ge=0, le=limits.usage.price_most_per_million, decimal_places=4)
+    output_per_million: Decimal = Field(ge=0, le=limits.usage.price_most_per_million, decimal_places=4)
     currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
     updated_at: datetime | None = None
     updated_by: str | None = None

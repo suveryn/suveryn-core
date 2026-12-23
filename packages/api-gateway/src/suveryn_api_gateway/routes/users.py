@@ -26,6 +26,7 @@ from ..auth import AuthError, AuthUnavailable
 from ..description import Answer
 from ..problems import refusals
 from .common import Scope, admin_or_403, case_settings, cases_or_503, docs_or_503, flush_soon, history_or_503, owner_of, pictures
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 router = APIRouter(tags=["users"])  # the group its operations are in, in the description (description.py)
@@ -38,8 +39,8 @@ class UsersOut(Answer):
 
 
 class NewUser(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
-    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    name: str = Field(min_length=1, max_length=limits.accounts.name_chars)
+    email: str = Field(min_length=3, max_length=limits.accounts.email_chars, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     admin: bool = False
 
 

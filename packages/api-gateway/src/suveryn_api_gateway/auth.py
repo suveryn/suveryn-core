@@ -233,7 +233,7 @@ class OIDCProvider:
 
     def __init__(self, settings: AuthSettings, transport: httpx.AsyncBaseTransport | None = None):
         self.settings = settings
-        self._http = httpx.AsyncClient(timeout=10.0, transport=transport)
+        self._http = httpx.AsyncClient(timeout=limits.signin.reply_seconds, transport=transport)
         self._meta: dict | None = None
         self._keys: dict[str, PyJWK] = {}
         self._keys_read = 0.0

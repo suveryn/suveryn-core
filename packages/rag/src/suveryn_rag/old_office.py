@@ -83,7 +83,7 @@ def without_network() -> list[str]:
     tool = shutil.which(NO_NETWORK[0])
     if tool:
         try:
-            if subprocess.run([tool, *NO_NETWORK[1:], "true"], capture_output=True, timeout=10).returncode == 0:
+            if subprocess.run([tool, *NO_NETWORK[1:], "true"], capture_output=True, timeout=limits.reader.sandbox_check_seconds).returncode == 0:
                 return [tool, *NO_NETWORK[1:]]
         except (OSError, subprocess.SubprocessError):
             pass

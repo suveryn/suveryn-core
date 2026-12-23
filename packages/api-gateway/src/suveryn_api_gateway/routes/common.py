@@ -33,7 +33,7 @@ try:  # document handling is optional (suveryn-rag is installed on the GPU machi
     from suveryn_rag.store import Scope
 except ImportError:
     flush_journal = None
-    MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+    MAX_UPLOAD_BYTES = limits.upload.file_bytes
 
     def holds_documents(filename: str | None) -> bool:  # stand-in; without suveryn-rag nothing is uploaded
         return False

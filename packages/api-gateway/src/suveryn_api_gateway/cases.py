@@ -219,9 +219,9 @@ class CaseSettings:
 class CaseIn(BaseModel):
     """Body of ``POST /v1/cases``: the office's file number, a name and the type."""
 
-    reference: str = Field(min_length=1, max_length=100, pattern=r"^\S(.*\S)?$")
-    name: str = Field(min_length=1, max_length=200, pattern=r"^\S(.*\S)?$")
-    type: str = Field(min_length=1, max_length=50, pattern=r"^\S(.*\S)?$")
+    reference: str = Field(min_length=1, max_length=limits.cases.reference_chars, pattern=r"^\S(.*\S)?$")
+    name: str = Field(min_length=1, max_length=limits.cases.name_chars, pattern=r"^\S(.*\S)?$")
+    type: str = Field(min_length=1, max_length=limits.cases.type_chars, pattern=r"^\S(.*\S)?$")
     access: Access = "default"
     # Strictly confidential from the start (VM check of 28 October, finding 14: it was silently ignored here and
     # only a PATCH set it). Members only, so the access is restricted too.
@@ -231,9 +231,9 @@ class CaseIn(BaseModel):
 class CaseUpdate(BaseModel):
     """Body of ``PATCH /v1/cases/{id}``: what a manager may change. Fields left out stay as they are."""
 
-    reference: str | None = Field(default=None, min_length=1, max_length=100, pattern=r"^\S(.*\S)?$")
-    name: str | None = Field(default=None, min_length=1, max_length=200, pattern=r"^\S(.*\S)?$")
-    type: str | None = Field(default=None, min_length=1, max_length=50, pattern=r"^\S(.*\S)?$")
+    reference: str | None = Field(default=None, min_length=1, max_length=limits.cases.reference_chars, pattern=r"^\S(.*\S)?$")
+    name: str | None = Field(default=None, min_length=1, max_length=limits.cases.name_chars, pattern=r"^\S(.*\S)?$")
+    type: str | None = Field(default=None, min_length=1, max_length=limits.cases.type_chars, pattern=r"^\S(.*\S)?$")
     access: Access | None = None
     # Strictly confidential (docs/design/chat-ui.md §11): members only, no shared conversations,
     # watermarked exports, shielded titles in the lists. Turning it on restricts the access too.
@@ -363,7 +363,7 @@ class MemberIn(BaseModel):
 class HandoverIn(BaseModel):
     """Body of ``POST /v1/cases/{id}/handover``: the member (or colleague) who takes the case over."""
 
-    user: str = Field(min_length=1, max_length=200)
+    user: str = Field(min_length=1, max_length=limits.cases.member_chars)
 
 
 class CasePinIn(BaseModel):

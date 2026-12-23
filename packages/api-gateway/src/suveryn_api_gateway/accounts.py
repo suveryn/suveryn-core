@@ -112,7 +112,7 @@ class Accounts:
 
     def __init__(self, settings: AccountsSettings, transport: httpx.AsyncBaseTransport | None = None):
         self.settings = settings
-        self._http = httpx.AsyncClient(timeout=15.0, transport=transport)
+        self._http = httpx.AsyncClient(timeout=limits.accounts.reply_seconds, transport=transport)
 
     @property
     def configured(self) -> bool:

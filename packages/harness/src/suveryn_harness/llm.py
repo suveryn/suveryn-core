@@ -150,7 +150,7 @@ class LlamaServerClient:
         seconds after a start; that is reported as "loading" rather than as a failure.
         """
         try:
-            r = await self._http.get("/health", timeout=5.0)
+            r = await self._http.get("/health", timeout=limits.model.status_seconds)
         except httpx.HTTPError as e:
             return BackendHealth(reachable=False, status="unreachable", detail=type(e).__name__)
         if r.status_code == 503:
@@ -168,7 +168,7 @@ class LlamaServerClient:
         Raises ``BackendError`` if the server can't be asked, ``UnreadableAnswer`` if what it lists can't be read.
         """
         try:
-            r = await self._http.get("/models", timeout=5.0)
+            r = await self._http.get("/models", timeout=limits.model.status_seconds)
             if r.status_code == 200:
                 self._router = True
                 default = self.settings.default_model
@@ -191,7 +191,7 @@ class LlamaServerClient:
         and its check doesn't fail because of it.
         """
         try:
-            r = await self._http.get("/models", timeout=5.0)
+            r = await self._http.get("/models", timeout=limits.model.status_seconds)
             if r.status_code != 200:
                 return None
             for m in r.json()["data"]:
@@ -215,14 +215,14 @@ class LlamaServerClient:
             return requested
         if self._router is None:
             try:  # router mode answers /models; a single-model server doesn't
-                self._router = (await self._http.get("/models", timeout=5.0)).status_code == 200
+                self._router = (await self._http.get("/models", timeout=limits.model.status_seconds)).status_code == 200
             except httpx.HTTPError:
                 return self.settings.default_model  # ask again next time
         if self._router:
             return self.settings.default_model
         if self._model is None:
             try:
-                r = await self._http.get("/v1/models", timeout=5.0)
+                r = await self._http.get("/v1/models", timeout=limits.model.status_seconds)
                 r.raise_for_status()
                 # llama-server reports the model file path; expose only the file name.
                 self._model = PurePosixPath(r.json()["data"][0]["id"]).name

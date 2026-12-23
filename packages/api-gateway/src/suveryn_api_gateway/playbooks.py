@@ -238,7 +238,7 @@ class StartIn(BaseModel):
     """Body of ``POST /v1/cases/{id}/playbooks/{playbook}/runs``: which documents to read (none: all
     the case's uploaded documents, at the time the read step runs) and the thread's language."""
 
-    document_ids: list[str] = Field(default_factory=list, max_length=50)
+    document_ids: list[str] = Field(default_factory=list, max_length=limits.request.documents)
     language: str | None = Field(default=None, pattern=r"^[a-z]{2}$")  # None: the caller's Accept-Language, else English
     # The language its document is written in, chosen at the start; None: the case's (suveryn-tracker#131); "auto":
     # the language of the documents it reads, whatever the case's (suveryn-tracker#288, the founder's choice)
@@ -252,15 +252,15 @@ class AnswerIn(BaseModel):
     such document, when the step allows it). ``text`` is what the person wrote, if anything: the thread keeps the
     values given (``answers``) and the screen words them in each reader's language."""
 
-    step_id: str = Field(min_length=1, max_length=50)
+    step_id: str = Field(min_length=1, max_length=limits.run.answered_step_chars)
     text: str = Field(default="", max_length=MAX_ANSWER)
     facts: dict[str, str] | None = None
     none: bool = False
-    documents: list[str] = Field(default_factory=list, max_length=50)   # request: the documents that answer it (ids in the case)
+    documents: list[str] = Field(default_factory=list, max_length=limits.request.documents)   # request: the documents that answer it (ids in the case)
 
 
 class ConfirmedFact(BaseModel):
-    id: str = Field(min_length=1, max_length=120)   # a fact id, or a path into a list (``founders[2].name``)
+    id: str = Field(min_length=1, max_length=limits.run.fact_id_chars)   # a fact id, or a path into a list (``founders[2].name``)
     confirmed: str = Field(max_length=MAX_VALUE)
 
 
@@ -268,7 +268,7 @@ class ConfirmIn(BaseModel):
     """Body of ``PUT …/runs/{run}/facts``: every fact's confirmed value (a correction, the value as
     read, or empty). The summary is written in the run's document language."""
 
-    facts: list[ConfirmedFact] = Field(min_length=1, max_length=1000)
+    facts: list[ConfirmedFact] = Field(min_length=1, max_length=limits.run.confirmed_facts)
     # ``Run.facts_seq`` of the run as the person saw it. When a colleague changed a fact since, the confirmation is
     # refused (409) and nothing is written: an old screen can't put a value back (suveryn-tracker#135). The chat
     # UI always sends it; without it nothing is compared.
@@ -276,7 +276,7 @@ class ConfirmIn(BaseModel):
 
 
 class CancelIn(BaseModel):
-    reason: str = Field(default="", max_length=500)
+    reason: str = Field(default="", max_length=limits.run.reason_chars)
 
 
 class FactIn(BaseModel):
@@ -293,7 +293,7 @@ class SayIn(BaseModel):
     ``unknown`` (the quick reply "Not known yet"). At the checkpoint: a correction in words."""
 
     text: str = Field(default="", max_length=MAX_ANSWER)
-    documents: list[str] = Field(default_factory=list, max_length=50)
+    documents: list[str] = Field(default_factory=list, max_length=limits.request.documents)
     unknown: bool = False
     case_documents: bool = False  # at a ``request``: the quick reply "Use the documents in the case", no words needed
 
@@ -345,8 +345,8 @@ class LateIn(BaseModel):
     10 November 2026). ``step_id`` names the request they belong to (a named one: the bank certificate);
     ``documents`` are ids in the case; ``text`` is what the person wrote with them, if anything."""
 
-    step_id: str = Field(min_length=1, max_length=64)
-    documents: list[str] = Field(min_length=1, max_length=50)
+    step_id: str = Field(min_length=1, max_length=limits.run.sent_step_chars)
+    documents: list[str] = Field(min_length=1, max_length=limits.request.documents)
     text: str = Field(default="", max_length=MAX_ANSWER)
 
 

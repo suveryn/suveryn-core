@@ -41,7 +41,7 @@ class ChatMessage(BaseModel):
     """One turn of the conversation, in OpenAI chat format."""
 
     role: Role
-    content: str = Field(max_length=100_000)  # ~25k tokens: more than fits the model's context anyway
+    content: str = Field(max_length=limits.request.message_chars)
 
 
 MAX_SCHEMA_CHARS = limits.request.schema_chars
@@ -62,8 +62,8 @@ class ChatRequest(BaseModel):
     together to ``MAX_TOTAL_CHARS``.
     """
 
-    messages: list[ChatMessage] = Field(min_length=1, max_length=200)
-    max_tokens: int = Field(default=1024, ge=1, le=8192)
+    messages: list[ChatMessage] = Field(min_length=1, max_length=limits.request.messages)
+    max_tokens: int = Field(default=1024, ge=1, le=limits.request.answer_most_tokens)
     temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     # Stored documents to answer from. Empty: a plain, unsourced answer. Set: the answer is grounded
     # in passages from these documents and cites them as [n] (see ChatResponse).
@@ -87,7 +87,7 @@ class ChatRequest(BaseModel):
     search: str | list[str] | None = Field(default=None)
     # The documents' text to give, at most, in characters, when less than the whole-document budget: a read asking once
     # more for one fact it couldn't find gives that fact's best passages only (suveryn-tracker#348). None: the budget.
-    excerpt_chars: int | None = Field(default=None, ge=1000, le=48_000)
+    excerpt_chars: int | None = Field(default=None, ge=limits.request.excerpt_least_chars, le=limits.read.usual_chars)
 
     @field_validator("search")
     @classmethod

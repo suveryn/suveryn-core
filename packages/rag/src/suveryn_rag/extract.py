@@ -329,7 +329,7 @@ class Extractor:
                     try:
                         ocrmypdf.ocr(without_form(pdf, work / "flattened.pdf"), source, language=self.settings.ocr_languages.split("+"),
                                      jobs=self.settings.ocr_jobs, pages=",".join(map(str, to_ocr)), redo_ocr=True, output_type="pdf",
-                                     optimize=0, progress_bar=True, plugins=["suveryn_rag.ocr_progress"], tesseract_timeout=180,
+                                     optimize=0, progress_bar=True, plugins=["suveryn_rag.ocr_progress"], tesseract_timeout=limits.reader.ocr_page_seconds,
                                      invalidate_digital_signatures=True)
                     except ocrmypdf.exceptions.EncryptedPdfError:
                         raise Unreadable("the PDF is protected with a password", "document.password_protected") from None

@@ -52,7 +52,7 @@ export function AdminStatus({ onOpen }: { onOpen: (page: AdminPage) => void }) {
   }, []);
   useEffect(() => {
     load();
-    const t = setInterval(load, 60_000);
+    const t = setInterval(load, limits.screen.status_every_ms);
     return () => clearInterval(t);
   }, [load]);
 

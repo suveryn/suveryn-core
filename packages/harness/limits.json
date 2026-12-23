@@ -28,7 +28,11 @@
     "documents": 50,
     "schema_chars": 60000,
     "searches": 64,
-    "search_chars": 8000
+    "search_chars": 8000,
+    "messages": 200,
+    "message_chars": 100000,
+    "answer_most_tokens": 8192,
+    "excerpt_least_chars": 1000
   },
   "answer": {
     "meaning_wait_seconds": 3.0,
@@ -90,7 +94,11 @@
     "email_parts": 5000,
     "layout_picture_bytes": 102400,
     "reread_recovered_share": 0.5,
-    "message_bytes": 536870912
+    "message_bytes": 536870912,
+    "sandbox_check_seconds": 10,
+    "ocr_page_seconds": 180,
+    "image_least_dpi": 50,
+    "image_most_dpi": 2400
   },
   "search": {
     "common_term_share": 0.2
@@ -98,7 +106,11 @@
   "accounts": {
     "listed_users": 1000,
     "listed_events": 200,
-    "one_change_seconds": 2
+    "one_change_seconds": 2,
+    "name_chars": 120,
+    "email_chars": 254,
+    "reply_seconds": 15,
+    "first_events": 20
   },
   "events": {
     "kept_days": 180
@@ -112,7 +124,9 @@
     "nudge_every_seconds": 3600,
     "warn_ms": 10000,
     "synced_cache_seconds": 60,
-    "largest_reported_ms": 31622400000
+    "largest_reported_ms": 31622400000,
+    "asked_seconds": 3,
+    "slowest_trip_ms": 60000
   },
   "signin": {
     "finish_seconds": 600,
@@ -122,7 +136,8 @@
     "reachable_counts_seconds": 15,
     "reachable_wait_seconds": 3.0,
     "return_path_chars": 1024,
-    "again_seconds": 120
+    "again_seconds": 120,
+    "reply_seconds": 10
   },
   "session": {
     "refresh_margin_seconds": 30,
@@ -143,7 +158,12 @@
     "same_stem_chars": 7,
     "listed_runs": 100,
     "answer_chars": 4000,
-    "silent_seconds": 1800
+    "silent_seconds": 1800,
+    "answered_step_chars": 50,
+    "sent_step_chars": 64,
+    "fact_id_chars": 120,
+    "confirmed_facts": 1000,
+    "reason_chars": 500
   },
   "conversation": {
     "turns": 500,
@@ -155,14 +175,22 @@
     "listed_events": 1000,
     "sweep_seconds": 3600,
     "sweep_retry_seconds": 120,
-    "deletion_flush_seconds": 5.0
+    "deletion_flush_seconds": 5.0,
+    "reference_chars": 100,
+    "name_chars": 200,
+    "type_chars": 50,
+    "member_chars": 200
   },
   "office": {
     "name_chars": 120
   },
   "backup": {
     "key_file_bytes": 4096,
-    "nightly_oclock": 2
+    "nightly_oclock": 2,
+    "disk_chars": 160,
+    "address_chars": 512,
+    "user_chars": 256,
+    "password_chars": 512
   },
   "status": {
     "check_seconds": 60,
@@ -173,12 +201,21 @@
   "picture": {
     "side_pixels": 256,
     "file_bytes": 2097152,
-    "pixels": 24000000
+    "pixels": 24000000,
+    "cached_seconds": 3600
   },
   "directory": {
     "cache_seconds": 30,
     "working_counts_seconds": 15,
-    "results": 20
+    "results": 20,
+    "reply_seconds": 10
+  },
+  "usage": {
+    "span_days": 1830,
+    "price_most_per_million": 10000
+  },
+  "model": {
+    "status_seconds": 5.0
   },
   "screen": {
     "references_page_rows": 10,
@@ -200,6 +237,13 @@
     "signin_loop_ms": 60000,
     "quote_whole_chars": 240,
     "upload_wait_tries": 60,
-    "upload_wait_seconds": 120
+    "upload_wait_seconds": 120,
+    "status_every_ms": 60000,
+    "backups_every_ms": 3000,
+    "documents_every_ms": 30000,
+    "runs_every_ms": 15000,
+    "backups_reread_ms": 600000,
+    "sidebar_title_chars": 80,
+    "file_name_chars": 80
   }
 }

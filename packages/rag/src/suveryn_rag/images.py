@@ -35,7 +35,7 @@ log = logging.getLogger(__name__)
 
 MAX_PIXELS = limits.reader.image_pixels
 DEFAULT_DPI = limits.reader.image_default_dpi
-DPI_RANGE = (50, 2400)    # outside it, a resolution is taken as not written by a scanner or camera
+DPI_RANGE = (limits.reader.image_least_dpi, limits.reader.image_most_dpi)
 ORIENTATION = 0x0112      # the EXIF tag: 1 is upright, 2 to 8 say how the camera was held
 # TIFF field types and their sizes in bytes (TIFF 6.0, section 2; BigTIFF's 16 to 18)
 TIFF_TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4, 16: 8, 17: 8, 18: 8}

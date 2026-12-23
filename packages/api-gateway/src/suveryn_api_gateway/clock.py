@@ -60,7 +60,7 @@ def time_server_keeps_it() -> bool | None:
     """Whether a time server keeps the clock (systemd-timesyncd); None where that can't be asked."""
     try:
         r = subprocess.run(["timedatectl", "show", "-p", "NTPSynchronized", "--value"], capture_output=True,
-                           text=True, timeout=3)
+                           text=True, timeout=limits.clock.asked_seconds)
     except (OSError, subprocess.SubprocessError):
         return None
     value = r.stdout.strip()

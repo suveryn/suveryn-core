@@ -27,7 +27,7 @@ class Measured(BaseModel):
     """What a browser measured: the appliance's clock minus its own, and the round trip it measured it in."""
 
     offset_ms: int = Field(ge=-YEAR_MS, le=YEAR_MS)
-    rtt_ms: int = Field(ge=0, le=60_000)
+    rtt_ms: int = Field(ge=0, le=limits.clock.slowest_trip_ms)
 
 
 class SetAnswer(Answer):

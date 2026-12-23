@@ -245,11 +245,11 @@ class BackupRequest(BaseModel):
 
     kind: Literal["run", "disks", "test-share", "settings"]
     target: Literal["usb", "share"] | None = None
-    disk: str | None = Field(default=None, max_length=160)
+    disk: str | None = Field(default=None, max_length=limits.backup.disk_chars)
     protocol: Literal["smb", "nfs"] | None = None
-    address: str | None = Field(default=None, max_length=512)
-    user: str | None = Field(default=None, max_length=256)
-    password: str | None = Field(default=None, max_length=512)
+    address: str | None = Field(default=None, max_length=limits.backup.address_chars)
+    user: str | None = Field(default=None, max_length=limits.backup.user_chars)
+    password: str | None = Field(default=None, max_length=limits.backup.password_chars)
     keep_password: bool = False
     retention_days: Literal[14, 30, 90, 365] | None = None
     hour: int | None = Field(default=None, ge=0, le=23)
