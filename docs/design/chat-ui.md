@@ -722,9 +722,11 @@ narrow screen's pill): *Ask about: all documents* ▾.
   (`service._retrieve`). A request too long for a small share waits for what one alone gets, and newcomers
   wait behind it; too long for that, it says `conversation.too_long`.
 - **Measured** (23 December 2026, #187, the owner's three longest documents, counts only): four deed intakes at
-  once ended without a failure on both models, where four failed on 21 December. Nine broad questions listed 64%
-  of what they should before the pool, 74% alone with the pool, and 49% with a busy share of 8,192 tokens, which
-  is why the kept room is what a question read before. Reading everything doesn't make a list complete: a
+  once ended without a failure on both models, with the manifest's numbers and the kept room of 20,480 (Qwen4
+  peaked at 29,053 MiB, Mistral at 27,201), where four failed on 21 December. The card has 48 GB; a round on a
+  32 GB card is still to run. Nine broad questions listed 64%
+  of what they should before the pool, 74% alone with the pool, 49% with a busy share of 8,192 tokens, and
+  65% with the kept room of 20,480, which is why that is the kept room. Reading everything doesn't make a list complete: a
   question that asks for everything needs going through the document part by part (its own ticket). A stopped
   request left its slot 0.05 to 0.8 s after the stop.
 
