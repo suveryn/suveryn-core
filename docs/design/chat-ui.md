@@ -704,26 +704,29 @@ narrow screen's pill): *Ask about: all documents* ▾.
   most one request may hold (`--kv-unified-per-slot N`). llama-server refuses a request over N itself; the gateway
   keeps the requests at work within the pool together ([`pool.py`](../../packages/harness/src/suveryn_harness/pool.py)),
   as TGI admits requests against a token budget. Under `-c 65536 -kvu` alone, one overflow failed every request
-  in flight (#187, 21 December). The numbers are set once measured on a 32 GB card; until a model has all
-  three, nothing below happens and a question reads 48,000 characters as before.
+  in flight (#187, 21 December). A model without all three is read as before the pool: 48,000 characters a question.
+  Measured on 23 December 2026 on an L40S (#187): Qwen4 with a pool of 131,072 tokens peaks at 29,691 MiB,
+  Mistral with 98,304 at 27,829 MiB; both fit a 32 GB card beside the reader.
 - **A request's share:** at most N, no more than the pool has free, less room kept for a question in each slot
-  still free (8,192 tokens, to be measured). One person alone gets N (on a pool too small for that, what it
-  leaves beside that room); with others at work, less; with every slot taken, or no room, the question waits
+  still free (`limits.pool.kept_per_free_slot_tokens`: what a question read before the pool). One person alone
+  gets N; with others at work, less; with every slot taken, or no room, the question waits
   and the screen says so (`waiting`), as long as the person lets it. A playbook's read waits ten minutes at
   most, then its run fails as `run.too_many` and can be started again. A share is given back when the answer
   has ended; stopped by the person, three seconds later, as llama-server still works on it until it notices.
 - **What a share buys:** the passages asked for are as many as the share has room for, up to 300,000 characters
   and 999 passages (citation markers take three digits). Alone, a long deed is read whole; with others at work,
-  its best-matching passages, and the answer says that was why (`busy`: "asked again at a quiet moment, more
-  is read").
+  its best-matching passages, and the answer says that was why (`busy`).
 - **Fitting:** the harness has llama-server count each request before it is sent
   (`/v1/chat/completions/input_tokens`; `LlamaServerClient.fit`), keeping the answer's room (`max_tokens`, thinking
   included). When it doesn't fit its share, the conversation's oldest turns go first, then fewer passages
   (`service._retrieve`). A request too long for a small share waits for what one alone gets, and newcomers
   wait behind it; too long for that, it says `conversation.too_long`.
-- **To measure on a GPU:** the pool and N that fit a 32 GB card beside the reader; four deed intakes at once;
-  and the same broad questions alone and with others at work, for right facts and the time to the first word
-  (a larger read starts later, and a model may overlook the middle of a very long text).
+- **Measured** (23 December 2026, #187, the owner's three longest documents, counts only): four deed intakes at
+  once ended without a failure on both models, where four failed on 21 December. Nine broad questions listed 64%
+  of what they should before the pool, 74% alone with the pool, and 49% with a busy share of 8,192 tokens, which
+  is why the kept room is what a question read before. Reading everything doesn't make a list complete: a
+  question that asks for everything needs going through the document part by part (its own ticket). A stopped
+  request left its slot 0.05 to 0.8 s after the stop.
 
 ## 11. A strictly confidential case (artboards 23 and 24)
 

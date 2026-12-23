@@ -37,14 +37,9 @@ from .limits import limits
 
 log = logging.getLogger("suveryn.harness")
 
-# Tokens kept free for each slot still free beside a request: room for a question at its smallest (a few passages,
-# the question, the answer's room). To be measured on the 32 GB card with the pool's size (#187).
+# What each is, and where its value comes from: the limits register (``limits.pool``).
 KEEP = limits.pool.kept_per_free_slot_tokens
-# How long a playbook's read waits for its share before the run fails as ``run.too_many`` (it can be started again);
-# well under the half hour after which a silent run is taken for interrupted.
 WAIT_SECONDS = limits.pool.playbook_wait_seconds
-# How long a stopped request's share is still held: llama-server looks for a closed connection about once a second
-# and stops between batches (b13171; seven tries on 23 December 2026: the slot was free 0 to 0.9 s after the stop).
 STOP_HOLD_SECONDS = limits.pool.stop_hold_seconds
 
 

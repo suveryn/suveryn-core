@@ -57,8 +57,8 @@ class Pool(Area):
     stop_hold_seconds: float = a_limit(
         3.0, "How long a stopped request's share is still held: the model server works on it until it notices the closed "
         "connection.",
-        "Measured on 23 December 2026 (llama.cpp b13171, CPU, seven tries): the slot was free 0 to 0.9 s after the stop; "
-        "three times that.")
+        "Measured on 23 December 2026 (llama.cpp b13171): the slot was free 0 to 0.9 s after the stop on a CPU, 0.05 to "
+        "0.8 s on an L40S with Qwen4; three times that.")
 
 
 class Fit(Area):
