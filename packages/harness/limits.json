@@ -159,8 +159,7 @@
     "listed_runs": 100,
     "answer_chars": 4000,
     "silent_seconds": 1800,
-    "answered_step_chars": 50,
-    "sent_step_chars": 64,
+    "step_id_chars": 50,
     "fact_id_chars": 120,
     "confirmed_facts": 1000,
     "reason_chars": 500

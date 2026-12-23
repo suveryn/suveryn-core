@@ -17,8 +17,9 @@ live here too, so there is one register.
 
 Also not here, each for its reason: a fact of a file format or of a method (``tests/test_limits.py`` lists them);
 the playbooks package's own lengths, as that package sits below this one; a series or a scale (the waits between
-tries to reach the database, the steps of a usage chart, the periods an office may keep a case); and how long the
-screen shows a passing sign.
+tries to reach the database, the steps of a usage chart, the periods an office may keep a case); how long the
+screen shows a passing sign or waits between two looks at a job; and the sizes of the small in-memory caches
+(``lru_cache``).
 """
 
 from __future__ import annotations
@@ -504,12 +505,10 @@ class Run(Area):
     silent_seconds: int = a_limit(
         1800, "A run reading this long without a word has lost its model call, and is ended as interrupted.",
         "Chosen: half an hour.")
-    answered_step_chars: int = a_limit(
-        50, "The most characters the id of a step that is answered may have.",
-        "Chosen.")
-    sent_step_chars: int = a_limit(
-        64, "The most characters the id of a step documents are sent for may have.",
-        "Chosen.")
+    step_id_chars: int = a_limit(
+        50, "The most characters a step's id may have, where a request names the step.",
+        "What a playbook's manifest allows a step's id (the playbooks package). One number since 23 December 2026: "
+        "sending a step's documents allowed 64 for the same id.")
     fact_id_chars: int = a_limit(
         120, "The most characters a fact's id, or its path into a list, may have.",
         "Chosen.")

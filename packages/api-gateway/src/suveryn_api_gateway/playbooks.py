@@ -252,7 +252,7 @@ class AnswerIn(BaseModel):
     such document, when the step allows it). ``text`` is what the person wrote, if anything: the thread keeps the
     values given (``answers``) and the screen words them in each reader's language."""
 
-    step_id: str = Field(min_length=1, max_length=limits.run.answered_step_chars)
+    step_id: str = Field(min_length=1, max_length=limits.run.step_id_chars)
     text: str = Field(default="", max_length=MAX_ANSWER)
     facts: dict[str, str] | None = None
     none: bool = False
@@ -345,7 +345,7 @@ class LateIn(BaseModel):
     10 November 2026). ``step_id`` names the request they belong to (a named one: the bank certificate);
     ``documents`` are ids in the case; ``text`` is what the person wrote with them, if anything."""
 
-    step_id: str = Field(min_length=1, max_length=limits.run.sent_step_chars)
+    step_id: str = Field(min_length=1, max_length=limits.run.step_id_chars)
     documents: list[str] = Field(min_length=1, max_length=limits.request.documents)
     text: str = Field(default="", max_length=MAX_ANSWER)
 

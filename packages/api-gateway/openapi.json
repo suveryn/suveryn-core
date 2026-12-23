@@ -3570,7 +3570,7 @@
       "type": "array"
      },
      "step_id": {
-      "maxLength": 64,
+      "maxLength": 50,
       "minLength": 1,
       "title": "Step Id",
       "type": "string"
