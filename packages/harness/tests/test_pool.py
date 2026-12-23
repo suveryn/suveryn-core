@@ -12,7 +12,7 @@ from suveryn_harness import ChatMessage, ChatRequest, ChatService, Citation, Don
 from suveryn_harness.pool import KEEP, TokenPool
 
 FICTIONAL = Path(__file__).parent / "fixtures" / "models.json"
-POOL, N = 65_536, 32_768
+POOL, N = 131_072, 65_536
 pytestmark = pytest.mark.anyio
 
 
@@ -114,7 +114,7 @@ async def test_alone_a_deed_is_read_whole(shared):
 
 
 async def test_with_others_at_work_it_reads_less_and_says_why(shared):
-    chat = ChatService(server(), deed(40_000))
+    chat = ChatService(server(), deed(120_000))  # about 30,000 tokens: more than a share beside two long reads
     others = [chat.pool.offer(shared) for _ in range(2)]  # two long reads at work: KEEP left for this one
     steps, done = await answered(chat)
     assert not done.response.complete and done.response.busy
@@ -149,7 +149,7 @@ async def test_a_stopped_answers_share_is_held_a_moment_longer(shared, monkeypat
 async def test_too_long_for_a_busy_share_waits_for_the_room_one_alone_gets(shared):
     """A question that can't be made to fit a small share (a long conversation, say) waits for N, not refused."""
     chat = ChatService(server(), deed(4_000))
-    req = ChatRequest(messages=[ChatMessage(role="user", content="Wat staat er in de akte? " + "x" * 60_000)], document_ids=["d1"])
+    req = ChatRequest(messages=[ChatMessage(role="user", content="Wat staat er in de akte? " + "x" * 95_000)], document_ids=["d1"])
     other = chat.pool.offer(shared)
     task = asyncio.create_task(chat.answer(req, "alice"))
     await asyncio.sleep(0.05)
@@ -182,19 +182,19 @@ def test_a_marker_past_99_is_a_citation():
 
 def test_on_a_small_pool_one_alone_isnt_told_others_were_asking(monkeypatch, tmp_path):
     data = json.loads(FICTIONAL.read_text(encoding="utf-8"))
-    data["models"][0]["llama_server_args"] += " -c 49152 -np 4 -kvu --kv-unified-per-slot 32768"
+    data["models"][0]["llama_server_args"] += " -c 98304 -np 4 -kvu --kv-unified-per-slot 65536"
     (tmp_path / "models.json").write_text(json.dumps(data), encoding="utf-8")
     monkeypatch.setenv("SUVERYN_MODELS_MANIFEST", str(tmp_path / "models.json"))
     small = models.find("thinker-12b")
     pool = TokenPool()
     first = pool.offer(small)
-    assert first.tokens == 49_152 - 3 * KEEP and not first.busy  # all one alone gets here: not "busy"
+    assert first.tokens == 98_304 - 3 * KEEP and not first.busy  # all one alone gets here: not "busy"
     assert pool.offer(small).busy
 
 
 async def test_a_request_waiting_for_the_full_room_isnt_overtaken(shared):
     chat = ChatService(server(), deed(4_000))
-    long = ChatRequest(messages=[ChatMessage(role="user", content="Wat staat er in de akte? " + "x" * 60_000)], document_ids=["d1"])
+    long = ChatRequest(messages=[ChatMessage(role="user", content="Wat staat er in de akte? " + "x" * 95_000)], document_ids=["d1"])
     others = [chat.pool.offer(shared), chat.pool.offer(shared)]
     waiting = asyncio.create_task(chat.answer(long, "alice"))
     await asyncio.sleep(0.05)

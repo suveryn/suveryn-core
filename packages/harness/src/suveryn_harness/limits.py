@@ -45,10 +45,12 @@ class Pool(Area):
     """The model server's shared cache, shared out by the load (``pool.py``)."""
 
     kept_per_free_slot_tokens: int = a_limit(
-        8192, "Tokens of the model server's cache kept free for each slot still free beside a request, so a question can "
-        "always start next to a long read.",
-        "Chosen: room for a question at its smallest (a few passages, the question, the answer). To be measured with "
-        "the pool's size on a GPU.")
+        20_480, "Tokens of the model server's cache kept free for each slot still free beside a request, so that a "
+        "question asked while others are at work reads as much as a question read before the pool (about 48,000 "
+        "characters of passages and its answer).",
+        "Measured on 23 December 2026 (suveryn-tracker#187, broad questions on long documents): with 8,192 a busy "
+        "question found 49% of what it should list, against 64% before the pool; the founder chose the larger room, "
+        "and that a fourth or fifth person waits more often.")
     playbook_wait_seconds: int = a_limit(
         600, "The longest a playbook's read waits for its share of the pool before its run fails as run.too_many.",
         "Chosen: well under the half hour after which a silent run is taken for interrupted.")

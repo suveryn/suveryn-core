@@ -2,7 +2,7 @@
 // suveryn_harness/limits.py): a limit changes there, never here.
 export const limits = {
   "pool": {
-    "kept_per_free_slot_tokens": 8192,
+    "kept_per_free_slot_tokens": 20480,
     "playbook_wait_seconds": 600,
     "stop_hold_seconds": 3
   },
