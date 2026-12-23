@@ -61,6 +61,7 @@ from suveryn_playbooks import LANGUAGES
 
 from .db import PgStore
 from .description import Answer
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 
@@ -74,8 +75,8 @@ CONTRIBUTE: frozenset[str] = READ | {"contribute"}
 MANAGE: frozenset[str] = CONTRIBUTE | {"manage", "close", "reopen", "read_log", "set_keep"}
 ADMIN: frozenset[str] = frozenset({"list", "handover", "read_log", "set_keep"})
 RIGHTS: dict[str, frozenset[str]] = {"reader": READ, "contributor": CONTRIBUTE, "manager": MANAGE}
-EVENT_RETENTION_DAYS = 180  # as the sign-in events (suveryn-tracker#16)
-MAX_EVENTS = 1000           # one listing of the access log
+EVENT_RETENTION_DAYS = limits.events.kept_days
+MAX_EVENTS = limits.cases.listed_events
 KEEP_PERIODS: dict[str, timedelta | None] = {"6m": timedelta(days=183), "1y": timedelta(days=366),
                                              "5y": timedelta(days=5 * 366), "manual": None}
 # The same periods as a type, for what is asked and answered (a test holds the two together).
@@ -151,7 +152,7 @@ CREATE TABLE IF NOT EXISTS case_settings (
 """
 
 SETTING_KEYS = ("default_access", "keep", "conversations_keep", "two_step", "office_name")  # what an administrator may change at runtime
-OFFICE_NAME_MAX = 120
+OFFICE_NAME_MAX = limits.office.name_chars
 
 
 class StrictlyConfidential(ValueError):

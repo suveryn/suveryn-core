@@ -30,15 +30,16 @@ from ..problems import refusals
 from ..references import KEEP_DAYS, FailureReferences, normalised, take_in, tidy
 from .backups import appliance_zone_name
 from .common import Database, admin_or_403, signin_status
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 router = APIRouter(tags=["status"])  # the group its operations are in, in the description (description.py)
 
-INTERVAL_S = 60
-FRESH_S = 15  # a page asking within this long of the last check gets that one
+INTERVAL_S = limits.status.check_seconds
+FRESH_S = limits.status.fresh_seconds
 # Disk space is short below either: a tenth of the disk, or room for a night's backup and a few uploads.
-LOW_SHARE = 0.10
-LOW_BYTES = 10 * 1024**3
+LOW_SHARE = limits.status.low_disk_share
+LOW_BYTES = limits.status.low_disk_bytes
 # Where the office's data is: the data partition on an appliance (everything under /var/lib/suveryn).
 DATA_PATH = Path(os.environ.get("SUVERYN_DATA_PATH", "/var/lib/suveryn"))
 

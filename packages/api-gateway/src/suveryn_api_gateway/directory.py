@@ -26,13 +26,14 @@ import httpx
 from suveryn_playbooks import LANGUAGES
 
 from .description import Answer
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 ADMIN_ROLE = "suveryn-admin"  # the realm role; routes/common.py names the same
 
-CACHE_S = 30
-WORKING_TTL_S = 15  # how long a sign-in check's answer counts, for /health and Status
-MAX_RESULTS = 20
+CACHE_S = limits.directory.cache_seconds
+WORKING_TTL_S = limits.directory.working_counts_seconds
+MAX_RESULTS = limits.directory.results
 
 
 class DirectoryUnavailable(Exception):

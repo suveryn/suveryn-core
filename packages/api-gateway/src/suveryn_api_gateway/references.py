@@ -21,11 +21,12 @@ from suveryn_harness.messages import CODES, PARTS, REFERENCE, handover_folder, l
 
 from .db import PgStore
 from .description import Answer
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 
-KEEP_DAYS = 30
-MAX_LISTED = 500  # the newest, should something fail in a loop
+KEEP_DAYS = limits.references.kept_days
+MAX_LISTED = limits.references.listed_references
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS failure_references (

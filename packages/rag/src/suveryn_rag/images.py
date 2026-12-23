@@ -29,11 +29,12 @@ import pikepdf
 from PIL import Image, ImageOps
 
 from .reading import Unreadable
+from suveryn_harness.limits import limits
 
 log = logging.getLogger(__name__)
 
-MAX_PIXELS = 100_000_000  # per image: an A3 page scanned at 600 dpi is 70 million
-DEFAULT_DPI = 300
+MAX_PIXELS = limits.reader.image_pixels
+DEFAULT_DPI = limits.reader.image_default_dpi
 DPI_RANGE = (50, 2400)    # outside it, a resolution is taken as not written by a scanner or camera
 ORIENTATION = 0x0112      # the EXIF tag: 1 is upright, 2 to 8 say how the camera was held
 # TIFF field types and their sizes in bytes (TIFF 6.0, section 2; BigTIFF's 16 to 18)

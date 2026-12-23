@@ -73,25 +73,26 @@ from .formats import HEAD_BYTES, MAX_EMAIL_PARTS, ODF_NAMES, SUFFIX, email_parts
 from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
 from .store import Scope
 from .naming import named_document
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.rag")
 
-MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # a 300 dpi 60-page scan is ~60 MB
+MAX_UPLOAD_BYTES = limits.upload.file_bytes
 # Uploads waiting or being read, per user and in all, so no one fills the disk with uploads (security
 # review 2026-10-11). An upload over either is refused with 429. An archive is one upload, however many
 # documents it holds: it waits as one file, unpacked one entry at a time. Nobody's documents wait behind
 # someone else's many: the queue takes uploaders in turns (FairQueue).
-MAX_QUEUED_PER_OWNER = 20
-MAX_QUEUED = 200
+MAX_QUEUED_PER_OWNER = limits.upload.waiting_per_person_uploads
+MAX_QUEUED = limits.upload.waiting_uploads
 # While the database is unreachable the worker waits and tries again, longest wait last; the
 # document waits too, and is read once the database is back (at most MAX_DB_RETRIES times).
 RECONNECT_DELAYS_S = (1, 2, 5, 10, 30)
-MAX_DB_RETRIES = 3
+MAX_DB_RETRIES = limits.upload.database_tries
 # The states of an upload: coming in, waiting, being read; then a document (ready, or needs_review when its reading
 # left a warning to check), failed, or cancelled by the person. The gateway describes them (its routes/documents.py).
 JobStatus = Literal["receiving", "queued", "processing", "ready", "needs_review", "failed", "cancelled"]
 WAITING = ("receiving", "queued", "processing")  # counted against the queue limits, an archive as one upload
-JOB_RETENTION_S = 3600  # finished jobs (and their file names) are forgotten after an hour
+JOB_RETENTION_S = limits.upload.finished_kept_seconds
 
 
 # What an upload may be (formats.py); said when anything else is uploaded.
@@ -100,8 +101,8 @@ ACCEPTED = ("PDF, Word (.docx, .doc), Excel (.xlsx, .xls), PowerPoint (.pptx, .p
             "or a .zip of them")
 # An archive: at most this many entries listed, and this much unpacked in all (each entry is also held
 # to MAX_UPLOAD_BYTES). Its documents count against the queue limits like separate uploads.
-MAX_ARCHIVE_ENTRIES = 1000
-MAX_ARCHIVE_UNPACKED = 300 * 1024 * 1024
+MAX_ARCHIVE_ENTRIES = limits.upload.archive_entries
+MAX_ARCHIVE_UNPACKED = limits.upload.unpacked_bytes
 LABELS = {"pdf": "PDF", "docx": "Word", "xlsx": "Excel", "pptx": "PowerPoint", **ODF_NAMES, "md": "Markdown", "csv": "CSV", "tsv": "TSV", "txt": "text",
           "json": "JSON", "xml": "XML", "html": "HTML", "eml": "email", "jpeg": "JPEG", "png": "PNG", "tiff": "TIFF",
           "webp": "WebP", "doc": "Word", "xls": "Excel", "ppt": "PowerPoint"}

@@ -20,6 +20,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .language import WORDS, fold
+from .limits import limits
 
 # The pipeline of each language of suveryn_playbooks.LANGUAGES: a language added to the platform gets its pipeline here,
 # its ``titles`` list, and its countries' legal forms (tests/test_names.py fails without; docs/translations.md).
@@ -27,7 +28,7 @@ MODELS = {"nl": "nl_core_news_lg", "fr": "fr_core_news_lg", "en": "en_core_web_l
 LABELS = {"PERSON", "PER", "ORG", "LOC", "GPE", "FAC"}  # a person, an organisation, a place: the labels differ per pipeline
 PLACES = {"LOC", "GPE", "FAC"}
 LEGAL_FORMS: list[str] = json.loads((Path(__file__).parent / "lang" / "legal-forms.json").read_text(encoding="utf-8"))["forms"]
-MIN_NAME = 3
+MIN_NAME = limits.answer.shortest_name_chars
 WORD = re.compile(r"[^\W\d_][\w'’-]*")  # a word, as every check reads one
 _TITLES = {fold(w.rstrip(".")) for t in WORDS.values() for w in t["titles"]}
 _FORMS = {fold(f.rstrip(".")) for f in LEGAL_FORMS}

@@ -40,9 +40,10 @@ from .marking import _utf16, cited_style, marks
 from .identifiers import valid
 from .support import _dates, _figures, citation_issues, unverified_figures
 from .values import Style, as_date, as_number, first_amount, numbers_in
+from .limits import limits
 
-MAX_VALUE = 2000        # characters of one fact's value, as read or as confirmed
-READ_TOKENS = 6144      # the JSON: a dozen values with their sources, with room for a list of parties
+MAX_VALUE = limits.facts.value_chars
+READ_TOKENS = limits.facts.read_answer_tokens
 STRICTER = ("\n\nYour previous answer could not be read as the JSON object described. Answer with that JSON object only: "
             "every fact id as a key, exactly as written, each with \"value\" and \"sources\"; a list as an array of entries. "
             "No text, no code fence, nothing before or after the object.")
@@ -386,8 +387,8 @@ def answer_shape(playbook: Playbook, response: ChatResponse) -> dict[str, int | 
 
 # A fact a read didn't find, in part (suveryn-tracker#348) or whole (#394), is asked for once more on its own: over its best passages,
 # about six of the pack's, not the whole budget; so many facts at most, each one call more.
-ALONE_CHARS = 8_000
-ALONE_FACTS = 6
+ALONE_CHARS = limits.facts.asked_alone_chars
+ALONE_FACTS = limits.facts.asked_alone_facts
 
 
 def search_for(playbook: Playbook, facts) -> list[str]:
@@ -496,7 +497,7 @@ async def _read_once(answer, playbook: Playbook, filenames: dict[str, str], case
 
 # ------------------------------------------------------------------ answers in words (docs/design/playbooks.md, "The chat UI")
 
-MAP_TOKENS = 512
+MAP_TOKENS = limits.facts.words_answer_tokens
 _MAPPED = re.compile(r"^\s*[-*]?\s*`?([a-z][a-z0-9_]{0,49}(?:\[\d{1,2}\](?:\.[a-z][a-z0-9_]{0,49})?)?)`?\s*[:=]\s*(.+?)\s*$")
 # The model's "no value for any fact": NOTHING, as asked (it was NONE, which a choice's option "none" read like:
 # the GPU round's playbook runs, 5 November: "geen aparte vertrouwenspersoon" placed nothing), or NONE as before.

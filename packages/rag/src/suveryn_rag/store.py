@@ -22,9 +22,10 @@ from pgvector.psycopg import register_vector
 
 from .chunking import Chunk
 from .integrity import IntegrityWarning, query_terms
+from suveryn_harness.limits import limits
 
 RRF_K = 60            # standard Reciprocal Rank Fusion constant
-MAX_TERM_SHARE = 0.2  # keyword terms found in more than this share of chunks are ignored
+MAX_TERM_SHARE = limits.search.common_term_share
 # Chunks of one or two words (a reference code, a stray header) are too short to carry meaning, yet
 # their embeddings can sit close to a vague question. They stay findable by keyword, not by vector.
 MIN_WORDS_FOR_VECTOR = r"\S+\s+\S+\s+\S"

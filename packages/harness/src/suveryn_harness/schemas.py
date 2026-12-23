@@ -44,10 +44,10 @@ class ChatMessage(BaseModel):
     content: str = Field(max_length=100_000)  # ~25k tokens: more than fits the model's context anyway
 
 
-MAX_SCHEMA_CHARS = 60_000
+MAX_SCHEMA_CHARS = limits.request.schema_chars
 # A request's searches (``ChatRequest.search``): each one ranks every passage of the documents, so they are bounded.
-MAX_SEARCHES = 64
-MAX_SEARCH_CHARS = 8000
+MAX_SEARCHES = limits.request.searches
+MAX_SEARCH_CHARS = limits.request.search_chars
 
 
 class ChatRequest(BaseModel):

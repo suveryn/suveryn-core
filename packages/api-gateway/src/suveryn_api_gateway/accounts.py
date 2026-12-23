@@ -27,13 +27,14 @@ from urllib.parse import quote
 import httpx
 from .description import Answer
 from suveryn_harness.messages import Problem
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 ADMIN_ROLE = "suveryn-admin"
-MAX_USERS = 1000
-MAX_EVENTS = 200
-EVENTS_KEPT_DAYS = 180  # the realm's eventsExpiration (development and production): older sign-ins are gone
-PAIRED_S = 2  # what one change does in several calls, one right after the other, shows as one line
+MAX_USERS = limits.accounts.listed_users
+MAX_EVENTS = limits.accounts.listed_events
+EVENTS_KEPT_DAYS = limits.events.kept_days
+PAIRED_S = limits.accounts.one_change_seconds
 # A temporary password the policy accepts (at least suveryn_harness/setup-limits.json's password_min) and a person can read out: four groups
 # of letters and digits without look-alikes (no l, 1, o, 0).
 _ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"

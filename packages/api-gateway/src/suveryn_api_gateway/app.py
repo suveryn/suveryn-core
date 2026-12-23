@@ -96,6 +96,7 @@ from .routes.common import (
 from .references import ReferenceStore
 from .sessions import DatabaseSessions, PgSessions, SessionsUnavailable
 from .usage import UsageSettings, UsageStore
+from suveryn_harness.limits import limits
 
 # Names other modules and the tests take from here; the routes own them now.
 __all__ = ["ADMIN_ROLE", "LOCAL_OWNER", "MAX_UPLOAD_BYTES", "DocumentNotFound", "Scope", "SearchUnavailable",
@@ -120,14 +121,14 @@ class StripQueryString(logging.Filter):
 _access_log = logging.getLogger("uvicorn.access")
 if not any(isinstance(f, StripQueryString) for f in _access_log.filters):
     _access_log.addFilter(StripQueryString())
-MULTIPART_OVERHEAD = 64 * 1024  # form boundaries and headers around the file
+MULTIPART_OVERHEAD = limits.upload.form_overhead_bytes
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 # With sign-in off, only these clients may use /v1: this machine ("testclient" is Starlette's test client).
 LOCAL_CLIENTS = {"127.0.0.1", "::1", "testclient"}
-SWEEP_INTERVAL_S = 3600  # how often closed cases past their keep period are deleted
-SWEEP_RETRY_S = 120  # sooner when a case couldn't be deleted for a store not yet reachable (a restart: VM regression, finding 4)
-STALE_RUN_S = 30 * 60    # a playbook run reading this long has lost its model call
+SWEEP_INTERVAL_S = limits.cases.sweep_seconds
+SWEEP_RETRY_S = limits.cases.sweep_retry_seconds
+STALE_RUN_S = limits.run.silent_seconds
 
 
 def _too_many(wait: int) -> JSONResponse:

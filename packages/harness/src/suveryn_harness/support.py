@@ -39,6 +39,7 @@ from .messages import message
 from .names import MIN_NAME, MODELS, WORD, named_each
 from .schemas import Calculation, Citation, CitationIssue, Message
 from .values import PERCENT_SIGN, Found, Style, decimal_style, fold, read
+from .limits import limits
 
 GROUP = re.compile(r"(?:\[\d{1,3}\])+")
 BOLD = re.compile(r"\*\*[^*]+\*\*")
@@ -158,7 +159,7 @@ def _words(text: str) -> set[str]:
 
 ARTICLES = set(language_words("articles"))
 ELIDED = tuple(a for a in ARTICLES if a.endswith("'"))  # "l'Acheteur": the article is written onto the word
-TERM_SHARE = 0.3  # of a capitalised word's uses in the passages that follow an article, for it to be a term
+TERM_SHARE = limits.answer.defined_term_share
 
 
 def _terms(passages: str) -> set[str]:

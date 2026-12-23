@@ -30,12 +30,13 @@ from datetime import datetime
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .db import PgStore
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 
-SIZE = 256                       # pixels, square: the largest the UI draws is 96 CSS px (2x = 192)
-MAX_UPLOAD_BYTES = 2 * 1024 * 1024
-MAX_PIXELS = 24_000_000          # a 6000 x 4000 photo; the decoder refuses more (decompression bombs)
+SIZE = limits.picture.side_pixels
+MAX_UPLOAD_BYTES = limits.picture.file_bytes
+MAX_PIXELS = limits.picture.pixels
 FORMATS = ("PNG", "JPEG", "WEBP")
 CONTENT_TYPE = "image/webp"
 

@@ -86,15 +86,16 @@ from .cases import KEEP_PERIODS
 from .db import PgStore
 from .description import Answer
 from .problems import Message
+from suveryn_harness.limits import limits
 
 # A document's id, as a question names the documents it shows with it.
 DocumentId = Annotated[str, Field(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")]
 
 log = logging.getLogger("suveryn.gateway")
 
-MAX_TURNS = 500
-MAX_TITLE = 200
-MAX_TURN_TEXT = 200_000  # one turn's text
+MAX_TURNS = limits.conversation.turns
+MAX_TITLE = limits.conversation.title_chars
+MAX_TURN_TEXT = limits.conversation.turn_chars
 
 # Conversations and their turns, in one schema both stores create (idempotent DDL): the playbook store
 # writes turns too, and a turn's conversation must exist first.

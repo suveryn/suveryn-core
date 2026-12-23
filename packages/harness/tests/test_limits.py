@@ -48,9 +48,22 @@ def test_the_file_for_the_chat_ui_is_what_the_register_holds():
     assert register.main(["--check"]) == 0, "packages/harness/limits.json is out of date: run `uv run python -m suveryn_harness.limits`"
 
 
-@pytest.mark.parametrize("module", ["pool.py", "history.py"])
-def test_a_module_moved_to_the_register_types_no_number_of_its_own(module):
-    """The modules whose limits are all in the register. The others are moved package by package; each joins this
-    list when it is."""
-    text = (PACKAGES / "harness" / "src" / "suveryn_harness" / module).read_text(encoding="utf-8")
-    assert not OWN_NUMBER.search(text), OWN_NUMBER.findall(text)
+# Numbers a module still types itself, each with why it is no limit of the register.
+NOT_LIMITS = {
+    ("rag", "images.py", "ORIENTATION"): "the EXIF tag's number: a fact of the file format",
+    ("rag", "formats.py", "HEAD_BYTES"): "where a file format writes its name: a fact of the formats",
+    ("rag", "store.py", "RRF_K"): "the constant of Reciprocal Rank Fusion, as the method gives it",
+    ("playbooks", "paths.py", "MAX_ENTRIES"): "the playbooks package is below the harness and can't read its register",
+}
+
+
+def test_no_module_types_a_number_that_bounds_something():
+    """A module-level number is a limit of the register, or is listed above with why it isn't. (A number written
+    inside a call, as a field's ``max_length``, isn't seen by this test: the reviewer's eye.)"""
+    typed = set()
+    for p in PACKAGES.glob("*/src/**/*.py"):
+        if p.name == "limits.py":
+            continue
+        for name in re.findall(r"^([A-Z][A-Z0-9_]*) *(?:: *[a-z]+)? *= *[0-9]", p.read_text(encoding="utf-8"), re.MULTILINE):
+            typed.add((p.relative_to(PACKAGES).parts[0], p.name, name))
+    assert typed == set(NOT_LIMITS)

@@ -31,15 +31,16 @@ from .config import RagSettings
 from . import gpu
 from .reading import Progress, Unreadable, Watch
 from .workspace import private_workdir
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.rag")
 
-MIN_TEXT_CHARS = 50     # fewer extractable characters than this: treat the page as a scan
+MIN_TEXT_CHARS = limits.scan.fewest_text_chars
 # Raster images covering at least this share of a page that has digital text: OCR the images.
 # Logos, signatures and stamps typically cover 1-5% of an A4 page; a pasted-in scanned
 # paragraph or annex covers far more. A full-page background image also triggers OCR, which
 # costs a few seconds but is harmless (it yields no text if the image has none).
-MIN_IMAGE_SHARE = 0.10
+MIN_IMAGE_SHARE = limits.scan.image_share
 
 
 @dataclass(frozen=True)

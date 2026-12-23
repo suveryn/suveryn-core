@@ -36,6 +36,7 @@ from ..conversations import (
 from ..problems import refusals
 from .chat import Heard, StoredWhenEnded, _sse, _stream, checked
 from .common import Scope, case_for, docs_or_503, flush_soon, history_or_503, log_access, owner_of, readable_case_ids, scope_of, who
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 router = APIRouter(tags=["conversations"])  # the group its operations are in, in the description (description.py)
@@ -148,7 +149,7 @@ async def move_conversation(conversation_id: str, body: MoveIn, request: Request
 # An answer's length limit, in tokens: about 10,000 characters. 1,500 cut long answers off mid-sentence at about 5,000
 # (VM check of adccf00: the shareholders' agreement's transfer rules, the FSMA comments), as the chat UI asked for
 # before the server kept the conversation.
-ANSWER_TOKENS = 3000
+ANSWER_TOKENS = limits.conversation.answer_tokens
 
 # The conversations an answer is being written in, in this process: a second question waits for it (409).
 ANSWERING: set[uuid.UUID] = set()

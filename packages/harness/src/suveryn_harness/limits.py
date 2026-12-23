@@ -28,7 +28,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 # What a limit counts: the end of its name.
-UNITS = ("tokens", "chars", "seconds", "passages", "messages", "tries", "chars_per_token", "documents")
+UNITS = ("tokens", "chars", "seconds", "passages", "messages", "tries", "chars_per_token", "documents", "share", "times", "places", "facts", "bytes", "uploads", "entries", "pixels", "dpi", "cells", "levels", "parts", "words", "repairs", "sentences", "searches", "days", "ms", "users", "events", "sessions", "keys", "runs", "turns", "results", "references", "oclock")
 FILE = Path(__file__).resolve().parents[2] / "limits.json"  # for the chat UI's generator; kept in the repository
 
 
@@ -95,6 +95,12 @@ class Read(Area):
                                     "The most that three-digit citation markers can point to.")
     fewest_passages: int = a_limit(6, "The fewest passages a larger document gives.",
                                    "Measured: the right passage was in the top 3 for all 19 real-deed questions.")
+    context_sentences: int = a_limit(
+        2, "The sentences shown around a cited passage, on each side.",
+        "The design board G11.")
+    context_chars: int = a_limit(
+        400, "The characters shown around a cited passage, on each side, at most.",
+        "The design board G11.")
 
 
 class History(Area):
@@ -113,6 +119,441 @@ class Request(Area):
                          "can occupy.")
     documents: int = a_limit(50, "The most documents one question may be put to.",
                              "Chosen: each one is checked and searched before the answer starts.")
+    schema_chars: int = a_limit(
+        60_000, "The most characters the shape an answer must have (a JSON Schema) may hold.",
+        "Chosen: a playbook's read schema is a few thousand.")
+    searches: int = a_limit(
+        64, "The most searches one request may bring: each ranks every passage of its documents.",
+        "Chosen: a playbook's read has one per fact.")
+    search_chars: int = a_limit(
+        8000, "The most characters one search may hold.",
+        "Chosen.")
+
+
+class Answer(Area):
+    """An answer as it is written and checked (``service.py``, ``support.py``, ``calc.py``)."""
+
+    meaning_wait_seconds: float = a_limit(
+        3.0, "The longest marking by meaning waits for the embedding model (busy reading a document, say); after it, an answer's sources are marked by their words only.",
+        "Chosen: the answer isn't held up.")
+    calculation_marker_chars: int = a_limit(
+        300, "A calculation marker not closed within this many characters is not a calculation.",
+        "Chosen: no calculation is that long.")
+    product_decimal_places: int = a_limit(
+        6, "The most decimal places a product is shown with.",
+        "Chosen: beyond it, a product's exact decimals say nothing a reader uses.")
+    shortest_name_chars: int = a_limit(
+        3, "A word shorter than this is never checked as a name.",
+        "Chosen: initials and particles are shorter.")
+    defined_term_share: float = a_limit(
+        0.3, "The share of a capitalised word's uses that must follow an article for it to be a defined term, not a name.",
+        "Chosen on the agreements of the citation benchmark.")
+
+
+class Thinking(Area):
+    """Thinking before answering (*Thorough*, ``thinking.py``)."""
+
+    budget_tokens: int = a_limit(
+        4096, "The tokens the model may think before it answers; the model server ends the reasoning there.",
+        "Measured on 6 December 2026 (suveryn-tracker#320: 4,096, 8,192 and 16,384 tokens): Qwen reasons in about this many, and a longer wait gave no better answer.")
+    slack_tokens: int = a_limit(
+        256, "Tokens on top of the thinking budget for the server's closing sentence and end tag; past both with no answer, the harness stops the reasoning itself.",
+        "Chosen: that sentence and tag are far shorter.")
+
+
+class Language(Area):
+    """Telling which language a text is written in (``language.py``)."""
+
+    sure_share: float = a_limit(
+        0.9, "The confidence the language detector must reach for a text with none of a language's short words.",
+        "Measured on short questions: one clear word scores 0.99, an abbreviation 0.57.")
+    mixed_times: int = a_limit(
+        3, "How many times another language's short words must outnumber the chosen one's for a text to count as mixed.",
+        "Chosen.")
+    main_share: float = a_limit(
+        0.7, "The share of a document's clear text one language must hold to be its language; less is mixed.",
+        "Chosen.")
+    clear_share: float = a_limit(
+        0.25, "The share of a document's text that must be clear for its content to say its language; else its file name does.",
+        "Chosen.")
+    second_share: float = a_limit(
+        0.15, "The share of its clear text a second language must hold for a document to be written in it too.",
+        "Chosen.")
+
+
+class Facts(Area):
+    """A playbook's facts, read and checked (``facts.py``)."""
+
+    value_chars: int = a_limit(
+        2000, "The most characters one fact's value may have, as read or as confirmed.",
+        "Chosen: a list of parties fits.")
+    read_answer_tokens: int = a_limit(
+        6144, "The room a playbook's read has for its answer: a dozen values with their sources, and a list of parties.",
+        "Chosen on the deed intake's reads.")
+    asked_alone_chars: int = a_limit(
+        8000, "The passages given when a fact a read didn't find is asked for once more on its own.",
+        "Chosen (suveryn-tracker#348): about six of the pack's passages, not the whole budget.")
+    asked_alone_facts: int = a_limit(
+        6, "The most facts of one read that are asked for once more on their own; each is one call more.",
+        "Chosen (suveryn-tracker#348, #394).")
+    words_answer_tokens: int = a_limit(
+        512, "The room the model has to place an answer given in words onto the facts.",
+        "Chosen: a line per fact.")
+
+
+class Scan(Area):
+    """Telling a scanned page from one with text (``suveryn_rag.extract``)."""
+
+    fewest_text_chars: int = a_limit(
+        50, "A page with fewer extractable characters than this is treated as a scan.",
+        "Chosen.")
+    image_share: float = a_limit(
+        0.1, "The share of a page an image must cover for the page to be read by OCR as well.",
+        "Chosen: logos, signatures and stamps cover 1 to 5% of an A4 page; a pasted-in scan far more.")
+
+
+class Integrity(Area):
+    """Checking that what was stored is what the page says (``suveryn_rag.integrity``)."""
+
+    found_words_share: float = a_limit(
+        0.95, "The share of a page's words that must be found in the stored text.",
+        "Chosen.")
+    ignored_missing_words: int = a_limit(
+        3, "Fewer missing words than this on a page are no warning (hyphenation, stray OCR marks).",
+        "Chosen.")
+    fewest_repairs: int = a_limit(
+        3, "The fewest wrongly decoded characters before a text is repaired: a single odd character is no evidence.",
+        "Chosen.")
+    order_line_words: int = a_limit(
+        4, "A line counts for the reading-order check with this many words; shorter ones can be anywhere.",
+        "Chosen.")
+
+
+class Upload(Area):
+    """A file sent to be read, and the queue it waits in (``suveryn_rag.service``)."""
+
+    file_bytes: int = a_limit(
+        104_857_600, "The largest file that may be uploaded.",
+        "Chosen: a 60-page scan at 300 dpi is about 60 MB.")
+    waiting_per_person_uploads: int = a_limit(
+        20, "The most uploads one person may have waiting to be read; an archive counts as one.",
+        "Chosen after the review of 11 October 2026.")
+    waiting_uploads: int = a_limit(
+        200, "The most uploads that may wait to be read, of everyone together.",
+        "Chosen after the review of 11 October 2026.")
+    database_tries: int = a_limit(
+        3, "How many times a document is tried again while the database can't be reached.",
+        "Chosen.")
+    finished_kept_seconds: int = a_limit(
+        3600, "How long a finished upload, and its file name, is remembered.",
+        "Chosen: an hour.")
+    archive_entries: int = a_limit(
+        1000, "The most entries an uploaded archive may list.",
+        "Chosen.")
+    unpacked_bytes: int = a_limit(
+        314_572_800, "The most a zip may unpack to: an archive of documents in all, or one Office file's content.",
+        "Chosen: a zip bomb stops here.")
+    form_overhead_bytes: int = a_limit(
+        65_536, "The room allowed around an uploaded file for the form's boundaries and headers.",
+        "Chosen.")
+
+
+class Reader(Area):
+    """Reading one document, in the isolated reader (``suveryn_rag``)."""
+
+    old_office_seconds: int = a_limit(
+        180, "The longest LibreOffice may take to convert a .doc or .ppt.",
+        "Chosen.")
+    image_pixels: int = a_limit(
+        100_000_000, "The most pixels one image may have; a larger one is refused before it is decoded.",
+        "Chosen: an A3 page scanned at 600 dpi is 70 million.")
+    image_default_dpi: int = a_limit(
+        300, "The resolution an image is taken to have when it gives none worth trusting.",
+        "Chosen: what offices scan at.")
+    startup_seconds: int = a_limit(
+        600, "The longest the reader may take to start (loading its models).",
+        "Measured: 20 to 40 s on a GPU, longer on a CPU.")
+    cancel_check_seconds: float = a_limit(
+        0.25, "How often a cancel request is looked at while the reader works.",
+        "Chosen.")
+    spare_ready_seconds: int = a_limit(
+        30, "The longest a spare reader may take to say it is ready.",
+        "Measured on an L40S: under a second.")
+    office_file_entries: int = a_limit(
+        10_000, "The most entries an Office file (a zip) may hold.",
+        "Chosen.")
+    cells: int = a_limit(
+        250_000, "The most filled cells of a workbook or CSV, or values of a JSON or XML file, that are read.",
+        "Chosen.")
+    document_chars: int = a_limit(
+        5_000_000, "The most text one document may hold.",
+        "Chosen: a 60-page deed is about 150,000.")
+    nesting_levels: int = a_limit(
+        100, "JSON or XML nested deeper than this isn't read.",
+        "Chosen: no document is.")
+    email_nesting_levels: int = a_limit(
+        20, "Parts inside parts of an email, at most.",
+        "Chosen: deeper than any mail program writes.")
+    email_parts: int = a_limit(
+        5000, "The most parts one email may have.",
+        "Chosen: far beyond a real one's; it bounds the parsing.")
+    layout_picture_bytes: int = a_limit(
+        102_400, "An email's picture smaller than this is layout (a logo, an icon), not an attachment to read.",
+        "Chosen: a logo is a few kilobytes, a phone photo or a scanned page more.")
+    reread_recovered_share: float = a_limit(
+        0.5, "A stored document is read again on a new upload when more than this share of its text came from the text-layer recovery.",
+        "Chosen after the report of 11 October 2026.")
+    message_bytes: int = a_limit(
+        536_870_912, "The largest message the isolated reader may send back.",
+        "Chosen: a 60-page deed's document is a few MB of JSON.")
+
+
+class Search(Area):
+    """Finding the passages for a question (``suveryn_rag.store``)."""
+
+    common_term_share: float = a_limit(
+        0.2, "A keyword found in more than this share of the passages is ignored in the keyword search.",
+        "Chosen.")
+
+
+class Accounts(Area):
+    """Administration › Users: the office's accounts and their events (``accounts.py``)."""
+
+    listed_users: int = a_limit(
+        1000, "The most accounts Administration lists.",
+        "Chosen: far more than an office has.")
+    listed_events: int = a_limit(
+        200, "The most sign-in and account events one listing gives.",
+        "Chosen.")
+    one_change_seconds: int = a_limit(
+        2, "Events of one account this close together are one change, shown as one line.",
+        "Chosen: what one change does in several calls, one right after the other.")
+
+
+class Events(Area):
+    """How long what happened is kept (sign-ins, a case's access log)."""
+
+    kept_days: int = a_limit(
+        180, "How long sign-in events and a case's access log are kept.",
+        "The realm's eventsExpiration (suveryn-tracker#16): the two are kept alike.")
+
+
+class Clock(Area):
+    """The appliance's clock, checked against the people's browsers (``clock.py``)."""
+
+    slowest_report_ms: int = a_limit(
+        1000, "A browser's time report with a slower round trip than this isn't counted.",
+        "Chosen: a slower one says too little about the difference.")
+    report_counts_seconds: int = a_limit(
+        86_400, "How long a browser's time report counts.",
+        "Chosen: a day.")
+    agree_ms: int = a_limit(
+        2000, "Reports agree when each is within this of the middle one.",
+        "Chosen.")
+    smallest_nudge_ms: int = a_limit(
+        500, "A difference smaller than this isn't worth moving the clock for.",
+        "Chosen.")
+    largest_nudge_ms: int = a_limit(
+        60_000, "A difference larger than this is an administrator's choice, on Status.",
+        "Chosen.")
+    nudge_every_seconds: int = a_limit(
+        3600, "The clock is nudged at most this often.",
+        "Chosen: an hour.")
+    warn_ms: int = a_limit(
+        10_000, "Status warns from this difference on.",
+        "Chosen: sign-in codes fail from about 30 seconds.")
+    synced_cache_seconds: int = a_limit(
+        60, "How long the answer to whether the clock is synchronised is reused.",
+        "Chosen.")
+    largest_reported_ms: int = a_limit(
+        31_622_400_000, "The largest difference a browser may report; more isn't a clock that is off.",
+        "Chosen: a year.")
+
+
+class Signin(Area):
+    """Signing in through Keycloak (``auth.py``, ``routes/signin.py``)."""
+
+    finish_seconds: int = a_limit(
+        600, "A sign-in must be completed within this long.",
+        "Chosen: ten minutes.")
+    cookie_kept_seconds: int = a_limit(
+        43_200, "How long the sign-in cookie is kept: longer than the sign-in itself, so a late return is known for what it is.",
+        "Chosen (suveryn-tracker#94).")
+    clock_leeway_seconds: int = a_limit(
+        30, "The clock difference tolerated between the gateway and Keycloak.",
+        "Chosen.")
+    keys_reread_seconds: int = a_limit(
+        60, "Keycloak's keys are read again at most this often, on an unknown key id.",
+        "Chosen: once a minute.")
+    reachable_counts_seconds: int = a_limit(
+        15, "How long a Keycloak that answered counts as reachable, for /health and Status.",
+        "Chosen after round 2, finding 3.")
+    reachable_wait_seconds: float = a_limit(
+        3.0, "The longest the check whether Keycloak answers waits.",
+        "Chosen.")
+    return_path_chars: int = a_limit(
+        1024, "A longer path to return to after signing in falls back to the start page.",
+        "Chosen: the sign-in cookie must stay small.")
+    again_seconds: int = a_limit(
+        120, "How long a sign-in started again by itself is remembered, so a second in a row isn't.",
+        "Chosen.")
+
+
+class Session(Area):
+    """A signed-in browser's session (``auth.py``)."""
+
+    refresh_margin_seconds: int = a_limit(
+        30, "The access token is refreshed this long before it expires.",
+        "Chosen.")
+    seen_written_seconds: int = a_limit(
+        60, "A session's last-seen time is written at most this often.",
+        "Chosen: it only orders sessions for the cap.")
+    ending_kept_seconds: int = a_limit(
+        600, "How long an ended session is remembered, against a read already under way.",
+        "Chosen: longer than an access token lives.")
+    sessions: int = a_limit(
+        10_000, "The most sessions kept; beyond it the least recently seen go.",
+        "Chosen.")
+
+
+class Ratelimit(Area):
+    """How many requests one person may make (``ratelimit.py``)."""
+
+    window_seconds: float = a_limit(
+        60.0, "The window a person's requests are counted in.",
+        "Chosen: a minute.")
+    tracked_keys: int = a_limit(
+        10_000, "The most people and addresses whose requests are counted at once.",
+        "Chosen: it bounds the memory.")
+
+
+class References(Area):
+    """The references an unplanned failure leaves for the administrator (``references.py``)."""
+
+    kept_days: int = a_limit(
+        30, "How long a failure's reference is kept for the administrator.",
+        "Chosen.")
+    listed_references: int = a_limit(
+        500, "The most references Status lists, newest first.",
+        "Chosen: should something fail in a loop.")
+
+
+class Run(Area):
+    """A playbook's run (``playbooks.py``, ``playbook_runtime.py``)."""
+
+    suggested_documents: int = a_limit(
+        3, "The most documents suggested under one request of a playbook.",
+        "Chosen, not measured: more than three buttons under one question is a row to read, not a tap.")
+    same_stem_chars: int = a_limit(
+        7, "Words that share this many first letters are taken for the same kind of document.",
+        "Chosen, not measured: where Dutch compounds of one kind still agree and a different word already differs.")
+    listed_runs: int = a_limit(
+        100, "The most runs of a case one listing gives.",
+        "Chosen.")
+    answer_chars: int = a_limit(
+        4000, "The most characters an answer given to a playbook in words may have.",
+        "Chosen.")
+    silent_seconds: int = a_limit(
+        1800, "A run reading this long without a word has lost its model call, and is ended as interrupted.",
+        "Chosen: half an hour.")
+
+
+class Conversation(Area):
+    """A conversation the server keeps (``conversations.py``)."""
+
+    turns: int = a_limit(
+        500, "The most turns one conversation may hold.",
+        "Chosen.")
+    title_chars: int = a_limit(
+        200, "The most characters a conversation's title may have.",
+        "Chosen.")
+    turn_chars: int = a_limit(
+        200_000, "The most text one stored turn holds.",
+        "Chosen.")
+    answer_tokens: int = a_limit(
+        3000, "The room an answer in a conversation has.",
+        "Measured on the VM check of adccf00: long answers were cut off below it.")
+
+
+class Cases(Area):
+    """Cases, their access log and their keep periods (``cases.py``, ``app.py``)."""
+
+    listed_events: int = a_limit(
+        1000, "The most lines one listing of a case's access log gives.",
+        "Chosen.")
+    sweep_seconds: int = a_limit(
+        3600, "How often closed cases past their keep period are deleted.",
+        "Chosen: hourly.")
+    sweep_retry_seconds: int = a_limit(
+        120, "How soon the sweep runs again when a case couldn't be deleted because a store wasn't reachable yet.",
+        "Chosen after a VM regression round (finding 4: a restart).")
+    deletion_flush_seconds: float = a_limit(
+        5.0, "Deletions in a row are flushed once, this long after the last.",
+        "Chosen: a case's documents go one by one.")
+
+
+class Office(Area):
+    """The office's own settings (``cases.py``)."""
+
+    name_chars: int = a_limit(
+        120, "The most characters the office's name may have.",
+        "Chosen.")
+
+
+class Backup(Area):
+    """Backups (``routes/backups.py``)."""
+
+    key_file_bytes: int = a_limit(
+        4096, "The largest recovery-key file that is read.",
+        "Chosen: a key file is a few hundred bytes.")
+    nightly_oclock: int = a_limit(
+        2, "The hour of the night the backup is made, until the office chooses another.",
+        "Chosen: two o'clock, when nobody works.")
+
+
+class Status(Area):
+    """Administration › Status (``routes/status.py``)."""
+
+    check_seconds: int = a_limit(
+        60, "How often Status checks the appliance's parts.",
+        "Chosen: a minute.")
+    fresh_seconds: int = a_limit(
+        15, "A page asking within this long of the last check gets that one.",
+        "Chosen.")
+    low_disk_share: float = a_limit(
+        0.1, "Disk space is short below this share of the disk.",
+        "Chosen: a tenth.")
+    low_disk_bytes: int = a_limit(
+        10_737_418_240, "Disk space is short below this much, whatever the disk's size.",
+        "Chosen: room for a night's backup and a few uploads.")
+
+
+class Picture(Area):
+    """A person's picture (``avatars.py``)."""
+
+    side_pixels: int = a_limit(
+        256, "A person's picture is stored as a square of this many pixels a side.",
+        "Chosen: the largest the screen draws is 96 CSS pixels, twice that for sharp screens.")
+    file_bytes: int = a_limit(
+        2_097_152, "The largest picture file that may be uploaded.",
+        "Chosen.")
+    pixels: int = a_limit(
+        24_000_000, "The most pixels an uploaded picture may have; the decoder refuses more.",
+        "Chosen: a 6000 x 4000 photo.")
+
+
+class Directory(Area):
+    """The office's people, read from Keycloak (``directory.py``)."""
+
+    cache_seconds: int = a_limit(
+        30, "How long the directory's answers are reused.",
+        "Chosen.")
+    working_counts_seconds: int = a_limit(
+        15, "How long a sign-in check's answer counts, for /health and Status.",
+        "Chosen.")
+    results: int = a_limit(
+        20, "The most people a search of the directory gives.",
+        "Chosen.")
 
 
 class Limits(Area):
@@ -121,6 +562,30 @@ class Limits(Area):
     read: Read = Read()
     history: History = History()
     request: Request = Request()
+    answer: Answer = Answer()
+    thinking: Thinking = Thinking()
+    language: Language = Language()
+    facts: Facts = Facts()
+    scan: Scan = Scan()
+    integrity: Integrity = Integrity()
+    upload: Upload = Upload()
+    reader: Reader = Reader()
+    search: Search = Search()
+    accounts: Accounts = Accounts()
+    events: Events = Events()
+    clock: Clock = Clock()
+    signin: Signin = Signin()
+    session: Session = Session()
+    ratelimit: Ratelimit = Ratelimit()
+    references: References = References()
+    run: Run = Run()
+    conversation: Conversation = Conversation()
+    cases: Cases = Cases()
+    office: Office = Office()
+    backup: Backup = Backup()
+    status: Status = Status()
+    picture: Picture = Picture()
+    directory: Directory = Directory()
 
 
 limits = Limits()

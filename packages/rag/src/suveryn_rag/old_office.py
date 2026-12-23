@@ -37,6 +37,7 @@ import subprocess
 from pathlib import Path
 
 from .reading import Unreadable
+from suveryn_harness.limits import limits
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ log = logging.getLogger(__name__)
 MODERN = {"doc": "docx", "ppt": "pptx"}
 FILTERS = {"docx": "docx:MS Word 2007 XML", "pptx": "pptx:Impress MS PowerPoint 2007 XML"}
 NAMES = {"doc": "Word", "ppt": "PowerPoint"}
-TIMEOUT_S = 180
+TIMEOUT_S = limits.reader.old_office_seconds
 NO_NETWORK = ["unshare", "--net", "--map-root-user"]  # util-linux: a new network namespace, with only a loopback that is down
 
 # The profile's settings: no macros, no links updated (Writer and Impress: 1 is "never"), no referer to untrusted links.

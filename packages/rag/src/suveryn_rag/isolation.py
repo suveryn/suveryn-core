@@ -73,14 +73,15 @@ from .config import RagSettings
 from .extract import Extraction
 from .formats import Passage
 from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.rag")
 
-STARTUP_TIMEOUT_S = 600          # loading Docling's models: 20-40 s on a GPU, longer on a CPU
-CANCEL_CHECK_S = 0.25            # how often a cancel request is looked at while the reader works
-MAX_MESSAGE_BYTES = 512 << 20    # a 60-page deed's document is a few MB of JSON
+STARTUP_TIMEOUT_S = limits.reader.startup_seconds
+CANCEL_CHECK_S = limits.reader.cancel_check_seconds
+MAX_MESSAGE_BYTES = limits.reader.message_bytes
 SPARE_FLAG = "--spare"            # the reader's last argument when it starts beside another
-LOCK_TIMEOUT_S = 30              # a spare says it is not dumpable after its imports: under a second on the L40S
+LOCK_TIMEOUT_S = limits.reader.spare_ready_seconds
 # Environment variables the reader never gets. Matched anywhere in the name, case-insensitive.
 SECRET_ENV = re.compile(r"SECRET|PASSW|TOKEN|CREDENTIAL|API_?KEY|PRIVATE|_KEY$|DATABASE_URL|^PG|^SUVERYN_OIDC"
                         r"|^AWS_|^AZURE_|^GOOGLE_APPLICATION|^RUNPOD|^SSH_", re.IGNORECASE)

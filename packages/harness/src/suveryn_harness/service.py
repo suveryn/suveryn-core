@@ -74,7 +74,7 @@ Retriever = Callable[[str | list[str], list[str], int, str, str | None], Awaitab
 Similarity = Callable[[list[str], list[str]], Awaitable[list[list[float]]]]
 # Marking by meaning waits at most this long for the embedding model (busy reading a document, say): the answer
 # isn't held up, and its sources are marked by their words only.
-MEANING_SECONDS = 3.0
+MEANING_SECONDS = limits.answer.meaning_wait_seconds
 
 # A request too long for its model's slot (``_retrieve``, suveryn-tracker#187): its passages taken again in a smaller
 # budget at most this many times, and never below this many characters (a few passages: fewer can't answer).

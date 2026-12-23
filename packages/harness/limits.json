@@ -15,7 +15,9 @@
     "usual_passages": 99,
     "largest_chars": 300000,
     "largest_passages": 999,
-    "fewest_passages": 6
+    "fewest_passages": 6,
+    "context_sentences": 2,
+    "context_chars": 400
   },
   "history": {
     "kept_messages": 40,
@@ -23,6 +25,159 @@
   },
   "request": {
     "chars": 150000,
-    "documents": 50
+    "documents": 50,
+    "schema_chars": 60000,
+    "searches": 64,
+    "search_chars": 8000
+  },
+  "answer": {
+    "meaning_wait_seconds": 3.0,
+    "calculation_marker_chars": 300,
+    "product_decimal_places": 6,
+    "shortest_name_chars": 3,
+    "defined_term_share": 0.3
+  },
+  "thinking": {
+    "budget_tokens": 4096,
+    "slack_tokens": 256
+  },
+  "language": {
+    "sure_share": 0.9,
+    "mixed_times": 3,
+    "main_share": 0.7,
+    "clear_share": 0.25,
+    "second_share": 0.15
+  },
+  "facts": {
+    "value_chars": 2000,
+    "read_answer_tokens": 6144,
+    "asked_alone_chars": 8000,
+    "asked_alone_facts": 6,
+    "words_answer_tokens": 512
+  },
+  "scan": {
+    "fewest_text_chars": 50,
+    "image_share": 0.1
+  },
+  "integrity": {
+    "found_words_share": 0.95,
+    "ignored_missing_words": 3,
+    "fewest_repairs": 3,
+    "order_line_words": 4
+  },
+  "upload": {
+    "file_bytes": 104857600,
+    "waiting_per_person_uploads": 20,
+    "waiting_uploads": 200,
+    "database_tries": 3,
+    "finished_kept_seconds": 3600,
+    "archive_entries": 1000,
+    "unpacked_bytes": 314572800,
+    "form_overhead_bytes": 65536
+  },
+  "reader": {
+    "old_office_seconds": 180,
+    "image_pixels": 100000000,
+    "image_default_dpi": 300,
+    "startup_seconds": 600,
+    "cancel_check_seconds": 0.25,
+    "spare_ready_seconds": 30,
+    "office_file_entries": 10000,
+    "cells": 250000,
+    "document_chars": 5000000,
+    "nesting_levels": 100,
+    "email_nesting_levels": 20,
+    "email_parts": 5000,
+    "layout_picture_bytes": 102400,
+    "reread_recovered_share": 0.5,
+    "message_bytes": 536870912
+  },
+  "search": {
+    "common_term_share": 0.2
+  },
+  "accounts": {
+    "listed_users": 1000,
+    "listed_events": 200,
+    "one_change_seconds": 2
+  },
+  "events": {
+    "kept_days": 180
+  },
+  "clock": {
+    "slowest_report_ms": 1000,
+    "report_counts_seconds": 86400,
+    "agree_ms": 2000,
+    "smallest_nudge_ms": 500,
+    "largest_nudge_ms": 60000,
+    "nudge_every_seconds": 3600,
+    "warn_ms": 10000,
+    "synced_cache_seconds": 60,
+    "largest_reported_ms": 31622400000
+  },
+  "signin": {
+    "finish_seconds": 600,
+    "cookie_kept_seconds": 43200,
+    "clock_leeway_seconds": 30,
+    "keys_reread_seconds": 60,
+    "reachable_counts_seconds": 15,
+    "reachable_wait_seconds": 3.0,
+    "return_path_chars": 1024,
+    "again_seconds": 120
+  },
+  "session": {
+    "refresh_margin_seconds": 30,
+    "seen_written_seconds": 60,
+    "ending_kept_seconds": 600,
+    "sessions": 10000
+  },
+  "ratelimit": {
+    "window_seconds": 60.0,
+    "tracked_keys": 10000
+  },
+  "references": {
+    "kept_days": 30,
+    "listed_references": 500
+  },
+  "run": {
+    "suggested_documents": 3,
+    "same_stem_chars": 7,
+    "listed_runs": 100,
+    "answer_chars": 4000,
+    "silent_seconds": 1800
+  },
+  "conversation": {
+    "turns": 500,
+    "title_chars": 200,
+    "turn_chars": 200000,
+    "answer_tokens": 3000
+  },
+  "cases": {
+    "listed_events": 1000,
+    "sweep_seconds": 3600,
+    "sweep_retry_seconds": 120,
+    "deletion_flush_seconds": 5.0
+  },
+  "office": {
+    "name_chars": 120
+  },
+  "backup": {
+    "key_file_bytes": 4096,
+    "nightly_oclock": 2
+  },
+  "status": {
+    "check_seconds": 60,
+    "fresh_seconds": 15,
+    "low_disk_share": 0.1,
+    "low_disk_bytes": 10737418240
+  },
+  "picture": {
+    "side_pixels": 256,
+    "file_bytes": 2097152,
+    "pixels": 24000000
+  },
+  "directory": {
+    "cache_seconds": 30,
+    "working_counts_seconds": 15,
+    "results": 20
   }
 }

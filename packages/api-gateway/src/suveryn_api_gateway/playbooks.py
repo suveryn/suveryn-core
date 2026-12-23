@@ -60,6 +60,7 @@ from .conversations import SCHEMA as CONVERSATIONS_SCHEMA
 from .conversations import Turn, TurnMeta, TurnStore
 from .description import Answer
 from .problems import Message
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 
@@ -137,8 +138,8 @@ CREATE INDEX IF NOT EXISTS case_facts_run ON case_facts (run_id, seq);
 Status = Literal["reading", "waiting", "paused", "done", "stopped", "cancelled", "failed"]
 ACTIVE: tuple[str, ...] = ("reading", "waiting", "paused")
 StepStatus = Literal["pending", "active", "done", "skipped"]
-MAX_RUNS_LISTED = 100
-MAX_ANSWER = 4000
+MAX_RUNS_LISTED = limits.run.listed_runs
+MAX_ANSWER = limits.run.answer_chars
 
 
 class StepState(Answer):

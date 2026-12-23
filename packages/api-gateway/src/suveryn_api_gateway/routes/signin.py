@@ -27,12 +27,13 @@ from ..cases import KeepPeriod
 from ..description import Answer
 from ..problems import refusals
 from .common import ADMIN_ROLE, LOCAL_OWNER, case_settings
+from suveryn_harness.limits import limits
 
 UI_LANGUAGES = set(LANGUAGES)  # the interface languages (docs/translations.md), passed on to Keycloak's login page
 Language = Literal[LANGUAGES]  # type: ignore[valid-type]  # the same, as a type for what is asked and answered
 # Set while a login that came back too late is started again by itself: a second one in a row isn't (no loop).
 AGAIN_COOKIE = "suveryn_sign_in_again"
-AGAIN_S = 120
+AGAIN_S = limits.signin.again_seconds
 # Where a sign-in that failed on the way back lands: the chat UI's sign-in screen, which says so and waits for the
 # person (lib/signin.ts reads ``sign_in=failed``).
 SIGN_IN_FAILED = "/?sign_in=failed"
