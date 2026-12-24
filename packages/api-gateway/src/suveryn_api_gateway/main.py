@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 import uvicorn
+from .settings import GatewaySettings
 
 
 def private_tmp() -> Path:
@@ -21,7 +22,7 @@ def private_tmp() -> Path:
     that are no longer running (a crash) are removed on start; another running gateway's folder
     is left alone. Idempotent: a second call in the same process returns the same folder.
     """
-    work = Path(os.environ.get("SUVERYN_WORK_DIR", Path.home() / ".local" / "state" / "suveryn" / "work"))
+    work = GatewaySettings.from_env().work_dir
     root = work / "tmp"
     mine = root / str(os.getpid())
     if tempfile.tempdir == str(mine):
@@ -103,7 +104,6 @@ def not_dumpable() -> bool:
     return libc.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) == 0
 
 
-LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 
 
 def configure_logging() -> logging.Handler | None:
@@ -119,12 +119,11 @@ def configure_logging() -> logging.Handler | None:
     logger = logging.getLogger("suveryn")
     if any(getattr(h, "_suveryn", False) for h in logger.handlers):
         return None
-    level = os.environ.get("SUVERYN_LOG_LEVEL", "INFO").strip().upper()
     handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
     handler._suveryn = True  # type: ignore[attr-defined]
     logger.addHandler(handler)
-    logger.setLevel(level if level in LOG_LEVELS else "INFO")
+    logger.setLevel(GatewaySettings.from_env().log_level)
     logger.propagate = False  # not printed twice (by the root's last-resort handler)
     return handler
 
@@ -135,7 +134,8 @@ def run() -> None:
     On a network address it should sit behind the appliance's TLS reverse proxy, with
     ``SUVERYN_PUBLIC_URL`` set to the https URL people use.
     """
-    host = os.environ.get("SUVERYN_HOST", "127.0.0.1")
+    settings = GatewaySettings.from_env()
+    host = settings.host
     check_auth_settings(host)
     check_one_process()
     if not not_dumpable() and sys.platform.startswith("linux"):
@@ -145,5 +145,5 @@ def run() -> None:
     uvicorn.run(
         "suveryn_api_gateway.app:app",
         host=host,
-        port=int(os.environ.get("SUVERYN_PORT", "8000")),
+        port=settings.port,
     )

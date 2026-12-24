@@ -39,11 +39,10 @@ from suveryn_rag.integrity import norm
 
 @pytest.fixture(scope="module")
 def rag(tmp_path_factory):
-    from dataclasses import replace
 
     from suveryn_rag.pipeline import Rag
 
-    settings = replace(RagSettings.from_env(), database_url=URL, work_dir=tmp_path_factory.mktemp("work"))
+    settings = RagSettings.from_env().model_copy(update={"database_url": URL, "work_dir": tmp_path_factory.mktemp("work")})
     r = Rag(settings)
     yield r
     r.close()

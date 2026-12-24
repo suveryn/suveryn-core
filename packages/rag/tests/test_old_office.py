@@ -14,7 +14,6 @@ import shutil
 import struct
 import threading
 import time
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -257,7 +256,7 @@ def test_the_reader_reads_an_old_file_and_leaves_nothing_in_its_work_directory(t
     from suveryn_rag.config import RagSettings
     from suveryn_rag.extract import Extractor
 
-    settings = replace(RagSettings(), work_dir=tmp_path / "work")
+    settings = RagSettings(work_dir=tmp_path / "work")
     ex = Extractor.__new__(Extractor)  # the old-Office paths need no models
     ex.settings = settings
     for name in ("deck.ppt", "prices.xls"):

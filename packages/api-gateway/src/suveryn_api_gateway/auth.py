@@ -58,7 +58,6 @@ import weakref
 from collections import OrderedDict
 import hashlib
 import json
-import os
 import secrets
 import time
 from dataclasses import dataclass, replace
@@ -77,6 +76,7 @@ from suveryn_playbooks import LANGUAGES
 
 from .sessions import MemorySessions, Session, SessionsUnavailable, User
 from suveryn_limits import limits
+from suveryn_harness.settings import OnlyWhenOff, OnlyWhenOn, Settings, WithoutEndSlash, env
 
 log = logging.getLogger("suveryn.gateway")
 
@@ -117,28 +117,17 @@ class LanguageRefused(Exception):
     profile's rules. The message names the status only."""
 
 
-@dataclass(frozen=True)
-class AuthSettings:
+class AuthSettings(Settings):
     """Sign-in settings, from ``SUVERYN_*`` environment variables (see the package README)."""
 
-    issuer: str = ""          # e.g. http://localhost:8180/realms/suveryn
-    client_id: str = "suveryn-chat"
-    client_secret: str = ""
-    public_url: str = ""      # the URL people open the chat UI at, e.g. https://suveryn.office.local
-    disabled: bool = False    # SUVERYN_AUTH=off: development only, loopback only (enforced in main.py)
-    bearer: bool = False      # SUVERYN_AUTH_BEARER=on: bearer tokens accepted on /v1 (the end-to-end stack only)
-    algorithms: tuple[str, ...] = ("RS256",)
+    issuer: WithoutEndSlash = env("SUVERYN_OIDC_ISSUER", "")          # e.g. http://localhost:8180/realms/suveryn
+    client_id: str = env("SUVERYN_OIDC_CLIENT_ID", "suveryn-chat")
+    client_secret: str = env("SUVERYN_OIDC_CLIENT_SECRET", "", repr=False)
+    public_url: WithoutEndSlash = env("SUVERYN_PUBLIC_URL", "")      # the URL people open the chat UI at, e.g. https://suveryn.office.local
+    disabled: OnlyWhenOff = env("SUVERYN_AUTH", False)    # SUVERYN_AUTH=off: development only, loopback only (enforced in main.py)
+    bearer: OnlyWhenOn = env("SUVERYN_AUTH_BEARER", False)      # SUVERYN_AUTH_BEARER=on: bearer tokens accepted on /v1 (the end-to-end stack only)
+    algorithms: tuple[str, ...] = ("RS256",)  # no variable sets it
 
-    @classmethod
-    def from_env(cls) -> "AuthSettings":
-        return cls(
-            issuer=os.environ.get("SUVERYN_OIDC_ISSUER", "").rstrip("/"),
-            client_id=os.environ.get("SUVERYN_OIDC_CLIENT_ID", cls.client_id),
-            client_secret=os.environ.get("SUVERYN_OIDC_CLIENT_SECRET", ""),
-            public_url=os.environ.get("SUVERYN_PUBLIC_URL", "").rstrip("/"),
-            disabled=os.environ.get("SUVERYN_AUTH", "").lower() == "off",
-            bearer=os.environ.get("SUVERYN_AUTH_BEARER", "").lower() == "on",
-        )
 
     @property
     def configured(self) -> bool:

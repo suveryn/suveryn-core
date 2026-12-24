@@ -22,7 +22,6 @@ import json
 import os
 import re
 import uuid
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -78,7 +77,7 @@ def _checks(values: dict[str, str], injected: bool) -> dict[str, bool]:
 def test_deed_intake_reads_the_trap_deed(tmp_path):
     from suveryn_rag.pipeline import Rag
 
-    rag = Rag(replace(RagSettings.from_env(), database_url=URL, work_dir=tmp_path / "work"))
+    rag = Rag(RagSettings.from_env().model_copy(update={"database_url": URL, "work_dir": tmp_path / "work"}))
     files = {"born-digital": trap_deed.build(tmp_path / "trap.pdf"),
              "injected": trap_deed.build(tmp_path / "trap_injected.pdf", injected=True)}
     ingested = {name: rag.ingest(pdf, owner=OWNER) for name, pdf in files.items()}

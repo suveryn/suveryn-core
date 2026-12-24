@@ -109,7 +109,7 @@ uv run suveryn-forget <document-id>
 
 ## Settings
 
-Settings come from environment variables:
+Settings come from environment variables, read by `RagSettings` (`config.py`, on the harness's `Settings`): an empty variable counts as not set, and a value that doesn't fit (a word for a number, zero pages) stops the reader with the variable's name.
 
 | Variable | Default |
 |---|---|

@@ -20,7 +20,6 @@ import re
 import time
 import uuid
 from collections import defaultdict
-from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -89,7 +88,7 @@ def test_reads_every_variant(tmp_path):
     repeats = int(os.environ.get("SUVERYN_EVAL_READ_REPEATS", "1"))
     least = float(os.environ.get("SUVERYN_EVAL_READ_MIN", "1.0"))
 
-    rag = Rag(replace(RagSettings.from_env(), database_url=URL, work_dir=tmp_path / "work"))
+    rag = Rag(RagSettings.from_env().model_copy(update={"database_url": URL, "work_dir": tmp_path / "work"}))
     variants = agreement_variants.variants()
     ingested = {v.name: (v, rag.ingest(v.build(tmp_path / "agreements"), owner=OWNER)) for v in variants}
 

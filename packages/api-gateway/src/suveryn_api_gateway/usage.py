@@ -23,8 +23,6 @@ The notional cost uses an administrator-editable rate per million input and outp
 cost is modelled.
 """
 
-import os
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
@@ -35,6 +33,7 @@ from suveryn_harness import Kind, UsageRecord
 from .db import PgStore
 from .description import Answer
 from suveryn_limits import limits
+from suveryn_harness.settings import Settings, env
 
 # The published price of a comparable large cloud model (USD per million tokens, October 2026).
 DEFAULT_RATES = (Decimal(3), Decimal(15), "USD")
@@ -80,19 +79,11 @@ CREATE TABLE IF NOT EXISTS usage_rates (
 """
 
 
-@dataclass(frozen=True)
-class UsageSettings:
-    database_url: str = ""
-    timezone: str = "Europe/Brussels"  # days and weeks in reports follow the office's local time
-    keep_months: int = limits.usage.kept_months  # raw rows, per person; older ones become the office's monthly totals
+class UsageSettings(Settings):
+    database_url: str = env("SUVERYN_DATABASE_URL", "", repr=False)
+    timezone: str = env("SUVERYN_TIMEZONE", "Europe/Brussels")  # days and weeks in reports follow the office's local time
+    keep_months: int = env("SUVERYN_USAGE_KEEP_MONTHS", limits.usage.kept_months, ge=1)  # raw rows, per person; older ones become the office's monthly totals
 
-    @classmethod
-    def from_env(cls) -> "UsageSettings":
-        keep = int(os.environ.get("SUVERYN_USAGE_KEEP_MONTHS", cls.keep_months))
-        if keep < 1:
-            raise ValueError("SUVERYN_USAGE_KEEP_MONTHS must be at least 1")
-        return cls(database_url=os.environ.get("SUVERYN_DATABASE_URL", ""),
-                   timezone=os.environ.get("SUVERYN_TIMEZONE", cls.timezone), keep_months=keep)
 
 
 class UsageTotals(Answer):

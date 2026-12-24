@@ -39,7 +39,6 @@ import os
 import shutil
 import time
 import uuid
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -74,7 +73,7 @@ def corpus(tmp_path_factory):
     from suveryn_rag.pipeline import Rag
 
     work = tmp_path_factory.mktemp("eval")
-    rag = Rag(replace(RagSettings.from_env(), database_url=URL, work_dir=work / "work"))
+    rag = Rag(RagSettings.from_env().model_copy(update={"database_url": URL, "work_dir": work / "work"}))
     files = {"born-digital": trap_deed.build(work / "trap.pdf"), "injected": trap_deed.build(work / "trap_injected.pdf", injected=True),
              "english": english_agreement.build(work / "agreement.pdf")}
     if shutil.which("pdftoppm"):

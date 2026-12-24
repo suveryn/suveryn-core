@@ -11,7 +11,6 @@ import hashlib
 import json
 import time
 import uuid
-from dataclasses import replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -448,7 +447,7 @@ def test_forged_and_wrong_tokens_are_refused(client, kc):
 def test_bearer_tokens_are_refused_unless_switched_on(kc, monkeypatch, caplog):
     """An appliance accepts no bearer token: only the end-to-end stack turns them on (suveryn-tracker#142)."""
     from suveryn_api_gateway.app import ADMIN_ROLE
-    off = replace(SETTINGS, bearer=False)
+    off = SETTINGS.model_copy(update={"bearer": False})
     auth = Authenticator(off, OIDCProvider(off, transport=httpx.MockTransport(kc.handler)))
     llm = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=httpx.MockTransport(llm_transport))
     with TestClient(create_app(llm, documents=FakeDocuments(), load_documents=False, auth=auth)) as c:

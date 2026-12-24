@@ -548,6 +548,16 @@ def clear_leftovers(work_dir: Path) -> None:
         shutil.rmtree(leftover, ignore_errors=True)
 
 
+def reader_settings(options: dict) -> RagSettings:
+    """The reader process's own settings, from what the gateway hands it on its command line: never the database,
+    never another reader process. A number the gateway didn't hand over keeps its default."""
+    numbers = {name: int(options[name]) for name in ("max_pages", "chunk_max_tokens", "layout_batch_size", "table_batch_size")
+               if name in options}
+    return RagSettings(database_url="", device=options["device"], ocr_languages=options["ocr_languages"],
+                       ocr_jobs=int(options["ocr_jobs"]), work_dir=Path(options["work_dir"]), isolate_extraction=False,
+                       **numbers)
+
+
 def main() -> None:
     import resource
 
@@ -556,14 +566,7 @@ def main() -> None:
     try:
         from .extract import Extractor
 
-        options = json.loads(sys.argv[1])
-        settings = RagSettings(database_url="", device=options["device"], ocr_languages=options["ocr_languages"],
-                               ocr_jobs=int(options["ocr_jobs"]), work_dir=Path(options["work_dir"]),
-                               max_pages=int(options.get("max_pages", RagSettings.max_pages)),
-                               chunk_max_tokens=int(options.get("chunk_max_tokens", RagSettings.chunk_max_tokens)),
-                               layout_batch_size=int(options.get("layout_batch_size", RagSettings.layout_batch_size)),
-                               table_batch_size=int(options.get("table_batch_size", RagSettings.table_batch_size)),
-                               isolate_extraction=False)
+        settings = reader_settings(json.loads(sys.argv[1]))
         own_workspace(settings.work_dir)
         spare = sys.argv[-1] == SPARE_FLAG
         if not spare:  # no other reader is alive: clear a killed reader's leftovers now

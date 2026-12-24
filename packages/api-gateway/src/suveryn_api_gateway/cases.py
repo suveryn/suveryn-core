@@ -49,11 +49,10 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import uuid
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Literal, get_args
+from typing import Annotated, Literal, get_args
 
 import psycopg
 from pydantic import BaseModel, Field, ValidationError, model_serializer
@@ -62,6 +61,7 @@ from suveryn_playbooks import LANGUAGES
 from .db import PgStore
 from .description import Answer
 from suveryn_limits import limits
+from suveryn_harness.settings import Settings, choice, env
 
 log = logging.getLogger("suveryn.gateway")
 
@@ -163,14 +163,13 @@ class DuplicateReference(ValueError):
     """Another case already has this reference (the office's file numbers are unique)."""
 
 
-@dataclass(frozen=True)
-class CaseSettings:
+class CaseSettings(Settings):
     """Where cases are stored and the appliance's default access; build with ``from_env()``."""
 
-    database_url: str = ""
-    default_access: Literal["office", "members"] = "members"  # fail closed
-    keep: KeepPeriod = "manual"      # how long closed cases are kept; manual: until deleted by hand
-    conversations_keep: KeepPeriod = "manual"  # saved conversations, from their last change
+    database_url: str = env("SUVERYN_DATABASE_URL", "", repr=False)
+    default_access: Annotated[Literal["office", "members"], choice("members")] = env("SUVERYN_CASES_DEFAULT_ACCESS", "members")  # fail closed
+    keep: Annotated[KeepPeriod, choice("manual")] = env("SUVERYN_CASES_KEEP", "manual")      # how long closed cases are kept; manual: until deleted by hand
+    conversations_keep: Annotated[KeepPeriod, choice("manual")] = env("SUVERYN_CONVERSATIONS_KEEP", "manual")  # saved conversations, from their last change
     # Two-step sign-in for every account: off unless an administrator turns it on (decision, 29 October 2026)
     two_step: bool = False
     # The office's name, shown after a person's name in the column and in the account menu (board G01, G04);
@@ -199,21 +198,8 @@ class CaseSettings:
             changes["two_step"] = overrides["two_step"] == "on"
         if isinstance(overrides.get("office_name"), str) and len(overrides["office_name"]) <= OFFICE_NAME_MAX:
             changes["office_name"] = overrides["office_name"].strip()
-        return replace(self, **changes) if changes else self
+        return self.model_copy(update=changes) if changes else self
 
-    @classmethod
-    def from_env(cls) -> CaseSettings:
-        access = os.environ.get("SUVERYN_CASES_DEFAULT_ACCESS", "members").strip().lower() or "members"
-        if access not in ("office", "members"):
-            raise ValueError("SUVERYN_CASES_DEFAULT_ACCESS must be 'office' or 'members'")
-        keep = os.environ.get("SUVERYN_CASES_KEEP", "manual").strip().lower() or "manual"
-        if keep not in KEEP_PERIODS:
-            raise ValueError("SUVERYN_CASES_KEEP must be '6m', '1y', '5y' or 'manual'")
-        conversations = os.environ.get("SUVERYN_CONVERSATIONS_KEEP", "manual").strip().lower() or "manual"
-        if conversations not in KEEP_PERIODS:
-            raise ValueError("SUVERYN_CONVERSATIONS_KEEP must be '6m', '1y', '5y' or 'manual'")
-        return cls(database_url=os.environ.get("SUVERYN_DATABASE_URL", ""), default_access=access, keep=keep,
-                   conversations_keep=conversations)
 
 
 class CaseIn(BaseModel):

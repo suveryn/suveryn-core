@@ -31,13 +31,13 @@ import subprocess
 import threading
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from suveryn_limits import limits
+from .settings import ClockFiles
 
 log = logging.getLogger("suveryn.gateway")
 
-REQUESTS = Path(os.environ.get("SUVERYN_CLOCK_REQUESTS", "/run/suveryn/clock-requests"))
-RESULT = Path(os.environ.get("SUVERYN_CLOCK_RESULT", "/var/lib/suveryn/clock/result.json"))
+_FILES = ClockFiles.from_env()
+REQUESTS, RESULT = _FILES.requests, _FILES.result
 MAX_RTT_MS = limits.clock.slowest_report_ms
 KEPT_S = limits.clock.report_counts_seconds
 AGREE_MS = limits.clock.agree_ms

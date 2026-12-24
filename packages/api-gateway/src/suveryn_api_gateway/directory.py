@@ -18,15 +18,14 @@ and the API answers 503; with sign-in off (development on one machine) it holds 
 
 import asyncio
 import logging
-import os
 import time
-from dataclasses import dataclass
 
 import httpx
 from suveryn_playbooks import LANGUAGES
 
 from .description import Answer
 from suveryn_limits import limits
+from suveryn_harness.settings import Settings, WithoutEndSlash, env
 
 log = logging.getLogger("suveryn.gateway")
 ADMIN_ROLE = "suveryn-admin"  # the realm role; routes/common.py names the same
@@ -40,17 +39,11 @@ class DirectoryUnavailable(Exception):
     """Keycloak can't be reached, refuses the client, or the directory isn't configured."""
 
 
-@dataclass(frozen=True)
-class DirectorySettings:
-    issuer: str = ""                          # the realm, as SUVERYN_OIDC_ISSUER
-    client_id: str = "suveryn-directory"
-    client_secret: str = ""
+class DirectorySettings(Settings):
+    issuer: WithoutEndSlash = env("SUVERYN_OIDC_ISSUER", "")  # the realm, as SUVERYN_OIDC_ISSUER
+    client_id: str = env("SUVERYN_DIRECTORY_CLIENT_ID", "suveryn-directory")
+    client_secret: str = env("SUVERYN_DIRECTORY_CLIENT_SECRET", "", repr=False)
 
-    @classmethod
-    def from_env(cls) -> "DirectorySettings":
-        return cls(issuer=os.environ.get("SUVERYN_OIDC_ISSUER", "").rstrip("/"),
-                   client_id=os.environ.get("SUVERYN_DIRECTORY_CLIENT_ID", cls.client_id),
-                   client_secret=os.environ.get("SUVERYN_DIRECTORY_CLIENT_SECRET", ""))
 
     @property
     def configured(self) -> bool:

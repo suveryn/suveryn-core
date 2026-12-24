@@ -14,11 +14,11 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import shlex
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
+from .settings import Settings, env
 
 log = logging.getLogger("suveryn.harness")
 
@@ -45,8 +45,12 @@ class LanguageModel:
         return self.thinking_switch is not None
 
 
+class ModelsSettings(Settings):
+    manifest: Path = env("SUVERYN_MODELS_MANIFEST", MANIFEST)  # another manifest than the one core comes with
+
+
 def manifest_path() -> Path:
-    return Path(os.environ.get("SUVERYN_MODELS_MANIFEST") or MANIFEST)
+    return ModelsSettings.from_env().manifest
 
 
 @lru_cache(maxsize=8)
