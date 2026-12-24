@@ -90,7 +90,7 @@ PostgreSQL and pgvector are provisioned outside this repository (by [suveryn-app
 
 ## Models stay offline
 
-Importing `suveryn_rag` switches the Hugging Face libraries (and so sentence-transformers and Docling) to offline mode and turns their telemetry off (`offline.py`). Models load only from the local cache in `HF_HOME`; nothing is downloaded and huggingface.co is never contacted at runtime. Put the models in the cache once, when the machine is set up and has internet access:
+Importing `suveryn_rag` switches the Hugging Face libraries (and so sentence-transformers and Docling) to offline mode, turns their telemetry off and keeps them from fetching compiled kernels from the Hub (`USE_HUB_KERNELS=NO`, also while models are fetched) (`offline.py`). Models load only from the local cache in `HF_HOME`; nothing is downloaded and huggingface.co is never contacted at runtime. Put the models in the cache once, when the machine is set up and has internet access:
 
 ```bash
 HF_HOME=/path/to/model-cache uv run suveryn-fetch-models
