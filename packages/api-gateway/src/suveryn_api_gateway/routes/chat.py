@@ -33,6 +33,7 @@ from suveryn_harness import (
     StreamStatus,
     StreamThinking,
     Thinking,
+    TooLong,
 )
 
 from ..conversations import StoredTurns
@@ -234,6 +235,12 @@ async def _stream(chat_service: ChatService, req: ChatRequest, owner: str, heard
         failed = message("answer.document_not_found")
         heard.failure = failed
         yield _sse("error", StreamError(**failed, detail="unknown document"))
+    except TooLong:
+        # Too long for the most one request may hold, even with less of its documents (suveryn-tracker#187): what the
+        # person can do is start a new conversation, as when the server's history limit is reached.
+        failed = message("conversation.too_long")
+        heard.failure = failed
+        yield _sse("error", StreamError(**failed, detail="the conversation is too long to ask in"))
     except EmptyAnswer:
         # The model finished and wrote nothing: its own message, so the person asks again (#234). The chat service
         # has logged the counts.

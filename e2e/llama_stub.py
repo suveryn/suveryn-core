@@ -66,7 +66,7 @@ KEYWORDS = {
 
 _SHAPE = re.compile(r'^  "([a-z_][a-z0-9_]*)": (\{"value": <|\[)', re.MULTILINE)   # the answer's shape, as the loader spells it
 _FIELD = re.compile(r'^      "([a-z_][a-z0-9_]*)": \{"value": <', re.MULTILINE)      # a list entry's fields, six spaces in
-_EXCERPT = re.compile(r"^\[(\d{1,2})\] \((.*?)\)\n(.*?)(?=\n\n\[\d{1,2}\] \(|\n\n\(The excerpts above|\Z)", re.MULTILINE | re.DOTALL)
+_EXCERPT = re.compile(r"^\[(\d{1,3})\] \((.*?)\)\n(.*?)(?=\n\n\[\d{1,3}\] \(|\n\n\(The excerpts above|\Z)", re.MULTILINE | re.DOTALL)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z(\[])|\n+")  # a full stop inside "1.275.000,00" is not an end
 _WORD = re.compile(r"\w{4,}", re.UNICODE)
 

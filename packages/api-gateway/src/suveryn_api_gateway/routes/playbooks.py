@@ -29,7 +29,7 @@ import psycopg
 from fastapi import APIRouter, Request
 from anyio import from_thread
 from fastapi.concurrency import run_in_threadpool
-from suveryn_harness import BackendError, DocumentsUnavailable
+from suveryn_harness import BackendError, Busy, DocumentsUnavailable
 from suveryn_harness.messages import Problem, message, unplanned
 from suveryn_harness.facts import Unreadable, map_answer, read_playbook, said_unknown
 from suveryn_playbooks import PLAYBOOKS, Playbook, Step, by_slug, find, for_case_type, root
@@ -382,9 +382,9 @@ async def _read_one(app, runtime: Runtime, store: RunStore, run: Run, pb: Playbo
                                               on_retry=lambda n, shape: log.info("playbook run %s: answer %d not readable as the facts: %s",
                                                                                  run.id, n, " ".join(f"{k}={v}" for k, v in shape.items())),
                                               fact_ids=set(step.facts))
-    except (BackendError, DocumentsUnavailable, DocumentNotFound, Unreadable) as e:
+    except (BackendError, Busy, DocumentsUnavailable, DocumentNotFound, Unreadable) as e:
         # by what the person can do: a part is down (wait, try again), or nothing could be read (another model, the document)
-        await run_in_threadpool(store.fail, run_id, message({BackendError: "model.unavailable", DocumentsUnavailable: "document.unavailable",
+        await run_in_threadpool(store.fail, run_id, message({BackendError: "model.unavailable", Busy: "run.too_many", DocumentsUnavailable: "document.unavailable",
                                                              DocumentNotFound: "run.no_document", Unreadable: "run.answer_unreadable"}[type(e)]))
         return None
     fresh = await run_in_threadpool(runtime.finish_read, run, pb, step, facts, response.model, response.instruction_like_sources,
@@ -625,7 +625,7 @@ async def _mapped(request: Request, labels: dict[str, str], current: dict[str, s
         # Counts only (an answer may hold a client's details): how many lines the model wrote, how many it placed.
         log.info("answer in words: %d line(s) from the model, %d of %d fact(s) placed", len(response.answer.strip().splitlines()),
                  len(mapped), len(labels))
-    except BackendError:
+    except (BackendError, Busy):  # Busy: no share of the model's pool in time (suveryn-tracker#187); the same advice
         raise Problem("model.unavailable", "The model isn't available to read this answer; try again in a moment.") from None
     return mapped
 

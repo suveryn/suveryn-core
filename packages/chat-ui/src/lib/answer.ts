@@ -35,7 +35,7 @@ function alignOf(cell: string): Align {
   return c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : null;
 }
 
-const MARKER = /\[(\d{1,2})\]/g;
+const MARKER = /\[(\d{1,3})\]/g;
 
 /** Marker numbers used in the text that point at an existing citation, in order of first use. */
 export function citedNumbers(text: string, available: number): number[] {
@@ -187,10 +187,10 @@ export function markerClaims(text: string, available: number): { n: number; clai
   const out: { n: number; claim: string }[] = [];
   for (const sentence of answerSentences(text)) {
     let start = 0;
-    for (const group of sentence.matchAll(/(?:\[\d{1,2}\])+/g)) {
+    for (const group of sentence.matchAll(/(?:\[\d{1,3}\])+/g)) {
       const claim = cleanClaim(sentence.slice(start, group.index));
       start = group.index! + group[0].length;
-      for (const n of group[0].match(/\d{1,2}/g)!.map(Number)) if (n >= 1 && n <= available) out.push({ n, claim });
+      for (const n of group[0].match(/\d{1,3}/g)!.map(Number)) if (n >= 1 && n <= available) out.push({ n, claim });
     }
   }
   return out;

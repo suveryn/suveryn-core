@@ -698,25 +698,37 @@ narrow screen's pill): *Ask about: all documents* ▾.
   attachments are, so a reopened or shared conversation shows what each question read; deleting a
   document empties its name there.
 
-**The reading budget (48,000 characters).** It can be raised, at a cost; the dev chat measures
-before choosing a number.
+**The reading budget follows the load** (suveryn-tracker#187; the founder's choice of 22 December 2026).
 
-- The limit comes from the context: `-c 65536 -np 4 -kvu` gives four parallel slots one shared
-  KV cache, and 48,000 characters (~14k tokens of Dutch) leaves each slot room for history and the
-  answer while four people ask at once.
-- Ways to raise it, cheapest first:
-  1. Count in tokens, not characters (the open item in docs/architecture.md): Dutch and French fit
-     more than the character estimate allows for.
-  2. A larger budget only for a question with chosen documents: it is what the person asked for, and
-     the unified cache lends the slot room when the others are idle. The budget then depends on the
-     load, and the answer says when it had to fall back to passages.
-  3. A larger context (`-c 131072`): about twice the KV memory, so it depends on the appliance's GPU
-     and on the model's own context limit.
-  4. Fewer parallel slots (`-np 2`): more room each, more waiting when several people ask.
-- Whole documents over 99 passages also hit the two-digit citation markers
-  (`WHOLE_DOCUMENT_CHUNKS`); a larger budget needs three-digit markers or a coarser unit.
-- To measure on the Pod: the 58-page deed and two deeds chosen together, at 48k, 80k and 120k
-  characters, with one and with four questions at once, for right facts, answer time and memory.
+- A model's manifest gives llama-server one shared cache (`-c`, the pool), its requests at once (`-np`), and the
+  most one request may hold (`--kv-unified-per-slot N`). llama-server refuses a request over N itself; the gateway
+  keeps the requests at work within the pool together ([`pool.py`](../../packages/harness/src/suveryn_harness/pool.py)),
+  as TGI admits requests against a token budget. Under `-c 65536 -kvu` alone, one overflow failed every request
+  in flight (#187, 21 December). A model without all three is read as before the pool: 48,000 characters a question.
+  Measured on 23 December 2026 on an L40S (#187): Qwen4 with a pool of 131,072 tokens peaks at 29,691 MiB,
+  Mistral with 98,304 at 27,829 MiB; both fit a 32 GB card beside the reader.
+- **A request's share:** at most N, no more than the pool has free, less room kept for a question in each slot
+  still free (`limits.pool.kept_per_free_slot_tokens`: what a question read before the pool). One person alone
+  gets N; with others at work, less; with every slot taken, or no room, the question waits
+  and the screen says so (`waiting`), as long as the person lets it. A playbook's read waits ten minutes at
+  most, then its run fails as `run.too_many` and can be started again. A share is given back when the answer
+  has ended; stopped by the person, three seconds later, as llama-server still works on it until it notices.
+- **What a share buys:** the passages asked for are as many as the share has room for, up to 300,000 characters
+  and 999 passages (citation markers take three digits). Alone, a long deed is read whole; with others at work,
+  its best-matching passages, and the answer says that was why (`busy`).
+- **Fitting:** the harness has llama-server count each request before it is sent
+  (`/v1/chat/completions/input_tokens`; `LlamaServerClient.fit`), keeping the answer's room (`max_tokens`, thinking
+  included). When it doesn't fit its share, the conversation's oldest turns go first, then fewer passages
+  (`service._retrieve`). A request too long for a small share waits for what one alone gets, and newcomers
+  wait behind it; too long for that, it says `conversation.too_long`.
+- **Measured** (23 December 2026, #187, the owner's three longest documents, counts only): four deed intakes at
+  once ended without a failure on both models, with the manifest's numbers and the kept room of 20,480 (Qwen4
+  peaked at 29,053 MiB, Mistral at 27,201), where four failed on 21 December. The card has 48 GB; a round on a
+  32 GB card is still to run. Nine broad questions listed 64%
+  of what they should before the pool, 74% alone with the pool, 49% with a busy share of 8,192 tokens, and
+  65% with the kept room of 20,480, which is why that is the kept room. Reading everything doesn't make a list complete: a
+  question that asks for everything needs going through the document part by part (its own ticket). A stopped
+  request left its slot 0.05 to 0.8 s after the stop.
 
 ## 11. A strictly confidential case (artboards 23 and 24)
 
@@ -878,5 +890,5 @@ The interface's strings are in `packages/chat-ui/src/i18n/` (`en.ts`, `nl.ts`, `
   playbook, and an editor for it, are not built, nor decided.
 - **A dark-theme check of artboard 02**: `case-surface` has a dark value, but no dark screen has
   been drawn.
-- **The reading budget** (section 10): measure on a GPU machine before raising the whole-document budget.
+- **The reading budget** (section 10): the pool's numbers, and whether more room gives better answers, measured on a GPU (#187).
 - *Administration*: the pages not built yet (*Licence*, *Network*, *Updates and models*), in admin.md.

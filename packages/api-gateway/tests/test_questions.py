@@ -354,7 +354,7 @@ def test_an_answer_whose_events_run_out_is_stored_as_failed(store, monkeypatch):
     """suveryn-tracker#92: the stream that ends with ``error`` because nothing more came is stored like any failure."""
     from suveryn_harness import service
 
-    async def a_step_then_nothing(self, req, owner):
+    async def a_step_then_nothing(self, req, owner, share=None):
         yield service.Status("writing")
 
     monkeypatch.setattr(service.ChatService, "_answer_stream", a_step_then_nothing)
@@ -529,7 +529,7 @@ def test_a_saved_answer_keeps_every_check_the_stored_answer_has():
     from suveryn_api_gateway.conversations import AnsweredTurn, SavedAnswer
 
     checks = set(AnsweredTurn.model_fields) - {"kind", "parent", "outcome", "failure", "finish_reason", "reasoning", "thought_seconds",
-                                                 "thinking_cut", "narrowed_to", "complete", "asked_again"}
+                                                 "thinking_cut", "narrowed_to", "complete", "busy", "asked_again"}
     assert checks <= set(SavedAnswer.model_fields), checks - set(SavedAnswer.model_fields)
     # in the shape the chat UI saves and reads (its SavedAnswer, lib/saved.ts)
     assert {f.alias or name for name, f in SavedAnswer.model_fields.items()} == {

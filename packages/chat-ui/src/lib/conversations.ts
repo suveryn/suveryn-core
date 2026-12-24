@@ -85,7 +85,7 @@ function fromServer(turn: Stored, question: QuestionTurn | undefined, conversati
   const done: ChatResponse = { id, answer: turn.text, model: turn.model ?? "", citations: turn.citations, calculations: turn.calculations,
                                support_spans: turn.support_spans, warnings: turn.warnings, reasoning: turn.reasoning,
                                thought_seconds: turn.thought_seconds, thinking_cut: turn.thinking_cut, finish_reason: turn.finish_reason,
-                               narrowed_to: turn.narrowed_to, complete: turn.complete, asked_again: turn.asked_again,
+                               narrowed_to: turn.narrowed_to, complete: turn.complete, busy: turn.busy, asked_again: turn.asked_again,
                                usage: { prompt_tokens: 0, completion_tokens: 0 } };
   const answer: AssistantTurn = {
     id, seq: turn.seq, role: "assistant", citations: [], grounded: (question?.document_ids.length ?? 0) > 0,

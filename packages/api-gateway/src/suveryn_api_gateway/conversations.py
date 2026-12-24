@@ -249,6 +249,7 @@ class AnsweredTurn(Answer):
     thinking_cut: bool = False
     narrowed_to: str | None = None  # a document's id, never its name
     complete: bool | None = None
+    busy: bool = False  # read in part because others were at work (suveryn-tracker#187)
     asked_again: bool = False
     failure: Message | None = None  # why it failed: a code of the registry
 

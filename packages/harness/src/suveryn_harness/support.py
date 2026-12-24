@@ -40,9 +40,9 @@ from .names import MIN_NAME, MODELS, WORD, named_each
 from .schemas import Calculation, Citation, CitationIssue, Message
 from .values import PERCENT_SIGN, Found, Style, decimal_style, fold, read
 
-GROUP = re.compile(r"(?:\[\d{1,2}\])+")
+GROUP = re.compile(r"(?:\[\d{1,3}\])+")
 BOLD = re.compile(r"\*\*[^*]+\*\*")
-ONE = re.compile(r"\[(\d{1,2})\]")
+ONE = re.compile(r"\[(\d{1,3})\]")
 YEAR = re.compile(r"(?<![\d.,/-])(?:1[89]|20)\d\d(?![\d.,/-]\d)")
 
 
@@ -125,7 +125,7 @@ def _years(text: str) -> set[str]:
     return set(YEAR.findall(text))
 
 
-MARKERS = re.compile(r"\[\d{1,2}\]")
+MARKERS = re.compile(r"\[\d{1,3}\]")
 
 
 def unverified_figures(answer: str, calculations: list[Calculation], source: str, asked: str = "", style: Style = None) -> list[str]:

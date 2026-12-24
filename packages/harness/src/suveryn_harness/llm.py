@@ -32,8 +32,13 @@ from .guard import neutralise
 from .schemas import ChatRequest, ChatResponse, ModelInfo, Usage
 from .thinking import THINKING_SLACK, THINKING_TOKENS, ThinkSplitter
 from .usage import Kind, UsageRecord, UsageRecorder
+from .limits import limits
 
 log = logging.getLogger("suveryn.harness")
+
+# Tokens kept free beyond a request's counted prompt and answer (``fit``): a question asked once more is told what was
+# wrong with its first answer (``service._asked_again``), a few hundred characters the count didn't see.
+FIT_MARGIN = limits.fit.margin_tokens
 
 
 class BackendError(RuntimeError):
@@ -50,6 +55,34 @@ class EmptyAnswer(RuntimeError):
     """The model finished its answer and wrote no word of it. Not ``BackendError``: the model isn't down. Not
     ``UnreadableAnswer``: nothing went wrong that a log would explain. The gateway says it as its own message,
     ``answer.empty``: asking again can help (suveryn-tracker#234)."""
+
+
+class TooLong(RuntimeError):
+    """A request that doesn't fit the most one request may hold (the model's ``slot_tokens``), even with its documents
+    read in part: the conversation is too long to ask in. The gateway says ``conversation.too_long``
+    (suveryn-tracker#187)."""
+
+
+class OverSlot(RuntimeError):
+    """llama-server refused a request as longer than its slot (HTTP 400, ``exceed_context_size_error``). The harness
+    counts a request before it is sent (``fit``), so this is a counting that went wrong (or an answer asked again,
+    whose added words weren't counted: ``ChatService`` keeps the first answer then), not the model being down: not
+    ``BackendError``, and the gateway answers it as an unplanned failure with a reference."""
+
+
+@dataclass
+class Fit:
+    """A request against the most one request may hold: its prompt as the model gets it, and what is kept for the
+    answer, in tokens (``LlamaServerClient.fit``)."""
+
+    slot: int
+    prompt: int
+    answer: int
+
+    @property
+    def over(self) -> int:
+        """Tokens too many; 0 or less when it fits."""
+        return self.prompt + self.answer - self.slot
 
 
 # The model server's states, as a health probe finds them. Listed once, here: the gateway's description of
@@ -235,6 +268,37 @@ class LlamaServerClient:
         payload["timings_per_token"] = True
         return payload
 
+    def counts(self, req: ChatRequest) -> bool:
+        """Whether ``fit`` counts this request: its model's manifest sets the most one request may hold."""
+        spec = models.find(req.model or self.settings.default_model)
+        return spec is not None and spec.slot_tokens is not None
+
+    async def fit(self, req: ChatRequest, limit: int | None = None) -> Fit | None:
+        """How the request stands against the most one request may hold (suveryn-tracker#187), counted by llama-server
+        itself: the request as it will be sent, to its token-count route (``POST /v1/chat/completions/input_tokens``,
+        llama.cpp's counterpart of Anthropic's ``/v1/messages/count_tokens``), with the model's own tokenizer and chat
+        template, the same count ``usage`` records afterwards. What is kept for the answer: its ``max_tokens``, thinking
+        included, and ``FIT_MARGIN``. Counted against ``limit`` when given (the request's share of the pool,
+        ``pool.TokenPool``), else against the most one request may hold.
+
+        None when the manifest sets no limit for the model (nothing is asked then), or when the server can't count it
+        (an older server, or one that's down): the request goes as it would have, and llama-server is still the last
+        check (``OverSlot``). In router mode, counting for a model that isn't loaded loads it, as the request itself
+        would (``ChatService`` says so before it counts).
+        """
+        if not self.counts(req):
+            return None
+        payload = self._payload(req)
+        try:
+            r = await self._http.post("/v1/chat/completions/input_tokens", json=payload)
+            r.raise_for_status()
+            tokens = int(r.json()["input_tokens"])
+        except (httpx.HTTPError, KeyError, TypeError, ValueError) as e:
+            log.warning("request not counted before it was sent (%s): sent as it is", type(e).__name__)
+            return None
+        spec = models.find(req.model or self.settings.default_model)
+        return Fit(slot=limit or spec.slot_tokens, prompt=tokens, answer=payload["max_tokens"] + FIT_MARGIN)
+
     async def _record(self, user: str | None, kind: Kind, model: str | None, usage: Usage | None) -> None:
         """Hand one call's token counts to ``on_usage``. Never raises: usage is informational."""
         if self.on_usage is None or user is None or usage is None:
@@ -295,6 +359,8 @@ class LlamaServerClient:
             async with self._http.stream("POST", "/v1/chat/completions", json=self._payload(req)) as r:
                 if r.status_code != 200:
                     body = (await r.aread()).decode(errors="replace")
+                    if r.status_code == 400 and "exceed_context_size_error" in body:
+                        raise OverSlot("model backend refused the request as longer than its slot")
                     raise BackendError(f"model backend returned HTTP {r.status_code}: {body[:200]}")
                 if not r.headers.get("content-type", "").startswith("text/event-stream"):
                     # a server that answered in one go, or not with an answer at all: nothing to read as a stream

@@ -17,6 +17,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
+from .limits import limits
+
 Role = Literal["system", "user", "assistant"]
 
 
@@ -32,7 +34,7 @@ class Answer(BaseModel):
 # may bring along, before the documents' passages are added (up to ``WHOLE_DOCUMENT_CHARS``, 48,000).
 # Checked before any search or model call, so an oversized request costs nothing (audit of
 # 21 October 2026, finding 6). A conversation the server keeps brings at most ``HISTORY_CHARS`` of earlier turns (history.py).
-MAX_TOTAL_CHARS = 150_000
+MAX_TOTAL_CHARS = limits.request.chars
 
 
 class ChatMessage(BaseModel):
@@ -65,7 +67,7 @@ class ChatRequest(BaseModel):
     temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     # Stored documents to answer from. Empty: a plain, unsourced answer. Set: the answer is grounded
     # in passages from these documents and cites them as [n] (see ChatResponse).
-    document_ids: list[str] = Field(default_factory=list, max_length=50)
+    document_ids: list[str] = Field(default_factory=list, max_length=limits.request.documents)
     # The case the documents are in (suveryn-tracker#10). None: the user's personal space. The
     # gateway checks the user may read the case; the documents must all be in it.
     case_id: str | None = Field(default=None, pattern=r"^[0-9a-fA-F-]{36}$")
@@ -271,6 +273,9 @@ class ChatResponse(Answer):
     # Grounded answers: whether the passages were the documents' whole text (True) or a selection of the best-matching
     # passages because the documents are longer than one reading takes (False). None without documents.
     complete: bool | None = None
+    # Grounded answers read in part (``complete`` False) with less room than one person alone gets, because others
+    # were at work (suveryn-tracker#187): asked when it is quiet, the same question may read more.
+    busy: bool = False
     # Grounded answers: the model was asked once more, because the first answer wrote figures in no passage that the
     # server didn't compute, or else cited a name to a passage that doesn't hold it while another passage it was given
     # does (suveryn-tracker#109); this is the second answer if it was better by the same check, else the first.
@@ -297,10 +302,11 @@ class StreamStatus(Answer):
     ``searching`` the documents, ``loading_model`` (a switched-to model is being loaded into the
     GPU), ``reading`` the passages (the model processes them; ``passages``, and ``complete`` when
     they are the documents' whole text), ``writing`` (a plain answer is being prepared), ``thinking``
-    (*Thorough*: the model reasons before it answers; its reasoning follows as ``thinking`` events).
+    (*Thorough*: the model reasons before it answers; its reasoning follows as ``thinking`` events),
+    ``waiting`` (the model is busy with others' questions; this one starts when there is room, suveryn-tracker#187).
     """
 
-    step: Literal["searching", "loading_model", "reading", "writing", "thinking"]
+    step: Literal["searching", "loading_model", "reading", "writing", "thinking", "waiting"]
     passages: int | None = None
     complete: bool | None = None
     model: str | None = None

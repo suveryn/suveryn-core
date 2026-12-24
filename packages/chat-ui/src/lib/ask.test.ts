@@ -53,6 +53,12 @@ describe("a question's documents (App.tsx send, now lib/ask.ts)", () => {
 describe("an answer", () => {
   const done = { answer: "De prijs is EUR 1.275.000,00 [1].", citations: [{ n: 1 }], model: "thinker-12b" } as unknown as ChatResponse;
 
+  it("says when a partial read was because others were asking (suveryn-tracker#187)", () => {
+    expect(answerPatch({ ...done, busy: true } as ChatResponse, { thought: "", partial: true }).busy).toBe(true);
+    expect(answerPatch({ ...done, busy: true } as ChatResponse, { thought: "", partial: false }).busy).toBeUndefined();
+    expect(answerPatch(done, { thought: "", partial: true }).busy).toBeUndefined();
+  });
+
   it("finished: its text, citations and model, and nothing it didn't have", () => {
     const p = answerPatch(done, { thought: "", partial: false });
     expect(p).toMatchObject({ text: done.answer, status: "done", model: "thinker-12b", calculations: [], warnings: [] });
@@ -91,5 +97,13 @@ describe("an answer", () => {
     const failed: Turn[] = [user([]), answer("done"), user([]), answer("error")];
     expect([1, 3].map((i) => canRegenerate(failed, i, free))).toEqual([false, true]);
     expect(canRegenerate([answer("error")], 0, free)).toBe(false);
+  });
+});
+
+describe("citation markers past 99 (suveryn-tracker#187)", () => {
+  it("reads a three-digit marker as a citation, and no longer number as one", async () => {
+    const { citedNumbers, markerClaims } = await import("./answer");
+    expect(citedNumbers("De prijs staat vast [120]. In [2024] niet.", 150)).toEqual([120]);
+    expect(markerClaims("De prijs staat vast [120][7].", 150).map((c) => c.n)).toEqual([120, 7]);
   });
 });

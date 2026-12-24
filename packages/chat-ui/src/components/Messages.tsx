@@ -435,7 +435,7 @@ export function AssistantMessage({ turn, question, filenames, caseRef = null, sa
         {settled && (askedAbout ? basis.length > 0 && !basisIsAsked : basis.length > 1) && (
           <p className="answer-basis"><FileText size={13} aria-hidden /><span>{m.basedOn({ count: basis.length, names: basis.join(", ") })}</span></p>
         )}
-        {settled && turn.partial && <InlineNotice icon={<CircleAlert size={14} />}>{m.partialRead}</InlineNotice>}
+        {settled && turn.partial && <InlineNotice icon={<CircleAlert size={14} />}>{turn.busy ? m.partialReadBusy : m.partialRead}</InlineNotice>}
         {blocks.map((b, i) => (b.kind === "table"
           ? <AnswerTable key={i} table={b} render={render} done={turn.status === "done"} exported={exported} />
           : b.kind === "li" ? <li key={i}>{render(b.segments)}</li> : <p key={i}>{render(b.segments)}</p>))}

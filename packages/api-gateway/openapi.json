@@ -549,6 +549,11 @@
       "title": "At",
       "type": "string"
      },
+     "busy": {
+      "default": false,
+      "title": "Busy",
+      "type": "boolean"
+     },
      "by": {
       "title": "By",
       "type": "string"
@@ -715,6 +720,7 @@
      "thinking_cut",
      "narrowed_to",
      "complete",
+     "busy",
      "asked_again",
      "failure",
      "role"
@@ -2007,6 +2013,11 @@
       "title": "Asked Again",
       "type": "boolean"
      },
+     "busy": {
+      "default": false,
+      "title": "Busy",
+      "type": "boolean"
+     },
      "calculations": {
       "items": {
        "$ref": "#/components/schemas/Calculation"
@@ -2120,6 +2131,7 @@
      "thinking_cut",
      "narrowed_to",
      "complete",
+     "busy",
      "asked_again"
     ],
     "title": "ChatResponse",
@@ -6772,7 +6784,7 @@
     "type": "object"
    },
    "StreamStatus": {
-    "description": "What the server is doing before the answer's first word (SSE event ``status``).\n\nEach step is a real stage of the pipeline, so the UI can say so truthfully:\n``searching`` the documents, ``loading_model`` (a switched-to model is being loaded into the\nGPU), ``reading`` the passages (the model processes them; ``passages``, and ``complete`` when\nthey are the documents' whole text), ``writing`` (a plain answer is being prepared), ``thinking``\n(*Thorough*: the model reasons before it answers; its reasoning follows as ``thinking`` events).",
+    "description": "What the server is doing before the answer's first word (SSE event ``status``).\n\nEach step is a real stage of the pipeline, so the UI can say so truthfully:\n``searching`` the documents, ``loading_model`` (a switched-to model is being loaded into the\nGPU), ``reading`` the passages (the model processes them; ``passages``, and ``complete`` when\nthey are the documents' whole text), ``writing`` (a plain answer is being prepared), ``thinking``\n(*Thorough*: the model reasons before it answers; its reasoning follows as ``thinking`` events),\n``waiting`` (the model is busy with others' questions; this one starts when there is room, suveryn-tracker#187).",
     "properties": {
      "complete": {
       "anyOf": [
@@ -6816,7 +6828,8 @@
        "loading_model",
        "reading",
        "writing",
-       "thinking"
+       "thinking",
+       "waiting"
       ],
       "title": "Step",
       "type": "string"

@@ -152,7 +152,7 @@ class RunFact(Answer):
     alternative: FactAlternative | None = None
 
 
-_MARKER = re.compile(r"\[(\d{1,2})\]")
+_MARKER = re.compile(r"\[(\d{1,3})\]")
 _FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 _NOT_FOUND = re.compile(r"^\s*(-|—|" + any_of(words("not_found"), space=" ") + r")\s*\.?\s*$", re.IGNORECASE)
 

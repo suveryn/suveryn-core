@@ -183,6 +183,8 @@ describe("waiting status (suveryn-tracker#6)", () => {
   const st = (o: object) => ({ step: "writing", passages: null, complete: null, model: null, ...o }) as never;
   it("names the real pipeline step", () => {
     expect(statusText(st({ step: "searching" }))).toBe("Searching your documents…");
+    // others are asking too: it waits for room, and says so (suveryn-tracker#187)
+    expect(statusText(st({ step: "waiting" }))).toBe("Others are asking too. Yours starts when there is room…");
     expect(statusText(st({ step: "reading", passages: 6, complete: false }))).toBe("Reading the 6 passages that best match your question…");
     expect(statusText(st({ step: "reading", passages: 1, complete: true }))).toBe("Reading your documents (1 passage)…");
     rememberModels(MODELS);

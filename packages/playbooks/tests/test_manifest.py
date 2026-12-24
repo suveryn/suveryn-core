@@ -655,3 +655,10 @@ def test_a_lists_own_question_says_what_one_entry_is():
     buyers = next(f for f in DEED_INTAKE.facts if f.id == "buyers")
     assert "one entry per person or company" in buyers.ask and "two entries" in buyers.ask
     assert "\nprice:" not in scaffold  # a plain fact's question is already on its own line
+
+
+def test_a_fact_may_come_from_a_passage_past_99():
+    """suveryn-tracker#187: a read with the room for it is given up to 999 passages; the grammar the model is held to
+    must let it name any of them as a fact's source."""
+    from suveryn_playbooks.manifest import LEAF_SCHEMA
+    assert LEAF_SCHEMA["properties"]["sources"]["items"] == {"type": "integer", "minimum": 1, "maximum": 999}

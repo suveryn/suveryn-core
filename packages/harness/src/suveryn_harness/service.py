@@ -26,7 +26,9 @@ from .grounding import (
 )
 from .guard import instruction_like
 from .language import english_name, written_in
-from .llm import BackendError, EmptyAnswer, LlamaServerClient, UnreadableAnswer
+from . import models
+from .llm import BackendError, EmptyAnswer, LlamaServerClient, OverSlot, TooLong, UnreadableAnswer
+from .pool import STOP_HOLD_SECONDS, WAIT_SECONDS, Busy, Share, TokenPool
 from .thinking import THINKING_SLACK, THINKING_TOKENS
 from .schemas import (
     Calculation,
@@ -40,6 +42,7 @@ from .schemas import (
 )
 from .marking import Meaning, cited_style, needs_meaning, support_spans
 from .support import answer_warnings, citation_issues, misplaced_names, stated_values, states_words, unverified_figures
+from .limits import limits
 
 log = logging.getLogger("suveryn.harness")
 
@@ -73,9 +76,17 @@ Similarity = Callable[[list[str], list[str]], Awaitable[list[list[float]]]]
 # isn't held up, and its sources are marked by their words only.
 MEANING_SECONDS = 3.0
 
+# A request too long for its model's slot (``_retrieve``, suveryn-tracker#187): its passages taken again in a smaller
+# budget at most this many times, and never below this many characters (a few passages: fewer can't answer).
+FIT_TRIES = limits.fit.smaller_read_tries
+FIT_MIN_CHARS = limits.fit.fewest_read_chars
+# Characters of passages a token of room is taken to hold when a request asks for its share's worth (``_retrieve``):
+# Dutch and French run to about 3.4 (48,000 characters were ~14,000 tokens), so 3 seldom needs a second search.
+READ_CHARS_PER_TOKEN = limits.fit.estimate_chars_per_token
+
 # The fewest passages a larger document gives (the budget usually allows far more): the right passage
 # was in the top 3 for all 19 real-deed questions.
-PASSAGES = 6
+PASSAGES = limits.read.fewest_passages
 
 
 def search_text(messages) -> str:
@@ -101,6 +112,12 @@ class Thinking:
     """A piece of the model's reasoning before the answer (*Thorough* only), never answer text."""
 
     text: str
+
+
+class _NeedsMore(Exception):
+    """A request too long for its share of the pool while others were at work, which would fit the room one person
+    alone gets (N): it waits for that room and is asked again (``ChatService.answer``, suveryn-tracker#187). Raised
+    before the answer's first word, never seen outside the service."""
 
 
 @dataclass
@@ -144,6 +161,7 @@ class ChatService:
         self.similarity = similarity  # with ``meaning``: a source sentence saying a claim in other words is marked too
         self.meaning = meaning
         self.answering = 0  # answers being written now (Administration › Status: a count, nothing else)
+        self.pool = TokenPool()  # the model server's shared cache, shared out by the load (suveryn-tracker#187)
 
     async def _support_spans(self, answer: str, citations: list[Citation]) -> list[SupportSpan]:
         """What each marker's passage says for its claim (``marking``): by words and facts, and for the claims no
@@ -163,24 +181,79 @@ class ChatService:
                          time.monotonic() - began)
         return support_spans(answer, citations, similarities, self.meaning)
 
-    async def _retrieve(self, req: ChatRequest, owner: str) -> tuple[ChatRequest, list[Citation], bool, str | None]:
+    async def _retrieve(self, req: ChatRequest, owner: str,
+                        share: Share | None = None) -> tuple[ChatRequest, list[Citation], bool, str | None]:
         """The grounded request, its passages, whether they are the documents' complete text, and the one
-        document read when the question named it (the retriever may say so as a third value)."""
+        document read when the question named it (the retriever may say so as a third value).
+
+        It fits the most one request may hold (``LlamaServerClient.fit``, suveryn-tracker#187). When it doesn't, the
+        conversation's oldest turns go first, a question and its answer at a time (the founder's choice, 22 December
+        2026); then the passages are taken again within a smaller budget, as a read that asks for one does
+        (``excerpt_chars``), at most ``FIT_TRIES`` times and never below ``FIT_MIN_CHARS``. Raises ``TooLong`` when
+        even that doesn't fit, or ``_NeedsMore`` when it would with the room one person alone gets (``share``: the
+        request's share of the pool, which it is counted against; its unused part is given back once counted)."""
+        messages = list(req.messages)
+        limit = share.limit if share else None
+
+        def fitted(fit) -> None:
+            if share and fit:
+                share.shrink(fit.prompt + fit.answer)
+
+        def too_long(message: str) -> Exception:
+            return _NeedsMore() if share and share.busy else TooLong(message)
         if not req.document_ids:
-            return _with_register(req), [], False, None
+            while True:
+                prepared = _with_register(req.model_copy(update={"messages": messages}))
+                fit = await self.llm.fit(prepared, limit)
+                if fit is None or fit.over <= 0:
+                    _log_dropped(req.messages, messages)
+                    fitted(fit)
+                    return prepared, [], False, None
+                if not (messages := _without_oldest_turn(messages)):
+                    log.info("request too long for its model: %d tokens over, no documents to read less of", fit.over)
+                    raise too_long("the conversation is too long to ask in")
         if self.retriever is None:
             raise DocumentsUnavailable("document search is not available on this server")
-        *history, last = req.messages
-        budget = {"max_chars": req.excerpt_chars} if req.excerpt_chars else {}  # only when asked: retrievers without it work
-        hits, complete, *named = await self.retriever(req.search or search_text(req.messages), req.document_ids, PASSAGES, owner,
-                                                     req.case_id, **budget)
-        citations = [c for c, _ in hits]
-        messages = grounded_messages(history, last.content, citations, [name for _, name in hits], complete,
-                                     say_language=req.json_schema is None)
-        return req.model_copy(update={"messages": messages}), citations, complete, (named[0] if named else None)
+        excerpt, shrunk, searched = req.excerpt_chars, 0, None
+        if share and not excerpt:
+            # the room this request's share leaves for passages, at a careful ``READ_CHARS_PER_TOKEN``: alone, far more
+            # than the whole-document budget, so a long deed is read whole; with others at work, less
+            bare = await self.llm.fit(_with_register(req), limit)
+            if bare:
+                excerpt = max(FIT_MIN_CHARS, int(-bare.over * READ_CHARS_PER_TOKEN))
+        while True:
+            *history, last = messages
+            if searched is None or searched[0] != excerpt:  # a turn left out needs no new search: the same passages
+                budget = {"max_chars": excerpt} if excerpt else {}  # only when asked: retrievers without it work
+                searched = (excerpt, await self.retriever(req.search or search_text(req.messages), req.document_ids,
+                                                          PASSAGES, owner, req.case_id, **budget))
+            hits, complete, *named = searched[1]
+            citations = [c for c, _ in hits]
+            grounded = grounded_messages(history, last.content, citations, [name for _, name in hits], complete,
+                                         say_language=req.json_schema is None)
+            prepared = req.model_copy(update={"messages": grounded})
+            fit = await self.llm.fit(prepared, limit)
+            if fit is None or fit.over <= 0:
+                _log_dropped(req.messages, messages)
+                fitted(fit)
+                if shrunk:
+                    log.info("passages read in a smaller budget to fit the request's model: %d characters", excerpt)
+                return prepared, citations, complete, (named[0] if named else None)
+            if fewer := _without_oldest_turn(messages):
+                messages = fewer  # the oldest turn goes before any passage does
+                continue
+            passages = sum(len(c.text) for c in citations)
+            chars = sum(len(m.content) for m in grounded)
+            # what the passages may still take, by the prompt's own characters per token, a tenth less to be sure
+            smaller = int((passages - fit.over * chars / max(1, fit.prompt)) * 0.9)
+            if smaller < FIT_MIN_CHARS or shrunk == FIT_TRIES or (excerpt is not None and smaller >= excerpt):
+                log.info("request too long for its model: %d tokens over with %d characters of passages", fit.over, passages)
+                raise too_long("the conversation is too long to ask in, even with less of its documents")
+            excerpt, shrunk = smaller, shrunk + 1
 
-    async def _prepare(self, req: ChatRequest, owner: str) -> tuple[ChatRequest, list[Citation], bool, str | None]:
-        return await self._retrieve(req, owner)
+    async def _prepare(self, req: ChatRequest, owner: str,
+                       share: Share | None = None) -> tuple[ChatRequest, list[Citation], bool, str | None]:
+        return await self._retrieve(req, owner, share)
 
     async def _model_to_load(self, req: ChatRequest) -> str | None:
         """The model that must be loaded before this answer can start, or None if it is loaded."""
@@ -194,27 +267,115 @@ class ChatService:
                 return None if m.loaded else m.id
         return None
 
-    async def answer(self, req: ChatRequest, owner: str) -> ChatResponse:
-        """Whole answer at once (``_answer``), counted in ``answering`` while it is written."""
-        self.answering += 1
+    def _pooled(self, req: ChatRequest) -> models.LanguageModel | None:
+        """The request's model when its pool is shared out here (``TokenPool.shared``), else None."""
+        spec = models.find(req.model or self.llm.settings.default_model)
+        return spec if self.pool.shared(spec) else None
+
+    async def _share(self, spec: models.LanguageModel | None, full: bool = False,
+                     limit: float | None = None) -> AsyncIterator[Status | Share]:
+        """The request's share of its model's pool, waited for: ``Status("waiting")`` once if it has to, then the
+        share. ``full``: what one person alone gets, for a request too long for a smaller share; newcomers wait
+        behind it. ``limit``: seconds to wait at most, then ``Busy``. Nothing without a shared pool."""
+        if spec is None:
+            return
+        said, until = False, (time.monotonic() + limit) if limit else None
+        if full:
+            self.pool.want_full(spec, True)
         try:
-            return await self._answer(req, owner)
+            while True:
+                changed = self.pool.changed()  # taken before asking: a share given back meanwhile isn't missed
+                share = self.pool.full(spec) if full else self.pool.offer(spec)
+                if share is not None:
+                    if said or share.busy:
+                        log.info("share of the model's pool: %d tokens of %d (in use by others %d)", share.tokens,
+                                 spec.slot_tokens, self.pool.in_use(spec.id) - share.tokens)
+                    yield share
+                    return
+                if not said:
+                    said = True
+                    yield Status("waiting")
+                try:
+                    await asyncio.wait_for(changed.wait(), None if until is None else max(0.0, until - time.monotonic()))
+                except TimeoutError:
+                    log.info("no share of the model's pool within %d s: in use by others %d tokens", limit, self.pool.in_use(spec.id))
+                    raise Busy("the model was busy with others' requests") from None
         finally:
+            if full:
+                self.pool.want_full(spec, False)
+
+    async def answer(self, req: ChatRequest, owner: str) -> ChatResponse:
+        """Whole answer at once (``_answer``), counted in ``answering`` while it is written, within its share of the
+        model's pool (``TokenPool``). A playbook's read asks this way: it waits for its share without saying so, at
+        most ``WAIT_SECONDS`` (then ``Busy``)."""
+        self.answering += 1
+        share = None
+        try:
+            spec = self._pooled(req)
+            async with aclosing(self._share(spec, limit=WAIT_SECONDS)) as shares:
+                async for got in shares:
+                    share = got if isinstance(got, Share) else share
+            try:
+                return await self._answer(req, owner, share)
+            except _NeedsMore:
+                share.release()
+                share = None
+                async for got in self._share(spec, full=True, limit=WAIT_SECONDS):
+                    share = got if isinstance(got, Share) else share
+                return await self._answer(req, owner, share)
+        except asyncio.CancelledError:
+            if share:  # a run stopped while it read: the model server may still be working on it (as in ``answer_stream``)
+                asyncio.get_running_loop().call_later(STOP_HOLD_SECONDS, share.release)
+                share = None
+            raise
+        finally:
+            if share:
+                share.release()
             self.answering -= 1
 
     async def answer_stream(self, req: ChatRequest, owner: str) -> AsyncIterator[Status | Sources | Thinking | Delta | Done]:
-        """The streamed answer (``_answer_stream``), counted in ``answering`` until it ends or is stopped."""
+        """The streamed answer (``_answer_stream``), counted in ``answering`` until it ends or is stopped, within its
+        share of the model's pool (``TokenPool``): ``Status("waiting")`` while it waits for one, as long as the person
+        lets it. The share is given back when the answer has ended; stopped by the person, a moment later
+        (``STOP_HOLD_SECONDS``), as the model server still works on it until it notices."""
         self.answering += 1
+        share, ended = None, False
         try:
-            async with aclosing(self._answer_stream(req, owner)) as events:
-                async for event in events:
-                    yield event
+            spec = self._pooled(req)
+            async for got in self._share(spec):
+                if isinstance(got, Share):
+                    share = got
+                else:
+                    yield got
+            try:
+                async with aclosing(self._answer_stream(req, owner, share)) as events:
+                    async for event in events:
+                        yield event
+            except _NeedsMore:  # raised before the first word: asked again, with the room one person alone gets
+                share.release()
+                share = None
+                async for got in self._share(spec, full=True):
+                    if isinstance(got, Share):
+                        share = got
+                    else:
+                        yield got
+                async with aclosing(self._answer_stream(req, owner, share)) as events:
+                    async for event in events:
+                        yield event
+            ended = True
+        except (BackendError, UnreadableAnswer, EmptyAnswer, TooLong, DocumentsUnavailable):
+            ended = True  # the model server has answered or refused: nothing of this request is at work there
+            raise
         finally:
+            if share and ended:
+                share.release()
+            elif share:  # stopped, or broken off nobody knows where: the model server may still be working on it
+                asyncio.get_running_loop().call_later(STOP_HOLD_SECONDS, share.release)
             self.answering -= 1
 
-    async def _answer(self, req: ChatRequest, owner: str) -> ChatResponse:
+    async def _answer(self, req: ChatRequest, owner: str, share: Share | None = None) -> ChatResponse:
         """Whole answer at once, grounded only in ``owner``'s documents."""
-        prepared, citations, complete, named = await self._prepare(req, owner)
+        prepared, citations, complete, named = await self._prepare(req, owner, share)
         began = time.monotonic()
         response = await self.llm.complete(prepared, user=owner, kind="chat")
         took = time.monotonic() - began
@@ -235,7 +396,8 @@ class ChatService:
         response = response.model_copy(update={"thinking_cut": cut})
         if not req.document_ids:
             return response
-        response = response.model_copy(update={"narrowed_to": named, "complete": complete})
+        response = response.model_copy(update={"narrowed_to": named, "complete": complete,
+                                                "busy": bool(share and share.busy and not complete)})
         first = await self._grounded(response, citations, req, owner)
         return await self._asked_again(prepared, first, citations, req, owner) if _ask_again(first, req) else first
 
@@ -290,7 +452,8 @@ class ChatService:
         again = prepared.model_copy(update={"messages": [*history, last.model_copy(update={"content": last.content + told})]})
         try:
             response = await self.llm.complete(again.model_copy(update={"thinking": False}), user=owner, kind="chat")
-        except (BackendError, UnreadableAnswer) as e:  # the first answer stands, with its warning
+        except (BackendError, UnreadableAnswer, OverSlot) as e:  # the first answer stands, with its warning (OverSlot: the
+            # words added to ask again weren't counted, suveryn-tracker#187)
             log.warning("answer asked again: no second answer (%s); the first stands", type(e).__name__)
             return first.model_copy(update={"asked_again": True})
         second = await self._grounded(response.model_copy(update={"narrowed_to": first.narrowed_to, "complete": first.complete}),
@@ -307,7 +470,8 @@ class ChatService:
                  len(second.unverified_figures), len(first.citation_issues), len(second.citation_issues))
         return (second if better else first).model_copy(update={"asked_again": True})
 
-    async def _answer_stream(self, req: ChatRequest, owner: str) -> AsyncIterator[Status | Sources | Thinking | Delta | Done]:
+    async def _answer_stream(self, req: ChatRequest, owner: str,
+                             share: Share | None = None) -> AsyncIterator[Status | Sources | Thinking | Delta | Done]:
         """Status steps, then for a grounded answer its passages, then in *Thorough* the reasoning, then
         answer text as it is generated, then the complete answer with citations.
 
@@ -317,12 +481,17 @@ class ChatService:
         model finished without a word of answer: never ``Done`` with nothing in it. Closing the generator stops the
         model (``LLMClient.stream``).
         """
+        loading = await self._model_to_load(req)
+        # counting the request (``_retrieve``) loads a model that isn't loaded yet: said before it, not after (#187)
+        if early := bool(loading and self.llm.counts(req)):
+            yield Status("loading_model", model=loading)
+            await self.llm.fit(_with_register(req))  # the load happens here, while the screen says so
         if req.document_ids:
             yield Status("searching")
-        prepared, citations, complete, named = await self._retrieve(req, owner)
+        prepared, citations, complete, named = await self._retrieve(req, owner, share)
         if req.document_ids:
             yield Sources(citations)
-        if loading := await self._model_to_load(req):
+        if loading and not early:
             yield Status("loading_model", model=loading)
         elif req.document_ids:
             yield Status("reading", passages=len(citations), complete=complete)
@@ -398,7 +567,8 @@ class ChatService:
                                 warnings=answer_warnings(calculations, unverified, issues, suspicious),
                                 finish_reason=finish_reason, usage=usage, reasoning="".join(thought).strip(),
                                 thought_seconds=round(ended - began, 1) if began is not None else None, thinking_cut=cut, narrowed_to=named,
-                                complete=complete if req.document_ids else None)
+                                complete=complete if req.document_ids else None,
+                                busy=bool(req.document_ids and share and share.busy and not complete))
         if calc and _ask_again(done, req):
             # the streamed text is replaced by ``Done``'s answer, as the added citation markers already are
             yield Status("writing")
@@ -474,6 +644,22 @@ def _finish(calc: CalcRewriter, answer: str, citations: list[Citation],
     asked = "\n".join(m.content for m in req.messages if m.role == "user")
     return (answer, calculations, unverified_figures(answer, calculations, _source(citations), asked, cited_style(citations)),
             citation_issues(answer, citations, calculations))
+
+
+def _without_oldest_turn(messages: list[ChatMessage]) -> list[ChatMessage] | None:
+    """The messages without the conversation's oldest turn (a question and its answer, suveryn-tracker#187), a system
+    message kept; None when only the question being asked is left."""
+    kept = [m for m in messages if m.role == "system"]
+    turns = [m for m in messages if m.role != "system"]
+    if len(turns) <= 1:
+        return None
+    drop = 2 if len(turns) > 2 and turns[0].role == "user" and turns[1].role == "assistant" else 1
+    return kept + turns[drop:]
+
+
+def _log_dropped(before: list[ChatMessage], after: list[ChatMessage]) -> None:
+    if len(after) < len(before):
+        log.info("oldest turns left out to fit the request's model: %d messages", len(before) - len(after))
 
 
 def _with_register(req: ChatRequest) -> ChatRequest:

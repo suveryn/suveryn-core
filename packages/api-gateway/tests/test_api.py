@@ -143,7 +143,7 @@ def test_a_streamed_answer_whose_events_run_out_still_ends_with_its_one_last_eve
     its answer, the stream says the model can't be reached; it never just closes."""
     from suveryn_harness import service
 
-    async def passages_then_nothing(self, req, owner):
+    async def passages_then_nothing(self, req, owner, share=None):
         yield service.Status("writing")
 
     monkeypatch.setattr(service.ChatService, "_answer_stream", passages_then_nothing)

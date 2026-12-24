@@ -51,13 +51,13 @@ GROUNDED_INSTRUCTIONS = GROUNDED_INSTRUCTIONS.replace("{register}", REGISTER)
 # A plain answer (no documents): only how to answer, nothing about sources.
 PLAIN_INSTRUCTIONS = REGISTER
 
-_MARKER = re.compile(r"\[(\d{1,2})\]")
+_MARKER = re.compile(r"\[(\d{1,3})\]")
 MARKER = _MARKER  # a citation marker, [n], for whoever reads an answer's text (a saved answer's search text)
 
 
 # A line in a document that looks like an excerpt header ("[3] (file, p. 2)") could pose as a source of
 # its own; such lines are broken with a zero-width space, like control tokens (suveryn-tracker#21).
-_FAKE_HEADER = re.compile(r"(?m)^(\s*\[)(\d{1,2}\]\s*\()")
+_FAKE_HEADER = re.compile(r"(?m)^(\s*\[)(\d{1,3}\]\s*\()")
 
 
 def quoted(text: str) -> str:
@@ -159,8 +159,10 @@ def grounded_messages(history: list[ChatMessage], question: str, citations: list
     earlier = [m.content for m in history if m.role == "user"]
     language = answer_in(question, earlier) if say_language else ""
     reminders = "\n".join(line for line in (REMINDER, language, CITE_AGAIN) if line)
+    # sūveryn's own message: its length is bounded by the passages given (the request's share of the model's pool,
+    # suveryn-tracker#187), not by the limit on what a person sends (``ChatMessage``'s), so it isn't validated as one
     return [ChatMessage(role="system", content=GROUNDED_INSTRUCTIONS), *history,
-            ChatMessage(role="user", content=f"{scope}\n{excerpts}\n\n{reminders}\n\nQUESTION: {question}")]
+            ChatMessage.model_construct(role="user", content=f"{scope}\n{excerpts}\n\n{reminders}\n\nQUESTION: {question}")]
 
 
 def cited_numbers(answer: str, available: int) -> list[int]:

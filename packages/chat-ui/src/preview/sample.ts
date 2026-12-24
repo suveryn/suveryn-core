@@ -190,7 +190,7 @@ const served = (c: Omit<SavedConversation, "turns"> & { turns: Turn[] }): SavedC
              calculations: (t.calculations ?? []).map((x) => ({ read_as: [], read_with: null, ...x })),
              support_spans: (t.supportSpans ?? []).map((x) => ({ how: "words" as const, ...x })), warnings: t.warnings ?? [],
              reasoning: t.reasoning ?? "", thought_seconds: t.thoughtSeconds ?? null, thinking_cut: !!t.thinkingCut, narrowed_to: null,
-             complete: t.partial ? false : null, asked_again: false, finish_reason: t.truncated ? "length" : "stop", failure: (t.failure as GatewayMessage | undefined) ?? null };
+             complete: t.partial ? false : null, busy: !!t.busy, asked_again: false, finish_reason: t.truncated ? "length" : "stop", failure: (t.failure as GatewayMessage | undefined) ?? null };
   }),
 });
 
