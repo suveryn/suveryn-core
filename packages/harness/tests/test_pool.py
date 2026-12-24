@@ -13,6 +13,7 @@ from suveryn_harness.pool import KEEP, TokenPool
 
 FICTIONAL = Path(__file__).parent / "fixtures" / "models.json"
 POOL, N = 131_072, 65_536
+PATIENCE = 60  # seconds: these tests are about order, not speed; a slow machine takes seconds over a very long question
 pytestmark = pytest.mark.anyio
 
 
@@ -129,7 +130,7 @@ async def test_with_every_slot_taken_it_waits_and_says_so(shared):
     await asyncio.sleep(0.05)
     assert not task.done()
     others[0].release()  # one ends
-    steps, done = await asyncio.wait_for(task, 5)
+    steps, done = await asyncio.wait_for(task, PATIENCE)
     assert steps[0] == "waiting" and done is not None
 
 
@@ -155,7 +156,7 @@ async def test_too_long_for_a_busy_share_waits_for_the_room_one_alone_gets(share
     await asyncio.sleep(0.05)
     assert not task.done()  # waiting for the room one person alone gets
     other.release()
-    response = await asyncio.wait_for(task, 5)
+    response = await asyncio.wait_for(task, PATIENCE)
     assert response.answer and chat.pool.in_use(shared.id) == 0
 
 
@@ -201,7 +202,7 @@ async def test_a_request_waiting_for_the_full_room_isnt_overtaken(shared):
     assert chat.pool.offer(shared) is None  # a newcomer waits behind it, though a small share is free
     for o in others:
         o.release()
-    assert (await asyncio.wait_for(waiting, 5)).answer
+    assert (await asyncio.wait_for(waiting, PATIENCE)).answer
     assert chat.pool.offer(shared) is not None
 
 
