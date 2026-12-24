@@ -34,7 +34,7 @@ from suveryn_harness import Kind, UsageRecord
 
 from .db import PgStore
 from .description import Answer
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 # The published price of a comparable large cloud model (USD per million tokens, October 2026).
 DEFAULT_RATES = (Decimal(3), Decimal(15), "USD")

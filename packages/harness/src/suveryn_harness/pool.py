@@ -33,7 +33,7 @@ import logging
 from dataclasses import dataclass, field
 
 from .models import LanguageModel
-from .limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.harness")
 

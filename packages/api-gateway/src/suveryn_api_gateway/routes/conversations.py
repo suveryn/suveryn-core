@@ -36,7 +36,7 @@ from ..conversations import (
 from ..problems import refusals
 from .chat import Heard, StoredWhenEnded, _sse, _stream, checked
 from .common import Scope, case_for, docs_or_503, flush_soon, history_or_503, log_access, owner_of, readable_case_ids, scope_of, who
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 router = APIRouter(tags=["conversations"])  # the group its operations are in, in the description (description.py)

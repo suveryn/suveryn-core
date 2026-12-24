@@ -11,10 +11,12 @@ fact id changes shape; only what a path means does.
 from __future__ import annotations
 
 import re
+from suveryn_limits import limits
 
-MAX_ENTRIES = 50   # entries a list may have; a deed with more parties than this is one nobody checks at a glance
+MAX_ENTRIES = limits.playbook.list_entries
 
-_PATH = re.compile(r"^([a-z][a-z0-9_]{0,49})(?:\[([1-9][0-9]?)\](?:\.([a-z][a-z0-9_]{0,49}))?)?$")
+_ID = rf"[a-z][a-z0-9_]{{0,{limits.playbook.id_chars - 1}}}"
+_PATH = re.compile(rf"^({_ID})(?:\[([1-9][0-9]?)\](?:\.({_ID}))?)?$")
 
 
 def split(path: str) -> tuple[str | None, int | None, str | None]:

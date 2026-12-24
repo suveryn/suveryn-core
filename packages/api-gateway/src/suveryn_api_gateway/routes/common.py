@@ -19,7 +19,7 @@ from ..conversations import ConversationStore
 from ..description import Answer
 from ..directory import DirectoryUnavailable, Person
 from ..usage import UsageStore
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 try:  # document handling is optional (suveryn-rag is installed on the GPU machine only)
     from suveryn_rag.service import (

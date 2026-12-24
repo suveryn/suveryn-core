@@ -96,7 +96,7 @@ from .routes.common import (
 from .references import ReferenceStore
 from .sessions import DatabaseSessions, PgSessions, SessionsUnavailable
 from .usage import UsageSettings, UsageStore
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 # Names other modules and the tests take from here; the routes own them now.
 __all__ = ["ADMIN_ROLE", "LOCAL_OWNER", "MAX_UPLOAD_BYTES", "DocumentNotFound", "Scope", "SearchUnavailable",

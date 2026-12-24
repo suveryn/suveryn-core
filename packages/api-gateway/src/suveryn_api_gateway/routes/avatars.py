@@ -9,7 +9,7 @@ from ..avatars import CONTENT_TYPE, MAX_UPLOAD_BYTES, AvatarStore, NotAnImage
 from ..description import Answer
 from ..problems import refusals
 from .common import owner_of
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 router = APIRouter(tags=["users"])  # the group its operations are in, in the description (description.py)
 
@@ -38,7 +38,7 @@ BINARY = {"schema": {"type": "string", "format": "binary"}}
 async def get_user_picture(sub: str, request: Request):
     """A colleague's picture (every signed-in user may see it), with an ETag: a browser that has it
     sends ``If-None-Match`` and gets 304. 404 when the person has none (the UI shows initials)."""
-    if "/" in sub or len(sub) > 200:
+    if "/" in sub or len(sub) > limits.directory.id_chars:
         raise Problem("request.not_found", "No picture.")
     found = await run_in_threadpool(avatars_or_503(request).get, sub)
     if found is None:

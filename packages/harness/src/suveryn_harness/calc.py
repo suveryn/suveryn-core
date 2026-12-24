@@ -31,7 +31,7 @@ from fractions import Fraction
 from .messages import message as msg
 from .schemas import Calculation
 from .values import Style, figure_value, read
-from .limits import limits
+from suveryn_limits import limits
 
 CALC = re.compile(r"\[\[\s*calc\s*:\s*(.*?)\s*\]\]", re.DOTALL | re.IGNORECASE)
 NUMBER = re.compile(r"\d+(?:[.,   ]\d+)*")

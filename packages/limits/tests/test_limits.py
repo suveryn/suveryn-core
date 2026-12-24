@@ -1,4 +1,4 @@
-"""The limits register (``limits.py``, the founder's decision of 23 December 2026): every number that bounds something
+"""The limits register (the ``suveryn_limits`` package, the founder's decision of 23 December 2026): every number that bounds something
 is a typed field there, named for what it counts, with what it bounds and where its value comes from; code reads it
 there and never types the number; the chat UI's copy is generated from it."""
 
@@ -7,11 +7,12 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
-from suveryn_harness import limits as register
-from suveryn_harness.limits import UNITS, limits
+import suveryn_limits as register
+from suveryn_limits import UNITS, limits
 
 PACKAGES = Path(__file__).parents[2]
-SOURCES = [p for p in PACKAGES.glob("*/src/**/*.py") if p.name != "limits.py"] + \
+PYTHON = [p for p in PACKAGES.glob("*/src/**/*.py") if p.relative_to(PACKAGES).parts[0] != "limits"]  # all but the register
+SOURCES = PYTHON + \
     [p for p in (PACKAGES / "chat-ui" / "src").rglob("*.ts*") if "generated" not in p.parts]
 READ = re.compile(r"\blimits\.([a-z]+)\.([a-z][a-z0-9_]*)")
 OWN_NUMBER = re.compile(r"^[A-Z][A-Z0-9_]* *= *[0-9]", re.MULTILINE)
@@ -43,9 +44,9 @@ def test_a_limit_cant_be_changed_or_invented_while_the_server_runs():
 
 
 def test_the_file_for_the_chat_ui_is_what_the_register_holds():
-    # a limit that changes changes packages/harness/limits.json in the same PR:
-    #   uv run python -m suveryn_harness.limits        then, in packages/chat-ui: npm run generate
-    assert register.main(["--check"]) == 0, "packages/harness/limits.json is out of date: run `uv run python -m suveryn_harness.limits`"
+    # a limit that changes changes packages/limits/limits.json in the same PR:
+    #   uv run python -m suveryn_limits        then, in packages/chat-ui: npm run generate
+    assert register.main(["--check"]) == 0, "packages/limits/limits.json is out of date: run `uv run python -m suveryn_limits`"
 
 
 # Numbers a module still types itself, each with why it is no limit of the register.
@@ -53,16 +54,13 @@ NOT_LIMITS = {
     ("rag", "images.py", "ORIENTATION"): "the EXIF tag's number: a fact of the file format",
     ("rag", "formats.py", "HEAD_BYTES"): "where a file format writes its name: a fact of the formats",
     ("rag", "store.py", "RRF_K"): "the constant of Reciprocal Rank Fusion, as the method gives it",
-    ("playbooks", "paths.py", "MAX_ENTRIES"): "the playbooks package is below the harness and can't read its register",
 }
 
 
 def test_no_module_types_a_number_that_bounds_something():
     """A module-level number is a limit of the register, or is listed above with why it isn't."""
     typed = set()
-    for p in PACKAGES.glob("*/src/**/*.py"):
-        if p.name == "limits.py":
-            continue
+    for p in PYTHON:
         for name in re.findall(r"^([A-Z][A-Z0-9_]*) *(?:: *[a-z]+)? *= *[0-9]", p.read_text(encoding="utf-8"), re.MULTILINE):
             typed.add((p.relative_to(PACKAGES).parts[0], p.name, name))
     assert typed == set(NOT_LIMITS)
@@ -78,14 +76,41 @@ NOT_LIMITS_IN_A_CALL = {
 
 def test_no_call_types_a_number_that_bounds_something():
     """A field's length or range, a wait or a cache time written as a number inside a call is a limit of the register
-    too. Not seen: a number in a tuple or a ``timedelta``, the playbooks package (below the harness: its manifest's
-    own lengths stay with it), and the chat UI, where a limit is read from ``generated/limits`` by the reviewer's eye."""
+    too. Not seen: a number in a tuple or a ``timedelta``, and the chat UI, where a limit is read from
+    ``generated/limits`` by the reviewer's eye."""
     typed = set()
-    for package in ("harness", "api-gateway", "rag"):
-        for p in (PACKAGES / package / "src").rglob("*.py"):
-            if p.name == "limits.py":
-                continue
-            for found in re.findall(r"\b((?:max_length|min_length|le|ge|lt|gt|timeout|tesseract_timeout|max-age)=[0-9][0-9_.]+)",
-                                    p.read_text(encoding="utf-8")):
-                typed.add((package, p.name, found))
+    for p in PYTHON:
+        for found in re.findall(r"\b((?:max_length|min_length|le|ge|lt|gt|timeout|tesseract_timeout|max-age)=[0-9][0-9_.]+)",
+                                p.read_text(encoding="utf-8")):
+            typed.add((p.relative_to(PACKAGES).parts[0], p.name, found))
     assert typed == set(NOT_LIMITS_IN_A_CALL)
+
+
+# Numbers in a pattern, a length check or a schema that are no limit of the register, each with why.
+NOT_LIMITS_IN_A_PATTERN = {
+    ("harness", "messages.py"): "read by the appliance's services with the standard library only, so it can't read the "
+                                "register: the shapes of a failure's type, places, route and version stay with it",
+}
+
+
+def test_no_pattern_or_length_check_types_a_number_that_bounds_something():
+    """A count of two digits or more in a pattern (``{0,49}``), a length compared with a number of two digits or more,
+    or such a bound in a schema written as a dict is a limit of the register too. Not seen: a number of one digit, a
+    comparison that isn't of a length (``-60 <= n``), a cut written as a slice, and a constant whose name starts with
+    an underscore: the reviewer's eye."""
+    typed = set()
+    for p in PYTHON:
+        if re.search(r'\{\d+,\d{2,}\}|len\([a-z_.]+\) *[<>]=? *\d{2,}|"(?:maxLength|maxItems|maximum|minLength|minItems|minimum)": *\d{2,}',
+                     p.read_text(encoding="utf-8")):
+            typed.add((p.relative_to(PACKAGES).parts[0], p.name))
+    assert typed == set(NOT_LIMITS_IN_A_PATTERN)
+
+
+def test_the_two_copies_the_messages_module_makes_needed_are_the_same():
+    # messages.py can't read the register (standard library only), so the gateway's copy of its bound is kept equal
+    text = (PACKAGES / "harness" / "src" / "suveryn_harness" / "messages.py").read_text(encoding="utf-8")
+    assert f"len(where) <= {limits.reader.crash_places_chars} " in text
+
+
+def test_a_lists_entries_fit_the_two_digits_a_path_writes_them_in():
+    assert limits.playbook.list_entries <= 99  # paths.py and facts.py read an entry's number as one or two digits

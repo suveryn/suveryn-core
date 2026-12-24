@@ -32,7 +32,7 @@ from .guard import neutralise
 from .schemas import ChatRequest, ChatResponse, ModelInfo, Usage
 from .thinking import THINKING_SLACK, THINKING_TOKENS, ThinkSplitter
 from .usage import Kind, UsageRecord, UsageRecorder
-from .limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.harness")
 

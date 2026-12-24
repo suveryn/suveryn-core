@@ -12,7 +12,7 @@ from .. import clock as clock_module
 from ..description import Answer
 from ..problems import Message, refusals
 from .common import admin_or_403, principal
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 router = APIRouter(tags=["clock"])  # the group its operations are in, in the description (description.py)
 

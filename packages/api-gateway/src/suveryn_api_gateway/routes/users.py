@@ -26,7 +26,7 @@ from ..auth import AuthError, AuthUnavailable
 from ..description import Answer
 from ..problems import refusals
 from .common import Scope, admin_or_403, case_settings, cases_or_503, docs_or_503, flush_soon, history_or_503, owner_of, pictures
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 router = APIRouter(tags=["users"])  # the group its operations are in, in the description (description.py)

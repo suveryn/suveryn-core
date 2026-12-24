@@ -57,7 +57,7 @@ from datetime import date, datetime, time
 from pathlib import Path
 
 from .reading import Unreadable
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 # File types by extension. The upload check (``looks_like``) and the reader confirm the content.
 KINDS = {".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx", ".odt": "odt", ".ods": "ods", ".odp": "odp", ".md": "md", ".markdown": "md", ".csv": "csv", ".tsv": "tsv",

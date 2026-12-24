@@ -76,7 +76,7 @@ from starlette.concurrency import run_in_threadpool
 from suveryn_playbooks import LANGUAGES
 
 from .sessions import MemorySessions, Session, SessionsUnavailable, User
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 
@@ -205,7 +205,7 @@ class LoginSealer:
 
     def open(self, cookie: str | None) -> PendingLogin | None:
         """The sign-in in this cookie, or None if it is missing, altered or made with another key."""
-        if not cookie or len(cookie) > 4096:
+        if not cookie or len(cookie) > limits.signin.cookie_chars:
             return None
         try:
             raw = _unb64url(cookie)

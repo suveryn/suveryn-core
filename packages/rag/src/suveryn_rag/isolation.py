@@ -73,7 +73,7 @@ from .config import RagSettings
 from .extract import Extraction
 from .formats import Passage
 from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.rag")
 
@@ -447,7 +447,7 @@ def _progress_from_json(data) -> Progress | None:
 
 def _crash_from_json(kind, where) -> tuple[str, str]:
     """A crash the reader sent, as the gateway logs it: its type and its places, each only if it has their shape."""
-    places = where.split(" < ") if isinstance(where, str) and len(where) <= 1000 else []
+    places = where.split(" < ") if isinstance(where, str) and len(where) <= limits.reader.crash_places_chars else []
     return (kind if isinstance(kind, str) and ERROR_TYPE.fullmatch(kind) else "?",
             " < ".join(places) if places and all(PLACE.fullmatch(p) for p in places) else "?")
 

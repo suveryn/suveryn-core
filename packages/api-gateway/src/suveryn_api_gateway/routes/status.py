@@ -30,7 +30,7 @@ from ..problems import refusals
 from ..references import KEEP_DAYS, FailureReferences, normalised, take_in, tidy
 from .backups import appliance_zone_name
 from .common import Database, admin_or_403, signin_status
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 router = APIRouter(tags=["status"])  # the group its operations are in, in the description (description.py)

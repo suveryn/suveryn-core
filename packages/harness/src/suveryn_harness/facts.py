@@ -40,7 +40,7 @@ from .marking import _utf16, cited_style, marks
 from .identifiers import valid
 from .support import _dates, _figures, citation_issues, unverified_figures
 from .values import Style, as_date, as_number, first_amount, numbers_in
-from .limits import limits
+from suveryn_limits import limits
 
 MAX_VALUE = limits.facts.value_chars
 READ_TOKENS = limits.facts.read_answer_tokens
@@ -498,7 +498,7 @@ async def _read_once(answer, playbook: Playbook, filenames: dict[str, str], case
 # ------------------------------------------------------------------ answers in words (docs/design/playbooks.md, "The chat UI")
 
 MAP_TOKENS = limits.facts.words_answer_tokens
-_MAPPED = re.compile(r"^\s*[-*]?\s*`?([a-z][a-z0-9_]{0,49}(?:\[\d{1,2}\](?:\.[a-z][a-z0-9_]{0,49})?)?)`?\s*[:=]\s*(.+?)\s*$")
+_MAPPED = re.compile(rf"^\s*[-*]?\s*`?([a-z][a-z0-9_]{{0,{limits.playbook.id_chars - 1}}}(?:\[\d{{1,2}}\](?:\.[a-z][a-z0-9_]{{0,{limits.playbook.id_chars - 1}}})?)?)`?\s*[:=]\s*(.+?)\s*$")
 # The model's "no value for any fact": NOTHING, as asked (it was NONE, which a choice's option "none" read like:
 # the GPU round's playbook runs, 5 November: "geen aparte vertrouwenspersoon" placed nothing), or NONE as before.
 _NOTHING = re.compile(r"^\s*(none|nothing|-)\s*\.?\s*$", re.IGNORECASE)

@@ -73,7 +73,7 @@ from .formats import HEAD_BYTES, MAX_EMAIL_PARTS, ODF_NAMES, SUFFIX, email_parts
 from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
 from .store import Scope
 from .naming import named_document
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.rag")
 

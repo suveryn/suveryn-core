@@ -5,6 +5,7 @@ description = "Sūveryn RAG: document extraction (ocr_fast), chunking, embedding
 requires-python = ">=3.12"
 license = "AGPL-3.0-or-later"
 dependencies = [
+    "suveryn-limits",  # the limits register
     "suveryn-harness",
     "docling>=2.40",
     "ocrmypdf>=16.0",
@@ -34,6 +35,7 @@ suveryn-forget = "suveryn_rag.cli:forget_main"
 suveryn-fetch-models = "suveryn_rag.cli:fetch_models_main"
 
 [tool.uv.sources]
+suveryn-limits = { workspace = true }
 suveryn-harness = { workspace = true }
 
 [build-system]

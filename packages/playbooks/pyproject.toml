@@ -5,6 +5,7 @@ description = "Sūveryn playbooks: the official playbooks as manifest files (ide
 requires-python = ">=3.12"
 license = "AGPL-3.0-or-later"
 dependencies = [
+    "suveryn-limits",  # the limits register
     "pydantic>=2.8",
     "pyyaml>=6.0",
     "python-stdnum>=2.2,<3",  # a fact's format may name one of its standard numbers (manifest.standard_number, #100)
@@ -21,3 +22,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/suveryn_playbooks"]
+
+[tool.uv.sources]
+suveryn-limits = { workspace = true }

@@ -461,7 +461,7 @@ def test_a_choice_is_one_of_its_options_and_a_step_may_turn_on_it():
         ("when: contribution_kind == cash}", "when: shares == cash}", "'shares' is number; a condition turns on a choice"),
         ("when: contribution_kind == cash}", "when: colour == cash}", "'colour' is not one of the playbook's facts"),
         ("kind: choice, options: [cash, in_kind]}", "kind: choice}", "kind choice needs 'options'"),
-        ("kind: choice, options: [cash, in_kind]}", "kind: choice, options: [cash]}", "a choice has two to twelve options"),
+        ("kind: choice, options: [cash, in_kind]}", "kind: choice, options: [cash]}", "a choice has 2 to 12 options"),
         ("kind: number}", "kind: number, options: [a, b]}", "'options' only applies to kind choice"),
         ("facts: [sellers, shares, founders, conditions, contribution_kind]", "facts: [sellers, shares, founders, conditions]", "step 'bank': when turns on 'contribution_kind' before any read or ask step it needs settles it"),
     ],

@@ -86,7 +86,7 @@ from .cases import KEEP_PERIODS
 from .db import PgStore
 from .description import Answer
 from .problems import Message
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 # A document's id, as a question names the documents it shows with it.
 DocumentId = Annotated[str, Field(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")]
@@ -183,7 +183,7 @@ class QuestionIn(BaseModel):
     attached: list[DocumentId] = Field(default_factory=list, max_length=limits.request.documents)
     # The case a new conversation is in (None: the personal space); a conversation stays where it was started.
     case_id: str | None = Field(default=None, pattern=r"^[0-9a-fA-F-]{36}$")
-    model: str | None = Field(default=None, pattern=r"^[\w.:-]{1,120}$")
+    model: str | None = Field(default=None, pattern=rf"^[\w.:-]{{1,{limits.request.model_name_chars}}}$")
     thinking: bool = False
     # The answer the question follows (its ``seq``): the one the person has in front of them. None only for the
     # conversation's first question.
@@ -334,13 +334,14 @@ def file_name(question: str) -> str:
     them itself until it saved answers by naming the stored turn, suveryn-tracker#251)."""
     name = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", question)).strip()
     name = re.sub(r"[. ]+$", "", name)
-    return f"{(name[:80].rstrip() if len(name) > 80 else name) or 'answer'}.docx"
+    most = limits.conversation.file_name_chars
+    return f"{(name[:most].rstrip() if len(name) > most else name) or 'answer'}.docx"
 
 
 def title_of(question: str) -> str:
-    """A new conversation's title: its first question, on one line, at most 80 characters."""
-    first = " ".join(question.split())
-    return first if len(first) <= 80 else first[:79].rstrip() + "\u2026"
+    """A new conversation's title: its first question, on one line, cut to ``limits.conversation.first_title_chars``."""
+    first, most = " ".join(question.split()), limits.conversation.first_title_chars
+    return first if len(first) <= most else first[:most - 1].rstrip() + "\u2026"
 
 
 def asked_turn(body: QuestionIn, parent: int | None) -> dict:

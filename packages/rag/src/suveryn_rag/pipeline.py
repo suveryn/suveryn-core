@@ -13,7 +13,7 @@ from pathlib import Path
 
 from suveryn_harness import Citation, PassageContext, SourceRef
 from suveryn_harness.audit import audit
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 from suveryn_harness.values import decimal_style
 from suveryn_harness.guard import instruction_like
 

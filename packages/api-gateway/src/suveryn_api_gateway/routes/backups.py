@@ -33,7 +33,7 @@ from pydantic import BaseModel, Field
 from ..description import Answer
 from ..problems import Message, refusals
 from .common import admin_or_403
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 router = APIRouter(tags=["backups"])  # the group its operations are in, in the description (description.py)
 
@@ -44,7 +44,7 @@ KEY_TEST_DROP = Path(os.environ.get("SUVERYN_BACKUP_KEY_TEST", "/run/suveryn/bac
 AGE_IDENTITY = re.compile(r"AGE-SECRET-KEY-1[02-9AC-HJ-NP-Z]{58}")
 MAX_KEY_FILE = limits.backup.key_file_bytes
 WHEN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
-DISK = re.compile(r"usb-[A-Za-z0-9._-]{1,120}")
+DISK = re.compile(rf"usb-[A-Za-z0-9._-]{{1,{limits.backup.disk_id_chars}}}")
 SETTINGS = Path(os.environ.get("SUVERYN_BACKUP_SETTINGS", "/etc/suveryn/backups.json"))
 SHARE_SECRET = Path(os.environ.get("SUVERYN_BACKUP_SHARE_SECRET", "/etc/suveryn/backups-share.secret"))
 REQUESTS = Path(os.environ.get("SUVERYN_BACKUP_REQUESTS", "/run/suveryn/backup-requests"))
