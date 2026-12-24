@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS usage_rates (
 class UsageSettings:
     database_url: str = ""
     timezone: str = "Europe/Brussels"  # days and weeks in reports follow the office's local time
-    keep_months: int = 24  # raw rows, per person; older ones become the office's monthly totals
+    keep_months: int = limits.usage.kept_months  # raw rows, per person; older ones become the office's monthly totals
 
     @classmethod
     def from_env(cls) -> "UsageSettings":

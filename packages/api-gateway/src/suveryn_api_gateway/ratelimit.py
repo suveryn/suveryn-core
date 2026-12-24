@@ -4,12 +4,12 @@ Before the 2026-10 code review nothing limited how often anyone could call the g
 are generous for people (a notary doesn't ask 20 questions a minute) and stop scripts and floods:
 
 ======================  ==============================  ======================  ===============
-What                    Counted per                     Default (per minute)    Variable
-======================  ==============================  ======================  ===============
-``/auth/...``           client address                  30                      SUVERYN_RATE_SIGN_IN
-a question              signed-in user                  20                      SUVERYN_RATE_CHAT
-``POST /v1/documents``  signed-in user                  30                      SUVERYN_RATE_UPLOADS
-======================  ==============================  ======================  ===============
+What                    Counted per                     Default (per minute)                 Variable
+======================  ==============================  ===================================  ===============
+``/auth/...``           client address                  ``limits.ratelimit.sign_in_requests``  SUVERYN_RATE_SIGN_IN
+a question              signed-in user                  ``limits.ratelimit.chat_requests``     SUVERYN_RATE_CHAT
+``POST /v1/documents``  signed-in user                  ``limits.ratelimit.upload_requests``   SUVERYN_RATE_UPLOADS
+======================  ==============================  ===================================  ===============
 
 Starting a playbook run counts as a question. How many runs read at once is bounded separately
 (``routes/playbooks.py``: two per person, four in all), since one run is a long model call.
@@ -67,9 +67,9 @@ class RateLimiter:
 
 @dataclass(frozen=True)
 class RateLimits:
-    sign_in: int = 30
-    chat: int = 20
-    uploads: int = 30
+    sign_in: int = limits.ratelimit.sign_in_requests
+    chat: int = limits.ratelimit.chat_requests
+    uploads: int = limits.ratelimit.upload_requests
 
     @classmethod
     def from_env(cls) -> "RateLimits":

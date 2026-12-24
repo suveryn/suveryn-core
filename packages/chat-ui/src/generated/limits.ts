@@ -100,7 +100,14 @@ export const limits = {
     "sandbox_check_seconds": 10,
     "ocr_page_seconds": 180,
     "image_least_dpi": 50,
-    "image_most_dpi": 2400
+    "image_most_dpi": 2400,
+    "document_pages": 2000,
+    "document_seconds": 1800,
+    "passage_tokens": 384,
+    "layout_batch_pages": 4,
+    "table_batch_pages": 4,
+    "embed_batch_passages": 16,
+    "mark_by_meaning_share": 0.6
   },
   "search": {
     "common_term_share": 0.2
@@ -149,7 +156,10 @@ export const limits = {
   },
   "ratelimit": {
     "window_seconds": 60,
-    "tracked_keys": 10000
+    "tracked_keys": 10000,
+    "sign_in_requests": 30,
+    "chat_requests": 20,
+    "upload_requests": 30
   },
   "references": {
     "kept_days": 30,
@@ -164,7 +174,9 @@ export const limits = {
     "step_id_chars": 50,
     "fact_id_chars": 120,
     "confirmed_facts": 1000,
-    "reason_chars": 500
+    "reason_chars": 500,
+    "per_person_runs": 2,
+    "at_once_runs": 4
   },
   "conversation": {
     "turns": 500,
@@ -213,10 +225,12 @@ export const limits = {
   },
   "usage": {
     "span_days": 1830,
-    "price_most_per_million": 10000
+    "price_most_per_million": 10000,
+    "kept_months": 24
   },
   "model": {
-    "status_seconds": 5
+    "status_seconds": 5,
+    "silent_seconds": 300
   },
   "screen": {
     "references_page_rows": 10,

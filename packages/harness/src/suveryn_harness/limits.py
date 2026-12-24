@@ -8,8 +8,9 @@ Each limit is a field of its area's model (pydantic, as the rest of the server's
 bounds and where its value comes from (``a_limit``). A name ends in its unit (``UNITS``), so it says what is counted.
 Code reads a limit here and never types the number.
 
-Not here: what describes one model (its pool, slots and limit per request: ``models/manifest.json``), and what an
-office or an installer sets (the settings, ``SUVERYN_*``).
+Not here: what describes one model (its pool, slots and limit per request: ``models/manifest.json``). A setting an
+office or an installer can give (``SUVERYN_*``) is read where it always was; where it is a number that bounds
+something, its default is a limit here.
 
 The chat UI reads the same limits: ``python -m suveryn_harness.limits`` writes them to ``packages/harness/limits.json``,
 from which its ``npm run generate`` writes ``src/generated/limits.ts``. The screen's own limits (the ``screen`` area)
@@ -32,7 +33,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 # What a limit counts: the end of its name.
-UNITS = ("tokens", "chars", "seconds", "passages", "messages", "tries", "chars_per_token", "documents", "share", "times", "places", "facts", "bytes", "uploads", "entries", "pixels", "dpi", "cells", "levels", "parts", "words", "repairs", "sentences", "searches", "days", "ms", "users", "events", "sessions", "keys", "runs", "turns", "results", "references", "oclock", "rows", "conversations", "cases", "hours", "per_million")
+UNITS = ("tokens", "chars", "seconds", "passages", "messages", "tries", "chars_per_token", "documents", "share", "times", "places", "facts", "bytes", "uploads", "entries", "pixels", "dpi", "cells", "levels", "parts", "words", "repairs", "sentences", "searches", "days", "ms", "users", "events", "sessions", "keys", "runs", "turns", "results", "references", "oclock", "rows", "conversations", "cases", "hours", "per_million", "pages", "requests", "months")
 FILE = Path(__file__).resolve().parents[2] / "limits.json"  # for the chat UI's generator; kept in the repository
 
 
@@ -334,6 +335,27 @@ class Reader(Area):
     image_most_dpi: int = a_limit(
         2400, "Above this, a picture's stated resolution is taken as not written by a scanner or camera.",
         "Chosen.")
+    document_pages: int = a_limit(
+        2000, "The most pages a PDF may have; one with more is refused before its text is read. The default of the setting ``SUVERYN_MAX_PAGES``.",
+        "Chosen: a scan of 2,000 pages takes about an hour.")
+    document_seconds: int = a_limit(
+        1800, "The longest reading one document may take. The default of the setting ``SUVERYN_EXTRACT_TIMEOUT_S``.",
+        "Chosen: a 60-page scan takes one to two minutes on 8 cores.")
+    passage_tokens: int = a_limit(
+        384, "The most tokens one passage of a document holds. The default of the setting ``SUVERYN_CHUNK_MAX_TOKENS``.",
+        "Chosen: it holds a full article of a deed, and a citation still points at a specific passage.")
+    layout_batch_pages: int = a_limit(
+        4, "The pages the layout model takes at once on the GPU. The default of the setting ``SUVERYN_LAYOUT_BATCH_SIZE``.",
+        "Docling's default, until measured (suveryn-tracker#58).")
+    table_batch_pages: int = a_limit(
+        4, "The pages the table model takes at once on the GPU. The default of the setting ``SUVERYN_TABLE_BATCH_SIZE``.",
+        "Docling's default, until measured (suveryn-tracker#58).")
+    embed_batch_passages: int = a_limit(
+        16, "The passages the embedding model takes at once. The default of the setting ``SUVERYN_EMBED_BATCH_SIZE``.",
+        "Chosen, until measured (suveryn-tracker#58).")
+    mark_by_meaning_share: float = a_limit(
+        0.6, "The least likeness by meaning for the source card to mark a sentence that shares too few words with its claim; 0 turns it off. The default of the setting ``SUVERYN_MARK_BY_MEANING``.",
+        "Measured on 11 November 2026 with bge-m3 on real contracts and deeds, 106 questions (suveryn-tracker#123).")
 
 
 class Search(Area):
@@ -474,6 +496,15 @@ class Ratelimit(Area):
     tracked_keys: int = a_limit(
         10_000, "The most people and addresses whose requests are counted at once.",
         "Chosen: it bounds the memory.")
+    sign_in_requests: int = a_limit(
+        30, "The sign-in requests one address may make in a window. The default of the setting ``SUVERYN_RATE_SIGN_IN``.",
+        "Chosen.")
+    chat_requests: int = a_limit(
+        20, "The questions one person may ask in a window. The default of the setting ``SUVERYN_RATE_CHAT``.",
+        "Chosen.")
+    upload_requests: int = a_limit(
+        30, "The uploads one person may send in a window. The default of the setting ``SUVERYN_RATE_UPLOADS``.",
+        "Chosen.")
 
 
 class References(Area):
@@ -518,6 +549,12 @@ class Run(Area):
     reason_chars: int = a_limit(
         500, "The most characters the reason for stopping a run may have.",
         "Chosen.")
+    per_person_runs: int = a_limit(
+        2, "The playbook runs one person may have reading at once. The default of the setting ``SUVERYN_PLAYBOOK_RUNS_PER_USER``.",
+        "Chosen.")
+    at_once_runs: int = a_limit(
+        4, "The playbook runs that may be reading at once, of everyone. The default of the setting ``SUVERYN_PLAYBOOK_RUNS``.",
+        "Chosen: llama-server answers four requests side by side.")
 
 
 class Conversation(Area):
@@ -657,6 +694,9 @@ class Usage(Area):
     price_most_per_million: int = a_limit(
         10000, "The highest price per million tokens an office may set.",
         "Chosen.")
+    kept_months: int = a_limit(
+        24, "The months a person's usage rows are kept before they become the office's monthly totals. The default of the setting ``SUVERYN_USAGE_KEEP_MONTHS``.",
+        "Chosen.")
 
 
 class Model(Area):
@@ -665,6 +705,9 @@ class Model(Area):
     status_seconds: float = a_limit(
         5.0, "The longest the model's server may take to say how it is.",
         "Chosen.")
+    silent_seconds: float = a_limit(
+        300.0, "The longest the model may stay silent before an answer's first piece, or between two. The default of the setting ``SUVERYN_LLM_TIMEOUT_S``.",
+        "Chosen: a whole-document summary of a 60-page deed took about 60 s in the benchmark; the rest is room for a queue.")
 
 
 class Screen(Area):

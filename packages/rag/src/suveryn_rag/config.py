@@ -3,6 +3,7 @@
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from suveryn_harness.limits import limits
 
 
 def _default_jobs() -> int:
@@ -29,13 +30,13 @@ class RagSettings:
     ocr_jobs: int = field(default_factory=_default_jobs)
     # 384 tokens: big enough to hold a full article of a deed, small enough that a citation
     # points at a specific passage.
-    chunk_max_tokens: int = 384
+    chunk_max_tokens: int = limits.reader.passage_tokens
     # Private scratch space for intermediate files (searchable PDFs, OCR work files).
     # Never /tmp: a searchable copy of a document is the full confidential document.
     work_dir: Path = Path.home() / ".local" / "state" / "suveryn" / "work"
     # Uploaded PDFs are read in a separate process without the gateway's secrets (see ``isolation``).
     isolate_extraction: bool = True
-    extract_timeout_s: int = 1800  # per document; a 60-page scan takes 1-2 minutes on 8 cores
+    extract_timeout_s: int = limits.reader.document_seconds  # per document
     extract_wrapper: str = ""      # command prefix for the reader process, e.g. a sandbox (appliance)
     # When the reader runs as its own user (suveryn-appliance's sandbox), it can't enter the gateway's
     # 0700 work_dir. Then uploads wait in ``extract_inbox`` (provisioned: owner the gateway, group the
@@ -47,13 +48,13 @@ class RagSettings:
     extract_unsandboxed: bool = False
     # start the next fresh reader while one works (suveryn-tracker#385); off: start readers only when needed
     extract_spare: bool = True
-    max_pages: int = 2000  # a PDF with more pages is refused before OCR (a 2,000-page scan takes about an hour)
+    max_pages: int = limits.reader.document_pages  # a PDF with more pages is refused before OCR
     # Pages Docling's layout and table models take at once on the GPU, and passages the embedder takes at
     # once: Docling's and our defaults until measured (suveryn-tracker#58). Larger batches use more GPU
     # memory beside the language model; layout falls back to the CPU on out-of-memory.
-    layout_batch_size: int = 4
-    table_batch_size: int = 4
-    embed_batch_size: int = 16
+    layout_batch_size: int = limits.reader.layout_batch_pages
+    table_batch_size: int = limits.reader.table_batch_pages
+    embed_batch_size: int = limits.reader.embed_batch_passages
     # Marking by meaning (suveryn-tracker#25, step 3): the least cosine similarity, by the embedding model, for the
     # source card to mark a sentence that shares too few words with its claim (a paraphrase, another language).
     # On at 0.6 (suveryn-tracker#123), measured on 11 November 2026 with bge-m3 on real contracts and deeds, 106
@@ -61,7 +62,7 @@ class RagSettings:
     # a read sample of 16 was 16 right, each a Dutch answer on an English or French source. A wrong mark costs the
     # reader a line: it is no check. Before changing the number or the embedding model, measure again
     # (scripts/meaning-benchmark, and the real-deed round, suveryn-tracker#50). 0: off.
-    mark_by_meaning: float = 0.6
+    mark_by_meaning: float = limits.reader.mark_by_meaning_share
 
     @classmethod
     def from_env(cls) -> "RagSettings":
