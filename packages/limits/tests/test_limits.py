@@ -2,6 +2,8 @@
 is a typed field there, named for what it counts, with what it bounds and where its value comes from; code reads it
 there and never types the number; the chat UI's copy is generated from it."""
 
+import inspect
+import json
 import re
 from pathlib import Path
 
@@ -33,6 +35,7 @@ def test_every_limit_says_what_it_bounds_where_its_value_comes_from_and_what_it_
 
 def test_every_limit_is_read_somewhere_and_every_read_names_a_limit():
     read = {m for p in SOURCES for m in READ.findall(p.read_text(encoding="utf-8"))}
+    read |= set(READ.findall(inspect.getsource(register.setup_text)))  # the web setup reads its own through its file
     assert read == {(area, name) for area, name, _ in every_limit()}
 
 
@@ -61,7 +64,7 @@ def test_no_module_types_a_number_that_bounds_something():
     """A module-level number is a limit of the register, or is listed above with why it isn't."""
     typed = set()
     for p in PYTHON:
-        for name in re.findall(r"^([A-Z][A-Z0-9_]*) *(?:: *[a-z]+)? *= *[0-9]", p.read_text(encoding="utf-8"), re.MULTILINE):
+        for name in re.findall(r"^(_?[A-Z][A-Z0-9_]*) *(?:: *[a-z]+)? *= *[0-9]", p.read_text(encoding="utf-8"), re.MULTILINE):
             typed.add((p.relative_to(PACKAGES).parts[0], p.name, name))
     assert typed == set(NOT_LIMITS)
 
@@ -114,3 +117,26 @@ def test_the_two_copies_the_messages_module_makes_needed_are_the_same():
 
 def test_a_lists_entries_fit_the_two_digits_a_path_writes_them_in():
     assert limits.playbook.list_entries <= 99  # paths.py and facts.py read an entry's number as one or two digits
+
+
+# Cuts that are no limit of the register, each with why.
+NOT_LIMITS_IN_A_CUT = {
+    ("harness", "messages.py"): "read by the appliance's services with the standard library only",
+    ("api-gateway", "sessions.py"): "the twelve bytes an AES-GCM seal starts with: a fact of the method",
+    ("api-gateway", "auth.py"): "the twelve bytes an AES-GCM seal starts with: a fact of the method",
+    ("api-gateway", "avatars.py"): "the sixteen characters of a picture's version tag: a name's length, bounding nothing",
+    ("rag", "formats.py"): "the 1,024 bytes HTML gives its character set in: a fact of the format",
+}
+
+
+def test_no_cut_types_a_number_that_bounds_something():
+    """Text or a list shortened to a number of two digits or more (``name[:40]``) is a limit of the register too."""
+    typed = set()
+    for p in PYTHON:
+        if re.search(r"\[:[0-9]{2,}\]|\[-[0-9]{2,}:\]", p.read_text(encoding="utf-8")):
+            typed.add((p.relative_to(PACKAGES).parts[0], p.name))
+    assert typed == set(NOT_LIMITS_IN_A_CUT)
+
+
+def test_the_web_setups_file_is_what_the_register_holds():
+    assert json.loads(register.SETUP_FILE.read_text(encoding="utf-8")) == json.loads(register.setup_text())

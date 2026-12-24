@@ -13,8 +13,8 @@ limits.pool.stop_hold_seconds
 ## How it works
 
 - Each limit is a field of its area's model (pydantic): typed, with what it bounds and where its value comes from. Its name ends in what it counts.
-- Code reads a limit here and never types the number. Three tests look for a number typed in code (`tests/test_limits.py`): at module level, inside a call, and in a pattern, a length check or a schema; one found fails unless the test lists it with why. Each test's own text says what it doesn't see.
-- `uv run python -m suveryn_limits` writes `limits.json` beside this README. The chat UI's `npm run generate` writes `src/generated/limits.ts` from it. A limit that changes changes both files in the same PR.
+- Code reads a limit here and never types the number. Four tests look for a number typed in code (`tests/test_limits.py`): at module level, inside a call, in a pattern, a length check or a schema, and in a cut (`name[:40]`); one found fails unless the test lists it with why. Each test's own text says what it doesn't see.
+- `uv run python -m suveryn_limits` writes `limits.json` beside this README, and the web setup's four field lengths to the harness's `setup-limits.json`, which the setup screen and the appliance's setup service read. The chat UI's `npm run generate` writes `src/generated/limits.ts` from it. A limit that changes changes both files in the same PR.
 
 ## What is not here
 

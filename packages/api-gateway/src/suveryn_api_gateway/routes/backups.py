@@ -321,8 +321,8 @@ async def get_backup_request(rid: str, request: Request):
         raw = None
     if not isinstance(raw, dict) or raw.get("id") != rid:
         return RequestAnswer(id=rid, pending=True)
-    fields = {str(k)[:40]: why(v) for k, v in raw["fields"].items()} if isinstance(raw.get("fields"), dict) else None
-    disks = [{"id": d["id"], "name": str(d.get("name", ""))[:120], "size_bytes": int(d.get("size_bytes") or 0)}
+    fields = {str(k)[:limits.backup.reported_field_chars]: why(v) for k, v in raw["fields"].items()} if isinstance(raw.get("fields"), dict) else None
+    disks = [{"id": d["id"], "name": str(d.get("name", ""))[:limits.backup.disk_name_chars], "size_bytes": int(d.get("size_bytes") or 0)}
              for d in raw.get("disks") or [] if isinstance(d, dict) and isinstance(d.get("id"), str) and DISK.fullmatch(d["id"])] \
         if isinstance(raw.get("disks"), list) else None
     ok = bool(raw.get("ok"))

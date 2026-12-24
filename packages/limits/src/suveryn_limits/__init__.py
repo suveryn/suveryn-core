@@ -22,9 +22,8 @@ screen shows a passing sign or waits between two looks at a job; the sizes of th
 (``lru_cache``); and the shapes the messages module checks a failure's fields by, as the appliance reads that module
 with the standard library only.
 
-Not moved yet: a cut written as a slice (a name or a message shortened to so many characters, about fifteen places
-in the gateway, the reader and the harness), and the web setup's four field lengths (``setup-limits.json`` in the
-harness, which the appliance reads as a file).
+Nor a fact of a method written as a cut: the twelve bytes an AES-GCM seal starts with, the 1,024 bytes HTML gives
+its character set in, the sixteen characters of a picture's version tag.
 """
 
 from __future__ import annotations
@@ -37,8 +36,10 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 # What a limit counts: the end of its name.
-UNITS = ("tokens", "chars", "seconds", "passages", "messages", "tries", "chars_per_token", "documents", "share", "times", "places", "facts", "bytes", "uploads", "entries", "pixels", "dpi", "cells", "levels", "parts", "words", "repairs", "sentences", "searches", "days", "ms", "users", "events", "sessions", "keys", "runs", "turns", "results", "references", "oclock", "rows", "conversations", "cases", "hours", "per_million", "pages", "requests", "months", "steps", "types", "options", "fields", "sources")
+UNITS = ("tokens", "chars", "seconds", "passages", "messages", "tries", "chars_per_token", "documents", "share", "times", "places", "facts", "bytes", "uploads", "entries", "pixels", "dpi", "cells", "levels", "parts", "words", "repairs", "sentences", "searches", "days", "ms", "users", "events", "sessions", "keys", "runs", "turns", "results", "references", "oclock", "rows", "conversations", "cases", "hours", "per_million", "pages", "requests", "months", "steps", "types", "options", "fields", "sources", "lines", "year")
 FILE = Path(__file__).resolve().parents[2] / "limits.json"  # for the chat UI's generator; kept in the repository
+# The web setup's field lengths, for the setup screen and the appliance's setup service; kept in the repository
+SETUP_FILE = Path(__file__).resolve().parents[3] / "harness" / "src" / "suveryn_harness" / "setup-limits.json"
 
 
 def a_limit(value: int | float, bounds: str, origin: str):
@@ -223,6 +224,15 @@ class Facts(Area):
     words_answer_tokens: int = a_limit(
         512, "The room the model has to place an answer given in words onto the facts.",
         "Chosen: a line per fact.")
+    year_gap_chars: int = a_limit(
+        12, "The most characters between a date's year and its day for them to be read as one date.",
+        "Chosen: a comma, a full stop, a line or two.")
+    earliest_year: int = a_limit(
+        1800, "The earliest year read as a date's year.",
+        "Chosen.")
+    latest_year: int = a_limit(
+        2100, "The latest year read as a date's year.",
+        "Chosen.")
 
 
 class Scan(Area):
@@ -282,6 +292,9 @@ class Upload(Area):
         "Chosen: a zip bomb stops here.")
     form_overhead_bytes: int = a_limit(
         65_536, "The room allowed around an uploaded file for the form's boundaries and headers.",
+        "Chosen.")
+    file_name_chars: int = a_limit(
+        200, "The most characters of an uploaded file's name that are kept.",
         "Chosen.")
 
 
@@ -369,6 +382,18 @@ class Reader(Area):
     crash_places_chars: int = a_limit(
         1000, "The most characters of the places a crashed reader names that the gateway logs.",
         "The same bound the messages module puts on a failure's places.")
+    error_chars: int = a_limit(
+        200, "The most characters of what went wrong with a document that are kept and logged.",
+        "Chosen.")
+    failure_chars: int = a_limit(
+        300, "The most characters of a reader's failure that the gateway keeps.",
+        "Chosen.")
+    mark_line_chars: int = a_limit(
+        200, "The most characters of the line a status mark was found on that are kept.",
+        "Chosen.")
+    csv_sample_lines: int = a_limit(
+        20, "The lines of a CSV file looked at to tell which separator it uses.",
+        "Chosen.")
 
 
 class Search(Area):
@@ -625,6 +650,9 @@ class Cases(Area):
     member_chars: int = a_limit(
         200, "The most characters the id of a person given access may have.",
         "Chosen.")
+    named_from_directory_users: int = a_limit(
+        20, "The most people without a name in a case's access log whose names are looked up in the directory for one listing.",
+        "Chosen: each is a request to the directory.")
 
 
 class Office(Area):
@@ -658,6 +686,12 @@ class Backup(Area):
         "Chosen.")
     disk_id_chars: int = a_limit(
         120, "The most characters of a USB disk's id after its prefix.",
+        "Chosen.")
+    reported_field_chars: int = a_limit(
+        40, "The most characters of a field's name in what a backup check reports.",
+        "Chosen.")
+    disk_name_chars: int = a_limit(
+        120, "The most characters of a backup disk's name that are shown.",
         "Chosen.")
 
 
@@ -741,6 +775,12 @@ class Model(Area):
     silent_seconds: float = a_limit(
         300.0, "The longest the model may stay silent before an answer's first piece, or between two. The default of the setting ``SUVERYN_LLM_TIMEOUT_S``.",
         "Chosen: a whole-document summary of a 60-page deed took about 60 s in the benchmark; the rest is room for a queue.")
+    error_chars: int = a_limit(
+        200, "The most characters of the model server's error that a failure keeps.",
+        "Chosen.")
+    content_type_chars: int = a_limit(
+        50, "The most characters of an unexpected content type that a failure keeps.",
+        "Chosen.")
 
 
 class Playbook(Area):
@@ -811,6 +851,22 @@ class Guard(Area):
         "Chosen.")
     previous_gap_chars: int = a_limit(
         30, "The most characters between the word for what came before and the word for instructions.",
+        "Chosen.")
+
+
+class Setup(Area):
+    """The first administrator's account, as the web setup takes it. The setup screen and the appliance's setup
+    service read these from ``setup-limits.json`` in the harness, which is written from here (``python -m
+    suveryn_limits``); the email address's length is ``accounts.email_chars``."""
+
+    name_chars: int = a_limit(
+        200, "The most characters the first administrator's name may have.",
+        "Chosen.")
+    password_fewest_chars: int = a_limit(
+        15, "The fewest characters a password may have.",
+        "The password policy of the realm (the gateway's ``keycloak`` folder).")
+    password_most_chars: int = a_limit(
+        512, "The most characters a password may have.",
         "Chosen.")
 
 
@@ -935,6 +991,7 @@ class Limits(Area):
     model: Model = Model()
     playbook: Playbook = Playbook()
     guard: Guard = Guard()
+    setup: Setup = Setup()
     screen: Screen = Screen()
 
 
@@ -946,17 +1003,27 @@ def as_text() -> str:
     return json.dumps(limits.model_dump(), indent=2) + "\n"
 
 
+def setup_text() -> str:
+    """The web setup's field lengths under the names its readers know them by."""
+    return json.dumps({"name_max": limits.setup.name_chars, "email_max": limits.accounts.email_chars,
+                       "password_min": limits.setup.password_fewest_chars,
+                       "password_max": limits.setup.password_most_chars}, indent=2) + "\n"
+
+
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="python -m suveryn_limits", description="Write the limits to limits.json, for the chat UI.")
-    parser.add_argument("--check", action="store_true", help="write nothing; fail when the file isn't what the register holds")
+    parser = argparse.ArgumentParser(prog="python -m suveryn_limits", description="Write the limits to limits.json, for the chat UI, and the web setup's to setup-limits.json.")
+    parser.add_argument("--check", action="store_true", help="write nothing; fail when a file isn't what the register holds")
+    files = ((FILE, as_text()), (SETUP_FILE, setup_text()))
     if parser.parse_args(argv).check:
-        if not FILE.exists() or FILE.read_text(encoding="utf-8") != as_text():
-            print(f"{FILE.name} isn't what the register holds: run `uv run python -m suveryn_limits` and commit "
+        stale = [f.name for f, text in files if not f.exists() or f.read_text(encoding="utf-8") != text]
+        if stale:
+            print(f"{', '.join(stale)} isn't what the register holds: run `uv run python -m suveryn_limits` and commit "
                   "the file with the change", file=sys.stderr)
             return 1
         return 0
-    FILE.write_text(as_text(), encoding="utf-8")
-    print(f"wrote {FILE}")
+    for f, text in files:
+        f.write_text(text, encoding="utf-8")
+        print(f"wrote {f}")
     return 0
 
 

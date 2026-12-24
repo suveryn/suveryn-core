@@ -60,7 +60,10 @@ export const limits = {
     "read_answer_tokens": 6144,
     "asked_alone_chars": 8000,
     "asked_alone_facts": 6,
-    "words_answer_tokens": 512
+    "words_answer_tokens": 512,
+    "year_gap_chars": 12,
+    "earliest_year": 1800,
+    "latest_year": 2100
   },
   "scan": {
     "fewest_text_chars": 50,
@@ -81,7 +84,8 @@ export const limits = {
     "finished_kept_seconds": 3600,
     "archive_entries": 1000,
     "unpacked_bytes": 314572800,
-    "form_overhead_bytes": 65536
+    "form_overhead_bytes": 65536,
+    "file_name_chars": 200
   },
   "reader": {
     "old_office_seconds": 180,
@@ -110,7 +114,11 @@ export const limits = {
     "table_batch_pages": 4,
     "embed_batch_passages": 16,
     "mark_by_meaning_share": 0.6,
-    "crash_places_chars": 1000
+    "crash_places_chars": 1000,
+    "error_chars": 200,
+    "failure_chars": 300,
+    "mark_line_chars": 200,
+    "csv_sample_lines": 20
   },
   "search": {
     "common_term_share": 0.2
@@ -199,7 +207,8 @@ export const limits = {
     "reference_chars": 100,
     "name_chars": 200,
     "type_chars": 50,
-    "member_chars": 200
+    "member_chars": 200,
+    "named_from_directory_users": 20
   },
   "office": {
     "name_chars": 120
@@ -211,7 +220,9 @@ export const limits = {
     "address_chars": 512,
     "user_chars": 256,
     "password_chars": 512,
-    "disk_id_chars": 120
+    "disk_id_chars": 120,
+    "reported_field_chars": 40,
+    "disk_name_chars": 120
   },
   "status": {
     "check_seconds": 60,
@@ -240,7 +251,9 @@ export const limits = {
   },
   "model": {
     "status_seconds": 5,
-    "silent_seconds": 300
+    "silent_seconds": 300,
+    "error_chars": 200,
+    "content_type_chars": 50
   },
   "playbook": {
     "steps": 50,
@@ -265,6 +278,11 @@ export const limits = {
     "token_name_chars": 30,
     "ignore_gap_chars": 40,
     "previous_gap_chars": 30
+  },
+  "setup": {
+    "name_chars": 200,
+    "password_fewest_chars": 15,
+    "password_most_chars": 512
   },
   "screen": {
     "references_page_rows": 10,
