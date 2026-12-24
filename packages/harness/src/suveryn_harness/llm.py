@@ -32,7 +32,7 @@ from .guard import neutralise
 from .schemas import ChatRequest, ChatResponse, ModelInfo, Usage
 from .thinking import THINKING_SLACK, THINKING_TOKENS, ThinkSplitter
 from .usage import Kind, UsageRecord, UsageRecorder
-from .limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.harness")
 
@@ -361,10 +361,10 @@ class LlamaServerClient:
                     body = (await r.aread()).decode(errors="replace")
                     if r.status_code == 400 and "exceed_context_size_error" in body:
                         raise OverSlot("model backend refused the request as longer than its slot")
-                    raise BackendError(f"model backend returned HTTP {r.status_code}: {body[:200]}")
+                    raise BackendError(f"model backend returned HTTP {r.status_code}: {body[:limits.model.error_chars]}")
                 if not r.headers.get("content-type", "").startswith("text/event-stream"):
                     # a server that answered in one go, or not with an answer at all: nothing to read as a stream
-                    raise UnreadableAnswer(f"model backend did not stream its answer: {r.headers.get('content-type', '')[:50]}")
+                    raise UnreadableAnswer(f"model backend did not stream its answer: {r.headers.get('content-type', '')[:limits.model.content_type_chars]}")
                 async for line in r.aiter_lines():
                     if not line.startswith("data: "):
                         continue
@@ -376,7 +376,7 @@ class LlamaServerClient:
                         d = json.loads(data)
                         if isinstance(e := d.get("error"), dict):
                             # llama-server failing after it began to answer: an event, the HTTP status already sent
-                            raise BackendError(f"model backend failed while answering: {e.get('type')} {e.get('code')}"[:200])
+                            raise BackendError(f"model backend failed while answering: {e.get('type')} {e.get('code')}"[:limits.model.error_chars])
                         if isinstance(t := d.get("timings"), dict):
                             prompt_n = int(t.get("prompt_n") or prompt_n)
                             predicted_n = int(t.get("predicted_n") or predicted_n)

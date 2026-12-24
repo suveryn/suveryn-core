@@ -21,6 +21,7 @@ members = [
     "suveryn-api-gateway",
     "suveryn-core",
     "suveryn-harness",
+    "suveryn-limits",
     "suveryn-playbooks",
     "suveryn-rag",
 ]
@@ -3726,6 +3727,7 @@ dependencies = [
     { name = "pyjwt", extra = ["crypto"] },
     { name = "python-multipart" },
     { name = "suveryn-harness" },
+    { name = "suveryn-limits" },
     { name = "suveryn-playbooks" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -3738,6 +3740,7 @@ requires-dist = [
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10" },
     { name = "python-multipart", specifier = ">=0.0.9" },
     { name = "suveryn-harness", editable = "packages/harness" },
+    { name = "suveryn-limits", editable = "packages/limits" },
     { name = "suveryn-playbooks", editable = "packages/playbooks" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
 ]
@@ -3791,6 +3794,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "python-stdnum" },
     { name = "spacy" },
+    { name = "suveryn-limits" },
     { name = "suveryn-playbooks" },
 ]
 
@@ -3805,8 +3809,20 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.8" },
     { name = "python-stdnum", specifier = ">=2.2,<3" },
     { name = "spacy", specifier = ">=3.8,<3.9" },
+    { name = "suveryn-limits", editable = "packages/limits" },
     { name = "suveryn-playbooks", editable = "packages/playbooks" },
 ]
+
+[[package]]
+name = "suveryn-limits"
+version = "0.1.0"
+source = { editable = "packages/limits" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.8" }]
 
 [[package]]
 name = "suveryn-playbooks"
@@ -3816,6 +3832,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "python-stdnum" },
     { name = "pyyaml" },
+    { name = "suveryn-limits" },
 ]
 
 [package.metadata]
@@ -3823,6 +3840,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.8" },
     { name = "python-stdnum", specifier = ">=2.2,<3" },
     { name = "pyyaml", specifier = ">=6.0" },
+    { name = "suveryn-limits", editable = "packages/limits" },
 ]
 
 [[package]]
@@ -3845,6 +3863,7 @@ dependencies = [
     { name = "python-pptx" },
     { name = "sentence-transformers" },
     { name = "suveryn-harness" },
+    { name = "suveryn-limits" },
     { name = "xlrd" },
 ]
 
@@ -3865,6 +3884,7 @@ requires-dist = [
     { name = "python-pptx", specifier = ">=1.0" },
     { name = "sentence-transformers", specifier = ">=3.0" },
     { name = "suveryn-harness", editable = "packages/harness" },
+    { name = "suveryn-limits", editable = "packages/limits" },
     { name = "xlrd", specifier = ">=2.0.1" },
 ]
 

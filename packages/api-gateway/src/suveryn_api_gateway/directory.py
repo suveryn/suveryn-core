@@ -26,7 +26,7 @@ import httpx
 from suveryn_playbooks import LANGUAGES
 
 from .description import Answer
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 ADMIN_ROLE = "suveryn-admin"  # the realm role; routes/common.py names the same
@@ -122,7 +122,7 @@ class Directory:
             if hit and time.monotonic() - hit[0] < CACHE_S:
                 return hit[1][:limit]
             people = await self._fetch(key, limit)
-            if len(self._cache) > 200:
+            if len(self._cache) > limits.directory.cached_searches:
                 self._cache.clear()
             self._cache[key] = (time.monotonic(), people)
             return people
@@ -131,7 +131,7 @@ class Directory:
         """One enabled account by its id, or None."""
         if not self.configured:
             raise DirectoryUnavailable("the directory isn't configured on this server")
-        if not sub or "/" in sub or len(sub) > 200:
+        if not sub or "/" in sub or len(sub) > limits.directory.id_chars:
             return None
         r = await self._admin_get(f"/users/{sub}")
         if r.status_code == 404:
@@ -145,7 +145,7 @@ class Directory:
         the product's languages; None when it has none, or the account is gone or switched off."""
         if not self.configured:
             raise DirectoryUnavailable("the directory isn't configured on this server")
-        if not sub or "/" in sub or len(sub) > 200:
+        if not sub or "/" in sub or len(sub) > limits.directory.id_chars:
             return None
         r = await self._admin_get(f"/users/{sub}")
         if r.status_code == 404:

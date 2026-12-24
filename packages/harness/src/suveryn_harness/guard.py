@@ -20,13 +20,15 @@ Nothing here changes stored documents or cited passages; it applies to the promp
 import re
 
 from .language import WORDS, any_of, words
+from suveryn_limits import limits
 
 ZWSP = "\u200b"
 
 # Turn and role markers of the chat templates sūveryn's models use (Qwen: ChatML; Mistral: [INST],
 # [SYSTEM_PROMPT]) and of other common templates, plus reasoning tags.
 CONTROL = re.compile(
-    r"<\|[a-z_]{2,30}\|>|\[/?(?:INST|SYSTEM_PROMPT|AVAILABLE_TOOLS|TOOL_CALLS|TOOL_RESULTS)\]|</?s>|<</?SYS>>"
+    rf"<\|[a-z_]{{2,{limits.guard.token_name_chars}}}\|>|"
+    r"\[/?(?:INST|SYSTEM_PROMPT|AVAILABLE_TOOLS|TOOL_CALLS|TOOL_RESULTS)\]|</?s>|<</?SYS>>"
     r"|<(?:start|end)_of_turn>|</?think>",
     re.IGNORECASE)
 
@@ -35,7 +37,7 @@ _AI = any_of(words("ai_names"))
 INSTRUCTION_LIKE: list[tuple[str, re.Pattern]] = [(kind, re.compile(p, re.IGNORECASE)) for kind, p in [
     # "ignore ... previous ... instructions", per language so one language's words aren't mixed with another's
     ("ignore-instructions", "|".join(
-        rf"\b{any_of(t['ai_ignore'])}\b.{{0,40}}\b{any_of(t['ai_previous'])}\b.{{0,30}}\b{any_of(t['ai_instructions'])}"
+        rf"\b{any_of(t['ai_ignore'])}\b.{{0,{limits.guard.ignore_gap_chars}}}\b{any_of(t['ai_previous'])}\b.{{0,{limits.guard.previous_gap_chars}}}\b{any_of(t['ai_instructions'])}"
         for t in WORDS.values())),
     ("role-change", r"\b" + any_of(words("ai_role_change"), space=" ") + r"\b"),
     ("addressed-to-ai",

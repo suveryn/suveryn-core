@@ -36,6 +36,7 @@ from ..cases import (
 from ..directory import DirectoryUnavailable, Person
 from ..problems import refusals
 from .users import _do, as_admin
+from suveryn_limits import limits
 from .common import (
     LOCAL_OWNER,
     CleanupUnavailable,
@@ -329,7 +330,7 @@ async def list_case_events(case_id: str, request: Request):
     nameless = {e.user for e in events if not e.name and e.user}
     names: dict[str, str] = {}
     directory = getattr(request.app.state, "directory", None)
-    for sub in list(nameless)[:20] if directory is not None else []:
+    for sub in list(nameless)[:limits.cases.named_from_directory_users] if directory is not None else []:
         try:
             person = await directory.get(sub)
         except Exception:  # noqa: BLE001 - a missing name is cosmetic

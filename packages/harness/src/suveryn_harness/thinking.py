@@ -14,7 +14,7 @@ Data handling: the reasoning quotes the documents as the answer does. It is stre
 and saved with their conversation like the answer, never logged.
 """
 
-from .limits import limits
+from suveryn_limits import limits
 
 OPEN, CLOSE = "<think>", "</think>"
 

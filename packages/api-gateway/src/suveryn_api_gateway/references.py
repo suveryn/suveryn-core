@@ -21,7 +21,7 @@ from suveryn_harness.messages import CODES, PARTS, REFERENCE, handover_folder, l
 
 from .db import PgStore
 from .description import Answer
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 

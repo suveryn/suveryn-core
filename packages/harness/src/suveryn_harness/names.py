@@ -20,7 +20,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .language import WORDS, fold
-from .limits import limits
+from suveryn_limits import limits
 
 # The pipeline of each language of suveryn_playbooks.LANGUAGES: a language added to the platform gets its pipeline here,
 # its ``titles`` list, and its countries' legal forms (tests/test_names.py fails without; docs/translations.md).

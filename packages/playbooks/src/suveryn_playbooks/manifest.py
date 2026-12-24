@@ -52,15 +52,16 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from ._model import Calendar, CaseType, Fact, FactKind, LeafKind, Playbook, Step, StepKind, Wording
 from .paths import MAX_ENTRIES
+from suveryn_limits import limits
 
 MANIFEST_VERSIONS = (3,)
-_STEP_ID = re.compile(r"^[a-z][a-z0-9_-]{0,49}$")
+_STEP_ID = re.compile(rf"^[a-z][a-z0-9_-]{{0,{limits.playbook.id_chars - 1}}}$")
 
 _ID = re.compile(r"^playbook/[a-z0-9-]+/[a-z0-9-]+$")
 _PACK = re.compile(r"^pack/[a-z0-9-]+$")
 _VERSION = re.compile(r"^[1-9][0-9]*\.[0-9]+$")
-_FACT_ID = re.compile(r"^[a-z][a-z0-9_]{0,49}$")   # the UI's vocabulary and the run's JSON key on it
-_CASE_TYPE = re.compile(r"^[a-z][a-z0-9-]{0,49}$")
+_FACT_ID = re.compile(rf"^[a-z][a-z0-9_]{{0,{limits.playbook.id_chars - 1}}}$")   # the UI's vocabulary and the run's JSON key on it
+_CASE_TYPE = re.compile(rf"^[a-z][a-z0-9-]{{0,{limits.playbook.id_chars - 1}}}$")
 
 
 # A fact's form (suveryn_harness.identifiers): python-stdnum's standard numbers by their module names ("be.ssn",
@@ -80,7 +81,7 @@ class FieldSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     id: str = Field(pattern=_FACT_ID.pattern, description="Stable within the list; labelled as <list id>.<field id>")
-    ask: str = Field(min_length=1, max_length=500, description="What the field is, in the words the model gets (English)")
+    ask: str = Field(min_length=1, max_length=limits.playbook.ask_chars, description="What the field is, in the words the model gets (English)")
     kind: LeafKind = Field(default="text", description="text, amount, date or number: decides which checks apply")
     counts_from: str | None = Field(default=None, pattern=_FACT_ID.pattern,
                                     description="date only: the date fact a term written instead of a date counts from "
@@ -105,10 +106,11 @@ class FactSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     id: str = Field(pattern=_FACT_ID.pattern, description="Stable id; the UI's labels and the run's facts key on it")
-    ask: str = Field(min_length=1, max_length=500, description="What the fact is, in the words the model gets (English)")
+    ask: str = Field(min_length=1, max_length=limits.playbook.ask_chars, description="What the fact is, in the words the model gets (English)")
     kind: FactKind = Field(default="text", description="text, amount, date or number: decides which checks apply; choice (format 3): one of options; list (format 3): several entries")
     of: tuple[FieldSpec, ...] | LeafKind | None = Field(default=None, description="list only: the entries' fields (a record each), or the kind of each entry's one value")
-    options: tuple[str, ...] | None = Field(default=None, description="choice only: the option ids (cash, in_kind), two to twelve")
+    options: tuple[str, ...] | None = Field(default=None, description="choice only: the option ids (cash, in_kind), "
+                                                    f"{limits.playbook.choice_fewest_options} to {limits.playbook.choice_most_options}")
     counts_from: str | None = Field(default=None, pattern=_FACT_ID.pattern,
                                     description="date only: the date fact a term written instead of a date counts from "
                                                 "(\"four months after the signing\": agreement_date); sūveryn works the date out, "
@@ -124,8 +126,8 @@ class FactSpec(BaseModel):
     @classmethod
     def _options(cls, v):
         if v is not None:
-            if not 2 <= len(v) <= 12:
-                raise ValueError("a choice has two to twelve options")
+            if not limits.playbook.choice_fewest_options <= len(v) <= limits.playbook.choice_most_options:
+                raise ValueError(f"a choice has {limits.playbook.choice_fewest_options} to {limits.playbook.choice_most_options} options")
             for o in v:
                 if not _FACT_ID.match(o):
                     raise ValueError(f"option {o!r}: lower-case letters, digits and underscores")
@@ -141,8 +143,8 @@ class FactSpec(BaseModel):
         if isinstance(v, tuple):
             if not v:
                 raise ValueError("a list of records needs at least one field")
-            if len(v) > 20:
-                raise ValueError("at most 20 fields per entry")
+            if len(v) > limits.playbook.entry_fields:
+                raise ValueError(f"at most {limits.playbook.entry_fields} fields per entry")
             ids = [f.id for f in v]
             if len(set(ids)) != len(ids):
                 raise ValueError("field " + ", ".join(sorted({i for i in ids if ids.count(i) > 1})) + " is listed twice")
@@ -168,12 +170,12 @@ class StepSpec(BaseModel):
     kind: StepKind
     needs: tuple[str, ...] | None = Field(default=None, description="Steps done before this one; default: the previous step")
     facts: tuple[str, ...] | Literal["all"] | None = Field(default=None, description="read, ask: which facts; \"all\" for every fact")
-    min: int | None = Field(default=None, ge=1, le=50, description="request: uploaded documents needed (default 1)")
+    min: int | None = Field(default=None, ge=1, le=limits.playbook.request_documents, description="request: uploaded documents needed (default 1)")
     allow_none: bool | None = Field(default=None, description="request: a person may answer that there is no such document")
     expects: str | None = Field(default=None, pattern=_FACT_ID.pattern, description="request: a name for what is asked, so a read can aim at it")
     documents: tuple[str, ...] | None = Field(default=None, description="read: the names (expects) of the requests whose documents it reads; absent: every document")
-    rule: str | None = Field(default=None, min_length=1, max_length=200, description="check: one comparison, <term> <operator> <term> (rules.py)")
-    when: str | None = Field(default=None, min_length=1, max_length=120, description="any step: runs only when <choice fact> == or != <option> (conditions.py); else skipped")
+    rule: str | None = Field(default=None, min_length=1, max_length=limits.playbook.rule_chars, description="check: one comparison, <term> <operator> <term> (rules.py)")
+    when: str | None = Field(default=None, min_length=1, max_length=limits.playbook.condition_chars, description="any step: runs only when <choice fact> == or != <option> (conditions.py); else skipped")
     by: Literal["anyone_in_case", "manager"] | None = Field(default=None, description="checkpoint: who may pass it: anyone who contributes to the case, or its manager (the notary) only")
     template: Literal["summary"] | None = Field(default=None, description="produce: the product (only the summary today)")
 
@@ -206,11 +208,11 @@ class Manifest(BaseModel):
     id: str = Field(pattern=_ID.pattern, description="playbook/<pack>/<name>; never changes once published")
     pack: str = Field(pattern=_PACK.pattern, description="pack/<profession-jurisdiction>")
     version: str = Field(pattern=_VERSION.pattern, description="major.minor, separate from the id")
-    name: str = Field(min_length=1, max_length=80, description="In English: the stored result's file name")
+    name: str = Field(min_length=1, max_length=limits.playbook.name_chars, description="In English: the stored result's file name")
     case_types: tuple[str, ...] = Field(min_length=1, description="Which case types the playbook fits")
-    facts: tuple[FactSpec, ...] = Field(min_length=1, max_length=100)
-    instructions: str = Field(min_length=1, max_length=4000, description="What the model is told, before the table")
-    steps: tuple[StepSpec, ...] = Field(min_length=1, max_length=50, description="The routine")
+    facts: tuple[FactSpec, ...] = Field(min_length=1, max_length=limits.playbook.facts)
+    instructions: str = Field(min_length=1, max_length=limits.playbook.instructions_chars, description="What the model is told, before the table")
+    steps: tuple[StepSpec, ...] = Field(min_length=1, max_length=limits.playbook.steps, description="The routine")
 
     @field_validator("case_types")
     @classmethod
@@ -362,8 +364,9 @@ def _fact(f: FactSpec) -> Fact:
 # comes from. Strings always; the harness reads them by kind.
 LEAF_SCHEMA: dict[str, Any] = {
     "type": "object",
-    "properties": {"value": {"type": ["string", "null"], "maxLength": 2000},
-                   "sources": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 999}, "maxItems": 8}},
+    "properties": {"value": {"type": ["string", "null"], "maxLength": limits.facts.value_chars},
+                   "sources": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": limits.read.largest_passages},
+                               "maxItems": limits.playbook.value_sources}},
     "required": ["value", "sources"],
     "additionalProperties": False,
 }
@@ -630,8 +633,9 @@ class CalendarSpec(BaseModel):
     @field_validator("after_easter")
     @classmethod
     def _after(cls, v):
-        if any(not -60 <= n <= 70 for n in v):
-            raise ValueError("after_easter: days between -60 and 70")
+        before, after = limits.playbook.holiday_before_easter_days, limits.playbook.holiday_after_easter_days
+        if any(not -before <= n <= after for n in v):
+            raise ValueError(f"after_easter: days between -{before} and {after}")
         return v
 
     @field_validator("name")
@@ -665,7 +669,7 @@ class CaseTypesSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     pack: str = Field(pattern=_PACK.pattern, description="pack/<profession-jurisdiction>: the pack that declares them")
-    case_types: tuple[str, ...] = Field(min_length=1, max_length=100, description="Their ids, in the order a list offers them")
+    case_types: tuple[str, ...] = Field(min_length=1, max_length=limits.playbook.case_types, description="Their ids, in the order a list offers them")
 
     @field_validator("case_types")
     @classmethod

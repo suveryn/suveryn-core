@@ -73,7 +73,7 @@ from .config import RagSettings
 from .extract import Extraction
 from .formats import Passage
 from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.rag")
 
@@ -236,7 +236,7 @@ class IsolatedExtractor:
         if not isinstance(hello, dict) or not hello.get("ready"):
             _kill(proc)
             error = hello.get("error") if isinstance(hello, dict) else "an unreadable answer"
-            raise ExtractionFailed(f"the document reader didn't start: {str(error)[:300]}")
+            raise ExtractionFailed(f"the document reader didn't start: {str(error)[:limits.reader.failure_chars]}")
         return proc, pending
 
     def _stop(self) -> None:
@@ -385,7 +385,7 @@ class IsolatedExtractor:
                 raise ReaderCrashed(kind, where)
             if not r.get("ok"):
                 detail = r.get("detail") if isinstance(r.get("detail"), dict) else {}
-                raise ExtractionFailed(str(r.get("error") or "the document couldn't be read")[:300], str(r.get("code") or "document.unreadable"),
+                raise ExtractionFailed(str(r.get("error") or "the document couldn't be read")[:limits.reader.failure_chars], str(r.get("code") or "document.unreadable"),
                                        **{k: v for k, v in detail.items() if k in ("pages", "max", "minutes") and isinstance(v, int)})
             try:
                 return Extraction(document=_document_from_json(r["document"]), pages=int(r["pages"]),
@@ -447,7 +447,7 @@ def _progress_from_json(data) -> Progress | None:
 
 def _crash_from_json(kind, where) -> tuple[str, str]:
     """A crash the reader sent, as the gateway logs it: its type and its places, each only if it has their shape."""
-    places = where.split(" < ") if isinstance(where, str) and len(where) <= 1000 else []
+    places = where.split(" < ") if isinstance(where, str) and len(where) <= limits.reader.crash_places_chars else []
     return (kind if isinstance(kind, str) and ERROR_TYPE.fullmatch(kind) else "?",
             " < ".join(places) if places and all(PLACE.fullmatch(p) for p in places) else "?")
 
@@ -492,7 +492,7 @@ def serve(extract: Callable[..., Extraction], requests: IO[bytes], answers: IO[b
                   "mixed_pages": ex.mixed_pages, "page_texts": ex.page_texts, "page_boxes": ex.page_boxes, "timings": ex.timings,
                   "layout_failed_pages": ex.layout_failed_pages, "passages": passages, "furniture": ex.furniture})
         except Unreadable as e:  # a reason the reader knows: its own sentence, its code and numbers
-            send({"ok": False, "error": str(e)[:200], "code": e.code, "detail": e.detail})
+            send({"ok": False, "error": str(e)[:limits.reader.error_chars], "code": e.code, "detail": e.detail})
         except Exception as e:  # noqa: BLE001 - reported to the gateway; the reader carries on
             # nobody planned for it: its type and where it was raised, never its message, which may quote the document
             send({"ok": False, "crashed": type(e).__name__, "where": unplanned(e)[1]})

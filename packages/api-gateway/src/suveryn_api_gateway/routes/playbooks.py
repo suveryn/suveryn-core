@@ -32,7 +32,7 @@ from fastapi.concurrency import run_in_threadpool
 from suveryn_harness import BackendError, Busy, DocumentsUnavailable
 from suveryn_harness.messages import Problem, message, unplanned
 from suveryn_harness.facts import Unreadable, map_answer, read_playbook, said_unknown
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 from suveryn_playbooks import PLAYBOOKS, Playbook, Step, by_slug, find, for_case_type, root
 
 from ..cases import Case

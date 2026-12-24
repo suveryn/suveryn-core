@@ -39,7 +39,7 @@ from .messages import message
 from .names import MIN_NAME, MODELS, WORD, named_each
 from .schemas import Calculation, Citation, CitationIssue, Message
 from .values import PERCENT_SIGN, Found, Style, decimal_style, fold, read
-from .limits import limits
+from suveryn_limits import limits
 
 GROUP = re.compile(r"(?:\[\d{1,3}\])+")
 BOLD = re.compile(r"\*\*[^*]+\*\*")

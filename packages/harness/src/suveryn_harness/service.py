@@ -42,7 +42,7 @@ from .schemas import (
 )
 from .marking import Meaning, cited_style, needs_meaning, support_spans
 from .support import answer_warnings, citation_issues, misplaced_names, stated_values, states_words, unverified_figures
-from .limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.harness")
 

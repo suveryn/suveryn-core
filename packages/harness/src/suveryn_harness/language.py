@@ -17,7 +17,7 @@ from pathlib import Path
 
 from lingua import IsoCode639_1, Language, LanguageDetectorBuilder
 from suveryn_playbooks import LANGUAGES
-from .limits import limits
+from suveryn_limits import limits
 
 DIR = Path(__file__).parent / "lang"
 _log = logging.getLogger("suveryn.harness")

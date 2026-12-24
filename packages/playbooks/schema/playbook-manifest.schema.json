@@ -69,7 +69,7 @@
             }
           ],
           "default": null,
-          "description": "choice only: the option ids (cash, in_kind), two to twelve",
+          "description": "choice only: the option ids (cash, in_kind), 2 to 12",
           "title": "Options"
         },
         "counts_from": {

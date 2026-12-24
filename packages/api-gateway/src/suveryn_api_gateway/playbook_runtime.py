@@ -36,7 +36,7 @@ from suveryn_playbooks.rules import parse_rule
 from suveryn_rag.store import Scope
 
 from .playbooks import Run, RunStore, StepState, summary_text
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 

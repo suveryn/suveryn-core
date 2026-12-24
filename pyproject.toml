@@ -16,7 +16,7 @@ Repository = "https://github.com/suveryn/suveryn-core"
 Documentation = "https://github.com/suveryn/suveryn-docs"
 
 [tool.uv.workspace]
-members = ["packages/harness", "packages/api-gateway", "packages/rag", "packages/playbooks"]
+members = ["packages/limits", "packages/harness", "packages/api-gateway", "packages/rag", "packages/playbooks"]
 
 [tool.uv.sources]
 suveryn-harness = { workspace = true }
@@ -37,5 +37,5 @@ e2e = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["packages/harness/tests", "packages/api-gateway/tests", "packages/rag/tests", "packages/playbooks/tests"]
+testpaths = ["packages/limits/tests", "packages/harness/tests", "packages/api-gateway/tests", "packages/rag/tests", "packages/playbooks/tests"]
 addopts = "-q"

@@ -12,6 +12,7 @@ case is not caught, by design: this is a hint, not a guarantee.
 """
 import re
 import unicodedata
+from suveryn_limits import limits
 
 # A for an answer, P for a playbook result; eight hex digits tie the line to what was exported.
 REF = re.compile(r"suveryn-ref[\s:]*([AP])-([0-9a-f]{8})\b", re.IGNORECASE)
@@ -31,5 +32,5 @@ def find_mark(texts: list[str]) -> dict | None:
             if match:
                 kind = {"A": "answer", "P": "playbook"}[match.group(1).upper()]
                 return {"ref": f"{match.group(1).upper()}-{match.group(2).lower()}", "kind": kind,
-                        "line": unicodedata.normalize("NFC", " ".join(line.split()))[:200]}
+                        "line": unicodedata.normalize("NFC", " ".join(line.split()))[:limits.reader.mark_line_chars]}
     return None

@@ -27,7 +27,7 @@ from ..cases import KeepPeriod
 from ..description import Answer
 from ..problems import refusals
 from .common import ADMIN_ROLE, LOCAL_OWNER, case_settings
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 UI_LANGUAGES = set(LANGUAGES)  # the interface languages (docs/translations.md), passed on to Keycloak's login page
 Language = Literal[LANGUAGES]  # type: ignore[valid-type]  # the same, as a type for what is asked and answered
@@ -99,7 +99,7 @@ async def callback(request: Request, code: str | None = None, state: str | None 
     the sign-in screen."""
     if error or not code or not state:
         # OAuth's own error names are short lower-case words (``access_denied``); anything else isn't logged
-        named = f" ({error})" if error and re.fullmatch(r"[a-z_]{1,40}", error) else ""
+        named = f" ({error})" if error and re.fullmatch(rf"[a-z_]{{1,{limits.signin.error_name_chars}}}", error) else ""
         return _failed(f"the sign-in service sent the person back with an error{named}" if error
                        else "the sign-in service sent the person back without a code or a state")
     try:

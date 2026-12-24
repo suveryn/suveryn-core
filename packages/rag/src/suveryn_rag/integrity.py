@@ -30,7 +30,7 @@ from pathlib import Path
 
 from suveryn_harness.language import any_of, load
 from suveryn_harness.messages import message
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 # The words of each language are in lang/<lang>.json (docs/translations.md), read together.
 WORDS = load(Path(__file__).parent / "lang")
@@ -131,7 +131,7 @@ def repair_characters(text: str, how: str | None) -> str:
     if how == "mac_roman":
         text = "".join((_mac_roman(ch) or ch) if _unusual(ch) else ch for ch in text)
         # Ô is usual (French), but in such a document Ô opening a word is a misread ‘ ("Ôwelzijn op het werk’").
-        return re.sub(r"(?<![^\s(])Ô(?=[^\W\d_])(?=[^’\n]{1,80}’)", "‘", text)
+        return re.sub(r"(?<![^\s(])Ô(?=[^\W\d_])(?=[^’\n]{1,%d}’)" % limits.integrity.quote_reach_chars, "‘", text)
     return text
 
 

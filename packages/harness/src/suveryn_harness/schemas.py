@@ -17,7 +17,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
-from .limits import limits
+from suveryn_limits import limits
 
 Role = Literal["system", "user", "assistant"]
 
@@ -72,7 +72,7 @@ class ChatRequest(BaseModel):
     # gateway checks the user may read the case; the documents must all be in it.
     case_id: str | None = Field(default=None, pattern=r"^[0-9a-fA-F-]{36}$")
     # Which installed model answers (an id from GET /v1/models). None: the appliance's default model.
-    model: str | None = Field(default=None, pattern=r"^[\w.:-]{1,120}$")
+    model: str | None = Field(default=None, pattern=rf"^[\w.:-]{{1,{limits.request.model_name_chars}}}$")
     # Think before answering (*Thorough*, docs/design/chat-ui.md §5): slower, for a model that can
     # (``ModelInfo.thinks``); ignored for one that can't. False: *Fast*, the appliance's default.
     thinking: bool = False

@@ -27,7 +27,7 @@ import os
 import time
 from collections import deque
 from dataclasses import dataclass
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 WINDOW_S = limits.ratelimit.window_seconds
 MAX_KEYS = limits.ratelimit.tracked_keys

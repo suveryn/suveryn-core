@@ -27,7 +27,7 @@ from urllib.parse import quote
 import httpx
 from .description import Answer
 from suveryn_harness.messages import Problem
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 ADMIN_ROLE = "suveryn-admin"
@@ -360,7 +360,7 @@ def _changes(events: list[dict], known: dict[str, str]) -> list[AccountEvent]:
 
 
 def _check_id(sub: str) -> None:
-    if not sub or len(sub) > 64 or not all(c.isalnum() or c == "-" for c in sub):
+    if not sub or len(sub) > limits.accounts.id_chars or not all(c.isalnum() or c == "-" for c in sub):
         raise Problem("request.not_found", "No such account.")
 
 

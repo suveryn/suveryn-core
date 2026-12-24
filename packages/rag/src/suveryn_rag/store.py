@@ -22,7 +22,7 @@ from pgvector.psycopg import register_vector
 
 from .chunking import Chunk
 from .integrity import IntegrityWarning, query_terms
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 RRF_K = 60            # standard Reciprocal Rank Fusion constant
 MAX_TERM_SHARE = limits.search.common_term_share

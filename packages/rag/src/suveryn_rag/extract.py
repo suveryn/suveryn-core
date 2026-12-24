@@ -31,7 +31,7 @@ from .config import RagSettings
 from . import gpu
 from .reading import Progress, Unreadable, Watch
 from .workspace import private_workdir
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.rag")
 

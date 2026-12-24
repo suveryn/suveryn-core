@@ -37,7 +37,7 @@ import subprocess
 from pathlib import Path
 
 from .reading import Unreadable
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger(__name__)
 

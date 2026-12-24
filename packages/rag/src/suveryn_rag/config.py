@@ -3,7 +3,7 @@
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 
 def _default_jobs() -> int:

@@ -57,7 +57,7 @@ from datetime import date, datetime, time
 from pathlib import Path
 
 from .reading import Unreadable
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 # File types by extension. The upload check (``looks_like``) and the reader confirm the content.
 KINDS = {".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx", ".odt": "odt", ".ods": "ods", ".odp": "odp", ".md": "md", ".markdown": "md", ".csv": "csv", ".tsv": "tsv",
@@ -991,7 +991,7 @@ def _rows(text: str, dialect) -> list[tuple[int, list[str]]]:
 def read_csv(path: Path, limit: int) -> Reading:
     """A CSV file's rows, as cell ranges. Semicolons, commas or tabs, whichever the file uses."""
     text = decode(path.read_bytes())
-    sample = "\n".join(text.splitlines()[:20])
+    sample = "\n".join(text.splitlines()[:limits.reader.csv_sample_lines])
     try:
         dialect = csv.Sniffer().sniff(sample, delimiters=";,\t")
     except csv.Error:  # one column, or too irregular to tell: semicolons, as Belgian Excel writes them

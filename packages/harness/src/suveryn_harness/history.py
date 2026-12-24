@@ -14,7 +14,7 @@ copied their uncited style and follow-ups cited nothing. Only the last ``MAX_HIS
 from collections.abc import Iterable
 
 from .schemas import MAX_TOTAL_CHARS, ChatMessage
-from .limits import limits
+from suveryn_limits import limits
 
 MAX_HISTORY = limits.history.kept_messages
 HISTORY_CHARS = limits.history.kept_chars

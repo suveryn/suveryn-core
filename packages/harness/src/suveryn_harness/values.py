@@ -26,6 +26,7 @@ from decimal import Decimal
 from typing import Literal
 
 from .language import NUMBER_WORDS, any_of, fold, table, together, words
+from suveryn_limits import limits
 
 # The words for numbers and the months' names come from the languages' files (``language``), generated from the
 # standard spelling rules: every number under a thousand as written, the scale words, the months. None is typed here.
@@ -373,7 +374,7 @@ def _written_dates(text: str) -> list[Found]:
 # and the day are in the languages' files, as token runs.
 _YEAR_FIRST = [tuple(fold(t) for t in _TOKEN.findall(phrase)) for phrase in words("year_first")]
 _DAY_INTRO = {fold(w) for w in words("day_intro")}
-_YEAR_GAP = 12   # characters between the year and the day: ", ", ". ", a line or two
+_YEAR_GAP = limits.facts.year_gap_chars
 
 
 def _year_first(text: str, toks: list[re.Match], tokens: list[str], i: int, month: int) -> Found | None:
@@ -390,7 +391,7 @@ def _year_first(text: str, toks: list[re.Match], tokens: list[str], i: int, mont
             continue
         run = tokens[begin:start]
         year = int(run[0]) if length == 1 and re.fullmatch(r"\d{4}", run[0]) else number(run) if not any(w.isdigit() for w in run) else None
-        if year is None or not 1800 <= year <= 2100 or len(text[toks[start - 1].end():toks[start].start()]) > _YEAR_GAP:
+        if year is None or not limits.facts.earliest_year <= year <= limits.facts.latest_year or len(text[toks[start - 1].end():toks[start].start()]) > _YEAR_GAP:
             continue
         before = tuple(fold(w) for w in tokens[:begin])
         intro = next((p for p in _YEAR_FIRST if before[-len(p):] == p), None)

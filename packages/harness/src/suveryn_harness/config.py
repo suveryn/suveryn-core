@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass, field
 
 from . import models
-from .limits import limits
+from suveryn_limits import limits
 
 
 @dataclass(frozen=True)

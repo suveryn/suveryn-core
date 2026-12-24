@@ -32,7 +32,8 @@
     "messages": 200,
     "message_chars": 100000,
     "answer_most_tokens": 8192,
-    "excerpt_least_chars": 1000
+    "excerpt_least_chars": 1000,
+    "model_name_chars": 120
   },
   "answer": {
     "meaning_wait_seconds": 3.0,
@@ -57,7 +58,10 @@
     "read_answer_tokens": 6144,
     "asked_alone_chars": 8000,
     "asked_alone_facts": 6,
-    "words_answer_tokens": 512
+    "words_answer_tokens": 512,
+    "year_gap_chars": 12,
+    "earliest_year": 1800,
+    "latest_year": 2100
   },
   "scan": {
     "fewest_text_chars": 50,
@@ -67,7 +71,8 @@
     "found_words_share": 0.95,
     "ignored_missing_words": 3,
     "fewest_repairs": 3,
-    "order_line_words": 4
+    "order_line_words": 4,
+    "quote_reach_chars": 80
   },
   "upload": {
     "file_bytes": 104857600,
@@ -77,7 +82,8 @@
     "finished_kept_seconds": 3600,
     "archive_entries": 1000,
     "unpacked_bytes": 314572800,
-    "form_overhead_bytes": 65536
+    "form_overhead_bytes": 65536,
+    "file_name_chars": 200
   },
   "reader": {
     "old_office_seconds": 180,
@@ -105,7 +111,12 @@
     "layout_batch_pages": 4,
     "table_batch_pages": 4,
     "embed_batch_passages": 16,
-    "mark_by_meaning_share": 0.6
+    "mark_by_meaning_share": 0.6,
+    "crash_places_chars": 1000,
+    "error_chars": 200,
+    "failure_chars": 300,
+    "mark_line_chars": 200,
+    "csv_sample_lines": 20
   },
   "search": {
     "common_term_share": 0.2
@@ -117,7 +128,8 @@
     "name_chars": 120,
     "email_chars": 254,
     "reply_seconds": 15,
-    "first_events": 20
+    "first_events": 20,
+    "id_chars": 64
   },
   "events": {
     "kept_days": 180
@@ -144,7 +156,9 @@
     "reachable_wait_seconds": 3.0,
     "return_path_chars": 1024,
     "again_seconds": 120,
-    "reply_seconds": 10
+    "reply_seconds": 10,
+    "cookie_chars": 4096,
+    "error_name_chars": 40
   },
   "session": {
     "refresh_margin_seconds": 30,
@@ -169,7 +183,6 @@
     "listed_runs": 100,
     "answer_chars": 4000,
     "silent_seconds": 1800,
-    "step_id_chars": 50,
     "fact_id_chars": 120,
     "confirmed_facts": 1000,
     "reason_chars": 500,
@@ -180,7 +193,9 @@
     "turns": 500,
     "title_chars": 200,
     "turn_chars": 200000,
-    "answer_tokens": 3000
+    "answer_tokens": 3000,
+    "first_title_chars": 80,
+    "file_name_chars": 80
   },
   "cases": {
     "listed_events": 1000,
@@ -190,7 +205,8 @@
     "reference_chars": 100,
     "name_chars": 200,
     "type_chars": 50,
-    "member_chars": 200
+    "member_chars": 200,
+    "named_from_directory_users": 20
   },
   "office": {
     "name_chars": 120
@@ -201,7 +217,10 @@
     "disk_chars": 160,
     "address_chars": 512,
     "user_chars": 256,
-    "password_chars": 512
+    "password_chars": 512,
+    "disk_id_chars": 120,
+    "reported_field_chars": 40,
+    "disk_name_chars": 120
   },
   "status": {
     "check_seconds": 60,
@@ -219,7 +238,9 @@
     "cache_seconds": 30,
     "working_counts_seconds": 15,
     "results": 20,
-    "reply_seconds": 10
+    "reply_seconds": 10,
+    "id_chars": 200,
+    "cached_searches": 200
   },
   "usage": {
     "span_days": 1830,
@@ -228,7 +249,38 @@
   },
   "model": {
     "status_seconds": 5.0,
-    "silent_seconds": 300.0
+    "silent_seconds": 300.0,
+    "error_chars": 200,
+    "content_type_chars": 50
+  },
+  "playbook": {
+    "steps": 50,
+    "facts": 100,
+    "case_types": 100,
+    "instructions_chars": 4000,
+    "name_chars": 80,
+    "ask_chars": 500,
+    "rule_chars": 200,
+    "condition_chars": 120,
+    "id_chars": 50,
+    "choice_fewest_options": 2,
+    "choice_most_options": 12,
+    "entry_fields": 20,
+    "list_entries": 50,
+    "request_documents": 50,
+    "value_sources": 8,
+    "holiday_before_easter_days": 60,
+    "holiday_after_easter_days": 70
+  },
+  "guard": {
+    "token_name_chars": 30,
+    "ignore_gap_chars": 40,
+    "previous_gap_chars": 30
+  },
+  "setup": {
+    "name_chars": 200,
+    "password_fewest_chars": 15,
+    "password_most_chars": 512
   },
   "screen": {
     "references_page_rows": 10,

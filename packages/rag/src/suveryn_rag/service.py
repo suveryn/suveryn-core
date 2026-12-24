@@ -73,7 +73,7 @@ from .formats import HEAD_BYTES, MAX_EMAIL_PARTS, ODF_NAMES, SUFFIX, email_parts
 from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
 from .store import Scope
 from .naming import named_document
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.rag")
 
@@ -239,7 +239,7 @@ def reading_line(job: "Job", timings: dict[str, float], started: float) -> str:
 def clean_name(name: str) -> str:
     """A file name as stored and shown: its last part, in one Unicode form (NFC). A Mac writes "è" as
     "e" plus an accent (NFD); stored as it came, it wouldn't match the same name typed elsewhere."""
-    return unicodedata.normalize("NFC", PurePosixPath(name.replace("\\", "/")).name)[:200]
+    return unicodedata.normalize("NFC", PurePosixPath(name.replace("\\", "/")).name)[:limits.upload.file_name_chars]
 
 
 def is_archive(filename: str | None) -> bool:
@@ -391,7 +391,7 @@ class DocumentService:
             self.state = "ready"
         except Exception as e:  # noqa: BLE001 - reported through state, not raised in a thread
             # The message can name hosts and users (a database URL): in the server log only, the kind for others.
-            log.error("document handling failed to start: %s: %s", type(e).__name__, str(e)[:200])
+            log.error("document handling failed to start: %s: %s", type(e).__name__, str(e)[:limits.reader.error_chars])
             self.state, self.error = "failed", type(e).__name__
             return
         self._work()
@@ -451,7 +451,7 @@ class DocumentService:
                 return
             # A reason sūveryn knows is its own sentence; anything else only the exception's type: its message may
             # quote the document or name the file, and the job's `error` reaches the API (the code review of 25 November).
-            job.status, job.error = "failed", str(e)[:200] if isinstance(e, Unreadable) else e.kind if isinstance(e, ReaderCrashed) else type(e).__name__
+            job.status, job.error = "failed", str(e)[:limits.reader.error_chars] if isinstance(e, Unreadable) else e.kind if isinstance(e, ReaderCrashed) else type(e).__name__
             if isinstance(e, Unreadable):
                 job.error_code, job.error_detail = e.code, e.detail
             else:  # nobody planned for it: a reference for the person, and the log line under it

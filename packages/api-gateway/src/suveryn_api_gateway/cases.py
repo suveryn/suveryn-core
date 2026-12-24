@@ -61,7 +61,7 @@ from suveryn_playbooks import LANGUAGES
 
 from .db import PgStore
 from .description import Answer
-from suveryn_harness.limits import limits
+from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 
