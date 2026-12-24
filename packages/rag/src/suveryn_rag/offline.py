@@ -20,6 +20,7 @@ OFFLINE = {
     "HF_DATASETS_OFFLINE": "1",
     "HF_HUB_DISABLE_TELEMETRY": "1",   # no usage data, even if a call were made
     "DO_NOT_TRACK": "1",               # the cross-tool opt-out several libraries honour
+    "USE_HUB_KERNELS": "NO",           # transformers 5.25+ and sentence-transformers: no compiled kernels fetched from the Hub
 }
 
 
@@ -40,5 +41,6 @@ def enforce() -> None:
             os.environ.pop(name, None)  # set by an earlier enforce() when suveryn_rag was imported
         os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
         os.environ["DO_NOT_TRACK"] = "1"
+        os.environ["USE_HUB_KERNELS"] = "NO"  # fetching models, never code to run (suveryn-tracker#410)
         return
     os.environ.update(OFFLINE)

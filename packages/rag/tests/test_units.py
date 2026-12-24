@@ -84,8 +84,10 @@ def test_offline_by_default_and_only_fetch_may_download(monkeypatch):
     offline.enforce()
     assert all(os.environ[k] == v for k, v in offline.OFFLINE.items())  # overrides a contrary setting
     monkeypatch.setenv("SUVERYN_ALLOW_DOWNLOADS", "1")
+    monkeypatch.setenv("USE_HUB_KERNELS", "YES")  # so only the downloads branch can switch them off
     offline.enforce()
     assert "HF_HUB_OFFLINE" not in os.environ and os.environ["HF_HUB_DISABLE_TELEMETRY"] == "1"
+    assert os.environ["USE_HUB_KERNELS"] == "NO"  # even while models are fetched, no kernel code is (suveryn-tracker#410)
 
 
 # ---------------------------------------------------------------- the layout model running out of GPU memory
