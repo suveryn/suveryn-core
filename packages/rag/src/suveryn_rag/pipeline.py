@@ -52,7 +52,7 @@ class IngestResult:
 # Uploading the same file again normally returns the stored copy. It is read again when that copy was
 # read poorly: in review, or most of its text came from the text-layer recovery instead of the layout
 # model (reported 2026-10-11: a document read while the GPU was full, uploaded again, stayed garbled).
-REREAD_RECOVERED_SHARE = 0.5
+REREAD_RECOVERED_SHARE = limits.reader.reread_recovered_share
 
 
 def should_read_again(status: str, recovered_share: float) -> bool:
@@ -90,8 +90,8 @@ def _hit(r, context: PassageContext | None = None) -> RetrievedChunk:
 
 
 # The text around a cited passage (board G11): at most this many sentences, and characters, on each side.
-CONTEXT_SENTENCES = 2
-CONTEXT_CHARS = 400
+CONTEXT_SENTENCES = limits.read.context_sentences
+CONTEXT_CHARS = limits.read.context_chars
 _SENTENCES = re.compile(r"(?<=[.!?;:])\s+")
 
 

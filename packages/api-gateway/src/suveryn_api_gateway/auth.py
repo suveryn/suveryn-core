@@ -76,20 +76,21 @@ from starlette.concurrency import run_in_threadpool
 from suveryn_playbooks import LANGUAGES
 
 from .sessions import MemorySessions, Session, SessionsUnavailable, User
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 
-LOGIN_TTL_S = 600         # a login must be completed within ten minutes
-LOGIN_COOKIE_S = 12 * 3600  # the login cookie is kept longer than that, so a late return is known for what it is (#94)
-REFRESH_MARGIN_S = 30     # refresh the access token this long before it expires
-TOUCH_S = 60              # a session's "last seen" is written at most this often (it only orders them for the cap)
-ENDED_KEPT_S = 600        # how long an ending is remembered, against a read already under way (longer than an access token)
-CLOCK_LEEWAY_S = 30       # tolerated clock difference between gateway and Keycloak
-JWKS_MIN_REFRESH_S = 60   # re-read Keycloak's keys at most once a minute (on an unknown key id)
-REACHABLE_TTL_S = 15      # how long "Keycloak answered" counts, for /health and Status (round 2, finding 3)
-REACHABLE_TIMEOUT_S = 3.0
-MAX_SESSIONS = 10_000
-MAX_RETURN_PATH = 1024    # longer return paths fall back to "/" (the login cookie must stay small)
+LOGIN_TTL_S = limits.signin.finish_seconds
+LOGIN_COOKIE_S = limits.signin.cookie_kept_seconds
+REFRESH_MARGIN_S = limits.session.refresh_margin_seconds
+TOUCH_S = limits.session.seen_written_seconds
+ENDED_KEPT_S = limits.session.ending_kept_seconds
+CLOCK_LEEWAY_S = limits.signin.clock_leeway_seconds
+JWKS_MIN_REFRESH_S = limits.signin.keys_reread_seconds
+REACHABLE_TTL_S = limits.signin.reachable_counts_seconds
+REACHABLE_TIMEOUT_S = limits.signin.reachable_wait_seconds
+MAX_SESSIONS = limits.session.sessions
+MAX_RETURN_PATH = limits.signin.return_path_chars
 LOGIN_COOKIE = "suveryn_login"
 
 
@@ -232,7 +233,7 @@ class OIDCProvider:
 
     def __init__(self, settings: AuthSettings, transport: httpx.AsyncBaseTransport | None = None):
         self.settings = settings
-        self._http = httpx.AsyncClient(timeout=10.0, transport=transport)
+        self._http = httpx.AsyncClient(timeout=limits.signin.reply_seconds, transport=transport)
         self._meta: dict | None = None
         self._keys: dict[str, PyJWK] = {}
         self._keys_read = 0.0

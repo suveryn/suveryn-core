@@ -5,6 +5,7 @@
  */
 import type { Citation } from "../api";
 import { DOCUMENT_EXTENSION } from "./formats";
+import { limits } from "../generated/limits";
 
 /** One source as plain text: "[n] file.pdf, p. 3 · Article 4" and the passage on the next lines. */
 export function formatSource(n: number, citation: Citation, filename: string): string {
@@ -50,7 +51,7 @@ export async function copyText(text: string): Promise<boolean> {
 /** A file name made of safe characters only: letters, digits, dot, dash, underscore. */
 export function safeFileName(name: string): string {
   // No dot or underscore at either end: a question ending in "." gave "…rol..md" (Pod check of 7ce3f27).
-  return name.normalize("NFKD").replace(/[^\w.-]+/g, "_").replace(/_+/g, "_").slice(0, 80).replace(/^[._-]+|[._-]+$/g, "") || "source";
+  return name.normalize("NFKD").replace(/[^\w.-]+/g, "_").replace(/_+/g, "_").slice(0, limits.screen.file_name_chars).replace(/^[._-]+|[._-]+$/g, "") || "source";
 }
 
 export type Format = "txt" | "md";

@@ -24,6 +24,7 @@ import { LinkButton, ActionMenu, Avatar, Button, Checkbox, DataTable, Dialog, Fi
 import { type Failure, canRetry, dialogFailure, failureIcon, failureText, failureTextBesideRetry } from "./FailureNotice";
 import { messageText } from "../lib/messages";
 import { worded } from "../lib/listed";
+import { limits } from "../generated/limits";
 
 type Filter = "on" | "off" | "all";
 type Confirm = { kind: "admin_on" | "admin_off" | "password" | "two_step" | "sign_out" | "off" | "on" | "delete"; user: Account };
@@ -172,7 +173,7 @@ export function AdminUsers({ me, consoleUrl, onLostAdministration }: { me: strin
             <tfoot className="ui-foot"><tr>
               <td colSpan={2}>{m.kept180Days}</td>
               <td className="users-events-more">
-                {!allEvents && events.length >= 20 && <TextButton onPress={() => setAllEvents(true)}>{m.showAll}</TextButton>}
+                {!allEvents && events.length >= limits.accounts.first_events && <TextButton onPress={() => setAllEvents(true)}>{m.showAll}</TextButton>}
               </td>
             </tr></tfoot>
           </table>
@@ -239,8 +240,8 @@ function AddUserDialog({ open, counted, max, onClose, onAdded }: {
     <Dialog isOpen={open} onClose={onClose} busy={busy} kind="form" title={m.addUser} closeLabel={m.close}
             {...dialogFailure(error)} primary={{ label: m.add, form: "add-user" }} cancel={{ label: m.cancel }}>
       <Form id="add-user" check={check} onValid={add} className="case-form">
-        <TextField name="name" label={m.userName} value={name} onChange={setName} autoFocus maxLength={120} />
-        <TextField name="email" type="email" label={m.userEmail} value={email} onChange={setEmail} maxLength={254} />
+        <TextField name="name" label={m.userName} value={name} onChange={setName} autoFocus maxLength={limits.accounts.name_chars} />
+        <TextField name="email" type="email" label={m.userEmail} value={email} onChange={setEmail} maxLength={limits.accounts.email_chars} />
         <Checkbox name="admin" checked={admin} onChange={setAdmin}>
           {m.colAdministrator}<span className="ui-hint user-hint">{m.canOpenAdministration}</span>
         </Checkbox>

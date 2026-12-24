@@ -57,6 +57,7 @@ from datetime import date, datetime, time
 from pathlib import Path
 
 from .reading import Unreadable
+from suveryn_harness.limits import limits
 
 # File types by extension. The upload check (``looks_like``) and the reader confirm the content.
 KINDS = {".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx", ".odt": "odt", ".ods": "ods", ".odp": "odp", ".md": "md", ".markdown": "md", ".csv": "csv", ".tsv": "tsv",
@@ -93,11 +94,11 @@ CONTENT_TYPE = {"pdf": "application/pdf",
                 **{kind: "text/plain; charset=utf-8" for kind in ("md", "csv", "tsv", "txt", "json", "xml", "html")}}
 
 # Limits for one file, checked before and while reading, so one upload can't exhaust the reader.
-MAX_UNPACKED_BYTES = 300 * 1024 * 1024   # an Office file's content once unzipped
-MAX_ZIP_ENTRIES = 10_000
-MAX_CELLS = 250_000                      # non-empty cells in a workbook or CSV, values in a JSON or XML file
-MAX_CHARS = 5_000_000                    # text in one document (a 60-page deed is ~150,000)
-MAX_DEPTH = 100                          # JSON or XML nested deeper: no document is, and each place holds its path
+MAX_UNPACKED_BYTES = limits.upload.unpacked_bytes
+MAX_ZIP_ENTRIES = limits.reader.office_file_entries
+MAX_CELLS = limits.reader.cells
+MAX_CHARS = limits.reader.document_chars
+MAX_DEPTH = limits.reader.nesting_levels
 
 
 @dataclass(frozen=True)
@@ -1367,10 +1368,10 @@ def read_html(path: Path, limit: int) -> Reading:
 
 # ---------------------------------------------------------------------- email
 EMAIL_FIELDS = ("From", "To", "Cc", "Date", "Subject")  # RFC 5322's own field names, the same in every language
-MAX_EMAIL_DEPTH = 20  # parts inside parts: deeper than any mail program writes
+MAX_EMAIL_DEPTH = limits.reader.email_nesting_levels
 
 
-MAX_EMAIL_PARTS = 5_000  # parts in one email: far beyond a real one's, and bounds the parsing
+MAX_EMAIL_PARTS = limits.reader.email_parts
 BOUNDARY_LINE = re.compile(rb"^--", re.MULTILINE)  # every part starts at one (RFC 2046); a signature's "-- " counts too
 
 
@@ -1454,7 +1455,7 @@ def email_parts(message: EmailMessage) -> EmailParts:
     return EmailParts(texts, attachments, pictures)
 
 
-MAX_LAYOUT_PICTURE_BYTES = 100 * 1024  # a logo or an icon is a few kilobytes; a phone photo or a scanned page is more
+MAX_LAYOUT_PICTURE_BYTES = limits.reader.layout_picture_bytes
 
 
 def shown_in_html(part: EmailMessage, parents: list[EmailMessage]) -> bool:

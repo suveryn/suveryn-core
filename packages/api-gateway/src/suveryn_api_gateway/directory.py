@@ -26,13 +26,14 @@ import httpx
 from suveryn_playbooks import LANGUAGES
 
 from .description import Answer
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 ADMIN_ROLE = "suveryn-admin"  # the realm role; routes/common.py names the same
 
-CACHE_S = 30
-WORKING_TTL_S = 15  # how long a sign-in check's answer counts, for /health and Status
-MAX_RESULTS = 20
+CACHE_S = limits.directory.cache_seconds
+WORKING_TTL_S = limits.directory.working_counts_seconds
+MAX_RESULTS = limits.directory.results
 
 
 class DirectoryUnavailable(Exception):
@@ -81,7 +82,7 @@ class Directory:
 
     def __init__(self, settings: DirectorySettings, transport: httpx.AsyncBaseTransport | None = None):
         self.settings = settings
-        self._http = httpx.AsyncClient(timeout=10.0, transport=transport)
+        self._http = httpx.AsyncClient(timeout=limits.directory.reply_seconds, transport=transport)
         self._token: tuple[str, float] = ("", 0.0)
         self._cache: dict[str, tuple[float, list[Person]]] = {}
         self._admins: tuple[float, set[str]] | None = None

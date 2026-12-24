@@ -17,6 +17,7 @@ from pathlib import Path
 
 from lingua import IsoCode639_1, Language, LanguageDetectorBuilder
 from suveryn_playbooks import LANGUAGES
+from .limits import limits
 
 DIR = Path(__file__).parent / "lang"
 _log = logging.getLogger("suveryn.harness")
@@ -82,8 +83,8 @@ def any_of(phrases, space: str = r"\s+") -> str:
 # questions; so its answer stands only where the text's own short words (``common_words``) don't point to another
 # language as well. A text that is neither is in no language, and the model is asked as before: an answer in the
 # wrong language is worse than none told.
-SURE = 0.9    # Lingua's confidence a text with none of the short words must reach ("Totaal?" 0.99; "SHA?" 0.57)
-MIXED = 3     # another language's short words, times this, outnumber the chosen one's: a mixed text
+SURE = limits.language.sure_share
+MIXED = limits.language.mixed_times
 
 
 @functools.lru_cache(maxsize=8192)
@@ -146,9 +147,9 @@ def names_a_language(text: str) -> bool:
 # For Review" is an English name). Language tags the file itself carries (``w:lang``, a PDF's ``/Lang``) are
 # not read: they hold whatever a template or a computer was set to.
 UNDETERMINED = "und"
-MAIN = 0.7      # the share of a document's clear text one language must hold to be its language; less is mixed
-CLEAR = 0.25    # the share of its text that must be clear for the content to say anything; else the file name
-PART = 0.15     # the share of its clear text a second language must hold for the document to be written in it too: a
+MAIN = limits.language.main_share
+CLEAR = limits.language.clear_share
+PART = limits.language.second_share
                 # few pages in another language count, a stray phrase doesn't (measured on real documents, #375)
 
 

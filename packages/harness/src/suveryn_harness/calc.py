@@ -31,13 +31,14 @@ from fractions import Fraction
 from .messages import message as msg
 from .schemas import Calculation
 from .values import Style, figure_value, read
+from .limits import limits
 
 CALC = re.compile(r"\[\[\s*calc\s*:\s*(.*?)\s*\]\]", re.DOTALL | re.IGNORECASE)
 NUMBER = re.compile(r"\d+(?:[.,   ]\d+)*")
 GROUPING_SPACES = "   "
 CONSTANTS = {"100"}  # the factor of a percentage ("a / (a + b) * 100"), not a figure from a document
-MAX_MARKER = 300  # a "[[" not closed within this many characters is not a calculation
-MAX_PRODUCT_PLACES = 6
+MAX_MARKER = limits.answer.calculation_marker_chars
+MAX_PRODUCT_PLACES = limits.answer.product_decimal_places
 
 
 class CalcError(ValueError):

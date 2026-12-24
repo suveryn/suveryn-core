@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field
 from ..description import Answer
 from ..problems import Message, refusals
 from .common import admin_or_403
+from suveryn_harness.limits import limits
 
 router = APIRouter(tags=["backups"])  # the group its operations are in, in the description (description.py)
 
@@ -41,7 +42,7 @@ KEY_TEST_RESULT = Path(os.environ.get("SUVERYN_BACKUP_KEY_TEST_RESULT", "/var/li
 KEY_TEST_DROP = Path(os.environ.get("SUVERYN_BACKUP_KEY_TEST", "/run/suveryn/backup-key-test"))
 # An age identity file as the web setup downloads it: comment lines and one AGE-SECRET-KEY-1… line.
 AGE_IDENTITY = re.compile(r"AGE-SECRET-KEY-1[02-9AC-HJ-NP-Z]{58}")
-MAX_KEY_FILE = 4096
+MAX_KEY_FILE = limits.backup.key_file_bytes
 WHEN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 DISK = re.compile(r"usb-[A-Za-z0-9._-]{1,120}")
 SETTINGS = Path(os.environ.get("SUVERYN_BACKUP_SETTINGS", "/etc/suveryn/backups.json"))
@@ -49,7 +50,7 @@ SHARE_SECRET = Path(os.environ.get("SUVERYN_BACKUP_SHARE_SECRET", "/etc/suveryn/
 REQUESTS = Path(os.environ.get("SUVERYN_BACKUP_REQUESTS", "/run/suveryn/backup-requests"))
 REQUEST_RESULT = Path(os.environ.get("SUVERYN_BACKUP_REQUEST_RESULT", "/var/lib/suveryn/backup/request-result.json"))
 RECIPIENT = re.compile(r"age1[02-9ac-hj-np-z]{58}")
-DEFAULT_HOUR = 2
+DEFAULT_HOUR = limits.backup.nightly_oclock
 
 
 class BackupSuccess(Answer):
@@ -244,11 +245,11 @@ class BackupRequest(BaseModel):
 
     kind: Literal["run", "disks", "test-share", "settings"]
     target: Literal["usb", "share"] | None = None
-    disk: str | None = Field(default=None, max_length=160)
+    disk: str | None = Field(default=None, max_length=limits.backup.disk_chars)
     protocol: Literal["smb", "nfs"] | None = None
-    address: str | None = Field(default=None, max_length=512)
-    user: str | None = Field(default=None, max_length=256)
-    password: str | None = Field(default=None, max_length=512)
+    address: str | None = Field(default=None, max_length=limits.backup.address_chars)
+    user: str | None = Field(default=None, max_length=limits.backup.user_chars)
+    password: str | None = Field(default=None, max_length=limits.backup.password_chars)
     keep_password: bool = False
     retention_days: Literal[14, 30, 90, 365] | None = None
     hour: int | None = Field(default=None, ge=0, le=23)

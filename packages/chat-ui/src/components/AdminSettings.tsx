@@ -19,11 +19,12 @@ import { dayLabel } from "../lib/conversations";
 import { Button, Dialog, InlineNotice, NumberField, RadioList, Segmented, SelectField, Switch, TextField } from "../ui";
 import { keepPeriodLabel } from "./CaseDialogs";
 import { type Failure, FailureNotice, said } from "./FailureNotice";
+import { limits } from "../generated/limits";
 
 type Access = "office" | "members";
 const PERIODS: KeepPeriod[] = ["6m", "1y", "5y", "manual"];
 // As the server checks them (usage.py Rates): 0 to 10,000, at most 4 decimals.
-const validRate = (v: number) => Number.isFinite(v) && v >= 0 && v <= 10_000 && Math.round(v * 10_000) / 10_000 === v;
+const validRate = (v: number) => Number.isFinite(v) && v >= 0 && v <= limits.usage.price_most_per_million && Math.round(v * 10_000) / 10_000 === v;
 
 export function AdminSettings() {
   const m = useT();
@@ -126,7 +127,7 @@ export function AdminSettings() {
           <section aria-labelledby="office" className="admin-settings-section">
             <h2 id="office" className="label">{m.adminOffice}</h2>
             <div className="office-name-field">
-              <TextField label={m.officeName} name="office_name" value={officeName} onChange={edited(setOfficeName)} maxLength={120}
+              <TextField label={m.officeName} name="office_name" value={officeName} onChange={edited(setOfficeName)} maxLength={limits.office.name_chars}
                          description={m.officeNameHint} />
             </div>
           </section>

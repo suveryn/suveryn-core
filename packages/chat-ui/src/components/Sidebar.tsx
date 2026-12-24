@@ -33,8 +33,9 @@ import { LANGS, LANGUAGE_NAMES, lang, useT, type Lang } from "../i18n";
 import { compact } from "../i18n/format";
 import { Lockup } from "./Brand";
 import { ActionMenu, Avatar, Button, Expander, IconButton, type MenuEntry } from "../ui";
+import { limits } from "../generated/limits";
 
-const RECENT = 8;  // conversations under Recent
+const RECENT = limits.screen.recent_conversations;
 export type SideView = "conversations" | "cases" | "documents" | "search";
 export type CaseAction = "open" | "pin" | "unpin" | "members" | "log" | "close";
 export type AllDocument = PlacedDocument;

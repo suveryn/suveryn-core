@@ -4,6 +4,7 @@ import os
 from dataclasses import dataclass, field
 
 from . import models
+from .limits import limits
 
 
 @dataclass(frozen=True)
@@ -19,7 +20,7 @@ class LLMSettings:
     # first piece (a queue, reading the prompt) or for a stall, never caps an answer that is still being written.
     # A whole-document summary of a 60-page deed took ~60 s in the benchmark; 300 s leaves room for a queue
     # of several requests before the first piece.
-    timeout_s: float = 300.0
+    timeout_s: float = limits.model.silent_seconds
 
     @classmethod
     def from_env(cls) -> "LLMSettings":

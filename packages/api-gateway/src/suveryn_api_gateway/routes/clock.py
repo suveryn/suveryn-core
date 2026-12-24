@@ -12,10 +12,11 @@ from .. import clock as clock_module
 from ..description import Answer
 from ..problems import Message, refusals
 from .common import admin_or_403, principal
+from suveryn_harness.limits import limits
 
 router = APIRouter(tags=["clock"])  # the group its operations are in, in the description (description.py)
 
-YEAR_MS = 366 * 24 * 3600 * 1000
+YEAR_MS = limits.clock.largest_reported_ms
 
 
 class Now(Answer):
@@ -26,7 +27,7 @@ class Measured(BaseModel):
     """What a browser measured: the appliance's clock minus its own, and the round trip it measured it in."""
 
     offset_ms: int = Field(ge=-YEAR_MS, le=YEAR_MS)
-    rtt_ms: int = Field(ge=0, le=60_000)
+    rtt_ms: int = Field(ge=0, le=limits.clock.slowest_trip_ms)
 
 
 class SetAnswer(Answer):

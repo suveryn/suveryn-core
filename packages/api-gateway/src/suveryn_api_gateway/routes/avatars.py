@@ -9,6 +9,7 @@ from ..avatars import CONTENT_TYPE, MAX_UPLOAD_BYTES, AvatarStore, NotAnImage
 from ..description import Answer
 from ..problems import refusals
 from .common import owner_of
+from suveryn_harness.limits import limits
 
 router = APIRouter(tags=["users"])  # the group its operations are in, in the description (description.py)
 
@@ -43,7 +44,7 @@ async def get_user_picture(sub: str, request: Request):
     if found is None:
         raise Problem("request.not_found", "No picture.")
     image, etag = found
-    headers = {"ETag": f'"{etag}"', "Cache-Control": "private, max-age=3600"}
+    headers = {"ETag": f'"{etag}"', "Cache-Control": f"private, max-age={limits.picture.cached_seconds}"}
     if request.headers.get("if-none-match", "").strip('"') == etag:
         return Response(status_code=304, headers=headers)
     return Response(content=image, media_type=CONTENT_TYPE, headers=headers)

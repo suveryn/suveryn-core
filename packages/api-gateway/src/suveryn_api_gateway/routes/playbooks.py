@@ -32,6 +32,7 @@ from fastapi.concurrency import run_in_threadpool
 from suveryn_harness import BackendError, Busy, DocumentsUnavailable
 from suveryn_harness.messages import Problem, message, unplanned
 from suveryn_harness.facts import Unreadable, map_answer, read_playbook, said_unknown
+from suveryn_harness.limits import limits
 from suveryn_playbooks import PLAYBOOKS, Playbook, Step, by_slug, find, for_case_type, root
 
 from ..cases import Case
@@ -72,8 +73,8 @@ log = logging.getLogger("suveryn.gateway")
 router = APIRouter(tags=["playbooks"])  # the group its operations are in, in the description (description.py)
 
 # Runs reading at once: per person, and in all (llama-server answers four requests side by side).
-MAX_RUNS_PER_USER = int(os.environ.get("SUVERYN_PLAYBOOK_RUNS_PER_USER", "2"))
-MAX_RUNS = int(os.environ.get("SUVERYN_PLAYBOOK_RUNS", "4"))
+MAX_RUNS_PER_USER = int(os.environ.get("SUVERYN_PLAYBOOK_RUNS_PER_USER", limits.run.per_person_runs))
+MAX_RUNS = int(os.environ.get("SUVERYN_PLAYBOOK_RUNS", limits.run.at_once_runs))
 
 
 class RunSlots:

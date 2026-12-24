@@ -86,15 +86,16 @@ from .cases import KEEP_PERIODS
 from .db import PgStore
 from .description import Answer
 from .problems import Message
+from suveryn_harness.limits import limits
 
 # A document's id, as a question names the documents it shows with it.
 DocumentId = Annotated[str, Field(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")]
 
 log = logging.getLogger("suveryn.gateway")
 
-MAX_TURNS = 500
-MAX_TITLE = 200
-MAX_TURN_TEXT = 200_000  # one turn's text
+MAX_TURNS = limits.conversation.turns
+MAX_TITLE = limits.conversation.title_chars
+MAX_TURN_TEXT = limits.conversation.turn_chars
 
 # Conversations and their turns, in one schema both stores create (idempotent DDL): the playbook store
 # writes turns too, and a turn's conversation must exist first.
@@ -174,12 +175,12 @@ class QuestionIn(BaseModel):
     conversation has one); asked again (``again``, the question's ``seq``: *Regenerate*), it gets another answer beside the earlier
     ones, which stay, so a question can have several answers and what follows each of them."""
 
-    text: str | None = Field(default=None, min_length=1, max_length=100_000)
+    text: str | None = Field(default=None, min_length=1, max_length=limits.request.message_chars)
     # What the answer is grounded in (as ``ChatRequest.document_ids``): empty, a plain, unsourced answer.
-    document_ids: list[str] = Field(default_factory=list, max_length=50)
+    document_ids: list[str] = Field(default_factory=list, max_length=limits.request.documents)
     # What the question shows with it, by id: the documents chosen with *Ask about*, and the ones attached to it.
-    about: list[DocumentId] = Field(default_factory=list, max_length=50)
-    attached: list[DocumentId] = Field(default_factory=list, max_length=50)
+    about: list[DocumentId] = Field(default_factory=list, max_length=limits.request.documents)
+    attached: list[DocumentId] = Field(default_factory=list, max_length=limits.request.documents)
     # The case a new conversation is in (None: the personal space); a conversation stays where it was started.
     case_id: str | None = Field(default=None, pattern=r"^[0-9a-fA-F-]{36}$")
     model: str | None = Field(default=None, pattern=r"^[\w.:-]{1,120}$")

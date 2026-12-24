@@ -7,11 +7,12 @@
 
 import { answered } from "../api";
 import { getClock, reportClockMeasurement, type Measured } from "../generated/gateway";
+import { limits } from "../generated/limits";
 
 export type { Measured };
 
-const TRIES = 3;
-export const REPORT_EVERY_MS = 60 * 60 * 1000;
+const TRIES = limits.screen.clock_report_tries;
+export const REPORT_EVERY_MS = limits.screen.clock_report_every_ms;
 
 /** One round trip's difference: the appliance's clock minus the PC's at the middle of the round trip. */
 export function difference(sentAt: number, applianceAt: number, receivedAt: number): Measured {

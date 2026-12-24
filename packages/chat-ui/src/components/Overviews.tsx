@@ -27,12 +27,13 @@ import { OriginIcon } from "./ListViews";
 import type { AllDocument, CaseAction } from "./Sidebar";
 import { conversationMenu } from "./ConversationDialogs";
 import type { ConversationAction } from "../lib/conversationActions";
+import { limits } from "../generated/limits";
 import {
   ActionMenu, Avatar, Button, DataTable, Dialog, FileButton, FilterSelect, FilterToggle, IconBadge, Pager, PinToggle, SearchField, Select,
   TextButton, type MenuEntry, type Option, type TableColumn,
 } from "../ui";
 
-const PAGE = 25;
+const PAGE = limits.screen.overview_page_rows;
 
 const matches = (q: string, ...texts: (string | null | undefined)[]) =>
   !q || texts.some((t) => (t ?? "").toLowerCase().includes(q));

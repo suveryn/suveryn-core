@@ -19,6 +19,7 @@ from ..conversations import ConversationStore
 from ..description import Answer
 from ..directory import DirectoryUnavailable, Person
 from ..usage import UsageStore
+from suveryn_harness.limits import limits
 
 try:  # document handling is optional (suveryn-rag is installed on the GPU machine only)
     from suveryn_rag.service import (
@@ -32,7 +33,7 @@ try:  # document handling is optional (suveryn-rag is installed on the GPU machi
     from suveryn_rag.store import Scope
 except ImportError:
     flush_journal = None
-    MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+    MAX_UPLOAD_BYTES = limits.upload.file_bytes
 
     def holds_documents(filename: str | None) -> bool:  # stand-in; without suveryn-rag nothing is uploaded
         return False
@@ -332,7 +333,7 @@ async def touch_case(request: Request, scope: Scope) -> None:
         await run_in_threadpool(store.touch, scope.case_id)
 
 
-FLUSH_DELAY_S = 5.0  # deletions in a row (a case's documents, one by one) are flushed once
+FLUSH_DELAY_S = limits.cases.deletion_flush_seconds
 
 
 class JournalFlush:

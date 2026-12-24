@@ -1666,7 +1666,7 @@ export interface LateIn {
   documents: string[];
   /**
      * @minLength 1
-     * @maxLength 64
+     * @maxLength 50
      */
   step_id: string;
   /** @maxLength 4000 */

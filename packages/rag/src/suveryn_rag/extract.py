@@ -31,15 +31,16 @@ from .config import RagSettings
 from . import gpu
 from .reading import Progress, Unreadable, Watch
 from .workspace import private_workdir
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.rag")
 
-MIN_TEXT_CHARS = 50     # fewer extractable characters than this: treat the page as a scan
+MIN_TEXT_CHARS = limits.scan.fewest_text_chars
 # Raster images covering at least this share of a page that has digital text: OCR the images.
 # Logos, signatures and stamps typically cover 1-5% of an A4 page; a pasted-in scanned
 # paragraph or annex covers far more. A full-page background image also triggers OCR, which
 # costs a few seconds but is harmless (it yields no text if the image has none).
-MIN_IMAGE_SHARE = 0.10
+MIN_IMAGE_SHARE = limits.scan.image_share
 
 
 @dataclass(frozen=True)
@@ -328,7 +329,7 @@ class Extractor:
                     try:
                         ocrmypdf.ocr(without_form(pdf, work / "flattened.pdf"), source, language=self.settings.ocr_languages.split("+"),
                                      jobs=self.settings.ocr_jobs, pages=",".join(map(str, to_ocr)), redo_ocr=True, output_type="pdf",
-                                     optimize=0, progress_bar=True, plugins=["suveryn_rag.ocr_progress"], tesseract_timeout=180,
+                                     optimize=0, progress_bar=True, plugins=["suveryn_rag.ocr_progress"], tesseract_timeout=limits.reader.ocr_page_seconds,
                                      invalidate_digital_signatures=True)
                     except ocrmypdf.exceptions.EncryptedPdfError:
                         raise Unreadable("the PDF is protected with a password", "document.password_protected") from None

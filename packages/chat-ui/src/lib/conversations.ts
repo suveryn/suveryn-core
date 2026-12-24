@@ -11,6 +11,7 @@ import { answerPatch } from "./ask";
 import { messageText, type Message } from "./messages";
 import { opened, type Conversation } from "./versions";
 import { unlisted } from "./listed";
+import { limits } from "../generated/limits";
 
 /** A random UUID (v4). Not crypto.randomUUID: that needs a secure context, and an appliance may be reached over plain http. */
 export function newConversationId(): string {
@@ -21,11 +22,11 @@ export function newConversationId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/** The first question, on one line and at most 80 characters: the conversation's name in the sidebar. */
+/** The first question, on one line and no longer than the sidebar shows: the conversation's name in the sidebar. */
 export function conversationTitle(turns: Turn[]): string {
   const first = turns.find((t) => t.role === "user")?.text.replace(/\s+/g, " ").trim() ?? "";
   if (!first) return t().conversationFallbackTitle;
-  return first.length > 80 ? `${first.slice(0, 79).trimEnd()}…` : first;
+  return first.length > limits.screen.sidebar_title_chars ? `${first.slice(0, limits.screen.sidebar_title_chars - 1).trimEnd()}…` : first;
 }
 
 /** A question or an answer as the gateway gives it back (suveryn-tracker#251; ``parent``: the turn it follows), with its

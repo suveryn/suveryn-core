@@ -36,6 +36,7 @@ from suveryn_playbooks.rules import parse_rule
 from suveryn_rag.store import Scope
 
 from .playbooks import Run, RunStore, StepState, summary_text
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 
@@ -532,8 +533,8 @@ class Runtime:
 # read, not a tap; words of four letters or more leave out "de", "van", "pdf"; seven letters is where Dutch compounds of
 # one kind still agree ("identiteitskaarten", "identiteitsstukken") and a different word already differs ("identiek":
 # six letters matched it).
-SUGGESTED = 3
-SAME_STEM = 7  # Dutch compounds: "identiteitskaarten" is one of the "identiteitsstukken"
+SUGGESTED = limits.run.suggested_documents
+SAME_STEM = limits.run.same_stem_chars
 
 
 def _name_words(text: str) -> set[str]:

@@ -18,10 +18,11 @@ import { useT } from "../i18n";
 import * as fmt from "../i18n/format";
 import { Avatar, Button, Dialog, FileButton, Slider, TextButton } from "../ui";
 import { type Failure, dialogFailure } from "./FailureNotice";
+import { limits } from "../generated/limits";
 
-const FRAME = 240;      // CSS pixels of the editing canvas
-const OUTPUT = 512;     // pixels of the square sent to the server
-const MAX_ZOOM = 4;
+const FRAME = limits.screen.picture_frame_pixels;
+const OUTPUT = limits.screen.picture_sent_pixels;
+const MAX_ZOOM = limits.screen.picture_zoom_times;
 const ACCEPT = ["image/png", "image/jpeg", "image/webp"];
 
 type Framing = { zoom: number; x: number; y: number };  // x, y: the picture's offset from centred, in frame pixels

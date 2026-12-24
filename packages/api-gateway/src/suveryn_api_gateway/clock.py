@@ -32,19 +32,20 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from suveryn_harness.limits import limits
 
 log = logging.getLogger("suveryn.gateway")
 
 REQUESTS = Path(os.environ.get("SUVERYN_CLOCK_REQUESTS", "/run/suveryn/clock-requests"))
 RESULT = Path(os.environ.get("SUVERYN_CLOCK_RESULT", "/var/lib/suveryn/clock/result.json"))
-MAX_RTT_MS = 1000         # a slower round trip says too little about the difference
-KEPT_S = 24 * 3600        # a report counts for a day
-AGREE_MS = 2000           # every report within this of the middle one
-NUDGE_MIN_MS = 500        # less is not worth moving the clock for
-NUDGE_MAX_MS = 60_000     # more is an administrator's choice (Status)
-NUDGE_EVERY_S = 3600
-WARN_MS = 10_000          # Status warns from here: codes fail from about 30 seconds
-SYNCED_CACHE_S = 60
+MAX_RTT_MS = limits.clock.slowest_report_ms
+KEPT_S = limits.clock.report_counts_seconds
+AGREE_MS = limits.clock.agree_ms
+NUDGE_MIN_MS = limits.clock.smallest_nudge_ms
+NUDGE_MAX_MS = limits.clock.largest_nudge_ms
+NUDGE_EVERY_S = limits.clock.nudge_every_seconds
+WARN_MS = limits.clock.warn_ms
+SYNCED_CACHE_S = limits.clock.synced_cache_seconds
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,7 @@ def time_server_keeps_it() -> bool | None:
     """Whether a time server keeps the clock (systemd-timesyncd); None where that can't be asked."""
     try:
         r = subprocess.run(["timedatectl", "show", "-p", "NTPSynchronized", "--value"], capture_output=True,
-                           text=True, timeout=3)
+                           text=True, timeout=limits.clock.asked_seconds)
     except (OSError, subprocess.SubprocessError):
         return None
     value = r.stdout.strip()

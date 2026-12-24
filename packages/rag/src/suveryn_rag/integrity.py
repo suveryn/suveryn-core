@@ -30,6 +30,7 @@ from pathlib import Path
 
 from suveryn_harness.language import any_of, load
 from suveryn_harness.messages import message
+from suveryn_harness.limits import limits
 
 # The words of each language are in lang/<lang>.json (docs/translations.md), read together.
 WORDS = load(Path(__file__).parent / "lang")
@@ -43,8 +44,8 @@ def _all(name: str) -> list[str]:
 PAGE_NUMBER = re.compile(
     rf"^\W*({any_of(_all('page_words'))}\.?\s*)?\d{{1,4}}(\s*(/|{any_of(_all('page_of'))})\s*\d{{1,4}})?\W*$",
     re.IGNORECASE)
-COVERAGE_THRESHOLD = 0.95  # share of a page's words that must be found in stored text
-MIN_MISSING_WORDS = 3      # ignore tiny shortfalls (hyphenation, stray OCR marks)
+COVERAGE_THRESHOLD = limits.integrity.found_words_share
+MIN_MISSING_WORDS = limits.integrity.ignored_missing_words
 
 
 
@@ -82,7 +83,7 @@ USUAL = set("éèêëàáâäçïîíìôöóòùûüúÿñœæßãõåøÉÈÊ�
 # PDFium marks a hyphen it put at a line break as U+FFFE (a noncharacter, never real text).
 LINE_BREAK_HYPHEN = "\ufffe"
 _UTF8_AS_CP1252 = re.compile("[\u00c2-\u00f4][\u0080-\u00bf\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc\u2013-\u2122]{1,3}")
-MIN_REPAIRS = 3  # a single odd character ("Ó Briain") is no evidence
+MIN_REPAIRS = limits.integrity.fewest_repairs
 
 
 def _unusual(ch: str) -> bool:
@@ -237,7 +238,7 @@ def lines_with(page_text: str, missing: set[str]) -> str:
 
 
 # A line counts for the reading-order check with this many words: shorter ones ("vendeur.") can be anywhere.
-MIN_LINE_WORDS = 4
+MIN_LINE_WORDS = limits.integrity.order_line_words
 # A list's number or bullet at the start of a line: the layout keeps it apart from the item's text.
 _LIST_MARK = re.compile(r"^\s*(?:\(?\d{1,3}[.)]|[-•–·*])\s+")
 

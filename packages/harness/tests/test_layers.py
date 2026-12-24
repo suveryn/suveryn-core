@@ -8,7 +8,8 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "suveryn_harness"
 
 # Lowest first. A module may import only from modules in a lower layer.
 LAYERS = [
-    {"language", "messages", "released", "models", "limits"},                            # each language's words; the registry of codes and its released list; the models (manifest)
+    {"limits"},                                                                # the numbers that bound something
+    {"language", "messages", "released", "models"},                            # each language's words; the registry of codes and its released list; the models (manifest)
     {"values", "identifiers", "names", "schemas", "config", "audit", "usage", "guard", "thinking"},  # reading, names, shapes, settings
     {"calc", "terms", "grounding", "llm", "history", "pool"},                  # computing, terms, the prompt, the model client, a conversation's history, the model server's cache shared out
     {"marking"},                                                               # where a claim's support is in its passage
@@ -34,7 +35,7 @@ def test_every_module_has_a_layer():
 
 def test_values_uses_only_the_languages_words():
     assert _imports(SRC / "values.py") == {"language"}
-    assert _imports(SRC / "language.py") == set()
+    assert _imports(SRC / "language.py") == {"limits"}  # its thresholds, from the register
 
 
 def test_imports_go_down_only():

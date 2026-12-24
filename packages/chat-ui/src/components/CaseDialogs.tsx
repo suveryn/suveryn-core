@@ -20,6 +20,7 @@ import { Dialog, Form, RadioCards, SelectField, TextButton, TextField } from "..
 import { type Failure, dialogFailure, said } from "./FailureNotice";
 import { failureOf, messageText } from "../lib/messages";
 import { unlisted } from "../lib/listed";
+import { limits } from "../generated/limits";
 
 export function NewCaseDialog({ open, officeWide, cases, onCreated, onOpenExisting, onCancel }: {
   open: boolean;
@@ -85,9 +86,9 @@ export function NewCaseDialog({ open, officeWide, cases, onCreated, onOpenExisti
       <p>{m.newCaseIntro}</p>
       <Form id="new-case" check={check} onValid={() => { if (created.current) onCreated(created.current); }} className="case-form">
         <TextField name="reference" label={m.caseReference} description={m.caseReferenceHint} value={reference}
-                   onChange={(v) => { setReference(v); setTaken(null); }} autoFocus maxLength={100}
+                   onChange={(v) => { setReference(v); setTaken(null); }} autoFocus maxLength={limits.cases.reference_chars}
                    errorAction={existing && <TextButton link onPress={() => onOpenExisting(existing)}>{m.openCaseRef({ ref: existing.reference })}</TextButton>} />
-        <TextField name="name" label={m.caseName} description={m.caseNameHint} value={name} onChange={setName} maxLength={200} />
+        <TextField name="name" label={m.caseName} description={m.caseNameHint} value={name} onChange={setName} maxLength={limits.cases.name_chars} />
         <SelectField name="type" label={m.caseType} description={m.caseTypeHint} value={typeId} onChange={setType}
                      placeholder={typesFailure ?? m.loading} options={types.map((t) => ({ id: t.id, label: caseTypeLabel(t.id, types) }))} />
         {officeWide && (

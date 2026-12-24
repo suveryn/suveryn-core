@@ -9,6 +9,8 @@
  */
 
 /** A 429 from the per-person rate limit, with the seconds the gateway asks to wait. */
+import { limits } from "../generated/limits";
+
 export class RateLimited extends Error {
   constructor(message: string, readonly seconds: number) {
     super(message);
@@ -16,8 +18,8 @@ export class RateLimited extends Error {
   }
 }
 
-export const MAX_TURNS = 60;  // at most this many waits for one file: 10 minutes of a full queue, more of the rate limit
-const MAX_WAIT_S = 120;
+export const MAX_TURNS = limits.screen.upload_wait_tries;
+const MAX_WAIT_S = limits.screen.upload_wait_seconds;
 
 /** Resolves after `ms`, or rejects with an AbortError when `signal` aborts (the card's ×). */
 export function pause(ms: number, signal?: AbortSignal): Promise<void> {

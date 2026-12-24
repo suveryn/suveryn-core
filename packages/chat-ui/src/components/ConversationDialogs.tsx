@@ -10,8 +10,9 @@ import { listedTitle } from "../lib/conversations";
 import { conversationActions, moveTargets, type ConversationAction } from "../lib/conversationActions";
 import { Dialog, Form, SelectField, TextField, type MenuEntry } from "../ui";
 import { type Failure, dialogFailure, said } from "./FailureNotice";
+import { limits } from "../generated/limits";
 
-const MAX_TITLE = 200;
+const MAX_TITLE = limits.conversation.title_chars;
 
 /** A conversation's menu (the column's rows and the overview's), from lib/conversationActions.ts: *Pin*
  *  or *Unpin*, *Rename*, *Move to a case*, then *Delete* apart. Disabled, never hidden. */

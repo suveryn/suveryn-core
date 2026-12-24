@@ -17,6 +17,7 @@ import { FileButton, InlineNotice, readText, TextButton } from "../ui";
 import { backupWhen } from "./AdminStatus";
 import { BackUpNow, BackupSettingsForm, RecoverySheet } from "./AdminBackupSettings";
 import { type Failure, FailureNotice, failureText } from "./FailureNotice";
+import { limits } from "../generated/limits";
 
 const when = (iso: string) => dayAndTime(iso);
 
@@ -31,12 +32,12 @@ export function AdminBackups() {
   const busy = !!status?.key_testing || !!status?.running_since;
   useEffect(() => {
     if (!busy) return;
-    const t = setInterval(load, 3000);
+    const t = setInterval(load, limits.screen.backups_every_ms);
     return () => clearInterval(t);
   }, [busy, load]);
   const test = async (files: File[]) => {
     setKeyProblem(null);
-    const key = files[0] ? await readText(files[0], 4096) : null;
+    const key = files[0] ? await readText(files[0], limits.backup.key_file_bytes) : null;
     if (key === null) { setKeyProblem(messageText({ kind: "refused", code: "backup.not_a_key" }, m)); return; }
     try {
       await testRecoveryKey(key);
