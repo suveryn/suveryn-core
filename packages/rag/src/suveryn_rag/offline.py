@@ -8,7 +8,7 @@ air-gapped. So ``enforce()`` switches the libraries to offline mode before any o
 models then load only from the local cache (``HF_HOME``).
 
 Models are put in the cache once, when the machine is set up, with ``suveryn-fetch-models`` (which
-sets ``SUVERYN_ALLOW_DOWNLOADS=1`` for that one process). Review note: a missing model then fails
+sets ``SUVERYN_ALLOW_DOWNLOADS=on`` for that one process). Review note: a missing model then fails
 loudly at startup instead of being downloaded silently.
 """
 
@@ -25,8 +25,13 @@ OFFLINE = {
 
 
 def downloads_allowed() -> bool:
-    """True only when ``SUVERYN_ALLOW_DOWNLOADS=1`` (set by ``suveryn-fetch-models``)."""
-    return os.environ.get("SUVERYN_ALLOW_DOWNLOADS") == "1"
+    """True only when ``SUVERYN_ALLOW_DOWNLOADS=on`` (set by ``suveryn-fetch-models``). Read by hand, before anything
+    is loaded, by the rule every switch has (``suveryn_harness.settings.Switch``): on or off in any case, empty is
+    not set, and any other word stops the process."""
+    word = os.environ.get("SUVERYN_ALLOW_DOWNLOADS", "").strip().lower()
+    if word not in ("", "on", "off"):
+        raise ValueError("SUVERYN_ALLOW_DOWNLOADS: a switch is 'on' or 'off'")
+    return word == "on"
 
 
 def enforce() -> None:

@@ -76,7 +76,7 @@ from suveryn_playbooks import LANGUAGES
 
 from .sessions import MemorySessions, Session, SessionsUnavailable, User
 from suveryn_limits import limits
-from suveryn_harness.settings import OnlyWhenOff, OnlyWhenOn, Settings, WithoutEndSlash, env
+from suveryn_harness.settings import Settings, Switch, SwitchedOff, WithoutEndSlash, env
 
 log = logging.getLogger("suveryn.gateway")
 
@@ -124,8 +124,8 @@ class AuthSettings(Settings):
     client_id: str = env("SUVERYN_OIDC_CLIENT_ID", "suveryn-chat")
     client_secret: str = env("SUVERYN_OIDC_CLIENT_SECRET", "", repr=False)
     public_url: WithoutEndSlash = env("SUVERYN_PUBLIC_URL", "")      # the URL people open the chat UI at, e.g. https://suveryn.office.local
-    disabled: OnlyWhenOff = env("SUVERYN_AUTH", False)    # SUVERYN_AUTH=off: development only, loopback only (enforced in main.py)
-    bearer: OnlyWhenOn = env("SUVERYN_AUTH_BEARER", False)      # SUVERYN_AUTH_BEARER=on: bearer tokens accepted on /v1 (the end-to-end stack only)
+    disabled: SwitchedOff = env("SUVERYN_AUTH", False)    # SUVERYN_AUTH=off: development only, loopback only (enforced in main.py)
+    bearer: Switch = env("SUVERYN_AUTH_BEARER", False)      # SUVERYN_AUTH_BEARER=on: bearer tokens accepted on /v1 (the end-to-end stack only)
     algorithms: tuple[str, ...] = ("RS256",)  # no variable sets it
 
 

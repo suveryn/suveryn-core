@@ -60,7 +60,7 @@ def fetch_models_main() -> None:
 
     from . import offline
 
-    os.environ["SUVERYN_ALLOW_DOWNLOADS"] = "1"
+    os.environ["SUVERYN_ALLOW_DOWNLOADS"] = "on"
     offline.enforce()
     argparse.ArgumentParser(prog="suveryn-fetch-models", description=fetch_models_main.__doc__.splitlines()[0]).parse_args()
     from .chunking import Chunker

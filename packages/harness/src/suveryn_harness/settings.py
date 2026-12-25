@@ -40,12 +40,24 @@ def _from_text(read):
     return BeforeValidator(lambda v: read(v) if isinstance(v, str) else v)
 
 
-# How a variable's text is read, where pydantic's own reading would differ from what the variable has always meant.
+def _switch(on: bool):
+    def read(text: str) -> bool:
+        word = text.strip().lower()
+        if word not in ("on", "off"):
+            raise ValueError("a switch is 'on' or 'off'")
+        return (word == "on") is on
+    return _from_text(read)
+
+
+# How a variable's text is read, where pydantic's own reading would differ from what the variable means.
 WithoutEndSlash = Annotated[str, _from_text(lambda v: v.rstrip("/"))]
-OnlyWhenOff = Annotated[bool, _from_text(lambda v: v.lower() == "off")]     # true for "off" alone
-OnlyWhenOn = Annotated[bool, _from_text(lambda v: v.lower() == "on")]       # true for "on" alone
-OnlyWhen1 = Annotated[bool, _from_text(lambda v: v == "1")]                 # true for "1" alone: not "true", not "yes"
-UnlessOff = Annotated[bool, _from_text(lambda v: v.lower() != "off")]       # false for "off" alone
+# A switch has two words, in every setting: on and off (in any case). Any other word stops the service, naming the
+# variable: pydantic's own yes and no ("true", "1", "no") are no switch words here, so none of them can turn
+# sign-in or the reader's sandbox off by accident. One convention (the founder's decision of 25 December 2026).
+Switch = Annotated[bool, _switch(True)]          # true when the variable says on
+SwitchedOff = Annotated[bool, _switch(False)]    # true when the variable says off: a field named for the off state
+
+
 def choice(default: str):
     """A choice written in any case, with spaces around; only spaces: the default."""
     return _from_text(lambda v: v.strip().lower() or default)

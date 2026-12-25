@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Annotated
 
 from pydantic import BeforeValidator
-from suveryn_harness.settings import OnlyWhen1, Settings, env
+from suveryn_harness.settings import Settings, Switch, env
 from suveryn_limits import limits
 
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
@@ -23,7 +23,7 @@ class GatewaySettings(Settings):
     log_level: Annotated[str, BeforeValidator(_level)] = env("SUVERYN_LOG_LEVEL", "INFO")
     work_dir: Path = env("SUVERYN_WORK_DIR", Path.home() / ".local" / "state" / "suveryn" / "work")
     database_url: str = env("SUVERYN_DATABASE_URL", "", repr=False)  # it holds a password: never printed
-    api_docs: OnlyWhen1 = env("SUVERYN_API_DOCS", False)  # the interactive API pages: development only
+    api_docs: Switch = env("SUVERYN_API_DOCS", False)  # the interactive API pages: development only
     data_path: Path = env("SUVERYN_DATA_PATH", "/var/lib/suveryn")  # the data partition on an appliance
 
 
