@@ -44,7 +44,7 @@ Related repositories: [suveryn-docs](https://github.com/suveryn/suveryn-docs) (a
    ```
    It listens on `http://127.0.0.1:8000`. Settings come from environment variables: `SUVERYN_LLM_BASE_URL` (default `http://127.0.0.1:8080`), `SUVERYN_HOST`, `SUVERYN_PORT`, `SUVERYN_LLM_TIMEOUT_S`.
 
-   The interactive API pages (`/docs`, `/redoc`) are off by default, because FastAPI loads them from public CDNs, which doesn't work air-gapped and contacts third parties. Set `SUVERYN_API_DOCS=1` to turn on `/docs` on a connected development machine. The schema at `/openapi.json` is always available and is served locally.
+   The interactive API pages (`/docs`, `/redoc`) are off by default, because FastAPI loads them from public CDNs, which doesn't work air-gapped and contacts third parties. Set `SUVERYN_API_DOCS=on` to turn on `/docs` on a connected development machine. The schema at `/openapi.json` is always available and is served locally.
 4. Run the tests as [CLAUDE.md](CLAUDE.md#verify), *Verify*, says; no GPU is needed. The whole stack in a browser, with a stand-in model server, is [`e2e/`](e2e/README.md); CI runs it on every pull request.
 5. For sign-in, run a development Keycloak as described in [packages/api-gateway/keycloak](packages/api-gateway/keycloak/README.md), or set `SUVERYN_AUTH=off` to work without it on your own machine.
 6. Run the chat UI (see [packages/chat-ui](packages/chat-ui/README.md)):

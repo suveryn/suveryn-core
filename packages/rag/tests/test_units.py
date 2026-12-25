@@ -83,7 +83,7 @@ def test_offline_by_default_and_only_fetch_may_download(monkeypatch):
     monkeypatch.delenv("SUVERYN_ALLOW_DOWNLOADS", raising=False)
     offline.enforce()
     assert all(os.environ[k] == v for k, v in offline.OFFLINE.items())  # overrides a contrary setting
-    monkeypatch.setenv("SUVERYN_ALLOW_DOWNLOADS", "1")
+    monkeypatch.setenv("SUVERYN_ALLOW_DOWNLOADS", "on")
     monkeypatch.setenv("USE_HUB_KERNELS", "YES")  # so only the downloads branch can switch them off
     offline.enforce()
     assert "HF_HUB_OFFLINE" not in os.environ and os.environ["HF_HUB_DISABLE_TELEMETRY"] == "1"
@@ -314,3 +314,15 @@ def test_a_documents_reading_line_says_when_its_passages_were_embedded_on_the_cp
     timings: dict[str, float] = {}
     vectors = rag._embed_passages([NS(embed_text="first"), NS(embed_text="second")], timings, time.perf_counter())
     assert vectors.shape == (2, 2) and timings["embed_on_cpu"] == 1.0 and timings["embed"] >= 0
+
+
+def test_the_download_switch_is_on_or_off_like_every_switch(monkeypatch):
+    from suveryn_rag import offline
+
+    for word, allowed in (("on", True), (" On ", True), ("off", False), ("", False)):
+        monkeypatch.setenv("SUVERYN_ALLOW_DOWNLOADS", word)
+        assert offline.downloads_allowed() is allowed, word
+    for word in ("1", "true", "yes"):
+        monkeypatch.setenv("SUVERYN_ALLOW_DOWNLOADS", word)
+        with pytest.raises(ValueError, match="SUVERYN_ALLOW_DOWNLOADS"):
+            offline.downloads_allowed()

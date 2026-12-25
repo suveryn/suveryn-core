@@ -202,7 +202,7 @@ serve() {  # a tag: llama-server with the manifest's arguments, until /health an
   die "llama-server $tag didn't answer in 10 minutes"
 }
 
-export SUVERYN_TEST_DATABASE_URL="$DB" SUVERYN_RAG_DEVICE=cuda SUVERYN_EXTRACT_UNSANDBOXED=1 \
+export SUVERYN_TEST_DATABASE_URL="$DB" SUVERYN_RAG_DEVICE=cuda SUVERYN_EXTRACT_UNSANDBOXED=on \
   SUVERYN_LLM_BASE_URL="http://127.0.0.1:$PORT" SUVERYN_LLM_TIMEOUT_S=600
 declare -A RC
 run_test() {  # a name, a test file, extra environment

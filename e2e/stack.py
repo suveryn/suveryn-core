@@ -264,7 +264,7 @@ def gateway_env() -> dict[str, str]:
         # the playbook runs' scenario talks to the API with a bearer token, without a browser; an appliance never
         # accepts one (suveryn-tracker#142)
         "SUVERYN_AUTH_BEARER": "on",
-        "SUVERYN_WORK_DIR": str(work), "SUVERYN_EXTRACT_UNSANDBOXED": "1",
+        "SUVERYN_WORK_DIR": str(work), "SUVERYN_EXTRACT_UNSANDBOXED": "on",
         "SUVERYN_RAG_DEVICE": RAG_DEVICE, "SUVERYN_OCR_JOBS": "2",
         "SUVERYN_VERSION": "e2e", "SUVERYN_LOG_LEVEL": "INFO",
         # every scenario signs in afresh from one address; the appliance's 30 a minute would refuse the tenth test

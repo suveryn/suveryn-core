@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
-from suveryn_harness.settings import OnlyWhen1, OnlyWhenOff, OnlyWhenOn, Settings, UnlessOff, WithoutEndSlash, choice, env
+from suveryn_harness.settings import Settings, Switch, SwitchedOff, WithoutEndSlash, choice, env
 from typing import Annotated, Literal
 
 PACKAGES = Path(__file__).parents[2]
@@ -16,10 +16,9 @@ class Sample(Settings):
     pages: int = env("SUVERYN_SAMPLE_PAGES", 2000, ge=1)
     address: WithoutEndSlash = env("SUVERYN_SAMPLE_ADDRESS", "")
     secret: str = env("SUVERYN_SAMPLE_SECRET", "", repr=False)
-    off: OnlyWhenOff = env("SUVERYN_SAMPLE_OFF", False)
-    on: OnlyWhenOn = env("SUVERYN_SAMPLE_ON", False)
-    one: OnlyWhen1 = env("SUVERYN_SAMPLE_ONE", False)
-    kept_on: UnlessOff = env("SUVERYN_SAMPLE_KEPT_ON", True)
+    disabled: SwitchedOff = env("SUVERYN_SAMPLE", False)       # off unless the variable says off
+    extra: Switch = env("SUVERYN_SAMPLE_EXTRA", False)         # off unless the variable says on
+    guarded: Switch = env("SUVERYN_SAMPLE_GUARDED", True)      # on unless the variable says off
     keep: Annotated[Literal["6m", "manual"], choice("manual")] = env("SUVERYN_SAMPLE_KEEP", "manual")
     algorithms: tuple[str, ...] = ("RS256",)  # no variable sets it
 
@@ -47,7 +46,7 @@ def test_only_the_variables_its_fields_name_are_read_in_exactly_that_spelling(mo
 
 
 def test_an_empty_variable_counts_as_not_set(monkeypatch):
-    for name in ("SUVERYN_SAMPLE_PAGES", "SUVERYN_SAMPLE_ADDRESS", "SUVERYN_SAMPLE_OFF", "SUVERYN_SAMPLE_KEEP"):
+    for name in ("SUVERYN_SAMPLE_PAGES", "SUVERYN_SAMPLE_ADDRESS", "SUVERYN_SAMPLE", "SUVERYN_SAMPLE_GUARDED", "SUVERYN_SAMPLE_KEEP"):
         monkeypatch.setenv(name, "")
     assert Sample.from_env() == Sample()
 
@@ -67,24 +66,28 @@ def test_a_secret_isnt_printed(monkeypatch):
     assert "hunter2" not in repr(Sample.from_env()) and Sample.from_env().secret == "hunter2"
 
 
-def test_a_switch_turns_only_on_its_own_word(monkeypatch):
-    # the words pydantic itself would take for yes or no mustn't turn sign-in off or the reader's sandbox off
-    for value in ("true", "false", "yes", "no", "0", "1", "on", "y", "n", "t", "f", " off"):
-        monkeypatch.setenv("SUVERYN_SAMPLE_OFF", value)
-        assert Sample.from_env().off is False, value
-    for value in ("true", "yes", "1", "off", "on "):
-        monkeypatch.setenv("SUVERYN_SAMPLE_ON", value)
-        assert Sample.from_env().on is False, value
-    for value in ("true", "yes", "on", "TRUE", "2", " 1"):
-        monkeypatch.setenv("SUVERYN_SAMPLE_ONE", value)
-        assert Sample.from_env().one is False, value
-    for value in ("false", "no", "0", " off"):
-        monkeypatch.setenv("SUVERYN_SAMPLE_KEPT_ON", value)
-        assert Sample.from_env().kept_on is True, value
-    for name, value, field, want in (("SUVERYN_SAMPLE_OFF", "OFF", "off", True), ("SUVERYN_SAMPLE_ON", "On", "on", True),
-                                     ("SUVERYN_SAMPLE_ONE", "1", "one", True), ("SUVERYN_SAMPLE_KEPT_ON", "Off", "kept_on", False)):
-        monkeypatch.setenv(name, value)
-        assert getattr(Sample.from_env(), field) is want, name
+def test_a_switch_has_two_words_on_and_off_in_any_case(monkeypatch):
+    for word, disabled, extra, guarded in (("on", False, True, True), ("off", True, False, False),
+                                           ("ON", False, True, True), (" Off ", True, False, False)):
+        for name in ("SUVERYN_SAMPLE", "SUVERYN_SAMPLE_EXTRA", "SUVERYN_SAMPLE_GUARDED"):
+            monkeypatch.setenv(name, word)
+        made = Sample.from_env()
+        assert (made.disabled, made.extra, made.guarded) == (disabled, extra, guarded), word
+
+
+@pytest.mark.parametrize("word", ["1", "0", "true", "false", "yes", "no", "y", "n", "t", "f", "of", "enabled", "disabled"])
+def test_any_other_word_for_a_switch_stops_the_service_and_names_the_variable(monkeypatch, word):
+    # pydantic's own yes and no among them: none may turn sign-in or the reader's sandbox on or off by accident
+    for name in ("SUVERYN_SAMPLE", "SUVERYN_SAMPLE_EXTRA", "SUVERYN_SAMPLE_GUARDED"):
+        monkeypatch.setenv(name, word)
+        with pytest.raises(ValueError, match=name):
+            Sample.from_env()
+        monkeypatch.delenv(name)
+
+
+def test_a_switch_set_in_code_is_true_or_false():
+    made = Sample(disabled=True, extra=True, guarded=False)
+    assert (made.disabled, made.extra, made.guarded) == (True, True, False)
 
 
 def test_an_address_loses_its_last_slash_and_a_choice_its_case_and_spaces(monkeypatch):
@@ -103,7 +106,7 @@ def test_an_address_loses_its_last_slash_and_a_choice_its_case_and_spaces(monkey
 READ_BY_HAND = {
     ("harness", "messages.py"): "read by the appliance's services with the standard library only",
     ("playbooks", "packs.py"): "the playbooks package is below the harness, where the settings' base is",
-    ("rag", "offline.py"): "a switch the fetch command sets for its own process, read before anything is loaded",
+    ("rag", "offline.py"): "a switch the fetch command sets for its own process, read before anything is loaded, by the switches' rule",
 }
 
 

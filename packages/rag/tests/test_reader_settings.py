@@ -7,24 +7,25 @@ from suveryn_rag.config import RagSettings
 from suveryn_rag.isolation import reader_settings
 
 
-@pytest.mark.parametrize("value", ["true", "yes", "on", "TRUE", "2", " 1", "y"])
-def test_the_reader_runs_unsandboxed_for_1_alone(monkeypatch, value):
-    monkeypatch.setenv("SUVERYN_EXTRACT_UNSANDBOXED", value)
-    assert RagSettings.from_env().extract_unsandboxed is False
-    monkeypatch.setenv("SUVERYN_EXTRACT_UNSANDBOXED", "1")
-    assert RagSettings.from_env().extract_unsandboxed is True
-
-
-@pytest.mark.parametrize("value", ["false", "no", "0", " off", "disabled"])
-def test_the_readers_isolation_and_spare_go_off_for_off_alone(monkeypatch, value):
-    monkeypatch.setenv("SUVERYN_EXTRACT_ISOLATION", value)
-    monkeypatch.setenv("SUVERYN_EXTRACT_SPARE", value)
+def test_the_readers_switches_are_on_and_off(monkeypatch):
+    for name in ("SUVERYN_EXTRACT_UNSANDBOXED", "SUVERYN_EXTRACT_ISOLATION", "SUVERYN_EXTRACT_SPARE"):
+        monkeypatch.delenv(name, raising=False)
     made = RagSettings.from_env()
-    assert made.isolate_extraction is True and made.extract_spare is True
+    assert (made.extract_unsandboxed, made.isolate_extraction, made.extract_spare) == (False, True, True)
+    monkeypatch.setenv("SUVERYN_EXTRACT_UNSANDBOXED", "on")
     monkeypatch.setenv("SUVERYN_EXTRACT_ISOLATION", "OFF")
     monkeypatch.setenv("SUVERYN_EXTRACT_SPARE", "Off")
     made = RagSettings.from_env()
-    assert made.isolate_extraction is False and made.extract_spare is False
+    assert (made.extract_unsandboxed, made.isolate_extraction, made.extract_spare) == (True, False, False)
+
+
+@pytest.mark.parametrize("word", ["1", "true", "yes", "TRUE", "2", "y", "false", "no", "0", "disabled"])
+def test_no_other_word_takes_the_reader_out_of_its_sandbox_the_reader_stops(monkeypatch, word):
+    for name in ("SUVERYN_EXTRACT_UNSANDBOXED", "SUVERYN_EXTRACT_ISOLATION", "SUVERYN_EXTRACT_SPARE"):
+        monkeypatch.setenv(name, word)
+        with pytest.raises(ValueError, match=name):
+            RagSettings.from_env()
+        monkeypatch.delenv(name)
 
 
 def test_defaults_are_the_registers_and_an_unset_folder_is_none(monkeypatch):

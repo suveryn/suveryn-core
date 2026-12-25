@@ -214,7 +214,7 @@ jobs:
           SUVERYN_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/suveryn_test
           SUVERYN_RAG_DEVICE: cpu
           SUVERYN_OCR_JOBS: "2"
-          SUVERYN_EXTRACT_UNSANDBOXED: "1"   # no sandbox wrapper on a CI runner (the appliance has one)
+          SUVERYN_EXTRACT_UNSANDBOXED: "on"  # no sandbox wrapper on a CI runner (the appliance has one)
           SUVERYN_REQUIRE_LIBREOFFICE: "1"   # test_old_office.py fails here without LibreOffice, never skips
         run: uv run pytest packages/rag/tests/test_e2e.py packages/rag/tests/test_old_office.py -v -rs -p no:cacheprovider --junitxml=reader.xml
 

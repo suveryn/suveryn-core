@@ -37,7 +37,7 @@ How (``IsolatedExtractor``):
   fresh reader is started for the next one. No core dumps (they would contain document text).
 - **Sandboxing hook**: ``SUVERYN_EXTRACT_WRAPPER`` is a command prefix for the reader, e.g.
   ``systemd-run --user --scope -p MemoryMax=8G`` or a ``bwrap`` line without network. The appliance
-  sets it (suveryn-appliance). Without it the reader is refused unless ``SUVERYN_EXTRACT_UNSANDBOXED=1``
+  sets it (suveryn-appliance). Without it the reader is refused unless ``SUVERYN_EXTRACT_UNSANDBOXED=on``
   (development only), so a production setup can't run unsandboxed by omission.
 
 What this does not do on its own: the reader still runs as the same operating-system user and can
@@ -176,7 +176,7 @@ class IsolatedExtractor:
                                     json.dumps(_settings_for_child(settings))]
         if command is None and not settings.extract_wrapper and not settings.extract_unsandboxed:
             raise RuntimeError("the document reader needs a sandbox (SUVERYN_EXTRACT_WRAPPER); "
-                               "set SUVERYN_EXTRACT_UNSANDBOXED=1 to run without one, in development only")
+                               "set SUVERYN_EXTRACT_UNSANDBOXED=on to run without one, in development only")
         self._proc: subprocess.Popen | None = None
         self._lock = threading.Lock()
         self._owner: str | None = None  # whose document the reader last read

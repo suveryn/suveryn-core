@@ -11,20 +11,26 @@ from suveryn_api_gateway.usage import UsageSettings
 from suveryn_limits import limits
 
 
-@pytest.mark.parametrize("value", ["false", "0", "no", "n", "f", "disabled", "of", " off", "true", "on"])
-def test_sign_in_stays_on_for_every_word_but_off(monkeypatch, value):
-    monkeypatch.setenv("SUVERYN_AUTH", value)
-    assert AuthSettings.from_env().disabled is False
-
-
 def test_sign_in_is_off_for_off_and_bearer_tokens_on_for_on(monkeypatch):
     monkeypatch.setenv("SUVERYN_AUTH", "OFF")
     monkeypatch.setenv("SUVERYN_AUTH_BEARER", "On")
     made = AuthSettings.from_env()
     assert made.disabled is True and made.bearer is True
-    for value in ("true", "1", "yes"):
-        monkeypatch.setenv("SUVERYN_AUTH_BEARER", value)
-        assert AuthSettings.from_env().bearer is False
+    monkeypatch.setenv("SUVERYN_AUTH", "on")
+    monkeypatch.setenv("SUVERYN_AUTH_BEARER", "off")
+    made = AuthSettings.from_env()
+    assert made.disabled is False and made.bearer is False
+    monkeypatch.setenv("SUVERYN_API_DOCS", "on")
+    assert GatewaySettings.from_env().api_docs is True
+
+
+@pytest.mark.parametrize("word", ["false", "0", "no", "n", "f", "disabled", "of", "true", "1", "yes"])
+def test_no_other_word_switches_sign_in_or_bearer_tokens_the_gateway_stops(monkeypatch, word):
+    for settings, name in ((AuthSettings, "SUVERYN_AUTH"), (AuthSettings, "SUVERYN_AUTH_BEARER"), (GatewaySettings, "SUVERYN_API_DOCS")):
+        monkeypatch.setenv(name, word)
+        with pytest.raises(ValueError, match=name):
+            settings.from_env()
+        monkeypatch.delenv(name)
 
 
 def test_no_variable_sets_the_token_algorithms(monkeypatch):

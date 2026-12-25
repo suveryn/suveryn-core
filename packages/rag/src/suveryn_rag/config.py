@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from pydantic import Field
-from suveryn_harness.settings import OnlyWhen1, Settings, UnlessOff, env
+from suveryn_harness.settings import Settings, Switch, env
 from suveryn_limits import limits
 
 
@@ -36,7 +36,7 @@ class RagSettings(Settings):
     # Never /tmp: a searchable copy of a document is the full confidential document.
     work_dir: Path = env("SUVERYN_WORK_DIR", Path.home() / ".local" / "state" / "suveryn" / "work")
     # Uploaded PDFs are read in a separate process without the gateway's secrets (see ``isolation``).
-    isolate_extraction: UnlessOff = env("SUVERYN_EXTRACT_ISOLATION", True)
+    isolate_extraction: Switch = env("SUVERYN_EXTRACT_ISOLATION", True)
     extract_timeout_s: int = env("SUVERYN_EXTRACT_TIMEOUT_S", limits.reader.document_seconds, ge=1)  # per document
     extract_wrapper: str = env("SUVERYN_EXTRACT_WRAPPER", "")      # command prefix for the reader process, e.g. a sandbox (appliance)
     # When the reader runs as its own user (suveryn-appliance's sandbox), it can't enter the gateway's
@@ -45,10 +45,10 @@ class RagSettings(Settings):
     extract_inbox: Path | None = env("SUVERYN_EXTRACT_INBOX", None)
     extract_work_dir: Path | None = env("SUVERYN_EXTRACT_WORK_DIR", None)
     # Without a wrapper the reader runs as the gateway's own user, with network access: refused unless
-    # this is set (SUVERYN_EXTRACT_UNSANDBOXED=1, development only; security review 2026-10-11).
-    extract_unsandboxed: OnlyWhen1 = env("SUVERYN_EXTRACT_UNSANDBOXED", False)
+    # this is on (SUVERYN_EXTRACT_UNSANDBOXED=on, development only; security review 2026-10-11).
+    extract_unsandboxed: Switch = env("SUVERYN_EXTRACT_UNSANDBOXED", False)
     # start the next fresh reader while one works (suveryn-tracker#385); off: start readers only when needed
-    extract_spare: UnlessOff = env("SUVERYN_EXTRACT_SPARE", True)
+    extract_spare: Switch = env("SUVERYN_EXTRACT_SPARE", True)
     max_pages: int = env("SUVERYN_MAX_PAGES", limits.reader.document_pages, ge=1)  # a PDF with more pages is refused before OCR
     # Pages Docling's layout and table models take at once on the GPU, and passages the embedder takes at
     # once: Docling's and our defaults until measured (suveryn-tracker#58). Larger batches use more GPU
