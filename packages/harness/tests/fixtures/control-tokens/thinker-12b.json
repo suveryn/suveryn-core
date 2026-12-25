@@ -1,0 +1,14 @@
+{
+"model": "thinker-12b",
+"read_from": "Thinker-12B-Q4_K_M-00001-of-00002.gguf",
+"sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+"tokens": [
+"<|im_start|>",
+"<|im_end|>",
+"<think>",
+"</think>",
+"<tool_response>",
+"</tool_response>",
+"<<tool_response>>"
+]
+}

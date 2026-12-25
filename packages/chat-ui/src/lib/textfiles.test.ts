@@ -77,4 +77,11 @@ describe("a table as CSV", () => {
     const u = toBlocks("| A |\n| --- |\n| -cmd |", 0)[0] as Table;
     expect(tableToCsv(u, text).split("\r\n")[1]).toBe("'-cmd;");
   });
+
+  it("neutralises a formula that starts like a number (suveryn-tracker#412)", () => {
+    const t = toBlocks("| A | B | C | D |\n| --- | --- | --- | --- |\n| -1+HYPERLINK(A1) | +1-1 | -12,5 % | -1.200,00 EUR |", 0)[0] as Table;
+    expect(tableToCsv(t, text).split("\r\n")[1]).toBe("'-1+HYPERLINK(A1);'+1-1;-12,5 %;-1.200,00 EUR;");
+    const u = toBlocks("| A | B | C | D |\n| --- | --- | --- | --- |\n| -1+cmd!A0 | -5 | -5 m² | -2*A1 |", 0)[0] as Table;
+    expect(tableToCsv(u, text).split("\r\n")[1]).toBe("'-1+cmd!A0;-5;-5 m²;'-2*A1;");
+  });
 });

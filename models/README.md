@@ -10,6 +10,16 @@
   the regression round of 18 December 2026 on an L40S with part of the card held, llama.cpp b13171 (suveryn-tracker#386,
   #393): each the round's peak on the card minus what the hold took with nothing else running, the cautious reading) and
   llama-server's options. Swapping a model is a change here; the code reads it all (`suveryn_harness.models`).
+- [`control-tokens/`](control-tokens): each language model's control tokens, one file per model: the words of its
+  vocabulary that llama-server turns into real control tokens wherever they stand in a prompt (`<|im_start|>`,
+  `<tool_response>`, `[INST]`). The guard breaks every one of them in document text (`suveryn_harness.guard`,
+  suveryn-tracker#412). The lists are never written by hand:
+  [`scripts/control_tokens.py`](scripts/control_tokens.py) reads them from the header of each model's first file,
+  only when that file has the manifest's checksum, and writes the checksum in the list. **A model added or replaced
+  in the manifest needs its list read again** (`python3 models/scripts/control_tokens.py --models-dir <where the
+  files are>`): a test fails until the list's checksum is the manifest's. A test can't tell a list edited by hand
+  from one the script wrote: the GPU round compares the default model's list with its file (`--check`), and the
+  other models' lists are compared when their file is at hand.
 - [`scripts/presets.py`](scripts/presets.py): writes llama-server's router presets from the manifest, so a model's
   settings are written in one place (suveryn-tracker#133). How to run it: the repository's README, *Run locally*.
   The manifest's prompt cache (`-cram`, MiB of the machine's own memory for each model loaded) is a ceiling: llama.cpp

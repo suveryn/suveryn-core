@@ -59,10 +59,17 @@ export function answerToMarkdown(a: AnswerExport, text: OfficeText, lang: string
   return out.join("\n");
 }
 
+/** A number as a table writes it: a sign, digits with their separators and spaces, and at most a short unit after
+ *  them ("-3,500.75", "+32 2 123", "-12,5 %", "-1.200,00 EUR", "-5 m²"). No operator, bracket or cell reference:
+ *  nothing a spreadsheet could work out. */
+const NUMBER = /^[-+]?\d[\d.,\s]*(?:\s?[\p{L}%€$£²³°]{1,5})?$/u;
+
 /** One CSV field: quoted when it holds a separator, a quote or a line break; a formula's first
- *  character neutralised, so a cell can't run as a formula when the file is opened (CSV injection). */
+ *  character neutralised, so a cell can't run as a formula when the file is opened (CSV injection; OWASP's rule:
+ *  a cell that starts with =, +, -, @, a tab or a carriage return). Only a cell that is a number and nothing
+ *  else keeps its sign as written: "-1+HYPERLINK(…)" starts like a number and is a formula. */
 function field(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) && !/^[-+]?\d/.test(value) ? `'${value}` : value;
+  const safe = /^[=+\-@\t\r]/.test(value) && !NUMBER.test(value) ? `'${value}` : value;
   return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
