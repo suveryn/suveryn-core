@@ -27,7 +27,7 @@ report path: per run which checks held, and counts, never a value's text.
 A run on someone's own files (the GPU round's ``OWN_RUNS``: specs kept outside the repositories, on files their
 owner may share) may say ``"show_facts": true``: the facts at its checkpoint, with their sources, and the checks are
 then written to ``E2E_RUNS_FACTS``/<run>.txt for its owner to read, and never into the report or the summary.
-``E2E_RUNS_SHOW_ALL=1`` (the GPU round's ``SHOW_FACTS=1``) writes them for every run, the fictional ones too: to see
+``E2E_RUNS_SHOW_ALL=on`` (the GPU round's ``SHOW_FACTS=on``) writes them for every run, the fictional ones too: to see
 what a failed expectation read instead.
 """
 
@@ -46,6 +46,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from suveryn_harness.settings import switch_is_on
 
 from conftest import ADMIN, E2E, RUN
 from stack import GATEWAY, KC_URL, REAL_LLM
@@ -54,6 +55,7 @@ from realm import CHAT_SECRET
 pytestmark = pytest.mark.skipif(not REAL_LLM, reason="needs a real model server (E2E_LLM); the stub fills facts by keywords")
 
 SPECS = sorted((E2E / "runs").glob("*.json"))
+SHOW_ALL = switch_is_on("E2E_RUNS_SHOW_ALL")  # read here: a wrong word stops before a run starts, not after it
 for runs_dir in filter(None, os.environ.get("E2E_RUNS_DIR", "").split(os.pathsep)):  # several, separated by ":"
     SPECS += sorted(Path(runs_dir).glob("*.json"))
 # Never a hidden file: macOS's tar adds "._name.json" beside each file, its attributes, not a spec (the GPU round of
@@ -290,7 +292,7 @@ def test_a_playbook_runs_to_its_summary_with_the_real_model(stack_up, spec_path)
                               "in_part": sorted({d for st in at_checkpoint.get("steps", {}).values() for d in st.get("in_part") or []})}
     if path := os.environ.get("E2E_RUNS_REPORT"):
         Path(path).write_text(json.dumps(REPORT, indent=1, ensure_ascii=False))
-    if (spec.get("show_facts") or os.environ.get("E2E_RUNS_SHOW_ALL") == "1") and (folder_out := os.environ.get("E2E_RUNS_FACTS")):
+    if (spec.get("show_facts") or SHOW_ALL) and (folder_out := os.environ.get("E2E_RUNS_FACTS")):
         Path(folder_out).mkdir(parents=True, exist_ok=True)
         (Path(folder_out) / f"{spec_path.stem}.txt").write_text(facts_text(at_checkpoint), encoding="utf-8")
     failures = [name for name, ok in results.items() if not ok]

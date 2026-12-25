@@ -1,7 +1,9 @@
 """How settings are read from the environment (``settings.py``: pydantic-settings, suveryn-tracker#187). The rules
 here are what every package's settings rely on; what each variable means is tested beside its settings."""
 
+import os
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -129,3 +131,55 @@ def test_no_other_module_reads_a_setting_by_hand():
     by_hand = {(p.relative_to(PACKAGES).parts[0], p.name) for p in PACKAGES.glob("*/src/**/*.py")
                if asked.search(p.read_text(encoding="utf-8"))}
     assert by_hand == set(READ_BY_HAND)
+
+
+NOT_OUR_SWITCHES = {
+    "MEANING",                    # the GPU round: a number (0, 1 or 2)
+    "HF_HUB_DISABLE_TELEMETRY",   # Hugging Face's own variables, written their way
+    "USE_HUB_KERNELS",
+}
+
+
+def _files(root, folders, shell):
+    for folder in folders:
+        for p in (root / folder).rglob("*"):
+            if not p.is_file() or {"node_modules", ".venv", ".run", "generated"} & set(p.parts) or p == Path(__file__):
+                continue
+            text = p.read_text(encoding="utf-8", errors="ignore")
+            first = text.split("\n", 1)[0]
+            if (p.suffix == ".sh" or first.startswith("#!") and "sh" in first.rsplit("/", 1)[-1]) is shell and \
+                    (shell or p.suffix == ".py" or first.startswith("#!") and "python" in first):
+                yield p, text
+
+
+def test_no_switch_is_read_by_comparing_it_with_a_yes_or_no_word():
+    """One convention for switches (the handbook's decision of 25 December 2026). A search, not a proof: it finds an
+    environment variable compared on the spot with ``1``, ``0``, ``true``, ``false``, ``yes`` or ``no`` in Python
+    (``environ.get(…)``, ``environ[…]``, ``getenv(…)``), and a shell variable tested against ``1``, ``true`` or
+    ``yes``; a script's own lower-case names are not settings. It doesn't see a value kept in a name first and compared later, ``in (…)``, ``int(…)``, a shell
+    ``case``, a test against ``0`` or with the word first, the root ``conftest.py``, or a variable used only for whether it is set: those are for the reviewer. ruff and ShellCheck have no
+    rule for it (ruff's are about a variable's name and default)."""
+    root = PACKAGES.parent
+    python = re.compile(r"""(?:environ\.get\(|getenv\(|environ\[)\s*["']([A-Z0-9_]+)["'][^)\]\n]*[)\]]\s*(?:\.strip\(\)|\.lower\(\))*\s*(?:==|!=)\s*["'](?:1|0|true|false|yes|no)["']""", re.I)
+    shell = re.compile(r"""\[\[?\s+"?\$\{?([A-Z][A-Z0-9_]*)[^\]\n]*?\s(?:=|==|!=|-eq|-ne)\s+"?(?:1|true|yes)"?\s+\]""")
+    found = {f"{p.relative_to(root)}: {m.group(1)}" for is_shell, pattern in ((False, python), (True, shell))
+             for p, text in _files(root, ("packages", "e2e", "scripts"), shell=is_shell)
+             for m in pattern.finditer(text) if m.group(1) not in NOT_OUR_SWITCHES}
+    assert found == set()
+
+
+@pytest.mark.parametrize("word", ["on", "ON", " On ", "off", "OFF", "off ", "o n", "1", "0", "true", "yes", "no", "onn"])
+def test_the_gpu_round_reads_a_switch_as_the_settings_do(word, monkeypatch):
+    """The rule is written twice, in Python and in the GPU round's shell script: one set of words tests both."""
+    script = (PACKAGES.parent / "scripts" / "gpu-round.sh").read_text(encoding="utf-8")
+    rule = "\n".join(re.findall(r"^(?:die\(\) \{.*|is_on\(\) \{\n(?:.*\n)*?\})$", script, re.M))
+    assert "is_on()" in rule and "die()" in rule
+    run = subprocess.run(["bash", "-c", rule + '\nif is_on SAMPLE; then echo on; else echo off; fi'],
+                         env={"SAMPLE": word, "PATH": os.environ["PATH"]}, capture_output=True, text=True)
+    monkeypatch.setenv("SAMPLE", word)
+    try:
+        expected = "on" if switch_is_on("SAMPLE") else "off"
+    except ValueError:
+        assert run.returncode == 1 and "SAMPLE" in run.stdout and "'on' or 'off'" in run.stdout
+    else:
+        assert run.returncode == 0 and run.stdout.strip() == expected

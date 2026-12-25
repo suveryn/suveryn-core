@@ -21,7 +21,7 @@
 #                                             # results/facts/<run>.txt, for you, never to the summary
 #   MEANING=1 bash scripts/gpu-round.sh       # also: the model judging the planted-error benchmark's answers, beside
 #                                             # the rules (an experiment; MEANING=2: once more with thinking;
-#                                             # ONLY_MEANING=1: nothing but that, a few minutes)
+#                                             # ONLY_MEANING=on: nothing but that, a few minutes)
 #   OWN_QUESTIONS=/workspace/own-questions bash scripts/gpu-round.sh  # questions about your own files (test_answers_e2e.py:
 #                                             # <name>.json beside its files); answers in results/answers/, for you.
 #                                             # The report and the summary name each question <name> #<number>: call
@@ -30,11 +30,11 @@
 #                                             # test_several_people.py): how long each waits for documents, answers
 #                                             # and a playbook, and what fails. PEOPLE_SPEC=<a run spec>: on that
 #                                             # run's documents and playbook (your own, say) instead of core's deed
-#                                             # intake; ONLY_PEOPLE=1: nothing but that step
+#                                             # intake; ONLY_PEOPLE=on: nothing but that step
 #   READ_REPEATS=3 bash scripts/gpu-round.sh  # the sixteen fictional agreements (test_read_variants_e2e.py,
-#                                             # suveryn-tracker#343) read three times, not once; ONLY_VARIANTS=1:
+#                                             # suveryn-tracker#343) read three times, not once; ONLY_VARIANTS=on:
 #                                             # nothing but that step
-#   ONLY_RUNS=1 bash scripts/gpu-round.sh     # only the playbook runs (and PEOPLE, if given); SHOW_FACTS=1: what every
+#   ONLY_RUNS=on bash scripts/gpu-round.sh    # only the playbook runs (and PEOPLE, if given); SHOW_FACTS=on: what every
 #                                             # run read, the fictional ones too, in results/facts/<run>.txt
 #
 # What it runs, in order, with llama-server holding the model on the same card as the appliance does:
@@ -44,7 +44,7 @@
 #      step on sixteen fictional agreements written different ways: how often each fact is read right);
 #   4. e2e/tests/test_playbook_runs.py (every playbook run start to finish through the gateway's API, with
 #      PostgreSQL and Keycloak as the end-to-end stack runs them: the reads, the answers in words, the checks,
-#      the checkpoint and the summary). RUNS=0 leaves it out;
+#      the checkpoint and the summary). RUNS=off leaves it out;
 #   5. with PEOPLE, on the same stack: several people at the same moment.
 # It ends with a summary to paste back: the card, the versions, the peak memory, pass or fail per run. The reports
 # hold per check whether it held, never document or answer text. Only the fictional trap deed is read.
@@ -56,17 +56,18 @@ WORK="${WORK:-/workspace/gpu-round}"
 LLAMA_TAG="${LLAMA_TAG:-b13171}"            # suveryn-appliance provision/versions.json (suveryn-tracker#337); b12969 is the oldest that reads Qwen4
 COMPARE="${COMPARE:-}"                      # another llama.cpp tag to compare, or empty
 COMPARE_REF="${COMPARE_REF:-}"              # a git ref of this repository to answer the same questions with, or empty
-RUNS="${RUNS:-1}"                           # the playbook runs through the gateway (4. above)
+RUNS="${RUNS:-on}"                          # the playbook runs through the gateway (4. above)
 PACKS="${PACKS:-}"                          # a suveryn-packs checkout, for its playbooks' runs
 OWN_RUNS="${OWN_RUNS:-}"                    # a folder of run specs on your own files (never in a repository)
-MEANING="${MEANING:-${ONLY_MEANING:-0}}"                     # 1: the meaning experiment too (harness/tests/meaning_experiment.py); 2: and again with thinking
+ONLY_MEANING="${ONLY_MEANING:-off}"         # on: only the meaning experiment
+MEANING="${MEANING:-}"                      # how many times the meaning experiment runs. 1: once (harness/tests/meaning_experiment.py); 2: and again with thinking
 PEOPLE="${PEOPLE:-}"                        # numbers of people at work at the same moment, as "1 2 4 8"; empty: not run
 PEOPLE_SPEC="${PEOPLE_SPEC:-}"              # the run spec they work on; empty: core's deed intake on the trap deed
-ONLY_RUNS="${ONLY_RUNS:-0}"                 # 1: only the playbook runs
-SHOW_FACTS="${SHOW_FACTS:-0}"               # 1: write what every run read, not only the runs that ask for it
-ONLY_PEOPLE="${ONLY_PEOPLE:-0}"             # 1: only the several-people step
+ONLY_RUNS="${ONLY_RUNS:-off}"               # on: only the playbook runs
+SHOW_FACTS="${SHOW_FACTS:-off}"             # on: write what every run read, not only the runs that ask for it
+ONLY_PEOPLE="${ONLY_PEOPLE:-off}"           # on: only the several-people step
 READ_REPEATS="${READ_REPEATS:-1}"           # how many times the agreement variants are read
-ONLY_VARIANTS="${ONLY_VARIANTS:-0}"         # 1: only the agreement variants
+ONLY_VARIANTS="${ONLY_VARIANTS:-off}"       # on: only the agreement variants
 OWN_QUESTIONS="${OWN_QUESTIONS:-}"          # a folder of your own files with questions about them (never in a repository)
 KC_VERSION=26.8.2                           # suveryn-appliance provision/versions.json
 KC_SHA256=dd124787283918bc597628887168333465ee2a811a389e0003569e52be7e487f
@@ -82,6 +83,17 @@ RESULTS="$WORK/results"
 exec > >(tee -a "$WORK/round.log") 2>&1
 step() { printf '\n== %s  %s\n' "$(date +%H:%M:%S)" "$*"; }
 die() { printf '\nSTOPPED: %s\n' "$*"; exit 1; }
+# A switch is on or off, in any case (the handbook's one convention for switches); any other word stops the round.
+# The same rule as suveryn_harness.settings.switch_is_on: harness/tests/test_settings.py holds the two together.
+is_on() {
+  local word; word="$(printf '%s' "${!1}" | tr '[:upper:]' '[:lower:]')"
+  word="${word#"${word%%[![:space:]]*}"}"; word="${word%"${word##*[![:space:]]}"}"  # spaces around it don't count
+  case "$word" in on) return 0 ;; off) return 1 ;; *) die "$1=${!1}: a switch is 'on' or 'off'" ;; esac
+}
+for switch in RUNS ONLY_RUNS ONLY_PEOPLE ONLY_VARIANTS ONLY_MEANING SHOW_FACTS; do is_on "$switch" || true; done  # a wrong word stops it now
+# MEANING is a number, not a switch: 0 (not run), 1, or 2 (once more with thinking). ONLY_MEANING alone means once.
+[ -n "$MEANING" ] || { if is_on ONLY_MEANING; then MEANING=1; else MEANING=0; fi; }
+case "$MEANING" in 0|1|2) ;; *) die "MEANING=$MEANING: 0, 1 or 2" ;; esac
 
 export HF_HOME="$WORK/hf" UV_CACHE_DIR="$WORK/uv-cache" UV_PYTHON_INSTALL_DIR="$WORK/python"
 export PATH="$WORK/bin:/usr/local/cuda/bin:$PATH" DEBIAN_FRONTEND=noninteractive
@@ -125,7 +137,7 @@ step "suveryn-core $(git -C "$CORE" rev-parse --short HEAD)"
 cd "$CORE"
 uv python install 3.12
 uv sync --all-packages --dev --group e2e -q
-if [ "$RUNS" = 1 ] && [ ! -x "$WORK/keycloak-$KC_VERSION/bin/kc.sh" ]; then
+if is_on RUNS && [ ! -x "$WORK/keycloak-$KC_VERSION/bin/kc.sh" ]; then
   step "Keycloak $KC_VERSION (the playbook runs' sign-in)"
   curl -fsSL -o "$WORK/keycloak.tar.gz" "https://github.com/keycloak/keycloak/releases/download/$KC_VERSION/keycloak-$KC_VERSION.tar.gz"
   echo "$KC_SHA256  $WORK/keycloak.tar.gz" | sha256sum -c --quiet || die "Keycloak download doesn't match its checksum"
@@ -250,11 +262,11 @@ answers_on_ref() {  # a tag: the answer test once more, by the code at COMPARE_R
 playbook_runs() {  # a tag: the end-to-end stack's PostgreSQL, Keycloak and gateway with this model server, no UI
   local tag="$1"
   step "playbook runs-$tag"
-  export E2E_SERVICES=local E2E_KEYCLOAK_HOME="$WORK/keycloak-$KC_VERSION" E2E_LLM="http://127.0.0.1:$PORT" E2E_NO_UI=1 \
+  export E2E_SERVICES=local E2E_KEYCLOAK_HOME="$WORK/keycloak-$KC_VERSION" E2E_LLM="http://127.0.0.1:$PORT" E2E_NO_UI=on \
     E2E_RAG_DEVICE=cuda E2E_PACKS_DIR="$PACKS" E2E_PG_VERSION="$PG"
   set +e
   uv run python e2e/stack.py up 2>&1 | grep -v "health:"
-  if [ "$ONLY_PEOPLE" != 1 ]; then
+  if ! is_on ONLY_PEOPLE; then
     E2E_RUNS_DIR="${PACKS:+$PACKS/tests/runs}:${OWN_RUNS:-}" E2E_RUNS_REPORT="$RESULTS/runs-$tag.json" E2E_RUNS_FACTS="$RESULTS/facts" E2E_RUNS_SHOW_ALL="$SHOW_FACTS" \
       uv run pytest e2e/tests/test_playbook_runs.py -v -rs -s -p no:cacheprovider --junitxml="$RESULTS/runs-$tag.xml" 2>&1 \
       | tee "$RESULTS/runs-$tag.log"
@@ -289,12 +301,12 @@ for tag in $LLAMA_TAG $COMPARE; do
       --prompt "${MEANING_THINKING_PROMPT:-kind}" --thinking --out "$RESULTS/meaning-thinking.json" | tee -a "$RESULTS/meaning.txt"
     set -e
   fi
-  if [ "${ONLY_MEANING:-0}" = 1 ]; then stop_all; continue; fi
-  if [ "$ONLY_PEOPLE" = 1 ] || [ "$ONLY_RUNS" = 1 ]; then
+  if is_on ONLY_MEANING; then stop_all; continue; fi
+  if is_on ONLY_PEOPLE || is_on ONLY_RUNS; then
     [ "$tag" = "$LLAMA_TAG" ] && playbook_runs "$tag"
     stop_all; continue
   fi
-  if [ "$ONLY_VARIANTS" = 1 ]; then
+  if is_on ONLY_VARIANTS; then
     [ "$tag" = "$LLAMA_TAG" ] && variants "$tag"
     stop_all; continue
   fi
@@ -308,7 +320,7 @@ for tag in $LLAMA_TAG $COMPARE; do
   [ "$tag" = "$LLAMA_TAG" ] && [ -n "$COMPARE_REF" ] && answers_on_ref "$tag"
   run_test "reads-$tag" test_playbook_reads_e2e.py SUVERYN_EVAL_REPORT_READS="$RESULTS/reads-$tag.json"
   [ "$tag" = "$LLAMA_TAG" ] && variants "$tag"  # measured on the round's llama.cpp, not on a comparison
-  [ "$tag" = "$LLAMA_TAG" ] && [ "$RUNS" = 1 ] && playbook_runs "$tag"
+  [ "$tag" = "$LLAMA_TAG" ] && is_on RUNS && playbook_runs "$tag"
   stop_all
 done
 
@@ -325,7 +337,7 @@ step "summary"
   done
   [ "$MEANING" != 0 ] && [ -f "$RESULTS/meaning.txt" ] && cat "$RESULTS/meaning.txt"
   for xml in "$RESULTS"/*.xml; do
-    [ -f "$xml" ] && [ "${ONLY_MEANING:-0}" != 1 ] || continue
+    [ -f "$xml" ] && ! is_on ONLY_MEANING || continue
     name="$(basename "$xml" .xml)"
     uv run python - "$xml" "$name" "${RC[$name]:-?}" <<'PY'
 import sys, xml.etree.ElementTree as ET
