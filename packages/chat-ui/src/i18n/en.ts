@@ -659,6 +659,8 @@ const en = {
   // a playbook is a conversation (handover of 30 October 2026, boards 52 to 54)
   runStartLine: m("{name} started {playbook} {version} · {time}", "name", "playbook", "version", "time"),
   runAskTurn: m("{found, number} of {total, number} facts found. Not in the documents: {list}. Do you know them?", "found", "total", "list"),
+  runAskGiven: m("Not read from the documents, yours to answer: {list}.", "list"),
+  runAskNeeded: m("The next steps depend on this, so it can't stay open: {list}.", "list"),
   runReadingTurn: m("{n, plural, other {Reading the # documents…} one {Reading the # document…}}", "n"),
   runChanged: m("Changed: {label} is now {value}.", "label", "value"),
   runUnplacedAsk: "That couldn't be placed. Which fact does it give, and what is the value?",

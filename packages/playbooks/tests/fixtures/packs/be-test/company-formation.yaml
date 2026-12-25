@@ -71,8 +71,8 @@ steps:
   - id: plan_read
     kind: read
     documents: [financial_plan]
-    facts: [company_name, seat, contribution_kind, contribution, shares]
-  - id: kind_known
+    facts: [company_name, seat, contribution, shares]
+  - id: kind_known        # a person says how the founders contribute: the steps below turn on it, so it is never read
     kind: ask
     facts: [contribution_kind]
   - id: bank

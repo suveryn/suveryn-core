@@ -621,6 +621,8 @@ const fr: Messages = {
   // un playbook est une conversation (passation du 30 octobre 2026, planches 52 à 54)
   runStartLine: m("{name} a lancé {playbook} {version} · {time}"),
   runAskTurn: m("{found, number} données sur {total, number} trouvées. Absentes des documents : {list}. Les connaissez-vous ?"),
+  runAskGiven: m("Non lu dans les documents, à indiquer par vous : {list}."),
+  runAskNeeded: m("Les étapes suivantes en dépendent ; cela ne peut donc pas rester ouvert : {list}."),
   runReadingTurn: m("{n, plural, one {Lecture du document…} other {Lecture des # documents…}}"),
   runChanged: m("Modifié : {label} est maintenant {value}."),
   runUnplacedAsk: "Cela n'a pas pu être placé. De quelle donnée s'agit-il, et quelle en est la valeur ?",

@@ -7148,6 +7148,17 @@
       ],
       "title": "Found"
      },
+     "given": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Given"
+     },
      "issues": {
       "anyOf": [
        {
@@ -7197,6 +7208,17 @@
        }
       ],
       "title": "Late"
+     },
+     "needed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Needed"
      },
      "none": {
       "anyOf": [
@@ -7340,7 +7362,7 @@
     "type": "object"
    },
    "TurnMeta": {
-    "description": "What a turn of a run's thread means. A playbook's turn is its meaning only (``kind`` and its facts, never a\nsentence: the screen words it in each reader's language; the decision of 12 November 2026). A person's turn says\nwhat came with their words. Only what the turn says is kept and sent, so no member is always there (the\ndescription's test names them, ``SOMETIMES``).\n\nA playbook's: ``request`` (``attachments``: the documents given earlier it suggests, suveryn-tracker#333),\n``nothing_given`` (``step``, ``attachments`` as a request's), ``ask`` (``facts`` asked, ``found`` of ``total``), ``checkpoint`` (``found``, ``total``,\n``issues``, ``failing``, ``differ``), ``skipped_step`` (``step``, ``fact``, ``value``, ``when``), ``read_in_part``\n(``step``, ``documents``), ``late_documents`` (``step``, ``documents``, ``reads``, ``reopened``), ``unplaced`` and\n``already_unknown`` (``facts``), ``changed`` (``fact``, ``value``), ``confirmed``, ``paused``, ``resumed``,\n``stopped``, ``cancelled`` (``reason``). A person's: ``answers`` (a value per fact), ``attachments``, ``none``,\n``unknown``, ``case_documents``, ``late``.",
+    "description": "What a turn of a run's thread means. A playbook's turn is its meaning only (``kind`` and its facts, never a\nsentence: the screen words it in each reader's language; the decision of 12 November 2026). A person's turn says\nwhat came with their words. Only what the turn says is kept and sent, so no member is always there (the\ndescription's test names them, ``SOMETIMES``).\n\nA playbook's: ``request`` (``attachments``: the documents given earlier it suggests, suveryn-tracker#333),\n``nothing_given`` (``step``, ``attachments`` as a request's), ``ask`` (``facts`` asked, ``found`` of ``total``; ``given``: the facts are a person's to give, no read looked for them; ``needed``: asked again, they decide which steps run and can't stay open), ``checkpoint`` (``found``, ``total``,\n``issues``, ``failing``, ``differ``), ``skipped_step`` (``step``, ``fact``, ``value``, ``when``), ``read_in_part``\n(``step``, ``documents``), ``late_documents`` (``step``, ``documents``, ``reads``, ``reopened``), ``unplaced`` and\n``already_unknown`` (``facts``), ``changed`` (``fact``, ``value``), ``confirmed``, ``paused``, ``resumed``,\n``stopped``, ``cancelled`` (``reason``). A person's: ``answers`` (a value per fact), ``attachments``, ``none``,\n``unknown``, ``case_documents``, ``late``.",
     "properties": {
      "answers": {
       "anyOf": [
@@ -7453,6 +7475,17 @@
       ],
       "title": "Found"
      },
+     "given": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Given"
+     },
      "issues": {
       "anyOf": [
        {
@@ -7502,6 +7535,17 @@
        }
       ],
       "title": "Late"
+     },
+     "needed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Needed"
      },
      "none": {
       "anyOf": [
@@ -12420,7 +12464,7 @@
   },
   "/v1/cases/{case_id}/playbooks/runs/{run_id}/answer": {
    "post": {
-    "description": "A contributor answers the step the run waits on. An ``ask``: ``facts`` with a value per fact\n(empty: still unknown; the checkpoint can fill it). A ``request``: the documents are in the case\nnow, or ``none`` when the step allows that. The answer is written in the thread and the run walks on.",
+    "description": "A contributor answers the step the run waits on. An ``ask``: ``facts`` with a value per fact\n(empty: still unknown; the checkpoint can fill it), except a choice that decides which steps run: left open,\nthe playbook asks for it again (an ``ask`` turn with ``needed``) and the run stays at this step. A ``request``: the documents are in the case\nnow, or ``none`` when the step allows that. The answer is written in the thread and the run walks on.",
     "operationId": "answer_run",
     "parameters": [
      {

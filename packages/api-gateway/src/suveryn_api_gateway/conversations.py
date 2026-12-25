@@ -461,7 +461,7 @@ class TurnMeta(BaseModel):
     description's test names them, ``SOMETIMES``).
 
     A playbook's: ``request`` (``attachments``: the documents given earlier it suggests, suveryn-tracker#333),
-    ``nothing_given`` (``step``, ``attachments`` as a request's), ``ask`` (``facts`` asked, ``found`` of ``total``), ``checkpoint`` (``found``, ``total``,
+    ``nothing_given`` (``step``, ``attachments`` as a request's), ``ask`` (``facts`` asked, ``found`` of ``total``; ``given``: the facts are a person's to give, no read looked for them; ``needed``: asked again, they decide which steps run and can't stay open), ``checkpoint`` (``found``, ``total``,
     ``issues``, ``failing``, ``differ``), ``skipped_step`` (``step``, ``fact``, ``value``, ``when``), ``read_in_part``
     (``step``, ``documents``), ``late_documents`` (``step``, ``documents``, ``reads``, ``reopened``), ``unplaced`` and
     ``already_unknown`` (``facts``), ``changed`` (``fact``, ``value``), ``confirmed``, ``paused``, ``resumed``,
@@ -487,6 +487,8 @@ class TurnMeta(BaseModel):
     attachments: list[Attached] | None = None
     none: bool | None = None
     unknown: bool | None = None
+    given: bool | None = None
+    needed: bool | None = None
     case_documents: bool | None = None
     late: bool | None = None
 

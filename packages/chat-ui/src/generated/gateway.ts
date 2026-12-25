@@ -1534,7 +1534,7 @@ export type TurnMetaAnswers = {[key: string]: string} | null;
  * description's test names them, ``SOMETIMES``).
  *
  * A playbook's: ``request`` (``attachments``: the documents given earlier it suggests, suveryn-tracker#333),
- * ``nothing_given`` (``step``, ``attachments`` as a request's), ``ask`` (``facts`` asked, ``found`` of ``total``), ``checkpoint`` (``found``, ``total``,
+ * ``nothing_given`` (``step``, ``attachments`` as a request's), ``ask`` (``facts`` asked, ``found`` of ``total``; ``given``: the facts are a person's to give, no read looked for them; ``needed``: asked again, they decide which steps run and can't stay open), ``checkpoint`` (``found``, ``total``,
  * ``issues``, ``failing``, ``differ``), ``skipped_step`` (``step``, ``fact``, ``value``, ``when``), ``read_in_part``
  * (``step``, ``documents``), ``late_documents`` (``step``, ``documents``, ``reads``, ``reopened``), ``unplaced`` and
  * ``already_unknown`` (``facts``), ``changed`` (``fact``, ``value``), ``confirmed``, ``paused``, ``resumed``,
@@ -1551,9 +1551,11 @@ export interface TurnMeta {
   facts?: string[] | null;
   failing?: number | null;
   found?: number | null;
+  given?: boolean | null;
   issues?: number | null;
   kind?: TurnMetaKind;
   late?: boolean | null;
+  needed?: boolean | null;
   none?: boolean | null;
   reads?: string[] | null;
   reason?: string | null;
@@ -1974,9 +1976,11 @@ export interface ThreadTurn {
   facts?: string[] | null;
   failing?: number | null;
   found?: number | null;
+  given?: boolean | null;
   issues?: number | null;
   kind?: ThreadTurnKind;
   late?: boolean | null;
+  needed?: boolean | null;
   none?: boolean | null;
   reads?: string[] | null;
   reason?: string | null;
@@ -6108,7 +6112,8 @@ export const getAnswerRunUrl = (caseId: string,
 
 /**
  * A contributor answers the step the run waits on. An ``ask``: ``facts`` with a value per fact
- * (empty: still unknown; the checkpoint can fill it). A ``request``: the documents are in the case
+ * (empty: still unknown; the checkpoint can fill it), except a choice that decides which steps run: left open,
+ * the playbook asks for it again (an ``ask`` turn with ``needed``) and the run stays at this step. A ``request``: the documents are in the case
  * now, or ``none`` when the step allows that. The answer is written in the thread and the run walks on.
  * @summary Answer Run
  */

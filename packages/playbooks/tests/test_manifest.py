@@ -424,11 +424,12 @@ BRANCHED = LISTS.replace("""  - {id: conditions, ask: the conditions, kind: list
 """, """  - {id: conditions, ask: the conditions, kind: list, of: text}
   - {id: contribution_kind, ask: how the founders contribute, kind: choice, options: [cash, in_kind]}
 """).replace("""  - {id: confirm, kind: checkpoint}
-""", """  - {id: bank, kind: request, expects: bank_certificate, when: contribution_kind != in_kind}
+""", """  - {id: kind, kind: ask, facts: [contribution_kind]}
+  - {id: bank, kind: request, expects: bank_certificate, when: contribution_kind != in_kind}
   - {id: bank_read, kind: read, facts: [price], documents: [bank_certificate], when: contribution_kind != in_kind}
   - {id: paid, kind: check, rule: "price >= 1", when: contribution_kind == cash}
   - {id: confirm, kind: checkpoint}
-""").replace("  - {id: read, kind: read, facts: all}\n", "  - {id: read, kind: read, facts: [sellers, shares, founders, conditions, contribution_kind]}\n")
+""").replace("  - {id: read, kind: read, facts: all}\n", "  - {id: read, kind: read, facts: [sellers, shares, founders, conditions]}\n")
 
 
 def test_a_choice_is_one_of_its_options_and_a_step_may_turn_on_it():
@@ -463,9 +464,16 @@ def test_a_choice_is_one_of_its_options_and_a_step_may_turn_on_it():
         ("kind: choice, options: [cash, in_kind]}", "kind: choice}", "kind choice needs 'options'"),
         ("kind: choice, options: [cash, in_kind]}", "kind: choice, options: [cash]}", "a choice has 2 to 12 options"),
         ("kind: number}", "kind: number, options: [a, b]}", "'options' only applies to kind choice"),
-        ("facts: [sellers, shares, founders, conditions, contribution_kind]", "facts: [sellers, shares, founders, conditions]", "step 'bank': when turns on 'contribution_kind' before any read or ask step it needs settles it"),
+        ("  - {id: kind, kind: ask, facts: [contribution_kind]}\n", "", "step 'bank': when turns on 'contribution_kind' before any ask step it needs asks a person about it"),
+        # suveryn-tracker#413: what a document says never decides which steps run, and a person always confirms
+        ("facts: [sellers, shares, founders, conditions]}", "facts: [sellers, shares, founders, conditions, contribution_kind]}",
+         "step 'bank': when turns on 'contribution_kind', which step 'read' reads from the documents; a choice that decides which steps run is asked of a person"),
+        ("{id: confirm, kind: checkpoint}", "{id: confirm, kind: checkpoint, when: contribution_kind == cash}", "step 'confirm' (checkpoint): carries a when; a checkpoint step is never skipped"),
+        ("{id: summary, kind: produce}", "{id: summary, kind: produce, when: contribution_kind == cash}",
+         "step 'summary' (produce): carries a when; a produce step is never skipped"),
     ],
-    ids=["not-a-condition", "unknown-option", "not-a-choice", "unknown-fact", "choice-without-options", "one-option", "options-on-a-number", "choice-not-settled"])
+    ids=["not-a-condition", "unknown-option", "not-a-choice", "unknown-fact", "choice-without-options", "one-option", "options-on-a-number", "choice-not-asked",
+         "choice-read", "when-on-checkpoint", "when-on-produce"])
 def test_a_wrong_choice_or_condition_is_refused_and_the_error_names_it(old, new, said):
     assert old in BRANCHED, old
     with pytest.raises(ManifestError, match=re.escape(said)):

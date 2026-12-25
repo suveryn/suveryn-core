@@ -22,7 +22,18 @@ export function playbookTurnText(meta: TurnMeta, m: Messages, words: PlaybookWor
   const step = (id: string | null | undefined) => words.steps?.[id ?? ""] ?? id ?? "";
   switch (meta.kind) {
     case "request": return words.questions?.[meta.step ?? ""] ?? "";
-    case "ask": return m.runAskTurn({ found: meta.found ?? 0, total: meta.total ?? 0, list: (meta.facts ?? []).map(label).join(", ") });
+    case "ask": {
+      const list = (meta.facts ?? []).map(label).join(", ");
+      // asked again: a choice that decides which steps run can't stay open (suveryn-tracker#413)
+      if (meta.needed) return m.runAskNeeded({ list });
+      // a person's to give: no read looked for these facts, so the documents aren't said to lack them. The pack's
+      // question when it is a sentence of its own; a template with {label} is written for facts the documents lacked
+      if (meta.given) {
+        const question = words.questions?.[meta.step ?? ""];
+        return question && !question.includes("{label}") ? question : m.runAskGiven({ list });
+      }
+      return m.runAskTurn({ found: meta.found ?? 0, total: meta.total ?? 0, list });
+    }
     case "skipped_step": return meta.value
       ? m.runStepNotNeeded({ step: step(meta.step), fact: label(meta.fact ?? ""), option: optionLabel(words, meta.fact ?? "", meta.value) })
       : m.runStepUnknown({ step: step(meta.step), fact: label(meta.fact ?? "") });

@@ -25,7 +25,7 @@
     "questions": {
       "identity": "Chargez les documents d'identité des fondateurs (ou l'extrait d'une société). Puis continuez.",
       "plan": "Chargez le plan financier et ce que les fondateurs ont décidé : dénomination, siège, objet, actions, administrateurs. Puis continuez.",
-      "kind_known": "Les documents ne disent pas comment les fondateurs apportent. En numéraire, en nature, ou les deux ?",
+      "kind_known": "Comment les fondateurs apportent-ils ? En numéraire, en nature, ou les deux ?",
       "bank": "Chargez l'attestation bancaire du compte bloqué. Si l'apport est en nature, indiquez qu'il n'y en a pas.",
       "reports": "Chargez le rapport du réviseur d'entreprises et le rapport des fondateurs sur l'apport en nature. Puis continuez.",
       "missing": "Les documents ne mentionnent pas {label}. De quoi s'agit-il ? Laissez vide si vous ne le savez pas encore.",
@@ -66,6 +66,7 @@
     },
     "questions": {
       "choices": "Chargez les choix du client. Continuez ensuite.",
+      "decided": "Qu'a choisi le client ? Ces choix déterminent les parties de l'acte applicables.",
       "missing": "Les documents ne mentionnent pas {label}. Qu'est-ce que c'est ? Laissez vide si vous ne savez pas."
     },
     "steps": {

@@ -116,7 +116,7 @@ class Runtime:
                     continue
                 if states.get(step.id, StepState()).status != "active":
                     states[step.id] = StepState(status="active", at=_now())
-                    self._say(run, playbook, step.id, self.ask_turn(run, open_facts))
+                    self._say(run, playbook, step.id, self.ask_turn(run, open_facts, playbook))
                     self.store.set_step(rid, step.id, "waiting", states)
                 return None
             if step.kind == "checkpoint":
@@ -154,11 +154,16 @@ class Runtime:
         return len(self.uploaded(uuid.UUID(run.case_id))) >= step.min
 
     def unanswered(self, run: Run, step: Step) -> list[str]:
-        """The facts an ``ask`` step still has to ask about: not in the documents, and no person has answered."""
+        """The facts an ``ask`` step still has to ask about: not in the documents, or a person's to give (no read
+        step reads them), and no person has answered."""
         current = self.store.current_versions(uuid.UUID(run.id))
+        read = read_facts(self._playbook_steps(run))
         out = []
         for fact_id in step.facts:
             v = current.get(fact_id)
+            if v is None and fact_id not in read:
+                out.append(fact_id)  # a person's to give: no read step reads it, and nobody has answered
+                continue
             if v is None:
                 continue  # never read: nothing to ask about (the read step decides what exists)
             if v["status"] == "not_established" and v["source"].get("kind") == "none" and not has_entries(current, fact_id):
@@ -181,27 +186,25 @@ class Runtime:
                 out[fid] = words.label(fid)
         return out
 
-    # -- conditions (docs/design/playbooks.md, "The routine"): a step runs when its choice has the option it names; else it is skipped and says why
+    # -- conditions (docs/design/playbooks.md, "Choices"): a step is skipped only when a person's choice says so, and says why
 
     def choice_value(self, run: Run, fact_id: str) -> str:
-        """A choice fact's value as it stands (read, answered or confirmed), or empty."""
-        v = self.store.current_versions(uuid.UUID(run.id)).get(fact_id)
-        return v["value"] if v and v["status"] in ("proposed", "confirmed") else ""
+        """A choice fact's value as a person gave or confirmed it, or empty (suveryn-tracker#413)."""
+        return person_value(self.store.current_versions(uuid.UUID(run.id)).get(fact_id))
 
     def skipped_because(self, run: Run, playbook: Playbook, step: Step) -> str | None:
-        """Why the step is skipped, or None when it runs: its ``when`` doesn't hold for the choice's value, or
-        the choice isn't known (the steps that could settle it are done, so nothing will)."""
+        """Why the step is skipped, or None when it runs: a person gave the choice, and the step's ``when`` doesn't
+        hold for it. A choice nobody gave skips nothing, and neither does one the model read (a run begun under a
+        playbook that still read its choice): the step runs."""
         w = parse_when(step.when, playbook)
         value = self.choice_value(run, w.fact)
-        holds = w.holds(value)
-        if holds:
+        if w.holds(value) is not False:
             return None
-        return f"{w}; {value or '?'}"
+        return f"{w}; {value}"
 
     def skipped_turn(self, run: Run, playbook: Playbook, step: Step, because: str) -> dict:
         w = parse_when(step.when, playbook)
-        value = because.rsplit("; ", 1)[-1]
-        return {"kind": "skipped_step", "step": step.id, "fact": w.fact, "value": "" if value == "?" else value, "when": str(w)}
+        return {"kind": "skipped_step", "step": step.id, "fact": w.fact, "value": because.rsplit("; ", 1)[-1], "when": str(w)}
 
     def normalise(self, playbook: Playbook, fact_id: str, value: str, language: str) -> str:
         """A person's value for a choice as its option id, from the id or the option's words in the run's
@@ -229,8 +232,8 @@ class Runtime:
         for step in playbook.steps:
             if step.kind != "check":
                 continue
-            if step.when and parse_when(step.when, playbook).holds(values.get(parse_when(step.when, playbook).fact, "")) is not True:
-                continue  # a check whose condition doesn't hold (or isn't known) has no result
+            if step.when and parse_when(step.when, playbook).holds(person_value(current.get(parse_when(step.when, playbook).fact))) is False:
+                continue  # a check a person's choice rules out has no result; a choice nobody gave rules out none
             r = evaluate(parse_rule(step.rule, playbook), values)
             out[step.id] = {"status": r.status, "rule": step.rule, "left": r.left, "right": r.right, "missing": list(r.missing)}
         if any(s.kind == "check" for s in playbook.steps):
@@ -344,9 +347,22 @@ class Runtime:
         rows = [dict(fact_id=fid, kind=playbook.leaf_kind(fid), value=v, status="proposed", source={"kind": "person"},
                      by=by, replaces=current[fid]["id"] if fid in current else None)
                 for fid, v in answers.items() if root(fid) in step.facts and playbook.leaf(fid) is not None and v]
+        # A choice that decides which steps run can't stay open (the founder's decision of 25 December 2026,
+        # suveryn-tracker#413): what was answered is kept, and the playbook asks again for the rest, saying so.
+        decide = deciding(playbook)
+        still = [f for f in self.unanswered(run, step) if f in decide and f not in {r["fact_id"] for r in rows}]
+        if not still:
+            # a fact that is a person's to give and stays open is recorded as not known, so the checkpoint shows it
+            given, read = {r["fact_id"] for r in rows}, read_facts(playbook.steps)
+            rows += [dict(fact_id=f, kind=playbook.leaf_kind(f), value="", status="not_established", source={"kind": "none"}, by=playbook.id)
+                     for f in step.facts if f not in read and f not in current and f not in given and playbook.leaf(f) is not None]
         self.store.write_facts(cid, rid, step.id, rows)
         self._settle_lists(playbook, current, [r["fact_id"] for r in rows])
         states = dict(run.steps)
+        if still:
+            self._say(run, playbook, step.id, {**self.ask_turn(run, still, playbook), "needed": True})
+            self.store.set_step(rid, step.id, "waiting", states)  # still this step's turn
+            return self.store.get(rid, cid)  # type: ignore[return-value]
         states[step.id] = StepState(status="done", by=by, at=_now())
         self.store.set_step(rid, step.id, "waiting", states)
         return self.store.get(rid, cid)  # type: ignore[return-value]  # the checks follow in ``advance``
@@ -483,10 +499,14 @@ class Runtime:
     def in_part_turn(self, step: Step, documents: list[str]) -> dict:
         return {"kind": "read_in_part", "step": step.id, "documents": documents}
 
-    def ask_turn(self, run: Run, open_facts: list[str]) -> dict:
+    def ask_turn(self, run: Run, open_facts: list[str], playbook: Playbook | None = None) -> dict:
+        """What an ask says. ``given``: every fact it asks is a person's to give (no read step looked for it), so the
+        screen puts the pack's question and never says the documents lack it."""
         fresh = self.store.get(uuid.UUID(run.id), uuid.UUID(run.case_id)) or run
         found, total = self.counts(fresh)
-        return {"kind": "ask", "facts": open_facts, "found": found, "total": total}
+        read = read_facts(playbook.steps if playbook else self._playbook_steps(run))
+        return {"kind": "ask", "facts": open_facts, "found": found, "total": total,
+                **({"given": True} if open_facts and not any(f in read for f in open_facts) else {})}
 
     def checkpoint_turn(self, run: Run) -> dict:
         fresh = self.store.get(uuid.UUID(run.id), uuid.UUID(run.case_id)) or run
@@ -535,6 +555,24 @@ class Runtime:
 # six letters matched it).
 SUGGESTED = limits.run.suggested_documents
 SAME_STEM = limits.run.same_stem_chars
+
+
+def read_facts(steps: tuple[Step, ...]) -> set[str]:
+    """The facts a playbook's ``read`` steps read; any other fact is a person's to give."""
+    return {f for s in steps if s.kind == "read" for f in s.facts}
+
+
+def deciding(playbook: Playbook) -> set[str]:
+    """The choices a step's ``when`` turns on: they decide which steps run."""
+    return {parse_when(s.when, playbook).fact for s in playbook.steps if s.when}
+
+
+def person_value(version: dict | None) -> str:
+    """A fact's value when a person gave or confirmed it, else empty: what the model read, and what nobody settled,
+    is no person's word."""
+    if not version or version["status"] not in ("proposed", "confirmed"):
+        return ""
+    return version["value"] if version["status"] == "confirmed" or (version.get("source") or {}).get("kind") == "person" else ""
 
 
 def _name_words(text: str) -> set[str]:

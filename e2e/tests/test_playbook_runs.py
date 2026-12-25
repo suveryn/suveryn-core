@@ -247,7 +247,9 @@ def drive(api: Api, cid: str, spec: dict, folder: Path, name: str,
             question = last["seq"] if last else 0
             words, choices = spec.get("say", {}).get(step), spec.get("answer", {}).get(step, {})
             asked.append(step)
-            unplaced = (last or {}).get("meta", {}).get("kind") == "unplaced"  # "That couldn't be placed": asked again
+            # "That couldn't be placed", or asked again for a choice the steps turn on that the words left open
+            # (suveryn-tracker#413): the words weren't understood, in whole or in part
+            unplaced = (last or {}).get("meta", {}).get("kind") == "unplaced" or bool((last or {}).get("meta", {}).get("needed"))
             if words and not unplaced and (step, question) not in answered:
                 answered.add((step, question))
                 api("POST", f"{base}/say", json={"text": words})

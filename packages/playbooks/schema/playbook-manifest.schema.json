@@ -355,7 +355,7 @@
             }
           ],
           "default": null,
-          "description": "any step: runs only when <choice fact> == or != <option> (conditions.py); else skipped",
+          "description": "a step other than the checkpoint or a produce: skipped when a person gave the choice and <choice fact> == or != <option> doesn't hold (conditions.py); the choice is asked of a person, never read",
           "title": "When"
         },
         "by": {

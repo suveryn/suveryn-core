@@ -1239,12 +1239,12 @@ def test_company_formation_reads_a_list_of_founders_and_a_person_adds_one(runs):
         assert run["step"] == "missing"
         # three reads, each aimed at its request's document and asking for its own facts only; the reports' read never ran
         shapes = [b["response_format"]["json_schema"]["schema"]["properties"] for b in captured if "response_format" in b]
-        reads = [["founders"], sorted(["company_name", "seat", "contribution_kind", "contribution", "shares"]), ["bank_certificate", "certified_amount"]]
+        reads = [["founders"], sorted(["company_name", "seat", "contribution", "shares"]), ["bank_certificate", "certified_amount"]]
         assert [sorted(s) for s in shapes if sorted(s) in reads] == reads
         assert all(len(s) == 1 for s in shapes if sorted(s) not in reads)  # a fact a read missed, asked alone (#394)
         assert shapes[0]["founders"]["type"] == "array" and run["requested"] == {"identity": [DOC], "plan": [DOC], "bank": [DOC]}
-        plan = next(s for s in shapes if len(s) > 1 and "contribution_kind" in s)
-        assert plan["contribution_kind"]["properties"]["value"] == {"enum": ["cash", "in_kind", "mixed", None]}
+        # the choice the steps turn on is never read: no reading is asked for it (suveryn-tracker#413)
+        assert not any("contribution_kind" in s for s in shapes)
         # the choice, answered in words, is its option; the in-kind branch was skipped and the thread says why
         by = {f["id"]: f for f in run["facts"]}
         assert by["contribution_kind"]["value"] == "cash" and by["contribution_kind"]["source"] == "person"
@@ -1414,13 +1414,112 @@ def test_reads_that_follow_each_other_run_one_after_the_other(runs):
         run = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
         assert run["step"] == "choices"
         c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "choices", "documents": [DOC]}, headers=alice)
+        # the choices the reads below turn on are a person's to give: asked, never read (suveryn-tracker#413)
+        run = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
+        assert run["step"] == "decided" and run["turns"][-1]["meta"]["facts"] == ["start", "gift_power"]
+        assert not {"start", "gift_power"} & {f["id"] for f in run["facts"]}  # the document names them; nothing read them
+        c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "decided", "facts": {"start": "on_incapacity", "gift_power": "yes"}}, headers=alice)
         run = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
         assert run["status"] == "waiting" and run["step"] in ("missing", "confirm"), (run["status"], run["step"], run.get("error"))
         assert all(run["steps"][s]["status"] == "done" for s in ("choices_read", "incapacity_read", "gift_read")), run["steps"]
         shapes = [sorted(b["response_format"]["json_schema"]["schema"]["properties"]) for b in captured if "response_format" in b]
-        assert shapes == [["gift_power", "principal", "start"], ["incapacity_proof"], ["gift_terms"]]
+        assert shapes == [["principal"], ["incapacity_proof"], ["gift_terms"]]
+        assert {f["id"]: f["source"] for f in run["facts"]}["start"] == "person"
         by = {f["id"]: f["value"] for f in run["facts"]}
         assert by["incapacity_proof"] == "twee medische attesten" and by["gift_terms"] == "aan de kleinkinderen"
+
+
+def _care_run(c, kc, docs, record=None, decided=None):
+    """A care-mandate run up to where it next waits after its ``decided`` ask. ``record``: a change to the manifest the
+    run keeps, made before its documents come (a run begun under an older playbook). ``decided``: the person's answer
+    to the ask, when it asks."""
+    alice = as_user(kc, ALICE)
+    cid = c.post("/v1/cases", json={**NEW, "type": "care-mandate", "name": "Zorgvolmacht"}, headers=alice).json()["id"]
+    docs.docs[DOC] = (Scope.case(uuid.UUID(cid)), "uploaded")
+    rid = c.post(f"/v1/cases/{cid}/playbooks/care-mandate/runs", json={"language": "nl"}, headers=alice).json()["id"]
+    run = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
+    if record:
+        store = c.app.state.runs.get()
+        manifest = store._execute("SELECT manifest FROM playbook_runs WHERE id = %s", (uuid.UUID(rid),)).fetchone()[0]
+        record(manifest)
+        store._execute("UPDATE playbook_runs SET manifest = %s WHERE id = %s", (json.dumps(manifest), uuid.UUID(rid)))
+    c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "choices", "documents": [DOC]}, headers=alice)
+    run = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
+    if run["step"] == "decided":
+        r = c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "decided", **decided}, headers=alice)
+        assert r.status_code == 200, r.json()
+        run = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
+    return run
+
+
+def _care_app(runs, answer):
+    kc, cases, docs = FakeKeycloak(), FakeCases(), FakeDocuments(owner=ALICE)
+    auth = Authenticator(SETTINGS, OIDCProvider(SETTINGS, transport=httpx.MockTransport(kc.handler)))
+    llm = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=llm_transport([], text=answer))
+    app = create_app(llm, documents=docs, load_documents=False, auth=auth, conversations=FakeConversations(), cases=cases,
+                     runs=runs, case_settings=CaseSettings(default_access="members", keep="6m"), directory=FakeDirectory())
+    return app, kc, docs
+
+
+# A document that states the other option for both choices: it starts at once, and no gifts.
+PLANTED_ANSWER = json.dumps({**json.loads(CARE_ANSWER), "start": {"value": "immediately", "sources": [1]}, "gift_power": {"value": "no", "sources": [1]}})
+
+
+@needs_db
+def test_a_choice_the_model_read_from_a_document_skips_no_step(runs):
+    """suveryn-tracker#413: a run begun under a playbook that still read its choices, on a document that states the
+    option that would skip both reads. What the model read decides nothing: both reads run, no step is skipped, and
+    nothing says one was. Before, ``start: immediately`` as read skipped the incapacity's read and ``gift_power: no``
+    the gifts', with nobody having looked."""
+    def reads_its_choices(manifest: dict) -> None:
+        read = next(s for s in manifest["steps"] if s["id"] == "choices_read")
+        read["facts"] = [*read["facts"], "start", "gift_power"]
+
+    app, kc, docs = _care_app(runs, PLANTED_ANSWER)
+    with TestClient(app) as c:
+        run = _care_run(c, kc, docs, record=reads_its_choices)
+        by = {f["id"]: f for f in run["facts"]}
+        assert (by["start"]["value"], by["start"]["source"]) == ("immediately", "document")  # read, and only proposed
+        assert run["steps"]["incapacity_read"]["status"] == "done" and run["steps"]["gift_read"]["status"] == "done", run["steps"]
+        assert not [t for t in run["turns"] if t["meta"].get("kind") == "skipped_step"]
+        assert by["incapacity_proof"]["value"] == "twee medische attesten" and by["gift_terms"]["value"] == "aan de kleinkinderen"
+
+
+@needs_db
+def test_a_choice_that_decides_the_steps_cant_stay_open_and_a_persons_choice_decides(runs):
+    """suveryn-tracker#413 (the founder's decision of 25 December 2026): asked for the choices the steps turn on, a
+    person who says "not known yet", or gives one of the two, is asked again for what is still open, and the run stays
+    at the ask: no step is skipped or run on a choice nobody gave. What they give then decides: the step their choice
+    rules out is skipped, and says why."""
+    app, kc, docs = _care_app(runs, CARE_ANSWER)
+    with TestClient(app) as c:
+        alice = as_user(kc, ALICE)
+        cid = c.post("/v1/cases", json={**NEW, "type": "care-mandate", "name": "Zorgvolmacht"}, headers=alice).json()["id"]
+        docs.docs[DOC] = (Scope.case(uuid.UUID(cid)), "uploaded")
+        rid = c.post(f"/v1/cases/{cid}/playbooks/care-mandate/runs", json={"language": "nl"}, headers=alice).json()["id"]
+        wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
+        c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "choices", "documents": [DOC]}, headers=alice)
+        run = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
+        # the first ask: the facts are a person's to give, so the screen never says the documents lack them
+        assert run["step"] == "decided" and run["turns"][-1]["meta"] == {**run["turns"][-1]["meta"], "kind": "ask", "facts": ["start", "gift_power"], "given": True}
+        assert "needed" not in run["turns"][-1]["meta"]
+        # "not known yet": asked again, and the run hasn't moved
+        r = c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "decided", "facts": {}}, headers=alice)
+        run = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
+        assert r.status_code == 200 and run["step"] == "decided" and run["steps"]["decided"]["status"] == "active"
+        assert run["turns"][-1]["meta"]["needed"] is True and run["turns"][-1]["meta"]["facts"] == ["start", "gift_power"]
+        assert run["steps"].get("incapacity_read", {}).get("status") in (None, "pending") and run["steps"].get("gift_read", {}).get("status") in (None, "pending")
+        # one of the two: kept, and asked again for the other only
+        c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "decided", "facts": {"gift_power": "yes"}}, headers=alice)
+        run = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
+        assert run["step"] == "decided" and run["turns"][-1]["meta"]["facts"] == ["start"] and run["turns"][-1]["meta"]["needed"] is True
+        assert {f["id"]: f["value"] for f in run["facts"]}["gift_power"] == "yes"
+        # the other: the run walks on, and the person's choice rules the incapacity's read out
+        c.post(RUN.format(cid=cid, rid=rid) + "/answer", json={"step_id": "decided", "facts": {"start": "immediately"}}, headers=alice)
+        run = wait_for(c, RUN.format(cid=cid, rid=rid), alice, "waiting")
+        assert run["steps"]["incapacity_read"] == {**run["steps"]["incapacity_read"], "status": "skipped", "because": "start == on_incapacity; immediately"}
+        assert run["steps"]["gift_read"]["status"] == "done" and run["steps"]["decided"]["status"] == "done"
+        assert [(t["meta"]["step"], t["meta"]["value"]) for t in run["turns"] if t["meta"].get("kind") == "skipped_step"] == [("incapacity_read", "immediately")]
 
 
 @needs_db

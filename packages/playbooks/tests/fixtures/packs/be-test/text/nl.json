@@ -25,7 +25,7 @@
     "questions": {
       "identity": "Laad de identiteitsdocumenten van de oprichters op (of het uittreksel van een vennootschap). Ga daarna verder.",
       "plan": "Laad het financieel plan op en wat de oprichters beslisten: naam, zetel, voorwerp, aandelen, bestuurders. Ga daarna verder.",
-      "kind_known": "De documenten zeggen niet hoe de oprichters inbrengen. In geld, in natura, of beide?",
+      "kind_known": "Hoe brengen de oprichters in? In geld, in natura, of beide?",
       "bank": "Laad het bankattest van de geblokkeerde rekening op. Is de inbreng in natura, zeg dan dat er geen is.",
       "reports": "Laad het verslag van de bedrijfsrevisor en het verslag van de oprichters over de inbreng in natura op. Ga daarna verder.",
       "missing": "De documenten vermelden {label} niet. Wat is het? Laat leeg als u het nog niet weet.",
@@ -66,6 +66,7 @@
     },
     "questions": {
       "choices": "Laad de keuzes van de cliënt op. Ga daarna verder.",
+      "decided": "Wat koos de cliënt? Deze keuzes bepalen welke delen van de akte van toepassing zijn.",
       "missing": "De documenten vermelden {label} niet. Wat is het? Laat leeg als u het niet weet."
     },
     "steps": {

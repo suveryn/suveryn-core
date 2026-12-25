@@ -429,7 +429,8 @@ def _waiting_on(run: Run, pb: Playbook, step_id: str, kinds: tuple[str, ...]) ->
 @router.post("/v1/cases/{case_id}/playbooks/runs/{run_id}/answer", response_model=Run, responses=refusals(404, 409, 422, 429))
 async def answer_run(case_id: str, run_id: str, body: AnswerIn, request: Request):
     """A contributor answers the step the run waits on. An ``ask``: ``facts`` with a value per fact
-    (empty: still unknown; the checkpoint can fill it). A ``request``: the documents are in the case
+    (empty: still unknown; the checkpoint can fill it), except a choice that decides which steps run: left open,
+    the playbook asks for it again (an ``ask`` turn with ``needed``) and the run stays at this step. A ``request``: the documents are in the case
     now, or ``none`` when the step allows that. The answer is written in the thread and the run walks on."""
     case, store, run, pb = await _live_run(request, case_id, run_id, "contribute")
     step = _waiting_on(run, pb, body.step_id, ("ask", "request"))

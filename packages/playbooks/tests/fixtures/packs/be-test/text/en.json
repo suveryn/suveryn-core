@@ -25,7 +25,7 @@
     "questions": {
       "identity": "Upload the founders' identity documents (or a company's extract from the register). Then continue.",
       "plan": "Upload the financial plan and what the founders decided: name, seat, object, shares, directors. Then continue.",
-      "kind_known": "The documents don't say how the founders contribute. In cash, in kind, or both?",
+      "kind_known": "How do the founders contribute? In cash, in kind, or both?",
       "bank": "Upload the bank certificate of the blocked account. If the contribution is in kind, say there is none.",
       "reports": "Upload the auditor's report and the founders' report on the contribution in kind. Then continue.",
       "missing": "The documents don't mention {label}. What is it? Leave empty if you don't know yet.",
@@ -66,6 +66,7 @@
     },
     "questions": {
       "choices": "Upload the client's choices. Then continue.",
+      "decided": "What did the client choose? These choices decide which parts of the deed apply.",
       "missing": "The documents don't mention {label}. What is it? Leave empty if you don't know."
     },
     "steps": {
