@@ -1,6 +1,7 @@
 # Templates: from confirmed facts to a draft deed (suveryn-tracker#22)
 
-A design note, 4 November 2026, written with the founder before anything is built. Nothing here is decided yet:
+A design note, 4 November 2026, written with the founder before anything is built. Nothing here is decided yet, except *The rules a produced
+document must meet*, near the end:
 the questions at the end go to the first notary conversation, and what survives them becomes the plan. It extends
 [playbooks.md](playbooks.md), where a playbook ends today with sūveryn's own summary of the confirmed facts
 ("products beyond the summary" and "the Word document from the office's own template" are deferred there).
@@ -149,6 +150,29 @@ appliance; a pack ships at most a reference model deed whose wording sūveryn ma
    principal is recorded; whether the statement of preference for an administrator belongs in the same deed.
 6. For the company formation: which articles vary between clients, which never do.
 7. Tracked changes in Word, or another way to see the model's edits?
+
+## The rules a produced document must meet
+
+Decided on 24 December 2026, whatever else in this note changes ([the decision](https://github.com/suveryn/suveryn-handbook/blob/main/decisions/2026-12-24-safe-model-use.md), where the rules are said
+once; [architecture.md](../architecture.md) §4, invariant 16, says where each stands). None is built: today's
+only product is the server's own summary of the facts. For a produced document they mean:
+
+- **Rule 9:** every word is the office's approved text or a confirmed fact, or is marked as the model's and
+  accepted.
+- **Rule 12:** a fact read from a document goes into a deed only when it was confirmed on its own, with its
+  passage shown.
+- **Rule 6:** a person decides which parts apply, never a document, and a product is never conditional.
+- **Rule 7:** the file holds nothing that acts when opened, and says it is generated where the format allows.
+- **Rule 13:** who may produce a deed: a certified playbook and an approved template, or one the office's administrator has accepted, once per version, the office's own included; until then it does everything else. Certification and the licence never block: the office can always accept.
+- **Rule 8:** past deeds as examples (*Making templates cheaply*) have to be squared with one case per request:
+  nothing of another client may reach a prompt about this one. Open.
+
+The review of 24 December 2026 reads the rules further, and these readings are not yet the founder's decision;
+they are settled when this note is: the server computes the marking, never the model; the model's text is
+accepted edit by edit; a long free-text fact is marked
+like the model's text, as a counterparty's document could carry a clause in it; a template is reduced on upload
+to an allowed set of content (no fields that fetch, no remote references, no macros) and approved as a version
+by a named person; a calculation made in a chat never feeds a produced document.
 
 ## What is not proposed
 
