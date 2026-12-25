@@ -8,17 +8,17 @@ missing, of another type, or one the description doesn't name.
 ``Kept`` keeps answers the gateway really gave as a file beside the tests, for the chat UI's tests to answer its
 generated code with (``packages/chat-ui/src/api.clock.test.ts``): the two halves are tested on the same answers,
 with no server running. The gateway's test fails when the file isn't what it answers today;
-``SUVERYN_WRITE_ANSWERS=1 uv run pytest packages/api-gateway/tests`` writes it again.
+``SUVERYN_WRITE_ANSWERS=on uv run pytest packages/api-gateway/tests`` writes it again.
 """
 
 import copy
 import json
-import os
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
 from suveryn_api_gateway import description
+from suveryn_harness.settings import switch_is_on
 
 
 def _closed(schema):
@@ -101,10 +101,10 @@ class Kept:
 
     def check(self) -> None:
         text = json.dumps(self.answers, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
-        if os.environ.get("SUVERYN_WRITE_ANSWERS"):
+        if switch_is_on("SUVERYN_WRITE_ANSWERS"):
             self.file.write_text(text, encoding="utf-8")
         assert self.file.exists() and self.file.read_text(encoding="utf-8") == text, (
-            f"{self.file.name} isn't what the gateway answers today: SUVERYN_WRITE_ANSWERS=1 uv run pytest "
+            f"{self.file.name} isn't what the gateway answers today: SUVERYN_WRITE_ANSWERS=on uv run pytest "
             "packages/api-gateway/tests, and commit the file with the change")
 
 
