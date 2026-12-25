@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 
 import httpx
+from suveryn_harness.settings import switch_is_on
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from realm import CHAT_SECRET, DIRECTORY_SECRET, PUBLIC_URL, prepared_realm  # noqa: E402
@@ -36,7 +37,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 RUN = HERE / ".run"
 MODE = os.environ.get("E2E_SERVICES", "docker")
-LIGHT = os.environ.get("E2E_LIGHT", "") == "1"  # no Hugging Face: the light reader and embedder (e2e/light/)
+LIGHT = switch_is_on("E2E_LIGHT")  # no Hugging Face: the light reader and embedder (e2e/light/)
 PG_URL = "postgresql://postgres:postgres@localhost:5432"
 DB = "suveryn_e2e"
 # Keycloak's own database, named for the stack: on a machine where an appliance was installed (a test pod) a database
@@ -56,7 +57,7 @@ REAL_LLM = os.environ.get("E2E_LLM", "")
 # of more than one type (suveryn-tracker#229: the types come from the packs)
 PACKS_DIR = os.environ.get("E2E_PACKS_DIR", "") or str(ROOT / "packages" / "playbooks" / "tests" / "fixtures" / "packs")
 RAG_DEVICE = os.environ.get("E2E_RAG_DEVICE", "cpu")  # cuda on the GPU machine, next to the model
-NO_UI = os.environ.get("E2E_NO_UI", "") == "1"     # the API only: no Node to build the chat UI (a GPU pod)
+NO_UI = switch_is_on("E2E_NO_UI")     # the API only: no Node to build the chat UI (a GPU pod)
 LLM = REAL_LLM or STUB
 
 # The two accounts the scenarios use. Passwords meet the realm's policy (setup-limits.json's password_min, 15).

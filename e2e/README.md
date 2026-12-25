@@ -36,7 +36,7 @@ uv run python e2e/stack.py down
 
 The stack listens on `http://localhost:5173`; sign in as `notaris.test` (an administrator) or `collega.test` (`stack.py`, `ACCOUNTS`) to look at it yourself. `stack.py status` says what is up; `.run/<service>.log` says why something isn't. Every scenario leaves a full-page screenshot in `.run/shots/`, and a `.log` beside it with what the browser saw (where each page went, its console, every request and whether it was answered); CI uploads those and the logs as the `e2e-run` artifact.
 
-**Light mode** (`E2E_LIGHT=1`): without Hugging Face the real reader and embedder can't load their models. The light reader and embedder in `light/` stand in; scenarios then run on a born-digital PDF's text only, and retrieval is crude. Good enough to develop a scenario; not what CI runs, so run the suite on CI before trusting a change.
+**Light mode** (`E2E_LIGHT=on`): without Hugging Face the real reader and embedder can't load their models. The light reader and embedder in `light/` stand in; scenarios then run on a born-digital PDF's text only, and retrieval is crude. Good enough to develop a scenario; not what CI runs, so run the suite on CI before trusting a change.
 
 ## Writing a scenario
 
@@ -49,7 +49,7 @@ The stack listens on `http://localhost:5173`; sign in as `notaris.test` (an admi
 ## A real model instead of the stub
 
 `E2E_LLM=<llama-server URL>` starts no stub and points the gateway at that server, with a real model's timeout;
-`E2E_NO_UI=1` starts no chat UI (a GPU pod has no Node), `E2E_RAG_DEVICE=cuda` reads on the GPU next to the model,
+`E2E_NO_UI=on` starts no chat UI (a GPU pod has no Node), `E2E_RAG_DEVICE=cuda` reads on the GPU next to the model,
 and `E2E_PACKS_DIR` installs suveryn-packs' playbooks (without it, core's fictional test pack is installed, so a case can be of more than one type). The test realm lets the two test accounts take a token with
 their password, so the playbook runs' scenario talks to the API without a browser. `scripts/gpu-round.sh` sets all
 of this up on a GPU machine.
