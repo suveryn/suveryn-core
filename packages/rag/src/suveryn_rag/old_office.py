@@ -38,6 +38,7 @@ from pathlib import Path
 
 from .reading import Unreadable
 from suveryn_limits import limits
+from .config import ConverterSettings
 
 log = logging.getLogger(__name__)
 
@@ -156,7 +157,7 @@ def convert(path: Path, kind: str, work: Path) -> Path:
     name = NAMES[kind]
     if protected(path, kind):
         raise Unreadable("the file is protected with a password", "document.password_protected")
-    soffice = shutil.which(os.environ.get("SUVERYN_SOFFICE", "soffice"))
+    soffice = shutil.which(ConverterSettings.from_env().program)
     if soffice is None:
         raise Unreadable(f"LibreOffice isn't installed for the reader: old {name} files can't be read",
                          "document.converter_unavailable")

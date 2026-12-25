@@ -9,6 +9,8 @@ dependencies = [
     "httpx>=0.27",
     "anyio>=4",  # shielding the usage record when a streamed answer is stopped (llm.stream)
     "pydantic>=2.8",
+    # Settings read from the environment (config.py, suveryn-tracker#187): pydantic-settings (MIT), pydantic's own
+    "pydantic-settings>=2.6",
     # The language a question or an answer is written in (suveryn-tracker#371): Lingua (Apache-2.0, offline, made for
     # short text), limited to our languages; about 290 MB installed, with all its 75 languages
     "lingua-language-detector>=2.2,<3",

@@ -23,11 +23,10 @@ Counts live in this process's memory (a sliding window per key), bounded to ``MA
 """
 
 import math
-import os
 import time
 from collections import deque
-from dataclasses import dataclass
 from suveryn_limits import limits
+from suveryn_harness.settings import Settings, env
 
 WINDOW_S = limits.ratelimit.window_seconds
 MAX_KEYS = limits.ratelimit.tracked_keys
@@ -65,15 +64,8 @@ class RateLimiter:
             del self._events[next(iter(self._events))]
 
 
-@dataclass(frozen=True)
-class RateLimits:
-    sign_in: int = limits.ratelimit.sign_in_requests
-    chat: int = limits.ratelimit.chat_requests
-    uploads: int = limits.ratelimit.upload_requests
+class RateLimits(Settings):
+    sign_in: int = env("SUVERYN_RATE_SIGN_IN", limits.ratelimit.sign_in_requests, ge=0)
+    chat: int = env("SUVERYN_RATE_CHAT", limits.ratelimit.chat_requests, ge=0)
+    uploads: int = env("SUVERYN_RATE_UPLOADS", limits.ratelimit.upload_requests, ge=0)
 
-    @classmethod
-    def from_env(cls) -> "RateLimits":
-        d = cls()
-        return cls(sign_in=int(os.environ.get("SUVERYN_RATE_SIGN_IN", d.sign_in)),
-                   chat=int(os.environ.get("SUVERYN_RATE_CHAT", d.chat)),
-                   uploads=int(os.environ.get("SUVERYN_RATE_UPLOADS", d.uploads)))

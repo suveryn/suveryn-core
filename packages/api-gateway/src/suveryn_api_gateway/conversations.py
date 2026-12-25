@@ -65,12 +65,10 @@ Review notes:
 
 import json
 import logging
-import os
 import re
 import uuid
 
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal
@@ -82,11 +80,12 @@ from suveryn_harness.messages import CODES
 from suveryn_harness.schemas import Calculation, Citation, CitationIssue, SupportSpan
 from suveryn_harness.support import answer_warnings
 
-from .cases import KEEP_PERIODS
+from .cases import KEEP_PERIODS, KeepPeriod
 from .db import PgStore
 from .description import Answer
 from .problems import Message
 from suveryn_limits import limits
+from suveryn_harness.settings import Settings, choice, env
 
 # A document's id, as a question names the documents it shows with it.
 DocumentId = Annotated[str, Field(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")]
@@ -144,12 +143,11 @@ CREATE TABLE IF NOT EXISTS conversation_cleanups (
 ROW_FIELDS = ("seq", "role", "text", "by", "at", "step_id")
 
 
-@dataclass(frozen=True)
-class ConversationSettings:
+class ConversationSettings(Settings):
     """Where conversations are stored and for how long; build with ``from_env()``."""
 
-    database_url: str = ""
-    keep: str = "manual"  # a KEEP_PERIODS key: how long a conversation is kept after its last change
+    database_url: str = env("SUVERYN_DATABASE_URL", "", repr=False)
+    keep: Annotated[KeepPeriod, choice("manual")] = env("SUVERYN_CONVERSATIONS_KEEP", "manual")  # a KEEP_PERIODS key: how long a conversation is kept after its last change
 
     @property
     def max_age_days(self) -> int | None:
@@ -157,12 +155,6 @@ class ConversationSettings:
         period = KEEP_PERIODS.get(self.keep)
         return period.days if period is not None else None
 
-    @classmethod
-    def from_env(cls) -> "ConversationSettings":
-        keep = os.environ.get("SUVERYN_CONVERSATIONS_KEEP", "manual").strip().lower() or "manual"
-        if keep not in KEEP_PERIODS:
-            raise ValueError("SUVERYN_CONVERSATIONS_KEEP must be '6m', '1y', '5y' or 'manual'")
-        return cls(database_url=os.environ.get("SUVERYN_DATABASE_URL", ""), keep=keep)
 
 
 class QuestionIn(BaseModel):

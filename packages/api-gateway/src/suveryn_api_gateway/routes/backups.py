@@ -34,21 +34,23 @@ from ..description import Answer
 from ..problems import Message, refusals
 from .common import admin_or_403
 from suveryn_limits import limits
+from ..settings import BackupFiles
 
 router = APIRouter(tags=["backups"])  # the group its operations are in, in the description (description.py)
 
-STATUS = Path(os.environ.get("SUVERYN_BACKUP_STATUS", "/var/lib/suveryn/backup/status.json"))
-KEY_TEST_RESULT = Path(os.environ.get("SUVERYN_BACKUP_KEY_TEST_RESULT", "/var/lib/suveryn/backup/key-test.json"))
-KEY_TEST_DROP = Path(os.environ.get("SUVERYN_BACKUP_KEY_TEST", "/run/suveryn/backup-key-test"))
+_FILES = BackupFiles.from_env()
+STATUS = _FILES.status
+KEY_TEST_RESULT = _FILES.key_test_result
+KEY_TEST_DROP = _FILES.key_test_drop
 # An age identity file as the web setup downloads it: comment lines and one AGE-SECRET-KEY-1… line.
 AGE_IDENTITY = re.compile(r"AGE-SECRET-KEY-1[02-9AC-HJ-NP-Z]{58}")
 MAX_KEY_FILE = limits.backup.key_file_bytes
 WHEN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 DISK = re.compile(rf"usb-[A-Za-z0-9._-]{{1,{limits.backup.disk_id_chars}}}")
-SETTINGS = Path(os.environ.get("SUVERYN_BACKUP_SETTINGS", "/etc/suveryn/backups.json"))
-SHARE_SECRET = Path(os.environ.get("SUVERYN_BACKUP_SHARE_SECRET", "/etc/suveryn/backups-share.secret"))
-REQUESTS = Path(os.environ.get("SUVERYN_BACKUP_REQUESTS", "/run/suveryn/backup-requests"))
-REQUEST_RESULT = Path(os.environ.get("SUVERYN_BACKUP_REQUEST_RESULT", "/var/lib/suveryn/backup/request-result.json"))
+SETTINGS = _FILES.settings
+SHARE_SECRET = _FILES.share_secret
+REQUESTS = _FILES.requests
+REQUEST_RESULT = _FILES.request_result
 RECIPIENT = re.compile(r"age1[02-9ac-hj-np-z]{58}")
 DEFAULT_HOUR = limits.backup.nightly_oclock
 

@@ -74,6 +74,7 @@ NOT_LIMITS_IN_A_CALL = {
     ("harness", "schemas.py", "ge=0.0"): "a temperature's range is the model server's, not ours",
     ("harness", "schemas.py", "le=2.0"): "a temperature's range is the model server's, not ours",
     ("api-gateway", "backups.py", "le=23"): "the hours of a day",
+    ("api-gateway", "settings.py", "le=65535"): "the highest port number there is",
 }
 
 

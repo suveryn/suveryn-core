@@ -3,7 +3,6 @@
 
 import asyncio
 import logging
-import os
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -20,6 +19,7 @@ from ..description import Answer
 from ..directory import DirectoryUnavailable, Person
 from ..usage import UsageStore
 from suveryn_limits import limits
+from ..settings import GatewaySettings
 
 try:  # document handling is optional (suveryn-rag is installed on the GPU machine only)
     from suveryn_rag.service import (
@@ -342,7 +342,7 @@ class JournalFlush:
     share one flush; one asked for while a flush runs gets another after it. Nothing waits for it."""
 
     def __init__(self, database_url: str | None = None, delay: float = FLUSH_DELAY_S):
-        self.database_url = os.environ.get("SUVERYN_DATABASE_URL", "") if database_url is None else database_url
+        self.database_url = GatewaySettings.from_env().database_url if database_url is None else database_url
         self.delay, self._again, self._task = delay, False, None
         self.flushes = 0
 

@@ -17,9 +17,7 @@ signed in" on the list, where the administrator can set it again or switch the a
 
 import asyncio
 import logging
-import os
 import secrets
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 from urllib.parse import quote
@@ -28,6 +26,7 @@ import httpx
 from .description import Answer
 from suveryn_harness.messages import Problem
 from suveryn_limits import limits
+from suveryn_harness.settings import Settings, WithoutEndSlash, env
 
 log = logging.getLogger("suveryn.gateway")
 ADMIN_ROLE = "suveryn-admin"
@@ -50,13 +49,9 @@ class RightsRefused(AccountsUnavailable):
     answers ``account.rights_removed`` or ``account.administrator_rights_refused``."""
 
 
-@dataclass(frozen=True)
-class AccountsSettings:
-    issuer: str = ""
+class AccountsSettings(Settings):
+    issuer: WithoutEndSlash = env("SUVERYN_OIDC_ISSUER", "")
 
-    @classmethod
-    def from_env(cls) -> "AccountsSettings":
-        return cls(issuer=os.environ.get("SUVERYN_OIDC_ISSUER", "").rstrip("/"))
 
     @property
     def configured(self) -> bool:

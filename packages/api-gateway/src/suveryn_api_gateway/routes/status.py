@@ -12,7 +12,6 @@ was first seen failing, not the time someone looked. Kept in memory: a restart s
 
 import asyncio
 import logging
-import os
 import shutil
 import time
 from datetime import UTC, datetime
@@ -31,6 +30,7 @@ from ..references import KEEP_DAYS, FailureReferences, normalised, take_in, tidy
 from .backups import appliance_zone_name
 from .common import Database, admin_or_403, signin_status
 from suveryn_limits import limits
+from ..settings import GatewaySettings
 
 log = logging.getLogger("suveryn.gateway")
 router = APIRouter(tags=["status"])  # the group its operations are in, in the description (description.py)
@@ -41,7 +41,7 @@ FRESH_S = limits.status.fresh_seconds
 LOW_SHARE = limits.status.low_disk_share
 LOW_BYTES = limits.status.low_disk_bytes
 # Where the office's data is: the data partition on an appliance (everything under /var/lib/suveryn).
-DATA_PATH = Path(os.environ.get("SUVERYN_DATA_PATH", "/var/lib/suveryn"))
+DATA_PATH = GatewaySettings.from_env().data_path
 
 CheckId = Literal["answering", "reading", "signin", "data", "disk", "clock"]
 

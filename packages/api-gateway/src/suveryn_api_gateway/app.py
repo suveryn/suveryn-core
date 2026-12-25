@@ -48,7 +48,6 @@ over the limit the answer is 429 with ``Retry-After``.
 
 import asyncio
 import logging
-import os
 import re
 import uuid
 from contextlib import asynccontextmanager
@@ -97,6 +96,7 @@ from .references import ReferenceStore
 from .sessions import DatabaseSessions, PgSessions, SessionsUnavailable
 from .usage import UsageSettings, UsageStore
 from suveryn_limits import limits
+from .settings import GatewaySettings
 
 # Names other modules and the tests take from here; the routes own them now.
 __all__ = ["ADMIN_ROLE", "LOCAL_OWNER", "MAX_UPLOAD_BYTES", "DocumentNotFound", "Scope", "SearchUnavailable",
@@ -138,7 +138,7 @@ def _too_many(wait: int) -> JSONResponse:
 
 def _default_documents():
     """A started DocumentService if rag is installed and a database is configured, else None."""
-    if not os.environ.get("SUVERYN_DATABASE_URL"):
+    if not GatewaySettings.from_env().database_url:
         return None
     try:
         from suveryn_rag import RagSettings
@@ -230,7 +230,7 @@ def create_app(client: LlamaServerClient | None = None, documents=None, *, load_
         app.state.usage = Database("token usage", usage, None if usage is not None or not own_db
                                    else _connector(UsageStore, UsageSettings.from_env()))
         # The references of the last 30 days, for Status (suveryn-tracker#294), in the gateway's own database.
-        database_url = os.environ.get("SUVERYN_DATABASE_URL", "")
+        database_url = GatewaySettings.from_env().database_url
         app.state.references = Database("reference", references, None if references is not None or not own_db or not database_url
                                         else (lambda: ReferenceStore(database_url)))
         # The sessions too, so a restart, and so every update, signs nobody out (suveryn-tracker#95). Without a database
@@ -345,7 +345,7 @@ def create_app(client: LlamaServerClient | None = None, documents=None, *, load_
     # FastAPI's /docs and /redoc pages load scripts, styles and fonts from public CDNs, which breaks
     # air-gapped installs and contacts third parties. Off unless explicitly enabled for development.
     # The OpenAPI schema itself (/openapi.json) is served locally and stays available.
-    show_docs = os.environ.get("SUVERYN_API_DOCS") == "1"
+    show_docs = GatewaySettings.from_env().api_docs
     # An operation's id in the description is its function's name (description.py): the chat UI's generated code
     # is named after it.
     app = FastAPI(title="Sūveryn API", version="0.2.0", lifespan=lifespan,
