@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
-from suveryn_harness.settings import Settings, Switch, SwitchedOff, WithoutEndSlash, choice, env
+from suveryn_harness.settings import Settings, Switch, SwitchedOff, WithoutEndSlash, choice, env, switch_is_on
 from typing import Annotated, Literal
 
 PACKAGES = Path(__file__).parents[2]
@@ -88,6 +88,18 @@ def test_any_other_word_for_a_switch_stops_the_service_and_names_the_variable(mo
 def test_a_switch_set_in_code_is_true_or_false():
     made = Sample(disabled=True, extra=True, guarded=False)
     assert (made.disabled, made.extra, made.guarded) == (True, True, False)
+
+
+def test_a_switch_of_no_settings_class_is_read_by_the_same_rule(monkeypatch):
+    monkeypatch.delenv("SUVERYN_SAMPLE_ALONE", raising=False)
+    assert switch_is_on("SUVERYN_SAMPLE_ALONE") is False and switch_is_on("SUVERYN_SAMPLE_ALONE", default=True) is True
+    for word, on in (("on", True), (" ON ", True), ("off", False), ("", False)):
+        monkeypatch.setenv("SUVERYN_SAMPLE_ALONE", word)
+        assert switch_is_on("SUVERYN_SAMPLE_ALONE") is on, word
+    for word in ("1", "true", "yes"):
+        monkeypatch.setenv("SUVERYN_SAMPLE_ALONE", word)
+        with pytest.raises(ValueError, match="SUVERYN_SAMPLE_ALONE"):
+            switch_is_on("SUVERYN_SAMPLE_ALONE")
 
 
 def test_an_address_loses_its_last_slash_and_a_choice_its_case_and_spaces(monkeypatch):

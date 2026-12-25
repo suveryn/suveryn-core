@@ -5,7 +5,7 @@ The fixtures are LibreOffice's own .doc, .xls and .ppt of the fictional deed.odt
 them; protected.doc and protected.xls the same saved with a password; formula.xls a fictional sum; linked.doc a
 picture linked on the web. Each must read
 exactly as its original. LibreOffice can't save a protected .ppt, so none is tested. The LibreOffice tests need
-``soffice``: skipped without it, except where SUVERYN_REQUIRE_LIBREOFFICE is set (CI's reader job), where a missing
+``soffice``: skipped without it, except where SUVERYN_REQUIRE_LIBREOFFICE is on (CI's reader job), where a missing
 LibreOffice, or a missing network namespace, fails them instead of hiding it."""
 
 import http.server
@@ -18,12 +18,13 @@ from pathlib import Path
 
 import pytest
 
+from suveryn_harness.settings import switch_is_on
 from suveryn_rag import formats, old_office
 from suveryn_rag.reading import Unreadable
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LIMIT = 1500
-REQUIRED = bool(os.environ.get("SUVERYN_REQUIRE_LIBREOFFICE"))
+REQUIRED = switch_is_on("SUVERYN_REQUIRE_LIBREOFFICE")
 HAVE = shutil.which(os.environ.get("SUVERYN_SOFFICE", "soffice")) is not None
 needs_libreoffice = pytest.mark.skipif(not HAVE and not REQUIRED, reason="LibreOffice (soffice) not installed")
 

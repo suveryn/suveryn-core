@@ -215,7 +215,7 @@ jobs:
           SUVERYN_RAG_DEVICE: cpu
           SUVERYN_OCR_JOBS: "2"
           SUVERYN_EXTRACT_UNSANDBOXED: "on"  # no sandbox wrapper on a CI runner (the appliance has one)
-          SUVERYN_REQUIRE_LIBREOFFICE: "1"   # test_old_office.py fails here without LibreOffice, never skips
+          SUVERYN_REQUIRE_LIBREOFFICE: "on"  # test_old_office.py fails here without LibreOffice, never skips
         run: uv run pytest packages/rag/tests/test_e2e.py packages/rag/tests/test_old_office.py -v -rs -p no:cacheprovider --junitxml=reader.xml
 
       - name: Every one was read, none skipped

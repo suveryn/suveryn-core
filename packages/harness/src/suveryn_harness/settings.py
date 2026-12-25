@@ -2,6 +2,7 @@
 (suveryn-tracker#187). The settings themselves are beside what they set (``config.py`` here, the reader's
 ``config.py``, the gateway's ``settings.py`` and the modules its stores are in)."""
 
+import os
 from typing import Annotated, Any, Self
 
 from pydantic import BeforeValidator, Field
@@ -40,13 +41,27 @@ def _from_text(read):
     return BeforeValidator(lambda v: read(v) if isinstance(v, str) else v)
 
 
+def _is_on(text: str) -> bool:
+    word = text.strip().lower()
+    if word not in ("on", "off"):
+        raise ValueError("a switch is 'on' or 'off'")
+    return word == "on"
+
+
 def _switch(on: bool):
-    def read(text: str) -> bool:
-        word = text.strip().lower()
-        if word not in ("on", "off"):
-            raise ValueError("a switch is 'on' or 'off'")
-        return (word == "on") is on
-    return _from_text(read)
+    return _from_text(lambda text: _is_on(text) is on)
+
+
+def switch_is_on(variable: str, default: bool = False) -> bool:
+    """A switch that belongs to no settings class (a test's own), read from the environment by the same rule: on or
+    off in any case; not set or empty: ``default``; any other word stops, naming the variable."""
+    text = os.environ.get(variable, "")
+    if not text.strip():
+        return default
+    try:
+        return _is_on(text)
+    except ValueError as e:
+        raise ValueError(f"{variable}: {e}") from None
 
 
 # How a variable's text is read, where pydantic's own reading would differ from what the variable means.
