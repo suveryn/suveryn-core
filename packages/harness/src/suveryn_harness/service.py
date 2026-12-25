@@ -664,7 +664,9 @@ def _log_dropped(before: list[ChatMessage], after: list[ChatMessage]) -> None:
 
 def _with_register(req: ChatRequest) -> ChatRequest:
     """A plain answer, told how to address the person (``grounding.REGISTER``) and, when it is clear, the question's
-    language (``grounding.answer_in``), unless the request brings its own system message."""
+    language (``grounding.answer_in``), unless the request already has a system message: the harness's own call that
+    maps a person's words to facts brings one (``facts.map_answer``). A request never comes from the browser as it is:
+    the gateway builds it from stored turns, which hold no system message."""
     if any(m.role == "system" for m in req.messages):
         return req
     *earlier, last = req.messages or [ChatMessage(role="user", content="")]

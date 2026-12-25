@@ -167,3 +167,68 @@ def test_a_limit_per_request_comes_with_its_pool_and_slots():
                                         pool_tokens=pool, slots=slots)
             assert pool >= slots * limits.pool.kept_per_free_slot_tokens, model["id"]
             assert TokenPool().offer(spec).tokens == TokenPool.alone(spec) == n, model["id"]
+
+
+def _control_tokens_module():
+    spec = importlib.util.spec_from_file_location("control_tokens", Path(__file__).parents[3] / "models" / "scripts" / "control_tokens.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _gguf(tokens: list[tuple[str, int]], version: int = 3) -> bytes:
+    """A GGUF file's header as its published layout has it: a name, the vocabulary and each token's type."""
+    import struct
+
+    def string(s: str) -> bytes:
+        return struct.pack("<Q", len(s.encode())) + s.encode()
+
+    fields = [string("general.name") + struct.pack("<I", 8) + string("Fictional 1B"),
+              string("tokenizer.ggml.tokens") + struct.pack("<IIQ", 9, 8, len(tokens)) + b"".join(string(t) for t, _ in tokens),
+              string("tokenizer.ggml.token_type") + struct.pack("<IIQ", 9, 5, len(tokens)) + b"".join(struct.pack("<i", k) for _, k in tokens)]
+    return b"GGUF" + struct.pack("<IQQ", version, 0, len(fields)) + b"".join(fields) + b"\0" * 64
+
+
+def test_a_models_control_tokens_are_read_from_its_own_file(tmp_path):
+    """suveryn-tracker#412: the guard's list is the model file's vocabulary, the token types llama.cpp's tokenizer
+    matches as whole tokens (unknown 2, control 3, user-defined 4), never an ordinary (1) or unused (5) one."""
+    import hashlib
+
+    script = _control_tokens_module()
+    models, lists = tmp_path / "models", tmp_path / "lists"
+    models.mkdir()
+    file = _gguf([("<unk>", 2), ("de", 1), ("<|turn|>", 3), ("<tool>", 4), ("<spare_1>", 5), ("koper", 1)])
+    (models / "Fictional-1B.gguf").write_bytes(file)
+    manifest = tmp_path / "manifest.json"
+
+    def pin(content: bytes) -> str:
+        sha = hashlib.sha256(content).hexdigest()
+        manifest.write_text(json.dumps({"models": [{"id": "fictional-1b", "role": "llm", "files": [{"file": "Fictional-1B.gguf", "sha256": sha}]},
+                                                   {"id": "an-embedder", "role": "embedding"}]}), encoding="utf-8")
+        return sha
+
+    sha = pin(file)
+    args = ["--models-dir", str(models), "--manifest", str(manifest), "--lists", str(lists)]
+    assert script.main(args) == 0
+    written = json.loads((lists / "fictional-1b.json").read_text(encoding="utf-8"))
+    assert written == {"model": "fictional-1b", "read_from": "Fictional-1B.gguf", "sha256": sha, "tokens": ["<tool>", "<unk>", "<|turn|>"]}
+    assert script.main([*args, "--check"]) == 0
+    # another file under the same name (or the first megabytes of the right one): not the file the manifest pins,
+    # so nothing is read from it, to write or to check
+    other = _gguf([("<unk>", 2), ("<|turn|>", 3), ("<|new|>", 3)])
+    (models / "Fictional-1B.gguf").write_bytes(other)
+    assert script.main(args) == 1 and script.main([*args, "--check"]) == 1
+    assert json.loads((lists / "fictional-1b.json").read_text(encoding="utf-8")) == written
+    # the manifest pins the new file: the list on disk is the old file's, and the check says they differ
+    pin(other)
+    assert script.main([*args, "--check"]) == 1
+    assert json.loads((lists / "fictional-1b.json").read_text(encoding="utf-8")) == written
+
+
+def test_a_file_that_is_not_a_model_or_ends_in_its_header_is_refused(tmp_path):
+    script = _control_tokens_module()
+    for name, content in (("text.gguf", b"not a model"), ("cut.gguf", _gguf([("<unk>", 2), ("<s>", 3)])[:60]),
+                          ("old.gguf", _gguf([("<s>", 3)], version=1))):
+        (tmp_path / name).write_bytes(content)
+        with pytest.raises(ValueError):
+            script.control_tokens(tmp_path / name)

@@ -38,6 +38,7 @@
 #                                             # run read, the fictional ones too, in results/facts/<run>.txt
 #
 # What it runs, in order, with llama-server holding the model on the same card as the appliance does:
+#   0. the model's control tokens, as its file holds them, compared with the guard's list (models/control-tokens);
 #   1. test_e2e.py on the GPU (Docling and bge-m3 next to the model: does it all fit?);
 #   2. test_answers_e2e.py (the answers held to their citations, the trap deed's questions);
 #   3. test_playbook_reads_e2e.py (deed intake read by the model), then test_read_variants_e2e.py (its agreement
@@ -181,6 +182,10 @@ while read -r file sha; do
   fi
   [ -n "$MODEL" ] || MODEL="$WORK/models/$file"   # llama-server is given the first file and finds the others beside it
 done < <(model_files)
+
+step "the model's control tokens"   # the guard's list is the model file's own (suveryn-tracker#412)
+python3 models/scripts/control_tokens.py --models-dir "$WORK/models" --check | tee "$RESULTS/control-tokens.txt" \
+  || die "a model's control tokens differ from models/control-tokens: run models/scripts/control_tokens.py and deliver the change"
 
 step "Docling and bge-m3"
 SUVERYN_RAG_DEVICE=cuda uv run suveryn-fetch-models
@@ -331,6 +336,7 @@ step "summary"
   echo "suveryn-core: $(git -C "$CORE" rev-parse --short HEAD) ($(git -C "$CORE" rev-parse --abbrev-ref HEAD))"
   echo "model: $(basename "$MODEL")"
   cat "$RESULTS/prompt-cache.txt"
+  sed 's/^/control tokens, /' "$RESULTS/control-tokens.txt"
   for csv in "$RESULTS"/memory-*.csv; do   # this run's and any earlier run's kept in $WORK
     tag="$(basename "$csv" .csv)"; tag="${tag#memory-}"
     echo "llama.cpp $tag (${LLAMA_COMMIT[$tag]:0:7}): peak $(sort -n "$csv" | tail -1) MiB used"

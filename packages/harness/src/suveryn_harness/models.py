@@ -8,6 +8,9 @@ manifest (and its test), never the code.
 ``SUVERYN_MODELS_MANIFEST`` points at another manifest (tests use a fictional one); by default it is the repository's.
 A manifest that can't be read gives no models: nothing then thinks, and the default comes from the settings alone.
 That is logged as a warning (its path, once), because the chat then shows file names and never offers *Thorough*.
+
+Beside the manifest, ``control-tokens/<id>.json`` holds each model's control tokens, read from the model file by
+``models/scripts/control_tokens.py`` (suveryn-tracker#412): ``control_tokens`` gives them all to the guard.
 """
 
 from __future__ import annotations
@@ -107,6 +110,27 @@ def find(name: str | None) -> LanguageModel | None:
         if key == m.id.casefold() or key in (f.casefold() for f in m.files):
             return m
     return None
+
+
+@lru_cache(maxsize=8)
+def _control_tokens(path: str) -> frozenset[str]:
+    out: set[str] = set()
+    for m in _load(path):
+        listed = Path(path).parent / "control-tokens" / f"{m.id}.json"
+        try:
+            # two characters or longer: a token is broken by a zero-width space inside it, and one character has no inside
+            out.update(t for t in json.loads(listed.read_text(encoding="utf-8"))["tokens"] if isinstance(t, str) and len(t) >= 2)
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            log.warning("control tokens of model %s can't be read from %s (%s): the guard breaks the common ones only",
+                        m.id, listed, type(e).__name__)
+    return frozenset(out)
+
+
+def control_tokens() -> frozenset[str]:
+    """Every control token of every language model in the manifest, as each model's own file lists them
+    (``control-tokens/<id>.json`` beside the manifest). A model without a readable list adds none, and that is
+    logged as a warning (the model and the path, once): the guard then breaks only the tokens it knows by shape."""
+    return _control_tokens(str(manifest_path()))
 
 
 def default_id() -> str:

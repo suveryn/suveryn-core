@@ -4,10 +4,13 @@ The model server is a separate runtime (installed by suveryn-appliance); this cl
 talks HTTP to it. Nothing here is specific to one model: what a model is and can do is read from the manifest
 (``models``), and the served model from the server.
 
-Control tokens (suveryn-tracker#21): every message is sent ``guard.neutralise``d, so text from a
-document, a question, an earlier answer or a client's own system message can never become a turn
-boundary of the chat template ("<|im_start|>system", "[INST]"). sūveryn's own instructions contain
-no such sequences, so neutralising them changes nothing.
+Control tokens (suveryn-tracker#21, #412): every message is sent ``guard.neutralise``d, so text from a
+document, a question or an earlier answer can never become a control token of the model ("<|im_start|>system",
+"[INST]", "<tool_response>"). sūveryn's own instructions contain no such sequences, so neutralising them changes
+nothing. Every message is built by the server: the browser sends a question, never a system message.
+
+No tools (suveryn-tracker#412): a request never offers the model a tool, and a tool call in a reply is never read:
+only its text and its reasoning are. ``tests/test_no_tools.py`` holds both.
 
 Data handling: prompts and answers pass through this client but are never logged or stored
 here. Error messages may include up to 200 characters of the backend's error body (llama-server
