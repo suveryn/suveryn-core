@@ -29,6 +29,21 @@ describe("a playbook's turns, worded on the screen (suveryn-tracker#126)", () =>
     }
   });
 
+  it("never says the documents lack a fact that is a person's to give, and says why it asks again (suveryn-tracker#413)", () => {
+    const { en, nl, fr } = TABLES_FOR_TESTS;
+    const words = { ...WORDS, questions: { ...WORDS.questions, kind_known: "Hoe brengen de oprichters in?", missing: "De documenten vermelden {label} niet." } };
+    const ask = { kind: "ask" as const, facts: ["kind"], found: 0, total: 1 };
+    // read and not found: as before
+    expect(playbookTurnText({ ...ask, step: "missing" }, en, words)).toBe(en.runAskTurn({ found: 0, total: 1, list: "Inbreng" }));
+    // a person's to give: the pack's own question; a template written for missing facts is never used for it
+    expect(playbookTurnText({ ...ask, step: "kind_known", given: true }, nl, words)).toBe("Hoe brengen de oprichters in?");
+    expect(playbookTurnText({ ...ask, step: "missing", given: true }, nl, words)).toBe("Niet uit de documenten gelezen, door u te beantwoorden: Inbreng.");
+    expect(playbookTurnText({ ...ask, step: "other", given: true }, fr, words)).toBe("Non lu dans les documents, à indiquer par vous : Inbreng.");
+    for (const m of [en, nl, fr]) expect(playbookTurnText({ ...ask, step: "kind_known", given: true }, m, words)).not.toMatch(/Not in the documents|Niet in de documenten|Absentes des documents/);
+    // asked again, because the steps turn on it
+    expect(playbookTurnText({ ...ask, step: "kind_known", given: true, needed: true }, en, words)).toBe("The next steps depend on this, so it can't stay open: Inbreng.");
+  });
+
   it("words a choice by its option and a step by its name, in the reader's language", () => {
     const { en, nl, fr } = TABLES_FOR_TESTS;
     expect(playbookTurnText({ kind: "request", step: "agreement" }, nl, WORDS)).toBe("Laad de verkoopovereenkomst op.");

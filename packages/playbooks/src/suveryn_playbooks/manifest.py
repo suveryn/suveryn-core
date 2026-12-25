@@ -33,7 +33,9 @@ a person confirms, ``produce`` the summary. Each step says what it ``needs`` (by
 before it). The questions a ``request`` or ``ask`` step puts to people are the pack's wording
 (``text/<lang>.json``, ``questions``), keyed by step id, so they are reviewed and translated like the
 labels; the model never words them. ``validate_steps`` checks the graph: ids unique, needs resolve,
-no cycles, a checkpoint before any produce, an ask only about facts a read before it reads.
+no cycles, a checkpoint before any produce, an ask only about facts a read before it reads, or that no read
+reads at all: those are a person's to give. ``validate_conditions`` holds a step's ``when`` to a choice of that
+kind (suveryn-tracker#413): what a document says never decides which steps run.
 
 The JSON Schema in ``schema/playbook-manifest.schema.json`` is generated from the model here
 (``json_schema``) and kept in sync by a test; editors use it for completion and validation.
@@ -175,7 +177,7 @@ class StepSpec(BaseModel):
     expects: str | None = Field(default=None, pattern=_FACT_ID.pattern, description="request: a name for what is asked, so a read can aim at it")
     documents: tuple[str, ...] | None = Field(default=None, description="read: the names (expects) of the requests whose documents it reads; absent: every document")
     rule: str | None = Field(default=None, min_length=1, max_length=limits.playbook.rule_chars, description="check: one comparison, <term> <operator> <term> (rules.py)")
-    when: str | None = Field(default=None, min_length=1, max_length=limits.playbook.condition_chars, description="any step: runs only when <choice fact> == or != <option> (conditions.py); else skipped")
+    when: str | None = Field(default=None, min_length=1, max_length=limits.playbook.condition_chars, description="a step other than the checkpoint or a produce: skipped when a person gave the choice and <choice fact> == or != <option> doesn't hold (conditions.py); the choice is asked of a person, never read")
     by: Literal["anyone_in_case", "manager"] | None = Field(default=None, description="checkpoint: who may pass it: anyone who contributes to the case, or its manager (the notary) only")
     template: Literal["summary"] | None = Field(default=None, description="produce: the product (only the summary today)")
 
@@ -443,14 +445,19 @@ def answer_scaffold(facts: tuple[Fact, ...]) -> str:
 
 
 def validate_conditions(steps: tuple[Step, ...], facts: tuple[Fact, ...]) -> None:
-    """Every step's ``when`` names a choice fact and one of its options, and that choice is read or asked by
-    a step before it, so it can be known when the step is reached."""
+    """Every step's ``when`` names a choice fact and one of its options, and that choice is a person's to give
+    (suveryn-tracker#413): asked by an ``ask`` step before it and read by no ``read`` step, so what a document says,
+    or the model reads into it, never decides which steps run. A checkpoint and a ``produce`` step carry no
+    condition: a person always confirms, and what was confirmed is always produced."""
     from .conditions import parse_when
     by_id = {s.id: s for s in steps}
+    read_by = {f: s.id for s in steps if s.kind == "read" for f in s.facts}
     scratch = Playbook(id="playbook/x/x", pack="pack/x", version="1.0", name="x", case_types=("x",), facts=facts, instructions="x")
     for s in steps:
         if not s.when:
             continue
+        if s.kind in ("checkpoint", "produce"):
+            raise ValueError(f"step {s.id!r} ({s.kind}): carries a when; a {s.kind} step is never skipped")
         try:
             w = parse_when(s.when, scratch)
         except ValueError as e:
@@ -462,9 +469,12 @@ def validate_conditions(steps: tuple[Step, ...], facts: tuple[Fact, ...]) -> Non
             if n not in earlier and n in by_id:
                 earlier.add(n)
                 todo.extend(by_id[n].needs)
-        known = {f for e in earlier if by_id[e].kind in ("read", "ask") for f in by_id[e].facts}
-        if w.fact not in known:
-            raise ValueError(f"step {s.id!r}: when turns on {w.fact!r} before any read or ask step it needs settles it")
+        if w.fact in read_by:
+            raise ValueError(f"step {s.id!r}: when turns on {w.fact!r}, which step {read_by[w.fact]!r} reads from the documents; "
+                             "a choice that decides which steps run is asked of a person (an ask step), never read")
+        asked = {f for e in earlier if by_id[e].kind == "ask" for f in by_id[e].facts}
+        if w.fact not in asked:
+            raise ValueError(f"step {s.id!r}: when turns on {w.fact!r} before any ask step it needs asks a person about it")
 
 
 def validate_rules(steps: tuple[Step, ...], facts: tuple[Fact, ...]) -> None:
@@ -548,7 +558,8 @@ def validate_steps(steps: tuple[Step, ...], fact_ids: set[str]) -> None:
             raise ValueError(f"step {s.id!r} (produce): nothing is produced before a checkpoint; it needs one")
         if s.kind == "ask":
             read_facts = {f for e in earlier if by_id[e].kind == "read" for f in by_id[e].facts}
-            missing = [f for f in s.facts if f not in read_facts]
+            # a fact no read step reads is a person's to give: asked without a read (suveryn-tracker#413)
+            missing = [f for f in s.facts if f not in read_facts and f in read_by]
             if missing:
                 raise ValueError(f"step {s.id!r} (ask): asks about {', '.join(missing)} before any read step it needs reads them")
         if s.kind == "checkpoint" and not any(by_id[e].kind in ("read", "ask") for e in earlier):

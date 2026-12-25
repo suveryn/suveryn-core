@@ -621,6 +621,8 @@ const nl: Messages = {
   // een playbook is een gesprek (overdracht van 30 oktober 2026, borden 52 tot 54)
   runStartLine: m("{name} startte {playbook} {version} · {time}"),
   runAskTurn: m("{found, number} van de {total, number} gegevens gevonden. Niet in de documenten: {list}. Weet u ze?"),
+  runAskGiven: m("Niet uit de documenten gelezen, door u te beantwoorden: {list}."),
+  runAskNeeded: m("De volgende stappen hangen hiervan af; dit kan dus niet open blijven: {list}."),
   runReadingTurn: m("{n, plural, other {De # documenten worden gelezen…} one {Het document wordt gelezen…}}"),
   runChanged: m("Aangepast: {label} is nu {value}."),
   runUnplacedAsk: "Dat kon niet geplaatst worden. Over welk gegeven gaat het, en wat is de waarde?",

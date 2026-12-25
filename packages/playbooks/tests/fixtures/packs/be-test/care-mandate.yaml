@@ -36,7 +36,10 @@ steps:
   - id: choices_read
     kind: read
     documents: [client_choices]
-    facts: [principal, start, gift_power]
+    facts: [principal]
+  - id: decided           # a person gives the choices the steps below turn on: they are never read
+    kind: ask
+    facts: [start, gift_power]
   - id: incapacity_read
     kind: read
     documents: [client_choices]
