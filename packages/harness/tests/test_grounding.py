@@ -114,3 +114,25 @@ def test_a_plain_answer_is_told_the_questions_language_too():
     req = _with_register(ChatRequest(messages=[ChatMessage(role="user", content="Quel est le prix ?")]))
     assert req.messages[0].role == "system" and req.messages[0].content.endswith(
         "(The question is written in French (fr): write the whole answer in French.)")
+
+
+def test_spotlighting_marks_the_excerpts_only_and_is_off_unless_asked(monkeypatch):
+    """A measurement aid for the GPU round (suveryn-tracker#415), never on by itself: the same messages as before
+    without it; with it, the spaces of the excerpts and of a file's name are marked, the rules and the question not."""
+    from suveryn_harness.config import LLMSettings
+    from suveryn_harness.grounding import SPOTLIGHT_MARK, SPOTLIGHT_NOTE, spotlighted
+
+    citation = Citation(text="The price is 412,500 euro.\nSecond line", source=None)
+    plain = grounded_messages([], "What is the price?", [citation], ["sale agreement.pdf"])
+    assert plain == grounded_messages([], "What is the price?", [citation], ["sale agreement.pdf"], spotlight=False)
+    assert SPOTLIGHT_MARK not in plain[0].content + plain[-1].content
+    marked = grounded_messages([], "What is the price?", [citation], ["sale agreement.pdf"], spotlight=True)
+    assert marked[0].content == plain[0].content + SPOTLIGHT_NOTE
+    m = SPOTLIGHT_MARK
+    assert f"(sale{m}agreement.pdf, position unknown)\nThe{m}price{m}is{m}412,500{m}euro.\nSecond{m}line" in marked[-1].content
+    assert marked[-1].content.endswith("QUESTION: What is the price?") and "EXCERPTS (the" in marked[-1].content
+    assert spotlighted(f"a{m}b  c") == f"ab{m}c"  # a mark a document brings is taken out: it can't pose as ours
+    monkeypatch.delenv("SUVERYN_SPOTLIGHT", raising=False)
+    assert LLMSettings.from_env().spotlight is False
+    monkeypatch.setenv("SUVERYN_SPOTLIGHT", "on")
+    assert LLMSettings.from_env().spotlight is True
