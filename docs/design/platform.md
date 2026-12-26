@@ -103,6 +103,24 @@ channel, and is treated as all three:
 6. **Which connectors can exist on an air-gapped appliance at all** is decided per connector in
    its declaration (none that need a network, by definition), not discovered at install.
 
+**Held to the rules for safe model use** ([decision of 24 December 2026](https://github.com/suveryn/suveryn-handbook/blob/main/decisions/2026-12-24-safe-model-use.md);
+[architecture.md](../architecture.md) §4, invariant 16). The list above came before those rules and leans on
+them now: neutralising and flagging what comes back (item 3) lowers the odds and is never the reason something may
+leave.
+
+- **A door in** (mail, a file share, an intake form). What arrives waits in a holding area: a person files each
+  item, and it is no source for an answer or a read until accepted. Every passage shows where it came from
+  (rules 3, 12; the gate's row). The review of 24 December 2026 adds two points that are its reading, not yet
+  the founder's decision: a limit per sender, so one can't fill the model's queue, and that a connector never
+  starts a model action.
+- **A door out.** Only the declared fields leave, built by the server from confirmed facts by a fixed mapping,
+  to the destination of the signed declaration. A named role confirms the content in readable form, each field
+  with its origin and its passage; a fact read from a document is confirmed on its own. A record keeps exactly
+  what was sent (rules 5, 12). Who may send: a certified playbook and an approved template, or one the office's administrator has accepted, once per version, the office's own included; until then it does everything else. Certification and the licence never block: the office can always accept (rule 13).
+  That confirmation is a screen, so it is drawn as a board first.
+- **The connector's process** can't reach the model server (rule 2).
+- **Before the first connector:** the gate in the decision. None of this is built.
+
 ## MCP: host it, don't depend on it
 
 The platform will be an MCP host; that is table stakes. The connector story must not assume
@@ -111,6 +129,14 @@ an outside system with the right arguments, and an office's tolerance for one wr
 cadastral registry is zero. Connectors are reachable from playbook steps, with arguments
 validated before the call and a person confirming before anything leaves, plus a small set of
 user-invocable tools. The playbook layer is what makes tool use safe on the models that fit.
+
+**The pattern, named** (rule 1 of the same decision; plan-then-execute and the action selector of
+Beurer-Kellner et al., 2025). Today the model has no tools at all, and a test holds it there. A tool, when one
+comes, is a playbook step: the playbook fixes the plan before any outside text is read, the model at most picks
+one of the step's declared options or fills a declared field, and the server validates the result and makes the
+call. No request that holds outside text offers the model a tool. The one exception to weigh is a tool that only
+reads, inside the case's own scope. Each tool, and the MCP host itself, needs a decision of its own that names
+the pattern, after the rows of the gate above it are met.
 
 ## Curated, not an app store
 

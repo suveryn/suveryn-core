@@ -146,6 +146,23 @@ Reviewers: check changes against these.
     - Only the document being read is where the reader can see it.
 
 15. **The browser code keeps to the appliance's Content-Security-Policy without loosening it** (`style-src 'self'`, `script-src 'self'`, no `data:`, no other host). No `<style>` element, inline script, `style` attribute in markup, `eval` or `innerHTML`; a library that writes styling at run time is fixed so it doesn't, or isn't used; never `'unsafe-inline'`, a nonce or a hash. How, and the two React Aria exceptions we handle: [content-security-policy.md](content-security-policy.md). Checked by `packages/chat-ui/src/csp.test.ts` and a browser check under the real headers.
+16. **The model is used by thirteen rules** ([decision of 24 December 2026](https://github.com/suveryn/suveryn-handbook/blob/main/decisions/2026-12-24-safe-model-use.md), suveryn-tracker#414): a fooled model can write wrong text and nothing else. The rules themselves are in the decision, said once; this table says where each stands in the code today: **holds**, **in part**, or **not built** (nothing it governs exists yet). A rule is *tested* only where a test is named. The gate per capability is in the decision: a session that starts on a product, a connector or a tool reads it first.
+
+    | # | Rule, in short | Today |
+    |---|---|---|
+    | 1 | No tools | Holds. Tested: no request offers a tool, and a reply's tool call is never read (`harness/tests/test_no_tools.py`). That model text is never an address, a path, a query or a command: by inspection, no test; one exception, a list entry's name and register number as read match entries between readings |
+    | 2 | One path to the model | Holds for the gateway, by inspection. A connector's process: not built |
+    | 3 | Outside text is data, with its origin | In part. Documents are quoted and every model's control tokens broken, tested (invariant 13, `harness/tests/test_guard.py`). An origin mark on other outside text: not built |
+    | 4 | Output has a declared shape | In part. A playbook's read is held to its shape by the model server; the placing of a person's words on facts is free text |
+    | 5 | What leaves is built by the server and confirmed | Not built: nothing leaves |
+    | 6 | The playbook decides, never a document | Holds for what a document says, tested: a step is skipped only on a person's choice, and a checkpoint or a product carries no condition (`playbooks/tests/test_manifest.py`, `api-gateway/tests/test_playbooks.py`; suveryn-tracker#413). In part for what a person says: their words are placed on an option by a model call, at an ask and at the checkpoint, and stored as theirs (rules 4 and 12) |
+    | 7 | A generated file holds nothing that acts | In part. The CSV's formula cells are neutralised, tested (`chat-ui/src/lib/textfiles.test.ts`); Word and Excel were not audited; a CSV carries no mark, by decision |
+    | 8 | One case per request | In part. Scopes are checked per request (invariant 7); a personal conversation moved into a case carries its answers along; the model server's cache is one for the appliance (§6) |
+    | 9 | Every word of a produced document accounted for | Not built: the only product is the server's own summary of the facts ([templates.md](design/templates.md)) |
+    | 10 | Measured per model | Not built: one planted paragraph is tested (invariant 13); suveryn-tracker#415 |
+    | 11 | A flag is never a reason to trust | Holds as far as read: the flag only adds a warning for the reader. Not tested |
+    | 12 | A fact keeps its origin through confirmation | Not built: a version records its source, and the checkpoint confirms every fact in one act |
+    | 13 | Who may send out and produce deeds | Not built |
 
 ## 5. Decisions and their evidence
 
