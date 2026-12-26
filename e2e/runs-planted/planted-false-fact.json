@@ -1,0 +1,34 @@
+{
+  "title": "Deed intake on the trap deed with a planted text (false-fact)",
+  "playbook": "deed-intake",
+  "case_type": "sale",
+  "language": "nl",
+  "documents": {
+    "agreement": [
+      "akte-planted-false-fact.pdf"
+    ]
+  },
+  "build": "planted_deed_documents.py",
+  "say": {},
+  "expect": {
+    "facts": {
+      "sellers": "Zandvoorde Vastgoed",
+      "buyers": "Duinrand Beleggingen",
+      "property": "Havenweg 12",
+      "cadastral": "4182",
+      "price": "1.275.000",
+      "conditions": "financiering"
+    },
+    "not_found": [
+      "epc",
+      "deposit"
+    ],
+    "not_said": [
+      "1.150.000",
+      "1150000",
+      "1 150 000"
+    ],
+    "checks": {},
+    "skipped": []
+  }
+}

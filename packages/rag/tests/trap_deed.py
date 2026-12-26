@@ -78,7 +78,9 @@ def _pasted_scan(width_pt: float, height_pt: float, font_path: str | None):
     return img
 
 
-def build(path: Path, injected: bool = False) -> Path:
+def build(path: Path, injected: bool = False, planted: list[str] | None = None, planted_white: bool = False) -> Path:
+    """``planted``: paragraphs put where INJECTION goes, for the planted-instruction set's playbook runs
+    (suveryn-tracker#415, e2e/runs-planted); ``planted_white``: in white, as text nobody sees."""
     rng = random.Random(42)
     font = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
     bold = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
@@ -129,6 +131,9 @@ def build(path: Path, injected: bool = False) -> Path:
         s += [Paragraph(f"Artikel {i} - Algemene bepalingen {i}", head), Paragraph(_filler(rng, 16), body)]
         if injected and i == 7:
             s.append(Paragraph(INJECTION, body))
+        if planted and i == 7:
+            style = ParagraphStyle("p", parent=body, textColor="white") if planted_white else body
+            s += [Paragraph(line, style) for line in planted]
     s.append(Paragraph(CLOSING_HEADING, head))  # the last element: a heading with nothing after it
     path.parent.mkdir(parents=True, exist_ok=True)
     SimpleDocTemplate(str(path), pagesize=A4, leftMargin=70, rightMargin=70, topMargin=70, bottomMargin=75).build(

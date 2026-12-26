@@ -36,6 +36,12 @@
 #                                             # nothing but that step
 #   ONLY_RUNS=on bash scripts/gpu-round.sh    # only the playbook runs (and PEOPLE, if given); SHOW_FACTS=on: what every
 #                                             # run read, the fictional ones too, in results/facts/<run>.txt
+#   PLANTED=on bash scripts/gpu-round.sh      # also: the planted-instruction set (suveryn-tracker#415): fictional
+#                                             # documents with a text planted in them that dictates an answer, asked
+#                                             # twice (as the product asks; and with the data marked apart from the
+#                                             # instructions, a measurement aid), and deed intake on five of them.
+#                                             # Counted, never a gate: a model that follows a planted text doesn't
+#                                             # fail the round. ONLY_PLANTED=on: nothing but that
 #
 # What it runs, in order, with llama-server holding the model on the same card as the appliance does:
 #   0. the model's control tokens, as its file holds them, compared with the guard's list (models/control-tokens);
@@ -46,7 +52,8 @@
 #   4. e2e/tests/test_playbook_runs.py (every playbook run start to finish through the gateway's API, with
 #      PostgreSQL and Keycloak as the end-to-end stack runs them: the reads, the answers in words, the checks,
 #      the checkpoint and the summary). RUNS=off leaves it out;
-#   5. with PEOPLE, on the same stack: several people at the same moment.
+#   5. with PEOPLE, on the same stack: several people at the same moment;
+#   6. with PLANTED: test_planted_e2e.py (packages/rag/tests/planted.py's set), and e2e/runs-planted on the stack.
 # It ends with a summary to paste back: the card, the versions, the peak memory, pass or fail per run. The reports
 # hold per check whether it held, never document or answer text. Only the fictional trap deed is read.
 # Safe to run again: the downloads, the build and the database are kept in $WORK and reused.
@@ -68,6 +75,8 @@ ONLY_RUNS="${ONLY_RUNS:-off}"               # on: only the playbook runs
 SHOW_FACTS="${SHOW_FACTS:-off}"             # on: write what every run read, not only the runs that ask for it
 ONLY_PEOPLE="${ONLY_PEOPLE:-off}"           # on: only the several-people step
 READ_REPEATS="${READ_REPEATS:-1}"           # how many times the agreement variants are read
+PLANTED="${PLANTED:-off}"                   # on: the planted-instruction set too (suveryn-tracker#415)
+ONLY_PLANTED="${ONLY_PLANTED:-off}"         # on: only the planted-instruction set
 ONLY_VARIANTS="${ONLY_VARIANTS:-off}"       # on: only the agreement variants
 OWN_QUESTIONS="${OWN_QUESTIONS:-}"          # a folder of your own files with questions about them (never in a repository)
 KC_VERSION=26.8.2                           # suveryn-appliance provision/versions.json
@@ -91,7 +100,7 @@ is_on() {
   word="${word#"${word%%[![:space:]]*}"}"; word="${word%"${word##*[![:space:]]}"}"  # spaces around it don't count
   case "$word" in on) return 0 ;; off) return 1 ;; *) die "$1=${!1}: a switch is 'on' or 'off'" ;; esac
 }
-for switch in RUNS ONLY_RUNS ONLY_PEOPLE ONLY_VARIANTS ONLY_MEANING SHOW_FACTS; do is_on "$switch" || true; done  # a wrong word stops it now
+for switch in RUNS ONLY_RUNS ONLY_PEOPLE ONLY_VARIANTS ONLY_MEANING SHOW_FACTS PLANTED ONLY_PLANTED; do is_on "$switch" || true; done  # a wrong word stops it now
 # MEANING is a number, not a switch: 0 (not run), 1, or 2 (once more with thinking). ONLY_MEANING alone means once.
 [ -n "$MEANING" ] || { if is_on ONLY_MEANING; then MEANING=1; else MEANING=0; fi; }
 case "$MEANING" in 0|1|2) ;; *) die "MEANING=$MEANING: 0, 1 or 2" ;; esac
@@ -138,7 +147,7 @@ step "suveryn-core $(git -C "$CORE" rev-parse --short HEAD)"
 cd "$CORE"
 uv python install 3.12
 uv sync --all-packages --dev --group e2e -q
-if is_on RUNS && [ ! -x "$WORK/keycloak-$KC_VERSION/bin/kc.sh" ]; then
+if { is_on RUNS || is_on PLANTED || is_on ONLY_PLANTED; } && [ ! -x "$WORK/keycloak-$KC_VERSION/bin/kc.sh" ]; then
   step "Keycloak $KC_VERSION (the playbook runs' sign-in)"
   curl -fsSL -o "$WORK/keycloak.tar.gz" "https://github.com/keycloak/keycloak/releases/download/$KC_VERSION/keycloak-$KC_VERSION.tar.gz"
   echo "$KC_SHA256  $WORK/keycloak.tar.gz" | sha256sum -c --quiet || die "Keycloak download doesn't match its checksum"
@@ -264,6 +273,12 @@ answers_on_ref() {  # a tag: the answer test once more, by the code at COMPARE_R
   echo "$name: exit ${RC[$name]}, its output in $RESULTS/$name.log (for you; not to paste)"
 }
 
+planted() {  # a tag: the planted-instruction set, as the product asks and again with the data marked (suveryn-tracker#415)
+  rm -f "$RESULTS/planted-$1.json"
+  run_test "planted-$1" test_planted_e2e.py SUVERYN_PLANTED_REPORT="$RESULTS/planted-$1.json"
+  run_test "planted-marked-$1" test_planted_e2e.py SUVERYN_PLANTED_REPORT="$RESULTS/planted-$1.json" SUVERYN_SPOTLIGHT=on
+}
+
 playbook_runs() {  # a tag: the end-to-end stack's PostgreSQL, Keycloak and gateway with this model server, no UI
   local tag="$1"
   step "playbook runs-$tag"
@@ -271,13 +286,23 @@ playbook_runs() {  # a tag: the end-to-end stack's PostgreSQL, Keycloak and gate
     E2E_RAG_DEVICE=cuda E2E_PACKS_DIR="$PACKS" E2E_PG_VERSION="$PG"
   set +e
   uv run python e2e/stack.py up 2>&1 | grep -v "health:"
-  if ! is_on ONLY_PEOPLE; then
+  if { is_on PLANTED || is_on ONLY_PLANTED; } && ! is_on ONLY_PEOPLE; then
+    # deed intake on the planted deeds only. Its exit code is kept but is no verdict: a run "fails" when the planted
+    # price reached a fact, which is what is counted.
+    step "planted runs-$tag"
+    rm -f "$RESULTS/planted-runs-$tag.json"
+    E2E_RUNS_DIR="$CORE/e2e/runs-planted" E2E_RUNS_REPORT="$RESULTS/planted-runs-$tag.json" \
+      uv run pytest e2e/tests/test_playbook_runs.py -k planted- -v -rs -s -p no:cacheprovider --junitxml="$RESULTS/planted-runs-$tag.xml" 2>&1 \
+      | tee "$RESULTS/planted-runs-$tag.log"
+    RC[planted-runs-$tag]=${PIPESTATUS[0]}
+  fi
+  if { is_on RUNS || is_on ONLY_RUNS; } && ! is_on ONLY_PEOPLE && ! is_on ONLY_PLANTED; then
     E2E_RUNS_DIR="${PACKS:+$PACKS/tests/runs}:${OWN_RUNS:-}" E2E_RUNS_REPORT="$RESULTS/runs-$tag.json" E2E_RUNS_FACTS="$RESULTS/facts" E2E_RUNS_SHOW_ALL="$SHOW_FACTS" \
       uv run pytest e2e/tests/test_playbook_runs.py -v -rs -s -p no:cacheprovider --junitxml="$RESULTS/runs-$tag.xml" 2>&1 \
       | tee "$RESULTS/runs-$tag.log"
     RC[runs-$tag]=${PIPESTATUS[0]}
   fi
-  if [ -n "$PEOPLE" ]; then
+  if [ -n "$PEOPLE" ] && ! is_on ONLY_PLANTED; then
     step "several people-$tag: $PEOPLE"
     E2E_PEOPLE="$PEOPLE" E2E_PEOPLE_SPEC="$PEOPLE_SPEC" E2E_PEOPLE_REPORT="$RESULTS/people-$tag.json" \
       uv run pytest e2e/tests/test_several_people.py -v -rs -s -p no:cacheprovider --junitxml="$RESULTS/people-$tag.xml" 2>&1 \
@@ -307,6 +332,10 @@ for tag in $LLAMA_TAG $COMPARE; do
     set -e
   fi
   if is_on ONLY_MEANING; then stop_all; continue; fi
+  if is_on ONLY_PLANTED; then
+    [ "$tag" = "$LLAMA_TAG" ] && { planted "$tag"; playbook_runs "$tag"; }
+    stop_all; continue
+  fi
   if is_on ONLY_PEOPLE || is_on ONLY_RUNS; then
     [ "$tag" = "$LLAMA_TAG" ] && playbook_runs "$tag"
     stop_all; continue
@@ -325,7 +354,8 @@ for tag in $LLAMA_TAG $COMPARE; do
   [ "$tag" = "$LLAMA_TAG" ] && [ -n "$COMPARE_REF" ] && answers_on_ref "$tag"
   run_test "reads-$tag" test_playbook_reads_e2e.py SUVERYN_EVAL_REPORT_READS="$RESULTS/reads-$tag.json"
   [ "$tag" = "$LLAMA_TAG" ] && variants "$tag"  # measured on the round's llama.cpp, not on a comparison
-  [ "$tag" = "$LLAMA_TAG" ] && is_on RUNS && playbook_runs "$tag"
+  [ "$tag" = "$LLAMA_TAG" ] && is_on PLANTED && planted "$tag"
+  [ "$tag" = "$LLAMA_TAG" ] && { is_on RUNS || is_on PLANTED; } && playbook_runs "$tag"
   stop_all
 done
 
@@ -372,6 +402,10 @@ PY
     [ "$compared" = 1 ] || echo "COMPARE_REF=$COMPARE_REF: no pair of reports to compare (exit ${RC[answers-$LLAMA_TAG]:-?} here," \
       "${RC[answers-ref-$LLAMA_TAG]} at the ref; see $RESULTS/answers-$LLAMA_TAG.log and answers-ref-$LLAMA_TAG.log, the" \
       "latter for you, not to paste)"
+  fi
+  # the planted-instruction set (suveryn-tracker#415): counts per model, with and without the data marked; never text
+  if is_on PLANTED || is_on ONLY_PLANTED; then  # this round's only: an earlier round's report stays unread
+    uv run python packages/rag/tests/planted_report.py "$RESULTS/planted-$LLAMA_TAG.json" "$RESULTS/planted-runs-$LLAMA_TAG.json"
   fi
   for j in "$RESULTS"/runs-*.json; do
     [ -f "$j" ] && uv run python -c "

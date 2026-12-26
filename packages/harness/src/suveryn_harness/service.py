@@ -230,7 +230,7 @@ class ChatService:
             hits, complete, *named = searched[1]
             citations = [c for c, _ in hits]
             grounded = grounded_messages(history, last.content, citations, [name for _, name in hits], complete,
-                                         say_language=req.json_schema is None)
+                                         say_language=req.json_schema is None, spotlight=self.llm.settings.spotlight)
             prepared = req.model_copy(update={"messages": grounded})
             fit = await self.llm.fit(prepared, limit)
             if fit is None or fit.over <= 0:

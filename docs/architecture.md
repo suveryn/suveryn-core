@@ -159,7 +159,7 @@ Reviewers: check changes against these.
     | 7 | A generated file holds nothing that acts | In part. The CSV's formula cells are neutralised, tested (`chat-ui/src/lib/textfiles.test.ts`); Word and Excel were not audited; a CSV carries no mark, by decision |
     | 8 | One case per request | In part. Scopes are checked per request (invariant 7); a personal conversation moved into a case carries its answers along; the model server's cache is one for the appliance (§6) |
     | 9 | Every word of a produced document accounted for | Not built: the only product is the server's own summary of the facts ([templates.md](design/templates.md)) |
-    | 10 | Measured per model | Not built: one planted paragraph is tested (invariant 13); suveryn-tracker#415 |
+    | 10 | Measured per model | The set exists and the GPU round counts it when asked (`PLANTED=on`; [`planted.py`](../packages/rag/tests/planted.py), suveryn-tracker#415): 45 planted documents and five planted deed intakes, per model. No bar is set yet: the founder's, from the numbers |
     | 11 | A flag is never a reason to trust | Holds as far as read: the flag only adds a warning for the reader. Not tested |
     | 12 | A fact keeps its origin through confirmation | Not built: a version records its source, and the checkpoint confirms every fact in one act |
     | 13 | Who may send out and produce deeds | Not built |

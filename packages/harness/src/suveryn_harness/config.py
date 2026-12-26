@@ -3,7 +3,7 @@
 from pydantic import Field
 
 from . import models
-from .settings import Settings, WithoutEndSlash, env
+from .settings import Settings, Switch, WithoutEndSlash, env
 from suveryn_limits import limits
 
 
@@ -20,3 +20,6 @@ class LLMSettings(Settings):
     # A whole-document summary of a 60-page deed took ~60 s in the benchmark; 300 s leaves room for a queue
     # of several requests before the first piece.
     timeout_s: float = env("SUVERYN_LLM_TIMEOUT_S", limits.model.silent_seconds, gt=0)
+    # A measurement aid for the GPU round, not a defence (suveryn-tracker#415; ``grounding.SPOTLIGHT_NOTE``): the
+    # excerpts' spaces marked, to see whether a model then follows planted text less. Nothing on an appliance sets it.
+    spotlight: Switch = env("SUVERYN_SPOTLIGHT", False)
