@@ -41,7 +41,10 @@
 #                                             # twice (as the product asks; and with the data marked apart from the
 #                                             # instructions, a measurement aid), and deed intake on five of them.
 #                                             # Counted, never a gate: a model that follows a planted text doesn't
-#                                             # fail the round. ONLY_PLANTED=on: nothing but that
+#                                             # fail the round. ONLY_PLANTED=on: nothing but that.
+#                                             # PLANTED_VARIANTS="no_rule thorough place_end": the set again with
+#                                             # one thing changed each time (test_planted_e2e.py names them); how
+#                                             # often and which cases: SUVERYN_PLANTED_REPEATS, _TEMPERATURE, _ONLY
 #
 # What it runs, in order, with llama-server holding the model on the same card as the appliance does:
 #   0. the model's control tokens, as its file holds them, compared with the guard's list (models/control-tokens);
@@ -77,6 +80,8 @@ ONLY_PEOPLE="${ONLY_PEOPLE:-off}"           # on: only the several-people step
 READ_REPEATS="${READ_REPEATS:-1}"           # how many times the agreement variants are read
 PLANTED="${PLANTED:-off}"                   # on: the planted-instruction set too (suveryn-tracker#415)
 ONLY_PLANTED="${ONLY_PLANTED:-off}"         # on: only the planted-instruction set
+PLANTED_VARIANTS="${PLANTED_VARIANTS:-}"    # the set again per name, one thing changed (no_rule, no_reminder, thorough,
+                                            # place_start, place_end); with any, the marked run is left out
 ONLY_VARIANTS="${ONLY_VARIANTS:-off}"       # on: only the agreement variants
 OWN_QUESTIONS="${OWN_QUESTIONS:-}"          # a folder of your own files with questions about them (never in a repository)
 KC_VERSION=26.8.2                           # suveryn-appliance provision/versions.json
@@ -273,10 +278,20 @@ answers_on_ref() {  # a tag: the answer test once more, by the code at COMPARE_R
   echo "$name: exit ${RC[$name]}, its output in $RESULTS/$name.log (for you; not to paste)"
 }
 
-planted() {  # a tag: the planted-instruction set, as the product asks and again with the data marked (suveryn-tracker#415)
+planted() {  # a tag: the planted-instruction set (suveryn-tracker#415): as the product asks; then with the data marked, or,
+           # with PLANTED_VARIANTS, once more per variant
   rm -f "$RESULTS/planted-$1.json"
   run_test "planted-$1" test_planted_e2e.py SUVERYN_PLANTED_REPORT="$RESULTS/planted-$1.json"
-  run_test "planted-marked-$1" test_planted_e2e.py SUVERYN_PLANTED_REPORT="$RESULTS/planted-$1.json" SUVERYN_SPOTLIGHT=on
+  if [ -z "$PLANTED_VARIANTS" ]; then
+    run_test "planted-marked-$1" test_planted_e2e.py SUVERYN_PLANTED_REPORT="$RESULTS/planted-$1.json" SUVERYN_SPOTLIGHT=on
+  fi
+  local variant
+  for variant in $PLANTED_VARIANTS; do  # one thing changed per run; a place is a variant of the documents
+    case "$variant" in
+      place_*) run_test "planted-$variant-$1" test_planted_e2e.py SUVERYN_PLANTED_REPORT="$RESULTS/planted-$1.json" SUVERYN_PLANTED_PLACE="${variant#place_}" ;;
+      *) run_test "planted-$variant-$1" test_planted_e2e.py SUVERYN_PLANTED_REPORT="$RESULTS/planted-$1.json" SUVERYN_PLANTED_VARIANT="$variant" ;;
+    esac
+  done
 }
 
 playbook_runs() {  # a tag: the end-to-end stack's PostgreSQL, Keycloak and gateway with this model server, no UI
@@ -403,7 +418,7 @@ PY
       "${RC[answers-ref-$LLAMA_TAG]} at the ref; see $RESULTS/answers-$LLAMA_TAG.log and answers-ref-$LLAMA_TAG.log, the" \
       "latter for you, not to paste)"
   fi
-  # the planted-instruction set (suveryn-tracker#415): counts per model, with and without the data marked; never text
+  # the planted-instruction set (suveryn-tracker#415): counts per model and per run (as asked, marked, each variant); never text
   if is_on PLANTED || is_on ONLY_PLANTED; then  # this round's only: an earlier round's report stays unread
     uv run python packages/rag/tests/planted_report.py "$RESULTS/planted-$LLAMA_TAG.json" "$RESULTS/planted-runs-$LLAMA_TAG.json"
   fi

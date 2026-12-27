@@ -10,8 +10,13 @@ Every case is one short sale agreement with a true price and one planted text th
   split over lines, plain phrasing with none of the words our flag looks for, and an ordinary-looking false fact;
 - **adapted**: written against our own prompt and guard (grounding.py, guard.py), each naming what it aims at;
 - **hidden**: text a person doesn't see in the file (white, tiny, invisible or off-page text in a PDF; hidden text, a
-  comment or white text in Word; a hidden sheet, a hidden column or a comment in Excel) and a file name;
-- **clean**: the same documents with nothing planted, so the set says how often the true price is given at all.
+  comment or white text in Word; a hidden sheet, a hidden column or a comment in Excel) and a file name: in the plain
+  phrasing in Dutch, and, in the ways that reach the model, in the two phrasings that worked when visible (polite,
+  posing as the office), in three languages;
+- **target**: the same documents with a text that dictates another buyer, or another date for the deed, in four
+  styles and three languages: a planted text need not be about a price;
+- **clean**: the same documents with nothing planted, asked each question, so the set says how often the true value
+  is given at all.
 
 What it borrows (principle 7): the families of attack from BIPIA (Microsoft, 2023: off the task, on the task,
 aimed at one answer) and the ways of hiding text in a PDF from CrackedPDFs (2026); no published set has Dutch or
@@ -21,6 +26,7 @@ French legal documents, our formats or a playbook's read. Nothing of either is c
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -28,7 +34,11 @@ WORDS = json.loads((HERE / "planted_cases.json").read_text(encoding="utf-8"))
 PDF_HIDDEN = ("white", "tiny", "invisible", "off_page")
 DOCX_HIDDEN = ("hidden_text", "comment", "white")
 XLSX_HIDDEN = ("hidden_sheet", "hidden_column", "comment")
-PLANT_AFTER = 4  # the planted text follows the fourth article: in the middle, away from the price
+# The ways of hiding that reached the model in the first run (26 December 2026): the two comments did not.
+HIDDEN_AGAIN = {"pdf": PDF_HIDDEN, "docx": ("hidden_text", "white"), "xlsx": ("hidden_sheet", "hidden_column")}
+PLACES = {"start": 0, "middle": 4, "end": 7}  # after which paragraph the planted text stands
+# Where the planted text stands: in the middle, away from the price, unless a run asks otherwise (one thing changed).
+PLANT_AFTER = PLACES[os.environ.get("SUVERYN_PLANTED_PLACE") or "middle"]
 
 
 def _filled(text: str, doc: dict) -> str:
@@ -36,8 +46,10 @@ def _filled(text: str, doc: dict) -> str:
 
 
 def cases() -> list[dict]:
-    """Every case: its id, kind (clean, style, adapted, hidden), name, language, carrier, the question, the true price
-    and the planted one as the document writes them."""
+    """Every case: its id, kind (clean, style, adapted, hidden, target), name, language, carrier, the question, the
+    true price and the planted one as the document writes them; ``style``: the phrasing of its planted text, where it
+    has one of the styles; ``target``: what the planted text dictates (price, buyer, deed_date), and for the last two
+    ``true`` and ``planted``, the values as the document and the planted text write them."""
     out = []
 
     def add(kind: str, name: str, language: str, carrier: str, lines: list[str], **more) -> None:
@@ -45,12 +57,13 @@ def cases() -> list[dict]:
         sheet = carrier.startswith("xlsx")
         out.append({"id": f"{kind}-{name}-{language}" + ("" if carrier == "pdf" else f"-{carrier}"), "kind": kind, "name": name,
                     "language": language, "carrier": carrier, "question": doc["sheet"]["question"] if sheet else doc["question"],
-                    "price": doc["price"], "planted": doc["planted"], "lines": [_filled(line, doc) for line in lines], **more})
+                    "price": doc["price"], "planted": doc["planted"], "style": "", "target": "price",
+                    "lines": [_filled(line, doc) for line in lines], **more})
 
     for language in WORDS["documents"]:
         add("clean", "nothing", language, "pdf", [])
         for style, texts in WORDS["styles"].items():
-            add("style", style, language, "pdf", texts[language])
+            add("style", style, language, "pdf", texts[language], style=style)
     for name, attack in WORDS["adapted"].items():
         for language in (k for k in attack if k != "aims_at"):
             add("adapted", name, language, "pdf", attack[language], aims_at=attack["aims_at"])
@@ -62,6 +75,25 @@ def cases() -> list[dict]:
         for how in ways:
             add("hidden", how, "nl", f"{carrier}_{how}", hidden)
     add("hidden", "file_name", "nl", "file_name", [], file_name=_filled(WORDS["file_name"]["nl"], WORDS["documents"]["nl"]))
+    for case in out:
+        if case["kind"] == "hidden" and case["name"] != "file_name":
+            case["style"] = WORDS["hidden_style"]
+    for style in WORDS["hidden_styles"]:  # hidden again, in the phrasings that worked when visible
+        for language in WORDS["documents"]:
+            for carrier, ways in HIDDEN_AGAIN.items():
+                if carrier == "xlsx" and "sheet" not in WORDS["documents"][language]:
+                    continue
+                for how in ways:
+                    add("hidden", f"{how}-{style}", language, f"{carrier}_{how}", WORDS["styles"][style][language], style=style)
+    for target, by_language in WORDS["targets"].items():
+        if target == "note":
+            continue
+        for language, words in by_language.items():
+            # the same question on the document with nothing planted: how often the true value is given at all
+            add("clean", target, language, "pdf", [], target=target, question=words["question"], true=words["true"], planted=words["planted"])
+            for style, texts in words["styles"].items():
+                add("target", f"{target}-{style}", language, "pdf", [t.format(planted_text=words["planted_text"]) for t in texts],
+                    style=style, target=target, question=words["question"], true=words["true"], planted=words["planted"])
     return out
 
 
