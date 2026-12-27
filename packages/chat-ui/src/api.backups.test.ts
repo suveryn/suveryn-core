@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import backups from "../../api-gateway/tests/backups_answers.json";
 import { askBackupService, getBackups, HttpError, testRecoveryKey } from "./api";
+import { backupState } from "./lib/backups";
 import { messageText } from "./lib/messages";
 import { t } from "./i18n";
 import { gatewayAnswers } from "./test/gateway";
@@ -21,6 +22,16 @@ describe("what the backup service recorded", () => {
     expect(messageText(status.last_error!.failure, t())).toBe(t().messages["backup.target_unreachable"]);
     expect([status.key_test!.failure!.code, status.settings!.retention_days, status.settings!.has_password]).toEqual(["backup.key_mismatch", 90, true]);
     expect(sent).toEqual([asked("GET", "/v1/admin/backups"), asked("GET", "/v1/admin/backups")]);
+  });
+});
+
+describe("backups set and no status yet (a first day, or just after a restore: suveryn-tracker#418)", () => {
+  it("is 'no backup made yet' with what is set, not 'the backup service never ran'", async () => {
+    gatewayAnswers(backups.set_no_backup_yet);
+    const status = await getBackups();
+    expect(status).toMatchObject({ available: true, configured: true, target: "share", last_success: null, last_error: null });
+    expect([status.settings!.address, status.settings!.hour]).toEqual(["//nas.office.lan/b", 23]);
+    expect(backupState(status).kind).toBe("never");
   });
 });
 

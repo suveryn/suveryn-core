@@ -1,7 +1,8 @@
 """The appliance's backups, as the administrator sees them (suveryn-tracker#33). The appliance's backup
 service (suveryn-appliance ``backup/suveryn-backup``) writes its status to a file with no secrets and no
-document text; the gateway only reads and checks it. Without that file (a development machine, or an
-appliance whose backups have never run) the answer says so.
+document text; the gateway only reads and checks it. Without that file the answer says so (a development
+machine), unless backup settings are saved: then it says what is set, and that no backup has been made yet (a new
+appliance before its first night, or one just restored; suveryn-tracker#418).
 
 The key test (review of the backup strategy, 26 October 2026): the appliance can't read its own backups,
 so the administrator gives the recovery key, and the backup service checks that it opens the newest
@@ -96,8 +97,8 @@ class BackupSettings(Answer):
 
 
 class BackupStatus(Answer):
-    """``available``: the appliance has a backup service that has run at least once. ``configured``: a
-    target is set (the web setup's Backups step). The rest only when known."""
+    """``available``: the appliance has a backup service: its status file is there, or its saved settings are.
+    ``configured``: a target is set (the web setup's Backups step). The rest only when known."""
 
     available: bool
     configured: bool = False
@@ -163,15 +164,22 @@ def read_settings(now: datetime | None = None) -> BackupSettings | None:
 
 
 def read_status(path: Path | None = None) -> BackupStatus:
+    def when(value) -> str | None:
+        return value if isinstance(value, str) and WHEN.fullmatch(value) else None
+
     try:
         raw = json.loads((path or STATUS).read_text())
     except (OSError, ValueError):
-        return BackupStatus(available=False, settings=read_settings())
+        # No status yet, with settings saved: backups are set and none has been tried since the status file was
+        # last there (a new appliance before its first night, or one just restored: the file isn't in a backup;
+        # suveryn-tracker#418). The settings say what is set; only the backup service knows how a backup went.
+        saved = read_settings()
+        if saved is None:
+            return BackupStatus(available=False)
+        return BackupStatus(available=True, configured=True, target=saved.target, retention_days=saved.retention_days,
+                            key_test=read_key_test(when), key_testing=(KEY_TEST_DROP / "request").exists(), settings=saved)
     if not isinstance(raw, dict):
         return BackupStatus(available=False)
-
-    def when(value) -> str | None:
-        return value if isinstance(value, str) and WHEN.fullmatch(value) else None
 
     ok, err = raw.get("last_success"), raw.get("last_error")
     disk = ok.get("disk") if isinstance(ok, dict) else None

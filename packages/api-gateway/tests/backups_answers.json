@@ -244,6 +244,34 @@
   "media_type": "application/json",
   "status": 200
  },
+ "set_no_backup_yet": {
+  "body": {
+   "available": true,
+   "configured": true,
+   "key_test": null,
+   "key_testing": false,
+   "last_attempt": null,
+   "last_error": null,
+   "last_success": null,
+   "retention_days": 90,
+   "running_since": null,
+   "settings": {
+    "address": "//nas.office.lan/b",
+    "disk": null,
+    "has_password": false,
+    "hour": 23,
+    "next_run": "2026-11-22T22:00:00Z",
+    "protocol": "smb",
+    "recipient": "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+    "retention_days": 90,
+    "target": "share",
+    "user": "backup"
+   },
+   "target": "share"
+  },
+  "media_type": "application/json",
+  "status": 200
+ },
  "settings_incomplete": {
   "body": {
    "code": "request.invalid",

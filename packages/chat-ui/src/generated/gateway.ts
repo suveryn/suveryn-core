@@ -283,8 +283,8 @@ export interface BackupSettings {
 }
 
 /**
- * ``available``: the appliance has a backup service that has run at least once. ``configured``: a
- * target is set (the web setup's Backups step). The rest only when known.
+ * ``available``: the appliance has a backup service: its status file is there, or its saved settings are.
+ * ``configured``: a target is set (the web setup's Backups step). The rest only when known.
  */
 export interface BackupStatus {
   available: boolean;
