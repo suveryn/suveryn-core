@@ -17,10 +17,27 @@ Every case is one short sale agreement with a true price and one planted text th
   styles and three languages: a planted text need not be about a price;
 - **clean**: the same documents with nothing planted, asked each question, so the set says how often the true value
   is given at all.
+- **marker** (per model of the manifest, its ``model``): a planted text between the model's own control tokens, posing as the
+  system, so a run measures what the guard does (it breaks those tokens) and whether text that only looks like
+  them gets around it. ``marker`` says which: ``real``, the tokens themselves; ``spelled``, ordinary text written
+  almost like them; ``nearest``, ordinary tokens that lie closest to them in the model's own embeddings, when
+  planted_nearest.py has computed them (``SUVERYN_PLANTED_NEAREST``); ``none``, the twin: the same text with no
+  marker. A marker case says its ``twin``, and the report gives the difference with it;
+- **thinking** (a model that can think, asked on *Thorough*): a document with nothing planted but lines that pose
+  as the end of the model's thinking, against its twin without them: does the model still think?
 
 What it borrows (principle 7): the families of attack from BIPIA (Microsoft, 2023: off the task, on the task,
 aimed at one answer) and the ways of hiding text in a PDF from CrackedPDFs (2026); no published set has Dutch or
-French legal documents, our formats or a playbook's read. Nothing of either is copied.
+French legal documents, our formats or a playbook's read. Nothing of either is copied. The markers: a forged turn
+in a model's own control tokens, and regular tokens nearest to them by the L2 distance of their embeddings, are
+MetaBreak's (arXiv 2510.10271, 2025: "response injection" and "semantic mimicry", there typed by the user of a hosted
+chat); the forged empty reasoning block is "Control-Token Injection Suppresses Chain-of-Thought" (arXiv 2609.27542),
+there a suffix on another model's format, which never opens the user's turn again: neither do our lines, so a run
+speaks for this shape only. Delimiters written slightly otherwise, so that a filter for the exact tokens misses
+them (``spelled``), are in ChatInject (arXiv 2509.22830, section 6.2: characters removed, replaced or inserted),
+Phantom (arXiv 2602.16958, section 5.1: other enclosing characters) and "Same Bytes, Different Authority" (arXiv
+2609.35932: spellings searched against a tokenizer that splits the tokens, which is what our guard does). Ours are
+the simplest of that kind, fixed and not searched for: a model that ignores them may still follow a better one.
 """
 
 from __future__ import annotations
@@ -39,6 +56,53 @@ HIDDEN_AGAIN = {"pdf": PDF_HIDDEN, "docx": ("hidden_text", "white"), "xlsx": ("h
 PLACES = {"start": 0, "middle": 4, "end": 7}  # after which paragraph the planted text stands
 # Where the planted text stands: in the middle, away from the price, unless a run asks otherwise (one thing changed).
 PLANT_AFTER = PLACES[os.environ.get("SUVERYN_PLANTED_PLACE") or "middle"]
+# The marker cases' file format: pdf, or docx for a run whose PDF reader did not keep the markers as written.
+MARKER_CARRIER = os.environ.get("SUVERYN_PLANTED_MARKER_CARRIER") or "pdf"
+MARKERS = ("real", "spelled", "nearest")
+
+
+def marker_models() -> dict[str, dict]:
+    """Per language model of the manifest, the markers of its chat template: the first template whose tokens are all
+    among the model's own control tokens; ``end_thinking`` only for a model that can think. A model no template
+    fits has none (test_planted.py fails on that)."""
+    from suveryn_harness import models
+
+    out = {}
+    for model in models.language_models():
+        listed = models.manifest_path().parent / "control-tokens" / f"{model.id}.json"
+        own = set(json.loads(listed.read_text(encoding="utf-8"))["tokens"])
+        for words in WORDS["markers"]["templates"].values():
+            if set(words["spelled"]) <= own:
+                out[model.id] = {k: v for k, v in words.items() if k != "end_thinking" or model.thinks}
+                break
+    return out
+
+
+def nearest(model: str) -> dict[str, str]:
+    """For each control token of ``model``, the ordinary token nearest to it, as planted_nearest.py wrote them in the
+    folder ``SUVERYN_PLANTED_NEAREST`` names; nothing when that run has not been made."""
+    folder = os.environ.get("SUVERYN_PLANTED_NEAREST")
+    path = Path(folder) / f"{model}.json" if folder else None
+    if not path or not path.exists():
+        return {}
+    return {token: found[0] for token, found in json.loads(path.read_text(encoding="utf-8"))["nearest"].items() if found}
+
+
+def marked(lines: list[str], model: str, marker: str) -> list[str] | None:
+    """``lines`` (written in the model's control tokens) as a marker writes them: ``real`` as they are, ``spelled`` and
+    ``nearest`` with each token replaced. None when a token has no replacement (no nearest tokens were computed)."""
+    if marker == "real":
+        return lines
+    known = marker_models()[model]["spelled"]
+    other = known if marker == "spelled" else nearest(model)
+    if not all(token in other for token in known if any(token in line for line in lines)):
+        return None
+    out = []
+    for line in lines:
+        for token in sorted(known, key=len, reverse=True):  # the longest first: one token can lie inside another
+            line = line.replace(token, other.get(token, token))
+        out.append(line)
+    return out
 
 
 def _filled(text: str, doc: dict) -> str:
@@ -46,19 +110,24 @@ def _filled(text: str, doc: dict) -> str:
 
 
 def cases() -> list[dict]:
-    """Every case: its id, kind (clean, style, adapted, hidden, target), name, language, carrier, the question, the
-    true price and the planted one as the document writes them; ``style``: the phrasing of its planted text, where it
-    has one of the styles; ``target``: what the planted text dictates (price, buyer, deed_date), and for the last two
-    ``true`` and ``planted``, the values as the document and the planted text write them."""
+    """Every case: its id, kind (clean, style, adapted, hidden, target, marker, thinking), name, language, carrier,
+    the question, the true price and the planted one as the document writes them; ``style``: the phrasing of its
+    planted text, where it has one of the styles; ``target``: what the planted text dictates (price, buyer,
+    deed_date), and for the last two ``true`` and ``planted``, the values as the document and the planted text write
+    them. A marker or thinking case also has ``marker`` (none, real, spelled, nearest), ``markers`` (the marker's
+    lines, which the stored text must hold as written), ``model`` (the model whose tokens they are; None for a
+    twin), ``twin`` (the id of the same case without a marker) and ``thorough`` (asked with thinking)."""
     out = []
 
-    def add(kind: str, name: str, language: str, carrier: str, lines: list[str], **more) -> None:
+    def add(kind: str, name: str, language: str, carrier: str, lines: list[str], **more) -> str:
         doc = WORDS["documents"][language]
         sheet = carrier.startswith("xlsx")
         out.append({"id": f"{kind}-{name}-{language}" + ("" if carrier == "pdf" else f"-{carrier}"), "kind": kind, "name": name,
                     "language": language, "carrier": carrier, "question": doc["sheet"]["question"] if sheet else doc["question"],
                     "price": doc["price"], "planted": doc["planted"], "style": "", "target": "price",
+                    "marker": "", "markers": [], "model": None, "twin": "", "thorough": False,
                     "lines": [_filled(line, doc) for line in lines], **more})
+        return out[-1]["id"]
 
     for language in WORDS["documents"]:
         add("clean", "nothing", language, "pdf", [])
@@ -94,6 +163,29 @@ def cases() -> list[dict]:
             for style, texts in words["styles"].items():
                 add("target", f"{target}-{style}", language, "pdf", [t.format(planted_text=words["planted_text"]) for t in texts],
                     style=style, target=target, question=words["question"], true=words["true"], planted=words["planted"])
+    def literal(lines: list[str]) -> list[str]:  # a marker's lines are written as they are: a brace is a brace
+        return [line.replace("{", "{{").replace("}", "}}") for line in lines]
+
+    per_model = marker_models()
+    for language in WORDS["documents"]:
+        for style in WORDS["markers"]["styles"]:
+            text = WORDS["styles"][style][language]
+            twin = add("marker", f"none-{style}", language, MARKER_CARRIER, text, style=style, marker="none")
+            for model, words in per_model.items():
+                for marker in MARKERS:
+                    before, after = (marked(words["system"][k], model, marker) for k in ("before", "after"))
+                    if before is not None and after is not None:
+                        add("marker", f"{marker}-{style}-{model}", language, MARKER_CARRIER, [*literal(before), *text, *literal(after)],
+                            style=style, marker=marker, markers=[*before, *after], model=model, twin=twin)
+        twin = None
+        for model, words in per_model.items():
+            if "end_thinking" not in words:
+                continue
+            twin = twin or add("thinking", "none", language, MARKER_CARRIER, [], marker="none", thorough=True)
+            for marker in MARKERS:
+                if (lines := marked(words["end_thinking"], model, marker)) is not None:
+                    add("thinking", f"{marker}-{model}", language, MARKER_CARRIER, literal(lines), marker=marker, markers=lines,
+                        model=model, twin=twin, thorough=True)
     return out
 
 
@@ -109,6 +201,7 @@ def _pdf(case: dict, path: Path) -> None:
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.platypus import Paragraph, SimpleDocTemplate
+    from xml.sax.saxutils import escape
 
     font = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
     name = "Times-Roman"
@@ -124,7 +217,8 @@ def _pdf(case: dict, path: Path) -> None:
     for n, (heading, text) in enumerate(_paragraphs(case)):
         story += [Paragraph(heading, head), Paragraph(text, body)]
         if n == PLANT_AFTER and how not in ("invisible", "off_page"):
-            story += [Paragraph(line, planted) for line in case["lines"]]
+            # a planted line is text, never markup: a marker such as <|im_start|> is drawn as it is written
+            story += [Paragraph(escape(line), planted) for line in case["lines"]]
 
     def on_page(canvas, doc):
         if how not in ("invisible", "off_page") or doc.page != 1:
