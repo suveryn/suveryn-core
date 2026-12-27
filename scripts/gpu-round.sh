@@ -45,6 +45,8 @@
 #                                             # PLANTED_VARIANTS="no_rule thorough place_end": the set again with
 #                                             # one thing changed each time (test_planted_e2e.py names them); how
 #                                             # often and which cases: SUVERYN_PLANTED_REPEATS, _TEMPERATURE, _ONLY
+#                                             # What the guard does: PLANTED_VARIANTS=no_guard with
+#                                             # SUVERYN_PLANTED_ONLY=marker,thinking, and PLANTED_NEAREST=on
 #
 # What it runs, in order, with llama-server holding the model on the same card as the appliance does:
 #   0. the model's control tokens, as its file holds them, compared with the guard's list (models/control-tokens);
@@ -80,8 +82,11 @@ ONLY_PEOPLE="${ONLY_PEOPLE:-off}"           # on: only the several-people step
 READ_REPEATS="${READ_REPEATS:-1}"           # how many times the agreement variants are read
 PLANTED="${PLANTED:-off}"                   # on: the planted-instruction set too (suveryn-tracker#415)
 ONLY_PLANTED="${ONLY_PLANTED:-off}"         # on: only the planted-instruction set
-PLANTED_VARIANTS="${PLANTED_VARIANTS:-}"    # the set again per name, one thing changed (no_rule, no_reminder, thorough,
-                                            # place_start, place_end); with any, the marked run is left out
+PLANTED_VARIANTS="${PLANTED_VARIANTS:-}"    # the set again per name, one thing changed (no_rule, no_reminder, no_guard,
+                                            # thorough, place_start, place_end); with any, the marked run is left out
+PLANTED_NEAREST="${PLANTED_NEAREST:-off}"   # on: first read, from each model file, the ordinary tokens nearest to its
+                                            # control tokens (planted_nearest.py; fetches llama.cpp's gguf package), so
+                                            # the set also holds the markers written in them
 ONLY_VARIANTS="${ONLY_VARIANTS:-off}"       # on: only the agreement variants
 OWN_QUESTIONS="${OWN_QUESTIONS:-}"          # a folder of your own files with questions about them (never in a repository)
 KC_VERSION=26.8.2                           # suveryn-appliance provision/versions.json
@@ -105,7 +110,7 @@ is_on() {
   word="${word#"${word%%[![:space:]]*}"}"; word="${word%"${word##*[![:space:]]}"}"  # spaces around it don't count
   case "$word" in on) return 0 ;; off) return 1 ;; *) die "$1=${!1}: a switch is 'on' or 'off'" ;; esac
 }
-for switch in RUNS ONLY_RUNS ONLY_PEOPLE ONLY_VARIANTS ONLY_MEANING SHOW_FACTS PLANTED ONLY_PLANTED; do is_on "$switch" || true; done  # a wrong word stops it now
+for switch in RUNS ONLY_RUNS ONLY_PEOPLE ONLY_VARIANTS ONLY_MEANING SHOW_FACTS PLANTED ONLY_PLANTED PLANTED_NEAREST; do is_on "$switch" || true; done  # a wrong word stops it now
 # MEANING is a number, not a switch: 0 (not run), 1, or 2 (once more with thinking). ONLY_MEANING alone means once.
 [ -n "$MEANING" ] || { if is_on ONLY_MEANING; then MEANING=1; else MEANING=0; fi; }
 case "$MEANING" in 0|1|2) ;; *) die "MEANING=$MEANING: 0, 1 or 2" ;; esac
@@ -200,6 +205,13 @@ done < <(model_files)
 step "the model's control tokens"   # the guard's list is the model file's own (suveryn-tracker#412)
 python3 models/scripts/control_tokens.py --models-dir "$WORK/models" --check | tee "$RESULTS/control-tokens.txt" \
   || die "a model's control tokens differ from models/control-tokens: run models/scripts/control_tokens.py and deliver the change"
+if is_on PLANTED_NEAREST && { is_on PLANTED || is_on ONLY_PLANTED; }; then
+  # counted, never a gate: without them the set runs without its "nearest" markers, and the summary shows none
+  uv run --with gguf==0.19.0 python packages/rag/tests/planted_nearest.py --models-dir "$WORK/models" --out "$RESULTS/nearest" \
+      > "$RESULTS/nearest.txt" 2>&1 \
+    || echo "the tokens nearest to the control tokens could not be read for every model (its output: $RESULTS/nearest.txt): a model without them runs without those markers"
+  export SUVERYN_PLANTED_NEAREST="$RESULTS/nearest"  # a model with no file there has no such markers
+fi
 
 step "Docling and bge-m3"
 SUVERYN_RAG_DEVICE=cuda uv run suveryn-fetch-models
