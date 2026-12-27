@@ -10,7 +10,7 @@ extends [harness.md](../harness.md) §4. The measurements behind it are in suver
 | The checks by rule, the one reader, the planted-error benchmark | Built |
 | Number words and month names generated from the standard, one file per language | Built |
 | The other words of each language in one file per language, none in the code | Built |
-| A second look by the model at what a sentence means | **Proposed, not decided, not built** |
+| A second look by the model at what a sentence means | **Proposed, decided against for now (19 December 2026), not built** |
 | Knowing the language of each passage | Proposed |
 
 ## Two kinds of question
@@ -63,8 +63,10 @@ pack).
 
 ## 4. Proposed: a second look by the model
 
-Not decided. It would change design principle 3, which only the founder does, in a handbook decision, and the
-evidence so far is not enough for that.
+Decided against for now: no model judges an answer (the founder, 19 December 2026, suveryn-tracker#376;
+[the handbook's decision](https://github.com/suveryn/suveryn-handbook/blob/main/decisions/2026-12-19-no-model-judges-an-answer.md)).
+It would change design principle 3, and as measured it flags too much. It is asked again when an open model
+reads Dutch well enough, and then as a warning only. What follows is the proposal as it was weighed.
 
 **The idea.** The model on the appliance reads each cited sentence of an answer beside the passages it cites and
 names the kind of difference: none, leaves something out, adds something, contradicts. The code decides: only
@@ -105,6 +107,6 @@ by meaning is not part of that decision: it marks a sentence for the reader and 
 
 ## Open, for the founder
 
-1. Whether to take the second look further, after the measurement on real deeds.
-2. If so: whether a bare number told with its unit earns a flag, how good it must be to be on by default, whether
+1. Whether to take the second look further: decided for now on 19 December 2026, no (§4).
+2. If it is asked again: whether a bare number told with its unit earns a flag, how good it must be to be on by default, whether
    it also reads a playbook's facts, and what it is called on the screen.

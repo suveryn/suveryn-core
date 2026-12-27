@@ -33,7 +33,7 @@ What is here:
 | `src/suveryn_playbooks/__init__.py` | `PLAYBOOKS`, every manifest in the official packs and the installed packs directory, loaded at import; `CASE_TYPES`, the case types they declare, one source each, every playbook's types among them; `covered`, `find`, `by_slug`, `for_case_type` and `case_type`; `LANGUAGES`, the interface languages |
 | `src/suveryn_playbooks/packs.py`, `__main__.py` | Packs from a directory (`SUVERYN_PACKS_DIR`): the certified content an appliance has installed; `python -m suveryn_playbooks <dir>` checks one |
 | `src/suveryn_playbooks/_model.py` | `Playbook`, `Fact`, `Step` and `Wording`: a playbook as the product sees it; `CaseType` |
-| `src/suveryn_playbooks/manifest.py` | The manifest format (`Manifest`, validated strictly; `validate_steps` for the graph), `parse`, `load`, the table scaffold and the JSON Schema |
+| `src/suveryn_playbooks/manifest.py` | The manifest format (`Manifest`, validated strictly; `validate_steps` for the graph), `parse`, `load`, the answer's shape in words (`answer_scaffold`) and as a schema (`read_schema`), and the manifest's JSON Schema |
 | `src/suveryn_playbooks/paths.py` | Paths into a list's values (`founders[2].name`): split, root, entry |
 | `src/suveryn_playbooks/be_notary/deed-intake.yaml` | Deed intake: its facts (three of them lists; two dates that count from the agreement's date when written as a term), the instructions the model gets, the case type it fits, its steps and its version |
 | `src/suveryn_playbooks/record.py` | A playbook as a record and back: what a run keeps (``playbook_runs.manifest``) |
