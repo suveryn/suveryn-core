@@ -1144,7 +1144,7 @@
     "type": "object"
    },
    "BackupStatus": {
-    "description": "``available``: the appliance has a backup service that has run at least once. ``configured``: a\ntarget is set (the web setup's Backups step). The rest only when known.",
+    "description": "``available``: the appliance has a backup service: its status file is there, or its saved settings are.\n``configured``: a target is set (the web setup's Backups step). The rest only when known.",
     "properties": {
      "available": {
       "title": "Available",

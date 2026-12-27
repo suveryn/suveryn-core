@@ -44,6 +44,21 @@ def test_every_answer_of_backups_is_what_the_description_says(setup, tmp_path, m
     assert check("POST", key_test, 503, keep="no_backup_service", content=KEY_FILE, headers={**admin, **octets}).json()["code"] == "backup.unavailable"
     assert check("POST", requests, 503, json={"kind": "run"}, headers=admin).json()["code"] == "backup.unavailable"
 
+    # an appliance with backups set and no status yet (its first day, or just restored: suveryn-tracker#418)
+    settings_file = {"target": "share", "protocol": "smb", "address": "//nas.office.lan/b", "user": "backup",
+                     "retention_days": 90, "hour": 23, "recipient": "age1" + "q" * 58}
+    (tmp_path / "backups.json").write_text(json.dumps(settings_file))
+
+    def the_night_after(body):  # the next run is counted from now
+        body["settings"]["next_run"] = "2026-11-22T22:00:00Z"
+    told = check("GET", status, 200, keep="set_no_backup_yet", tidy=the_night_after, headers=admin).json()
+    assert (told["available"], told["configured"], told["target"], told["retention_days"]) == (True, True, "share", 90)
+    assert told["last_attempt"] is None and told["last_success"] is None and told["last_error"] is None
+    assert told["settings"]["address"] == "//nas.office.lan/b" and told["settings"]["hour"] == 23
+    (tmp_path / "backups.json").write_text("{not json")  # settings that can't be read say nothing is set
+    assert check("GET", status, 200, headers=admin).json()["available"] is False
+    (tmp_path / "backups.json").unlink()
+
     # an appliance: a backup made, the next one failed, a key that didn't open it, a share as the target
     drop.mkdir()
     folder.mkdir()
@@ -51,14 +66,11 @@ def test_every_answer_of_backups_is_what_the_description_says(setup, tmp_path, m
         "configured": True, "target": "share", "retention_days": 90, "last_attempt": "2026-10-23T02:41:07Z",
         "last_success": {"at": "2026-10-22T02:39:00Z", "size": 123456, "on_target": 12, "oldest": "2026-09-23T02:31:00Z"},
         "last_error": {"at": "2026-10-23T02:41:07Z", "failure": {"code": "backup.target_unreachable"}}}))
-    (tmp_path / "backups.json").write_text(json.dumps({"target": "share", "protocol": "smb", "address": "//nas.office.lan/b", "user": "backup",
-                                                       "retention_days": 90, "hour": 23, "recipient": "age1" + "q" * 58}))
+    (tmp_path / "backups.json").write_text(json.dumps(settings_file))
     (tmp_path / "share.secret").write_text("not-a-real-password")
     (tmp_path / "key-test.json").write_text(json.dumps({"at": "2026-10-26T10:00:00Z", "ok": False, "failure": {"code": "backup.key_mismatch"},
                                                         "last_ok": {"at": "2026-10-26T09:50:00Z"}}))
 
-    def the_night_after(body):  # the next run is counted from now
-        body["settings"]["next_run"] = "2026-11-22T22:00:00Z"
     told = check("GET", status, 200, keep="as_recorded", tidy=the_night_after, headers=admin).json()
     assert told["last_error"]["failure"] == {"kind": "unavailable", "code": "backup.target_unreachable", "params": {}}
     assert told["key_test"]["failure"]["code"] == "backup.key_mismatch" and told["settings"]["has_password"] is True
