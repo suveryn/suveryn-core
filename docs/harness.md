@@ -269,10 +269,10 @@ never sent. The interface shows each warning to the reader and marks the figure 
 
 A playbook (such as deed intake) is the same pipeline with the playbook's own instructions instead
 of a question, and no history. [`facts.py`](../packages/harness/src/suveryn_harness/facts.py) asks
-for its answer as a table, one row per fact, each citing its passages; asks once more, more
-strictly, when the answer isn't the table; and reads every fact with its passages and the same
-checks as an answer. A row is matched by its name, never by its position, so a skipped row can't
-shift the facts. A person then confirms or corrects every fact (the gateway's checkpoint).
+for its answer as JSON of the facts' shape, each value citing its passages, and the model server holds
+the model to that shape by grammar; asks once more, more strictly, when the answer still can't be
+read; and reads every fact with its passages and the same checks as an answer. A value is found by
+its fact's name, never by its position. A person then confirms or corrects every fact (the gateway's checkpoint).
 
 ## Outside the package
 

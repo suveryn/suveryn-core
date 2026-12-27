@@ -5,7 +5,7 @@ What a VM regression round walks through by hand, run by a machine on every pull
 | File | What |
 |---|---|
 | [`stack.py`](stack.py) | `up`, `down`, `status`, and `stop`/`start` of one service: PostgreSQL and Keycloak (Docker containers on CI, the machine's own locally), the stub, the gateway and the built UI (`vite preview` on 5173, the development realm's redirect URI) as processes. Seeds two accounts. Logs and pids in `.run/` |
-| [`llama_stub.py`](llama_stub.py) | The stand-in model server: llama-server's router-mode API, answers made from the prompt (a cited sentence of the matching excerpt; a playbook's facts table from keywords), thinking on request, and three hooks a question can trigger: `e2e:think-too-long`, `e2e:slow`, `e2e:error` |
+| [`llama_stub.py`](llama_stub.py) | The stand-in model server: llama-server's router-mode API, answers made from the prompt (a cited sentence of the matching excerpt; a playbook's facts, as JSON, from keywords), thinking on request, and three hooks a question can trigger: `e2e:think-too-long`, `e2e:slow`, `e2e:error` |
 | [`realm.py`](realm.py) | The development realm with fixed client secrets, written into Keycloak's import folder |
 | [`tests/test_stub_contract.py`](tests/test_stub_contract.py) | The stub against the real `LlamaServerClient`, in-process: a change on either side fails here first |
 | [`tests/test_stack.py`](tests/test_stack.py) | `stack.py`'s choice of the machine's own PostgreSQL cluster in local mode, without starting anything. Not in CI (which uses Docker): run it when you change `stack.py` |

@@ -6,9 +6,8 @@
   default, its chat template's thinking switch (`thinking.switch`, absent for a model that doesn't think), the GPU
   memory it needs beside the document reader (`gpu_memory_mib`: the installation refuses a smaller card; the highest
   peak a GPU round measured on the pinned llama.cpp, with the reader working beside the model, rounded up to a whole GiB:
-  Qwen4 28,607 MiB and Mistral Small 3.2 24,939 MiB, with the spare reader waiting beside the working one (#385), in
-  the regression round of 18 December 2026 on an L40S with part of the card held, llama.cpp b13171 (suveryn-tracker#386,
-  #393): each the round's peak on the card minus what the hold took with nothing else running, the cautious reading) and
+  Qwen4 29,691 MiB and Mistral Small 3.2 27,829 MiB, each with its pool of tokens, measured on 23 December 2026 on
+  an L40S, llama.cpp b13171 (suveryn-tracker#187; before the pool, on 18 December, 28,607 and 24,939 MiB)) and
   llama-server's options. Swapping a model is a change here; the code reads it all (`suveryn_harness.models`).
 - [`control-tokens/`](control-tokens): each language model's control tokens, one file per model: the words of its
   vocabulary that llama-server turns into real control tokens wherever they stand in a prompt (`<|im_start|>`,

@@ -12,14 +12,15 @@ playbook that quietly does something else. Every error names the file and the fi
 
 What the manifest does *not* carry, on purpose:
 
-- The table the model is asked to fill. That is the harness's contract with the model (``facts.py``
-  reads it), not content; the loader appends it to the instructions (``table_scaffold``). A manifest
-  author writes what the playbook is for; how the answer is shaped is the runtime's business.
+- The shape the model's answer takes. That is the harness's contract with the model (``facts.py``
+  reads it), not content; the loader derives it from the facts and appends it in words to the
+  instructions (``answer_scaffold``). A manifest author writes what the playbook is for; how the
+  answer is shaped is the runtime's business.
 - The wording per language. It stays in the pack's ``text/<lang>.json`` next to the manifest, one
   file per language for the whole pack (docs/translations.md); the loader looks it up by the
   manifest's slug. Whether an office's own playbook may carry its wording inline is open
   (docs/design/playbooks.md, "Open").
-- Products beyond the summary, model roles, conditions. Those join with later formats; a manifest
+- Products beyond the summary, and model roles. Those join with later formats; a manifest
   names its format version so a file is read as what it is.
 
 One format loads, ``manifest: 3`` (formats 1 and 2 were retired before any playbook was published):
