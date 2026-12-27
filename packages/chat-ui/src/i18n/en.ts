@@ -985,7 +985,7 @@ const en = {
   backupsUnreadable: m("The backups'' status can''t be read. {why}", "why"),
   backupsUnavailable: "This appliance hasn't run its backup service yet.",
   backupsNotSetUp: "No backups set up. If the disk fails, you lose everything.",
-  backupsNever: "No backup has been made yet. The first one is made tonight.",
+  backupsNever: "No backup has been made since this appliance was set up or restored.",
   backupStale: m("No backup for more than two days. The last one was made {when}.", "when"),
   backupFailed: m("The last backup failed ({when}). {why}", "when", "why"),
   backupCount: m("{n, plural, one {# backup} other {# backups}}", "n"),

@@ -938,7 +938,7 @@ const nl: Messages = {
   backupsUnreadable: m("De toestand van de back-ups kan niet worden gelezen. {why}"),
   backupsUnavailable: "Deze appliance heeft haar back-updienst nog niet uitgevoerd.",
   backupsNotSetUp: "Geen back-ups ingesteld. Bij een defecte schijf bent u alles kwijt.",
-  backupsNever: "Er is nog geen back-up gemaakt. De eerste wordt vannacht gemaakt.",
+  backupsNever: "Sinds deze appliance is ingesteld of een back-up is teruggezet, is er nog geen back-up gemaakt.",
   backupStale: m("Al meer dan twee dagen geen back-up. De laatste werd gemaakt op {when}."),
   backupFailed: m("De laatste back-up is mislukt ({when}). {why}"),
   backupCount: m("{n, plural, one {# back-up} other {# back-ups}}"),

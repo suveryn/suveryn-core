@@ -938,7 +938,7 @@ const fr: Messages = {
   backupsUnreadable: m("L''état des sauvegardes ne peut pas être lu. {why}"),
   backupsUnavailable: "Cette appliance n'a pas encore lancé son service de sauvegarde.",
   backupsNotSetUp: "Aucune sauvegarde configurée. Si le disque tombe en panne, vous perdez tout.",
-  backupsNever: "Aucune sauvegarde n'a encore été faite. La première est faite cette nuit.",
+  backupsNever: "Aucune sauvegarde n'a été faite depuis la configuration ou la restauration de cette appliance.",
   backupStale: m("Aucune sauvegarde depuis plus de deux jours. La dernière date du {when}."),
   backupFailed: m("La dernière sauvegarde a échoué ({when}). {why}"),
   backupCount: m("{n, plural, one {# sauvegarde} other {# sauvegardes}}"),
