@@ -1,0 +1,69 @@
+{
+  "_about": "The words of the review workbook itself (suveryn-tracker#148), in the language it reviews: its tabs, its columns, its guide, its statuses, what counts as an OK (`agreed`) and the reviewer's record. Machine-drafted like the product's words, and checked by the same rules (i18n/rules.ts). A sheet name has at most 31 characters and none of []:*?/\\.",
+  "tabs": {
+    "guide": "Hoe u dit bestand gebruikt",
+    "playbooks": "1 Playbooks",
+    "conversation": "2 Playbookgesprek",
+    "chat": "3 Chatschermen",
+    "signin": "4 Aanmelden en e-mails",
+    "setup": "5 Webinstallatie",
+    "installer": "6 Installatieprogramma",
+    "admin": "7 Beheer en back-ups"
+  },
+  "columns": {
+    "where": "Waar",
+    "note": "Toelichting",
+    "source": "Engels",
+    "variant": "Variant",
+    "current": "Nu",
+    "ok": "Akkoord",
+    "proposal": "Uw voorstel",
+    "comment": "Opmerking",
+    "max": "Max.",
+    "status": "Status",
+    "id": "ID"
+  },
+  "places": {
+    "chat": "Chat",
+    "setup": "Webinstallatie",
+    "pack": "Playbook",
+    "calendar": "Kalender van een playbook",
+    "login": "Aanmeldpagina",
+    "account": "Accountpagina",
+    "email": "E-mail",
+    "installer": "Installatieprogramma",
+    "gateway": "Samenvatting van een playbook"
+  },
+  "keycloak": "Keycloak",
+  "status": {
+    "notReviewed": "Nog niet nagelezen",
+    "notTranslated": "Nog niet vertaald",
+    "sameAsSource": "Gelijk aan het Engels",
+    "onlyHere": "Alleen in het Nederlands",
+    "reviewed": "Nagelezen",
+    "changed": "Gewijzigd sinds het nalezen"
+  },
+  "agreed": [
+    "x",
+    "ok",
+    "ja",
+    "akkoord",
+    "v",
+    "✓"
+  ],
+  "record": {
+    "title": "Nagelezen",
+    "role": "Uw rol en plaats, nooit uw naam (bijvoorbeeld: notaris, Gent)",
+    "date": "Datum"
+  },
+  "guide": [
+    "Dit bestand bevat de Nederlandse teksten van sūveryn, één zin per rij, geëxporteerd op {date}: die van sūveryn zelf, en die van het aanmeldprogramma (Keycloak) op de aanmeldpagina's, de accountpagina en in de e-mails. Lees de tabbladen in volgorde: de eerste zijn wat een kantoor tijdens een pilot ziet.",
+    "Vul hierboven uw rol en plaats in, nooit uw naam, en de datum waarop u het nalas.",
+    "Is een zin goed zoals hij is, zet dan een x in de kolom 'Akkoord'. Zou u hem anders schrijven, zet dan uw versie in 'Uw voorstel'. Een rij die u leeg laat, telt als niet gelezen.",
+    "Laat alles tussen [haken] staan zoals het is: daar komt een waarde, zoals een naam of een aantal. U mag het wel verplaatsen in de zin.",
+    "Een zin met varianten staat op meerdere rijen; 'Variant' zegt voor welk geval, bijvoorbeeld 'n = 1' of 'n = 2'. Noemt hij meerdere getallen, dan geldt de rij voor elk ervan.",
+    "Huisregels: spreek de lezer aan met u en uw; schrijf sūveryn met kleine letters, ook midden in een zin; laat de slogan in het Engels; gebruik geen lange gedachtestreepjes.",
+    "Een getal in 'Max.' is het aantal tekens dat op het scherm past. 'Toelichting' zegt waar een zin staat en wat erin komt (in het Engels).",
+    "Wijzig de kolommen Waar, Engels, Nu en ID niet: met de ID neemt sūveryn uw voorstel over. Vragen of opmerkingen zet u in 'Opmerking'."
+  ]
+}

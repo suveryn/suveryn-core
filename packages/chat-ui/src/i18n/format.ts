@@ -59,6 +59,13 @@ export const number = (n: number, { most = 3, least = 0 }: { most?: number; leas
   new Intl.NumberFormat(l, { minimumFractionDigits: least, maximumFractionDigits: Math.max(most, least) }).format(n);
 /** "1,234" (nl "1.234"): a count, as the language writes it. */
 export const whole = (n: number, l: string = current()): string => new Intl.NumberFormat(l).format(n);
+const PLURAL_ORDER = ["zero", "one", "two", "few", "many", "other"];
+/** The plural forms a language has (CLDR), smallest first: en "one", "other"; fr "one", "many", "other". The review
+ *  workbook's rows (suveryn-tracker#148). */
+export const pluralForms = (l: string = current()): string[] =>
+  PLURAL_ORDER.filter((form) => (new Intl.PluralRules(l).resolvedOptions().pluralCategories as readonly string[]).includes(form));
+/** The plural form a number takes in a language: "one" for 1, French "many" for 1000000. */
+export const pluralForm = (n: number, l: string = current()): string => new Intl.PluralRules(l).select(n);
 /** "1.2k", "34k", "1.5M" (nl "1,2K", fr "1,2 k"): short, for an axis or a tile; exact below 1,000. */
 export const compact = (n: number, l: string = current()): string =>
   new Intl.NumberFormat(l, { notation: "compact", maximumFractionDigits: 1 }).format(n);

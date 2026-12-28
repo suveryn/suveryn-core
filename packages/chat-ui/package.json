@@ -23,7 +23,9 @@
     "brand:sync": "node scripts/brand-sync.mjs",
     "icons:sync": "node scripts/icons-sync.mjs",
     "previews:check": "node scripts/previews-shoot.mjs",
-    "previews:update": "node scripts/previews-shoot.mjs --update"
+    "previews:update": "node scripts/previews-shoot.mjs --update",
+    "translations:export": "node scripts/translations-export.mjs",
+    "translations:import": "node scripts/translations-import.mjs"
   },
   "dependencies": {
     "@internationalized/date": "3.12.4",
@@ -39,6 +41,7 @@
     "write-excel-file": "^4.1.1"
   },
   "devDependencies": {
+    "@formatjs/icu-messageformat-parser": "3.5.23",
     "@react-aria/optimize-locales-plugin": "2.0.2",
     "@types/d3-array": "3.2.2",
     "@types/node": "^26.6.4",
@@ -50,6 +53,7 @@
     "pixelmatch": "7.0.0",
     "playwright": "1.56.0",
     "pngjs": "7.0.0",
+    "read-excel-file": "9.3.32",
     "typescript": "^7.0.2",
     "vite": "^8.3.7",
     "vitest": "^5.0.3"

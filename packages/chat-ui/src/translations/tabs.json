@@ -1,0 +1,92 @@
+{
+  "_about": "The workbook's tabs for a reviewer (suveryn-tracker#148), in the order #121 reads them: what a pilot notary sees first. A chat entry goes to the first tab whose rule names it (keys) or matches the start of its name (starts), else to 'chat'; a code's sentence under 'messages' goes by its code. The tab is a guide to what to read first; the row's 'Where' says where the sentence is.",
+  "tabs": [
+    "playbooks",
+    "conversation",
+    "chat",
+    "signin",
+    "setup",
+    "installer",
+    "admin"
+  ],
+  "chat": [
+    {
+      "tab": "chat",
+      "keys": [
+        "collapseSidebar",
+        "accountMenu",
+        "columnNumber",
+        "columnDocument",
+        "columnWhere",
+        "columnPassage",
+        "settingsThinking",
+        "settingsThinkingHint",
+        "settingsPicture",
+        "settingsPassword",
+        "colPin",
+        "colType",
+        "colStatus",
+        "colDocuments",
+        "colConversations",
+        "colActivity",
+        "colConversation",
+        "colFrom",
+        "colVisibility",
+        "colMessages",
+        "colOrigin",
+        "colPages",
+        "colAdded"
+      ]
+    },
+    {
+      "tab": "conversation",
+      "starts": [
+        "run",
+        "pb",
+        "step",
+        "playbook",
+        "fact",
+        "computed",
+        "checkpoint",
+        "lastRun",
+        "waitsFor"
+      ]
+    },
+    {
+      "tab": "admin",
+      "starts": [
+        "admin",
+        "backup",
+        "keyTest",
+        "keyCard",
+        "keyNot",
+        "keyNever",
+        "keyKept",
+        "clock",
+        "user",
+        "account",
+        "usage",
+        "kind",
+        "chart",
+        "col",
+        "checkName",
+        "settings",
+        "reference",
+        "reset",
+        "twoStep",
+        "switch",
+        "signInFailed",
+        "noAccounts",
+        "preset",
+        "health",
+        "statusOverview",
+        "statusWorking",
+        "statusEnough",
+        "statusAlmostFull",
+        "statusOnTime",
+        "statusUnavailable",
+        "statusVersion"
+      ]
+    }
+  ]
+}
