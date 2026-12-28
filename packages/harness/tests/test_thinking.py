@@ -228,6 +228,21 @@ def test_without_streaming_thinking_without_an_answer_is_asked_again_too(caplog)
     assert plain.answer == "EUR 1." and not plain.thinking_cut and plain.thought_seconds is None
 
 
+@pytest.mark.parametrize("answers_after_thinking", [True, False])
+def test_without_streaming_a_thought_answer_about_documents_comes_back(answers_after_thinking):
+    """suveryn-tracker#420: a whole answer with reasoning and documents failed with an internal error, whether the
+    model answered after its thinking or was asked again without it."""
+    from suveryn_harness import Citation, SourceRef
+
+    async def retriever(question, ids, k, owner, case_id):
+        return [(Citation(text="Price: EUR 1.", source=SourceRef(document_id="d1", page=1)), "deed.pdf")], True
+
+    chat = ChatService(_thinker(3, answer=answers_after_thinking), retriever)
+    done = asyncio.run(chat.answer(ask(thinking=True, document_ids=["d1"]), "alice"))
+    assert done.answer == "EUR 1." and done.reasoning and done.thinking_cut is not answers_after_thinking
+    assert done.thought_seconds is not None and done.complete and not done.busy
+
+
 @pytest.mark.parametrize("whole", [True, False])
 def test_a_grounded_answer_says_whether_it_saw_the_documents_whole(whole):
     """A playbook's read tells the person when the documents were longer than one reading takes (the answer read
