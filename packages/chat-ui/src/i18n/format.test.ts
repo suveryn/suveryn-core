@@ -53,6 +53,13 @@ describe("dates, numbers and lists", () => {
     expect(said.map((s) => s.replace(/[\u00a0\u202f]/g, " "))).toEqual([number, whole, compact, amount, kb, gb, list]);
   });
 
+  it("knows each language's plural forms, and which a number takes", () => {
+    expect([fmt.pluralForms("en-GB"), fmt.pluralForms("nl-BE"), fmt.pluralForms("fr-BE")])
+      .toEqual([["one", "other"], ["one", "other"], ["one", "many", "other"]]);
+    expect([fmt.pluralForm(1, "nl-BE"), fmt.pluralForm(0, "nl-BE"), fmt.pluralForm(0, "fr-BE"), fmt.pluralForm(1000000, "fr-BE")])
+      .toEqual(["one", "other", "one", "many"]);
+  });
+
   it("leaves a date's year out only when it is this year's", () => {
     expect([fmt.sameYear(new Date(2026, 0, 1), new Date(2026, 11, 31)), fmt.sameYear(new Date(2025, 11, 31), new Date(2026, 0, 1))])
       .toEqual([true, false]);

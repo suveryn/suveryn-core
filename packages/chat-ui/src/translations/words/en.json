@@ -1,0 +1,69 @@
+{
+  "_about": "The words of the review workbook itself (suveryn-tracker#148), in the language it reviews: its tabs, its columns, its guide, its statuses, what counts as an OK (`agreed`) and the reviewer's record. Machine-drafted like the product's words, and checked by the same rules (i18n/rules.ts). A sheet name has at most 31 characters and none of []:*?/\\.",
+  "tabs": {
+    "guide": "How to use this file",
+    "playbooks": "1 Playbooks",
+    "conversation": "2 Playbook conversation",
+    "chat": "3 Chat screens",
+    "signin": "4 Sign-in and e-mails",
+    "setup": "5 Web setup",
+    "installer": "6 Installer",
+    "admin": "7 Admin and backups"
+  },
+  "columns": {
+    "where": "Where",
+    "note": "Note",
+    "source": "English",
+    "variant": "Variant",
+    "current": "Now",
+    "ok": "OK",
+    "proposal": "Your wording",
+    "comment": "Comment",
+    "max": "Max.",
+    "status": "Status",
+    "id": "ID"
+  },
+  "places": {
+    "chat": "Chat",
+    "setup": "Web setup",
+    "pack": "Playbook",
+    "calendar": "Playbook calendar",
+    "login": "Sign-in page",
+    "account": "Account page",
+    "email": "E-mail",
+    "installer": "Installer",
+    "gateway": "Playbook summary"
+  },
+  "keycloak": "Keycloak",
+  "status": {
+    "notReviewed": "Not reviewed yet",
+    "notTranslated": "Not translated yet",
+    "sameAsSource": "Same as the English",
+    "onlyHere": "Only in this language",
+    "reviewed": "Reviewed",
+    "changed": "Changed since it was read"
+  },
+  "agreed": [
+    "x",
+    "ok",
+    "yes",
+    "agreed",
+    "v",
+    "✓"
+  ],
+  "record": {
+    "title": "Reviewed",
+    "role": "Your role and place, never your name (for example: notary, Ghent)",
+    "date": "Date"
+  },
+  "guide": [
+    "This file holds the English texts of sūveryn, one sentence per row, exported on {date}: sūveryn's own, and those of the sign-in program (Keycloak) on the sign-in pages, the account page and in the e-mails. Read the tabs in order: the first ones are what an office sees during a pilot.",
+    "Fill in your role and place above, never your name, and the date you read it.",
+    "If a sentence is right as it is, put an x in the column 'OK'. If you would write it differently, write your version in 'Your wording'. A row you leave empty counts as not read.",
+    "Leave everything between [brackets] as it is: a value goes there, such as a name or a number. You may move it within the sentence.",
+    "A sentence with variants takes several rows; 'Variant' says which case each is, for example 'n = 1' or 'n = 2'. Where it names several numbers, the row is for each of them.",
+    "House rules: British spelling; write sūveryn in lower case, also mid-sentence; keep the tagline in English; no long dashes.",
+    "A number in 'Max.' is how many characters fit on the screen. 'Note' says where a sentence appears and what goes into it.",
+    "Don't change the columns Where, English and ID: the ID is how sūveryn takes your wording in. Questions or remarks go in 'Comment'."
+  ]
+}

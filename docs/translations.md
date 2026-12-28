@@ -14,7 +14,8 @@ language per place, and a test that fails when a place is missing one.**
 | The chat | `packages/chat-ui/src/i18n/<lang>.ts`, registered in `i18n/index.ts` | yes | TypeScript (every key of `en.ts`); `i18n.test.ts` (the copy rules); `untranslated.test.ts` (no sentence left in English) |
 | The web setup | `packages/chat-ui/src/setup/i18n/<lang>.ts`, registered in `setup/i18n/index.ts` | yes | TypeScript; `setup.test.ts` (the copy rules); `screens.test.ts` (every code of the registry's `setup` and `backup` areas has words; the backup service's sentences are in `src/i18n/backups/<lang>.ts`, shared with the chat); `i18n/untranslated.test.ts` (no sentence left in English) |
 | Playbooks: title, one line, fact labels; a pack's case types (`caseTypes`) | `packages/playbooks/src/suveryn_playbooks/<pack>/text/<lang>.json`, one file per pack | yes | `test_content.py`: every playbook has every language, every fact a label, no sentence left in English; the loader: every case type a word in each language |
-| The sign-in, account and email pages | suveryn-appliance `keycloak/theme/src/suveryn/<theme>/messages/messages_<lang>.properties`; the realm's `supportedLocales` in `packages/api-gateway/keycloak/suveryn-realm.json` | yes | the theme's `test_theme.py`; `test_content.py` (the realm) |
+| A pack's calendar: its name, in the note under a date the playbook works out | `packages/playbooks/src/suveryn_playbooks/<pack>/calendar.yaml`, `name:`, by language | one file, a line per language | `packages/playbooks/tests/test_manifest.py` |
+| The sign-in, account and email pages | suveryn-appliance `keycloak/theme/src/suveryn/<theme>/messages/messages_<lang>.properties`, over Keycloak's own words (its release's theme jars); the realm's `supportedLocales` in `packages/api-gateway/keycloak/suveryn-realm.json` | yes | the theme's `test_theme.py`; `test_content.py` (the realm) |
 | The console installer | suveryn-appliance `image/mkosi/mkosi.extra/usr/lib/suveryn/installer-text/<lang>.json`, English the reference; the language menu in `installer-ui` | yes | the installer's tests |
 | The website | suveryn-website, each page in each language ([its CLAUDE.md](https://github.com/suveryn/suveryn-website/blob/main/CLAUDE.md)) | per page | the website's checks |
 | Answers | none: the model answers in the language of the question, which the harness tells it by name and checks (`language.written_in`, docs/harness.md *The answer's language*); the names of the languages a question may name are the harness's (`language_names`) | | |
@@ -24,7 +25,8 @@ language per place, and a test that fails when a place is missing one.**
 | What the gateway writes itself: the playbook summary's words for a check's result and for documents read in part | `packages/api-gateway/src/suveryn_api_gateway/lang/<lang>.json` ([its README](../packages/api-gateway/src/suveryn_api_gateway/lang/README.md)) | yes | the same |
 
 Code, comments, identifiers and test data are in **English** only. A language's words appear only in
-the files above. A comment may quote an example. A package with words of its own keeps them in a `lang/` of its
+the files above, and in the review workbook's own words (`packages/chat-ui/src/translations/words/<lang>.json`, under the
+same copy rules). A comment may quote an example. A package with words of its own keeps them in a `lang/` of its
 own, loaded with the harness's `language.load`. Two tests keep the code clean of them: `harness/tests/test_language.py`
 reads every string in every Python package, and the chat UI's `src/i18n/words-in-code.test.ts` every string in its
 code; each fails on a Dutch or French word of the word files that isn't English too. Not read by the chat UI's: its
@@ -116,7 +118,90 @@ line is a label followed by the calculation.
 where it appears and what its values stand for, in English, by the same keys as `en.ts`; `valueNotes`
 explains the values that mean the same everywhere (`why`, `count`, `pages`). A note can set how many
 characters a label may have (`{ note, max }`), and a test holds every language to it. An entry with a
-`select` must have a note. The export to translators carries them (suveryn-tracker#148).
+`select` must have a note. The review workbook carries them, in its *Note* column ("A native speaker's review").
+
+## A native speaker's review
+
+Nothing ships in a language a native speaker hasn't read (the languages decision, rule 7; suveryn-tracker#121). The
+English can be reviewed too (the founder: "Every language version can be reviewed"). They read it in an Excel workbook, one per language
+(suveryn-tracker#148; the founder's choices of 13 December 2026 are on the issue):
+
+```sh
+cd packages/chat-ui
+npm run translations:export -- --appliance ../../../suveryn-appliance --packs ../../../suveryn-packs --out <folder>
+```
+
+The folder is one outside the checkouts: a workbook holds the private packs' text. It reads core, suveryn-appliance, suveryn-packs and the Keycloak release the appliance pins (`--keycloak`, unpacked;
+by default where the theme's screenshots keep it, `keycloak/theme/screenshots/.keycloak/keycloak-<version>`, and it
+says how to unpack it when it isn't there), and changes none of them. It says how many sentences each part gave, and
+stops at a part that gives none: a wrong folder never leaves a part out silently. The reading is
+`src/translations/read.ts`, the rows and the sheets `src/translations/workbook.ts`
+([its README](../packages/chat-ui/src/translations/README.md)).
+
+What is in it:
+
+- **Every sentence of every place in the table above** that a person reads: the chat, the web setup, the packs' text
+  and calendars, the gateway's words, the sign-in theme, the installer. A sentence either language has: one only the
+  reviewed language has comes with no English (status *only in this language*).
+- **Keycloak's own words on the pages a notary meets**, which sūveryn uses as Keycloak words them: on the sign-in
+  pages, the words the templates of the eight pages of the theme's screenshots use (`msg("…")`, and a button's
+  `label="…"`; with the expired and the information page) and the notices Keycloak puts on them; in the account
+  console and the e-mails, all of Keycloak's. What the realm switches off (registration, identity providers, passkeys,
+  organizations) is left out, sūveryn's own words for it too (`src/translations/keycloak.json`). Their *Where* says *(Keycloak)*; a correction
+  is kept in sūveryn's theme, by the same key.
+- A row per sentence, or per variant of a message with a plural or a choice: the options either language's message
+  has (a French `=0` too), each with the numbers it is shown for in the reviewed language ("n = 2, 1 000 000" for a
+  French "other" that also stands for "many"); values as `[name]`. The *Note* is the translator's note, with what each
+  of the chat's values means (`valueNotes`).
+
+The workbook has a guide, with the reviewer's record to fill in (role and place, never a name, and the date: cells B3
+and B4), then a tab per part in the order a pilot needs them: playbooks, a playbook's conversation, the chat's
+screens, sign-in and e-mails, the web setup, the installer, administration and backups (`tabs.json`; the tab is a
+guide to what to read first). The English workbook has no *Now*. The reviewer marks a sentence that is right *OK*, or
+writes their own in *Your wording*; a row left empty counts as not read.
+
+A row's **ID** is the file the sentence lives in, by repository, and its key there as a JSON Pointer (RFC 6901), with
+a variant's choices after `?`: `core:packages/chat-ui/src/i18n/nl.ts#/messages/answer.empty`,
+`core:packages/chat-ui/src/i18n/nl.ts#/pbTerm?unit=day&n==1`. A sentence two places share (the backup service's
+words) is one row, by its own file. The installer's one plural pair is two rows, by its file's two keys. The account
+console's text is i18next's: shown as it is, `{{name}}` as `[name]`, its `<0>…</0>` marks explained in the note, a
+plural pair (`_one`, `_other`) two rows by their keys. A Java choice in an e-mail (`{0,choice,…}`) is read as a
+plural, a row per case.
+
+Left out: the word lists the harness and the rag read in documents (`lang/`), which are no sentences.
+
+### Taking a reviewed workbook back in
+
+```sh
+cd packages/chat-ui
+npm run translations:import -- <workbook.xlsx> --appliance ../../../suveryn-appliance --packs ../../../suveryn-packs [--write]
+```
+
+Without `--write` it says what it would do and changes nothing. The language is the workbook's own; the reviewer's role
+and place and the date come from its guide, and without them it stops.
+
+- **OK**: the sentence is recorded as read. **Your wording**: it goes into the file the sentence lives in, in whichever
+  repository, in that file's own notation (a message in ICU MessageFormat, Keycloak's Java and i18next texts, a JSON
+  file's `{name}`). The rest of the file stays as it is. A correction of Keycloak's own words goes into sūveryn's theme,
+  under a heading of its own.
+- **A row it can't take is skipped and listed**, with why: a value left out or added, too long, a house rule
+  (`copyProblems`) the sentence didn't break already, a cell Excel made a date or a number of, an OK beside another wording, an OK that is no clear yes, a sentence its file doesn't write out. So
+  is one whose English or wording changed since the export: it is asked again.
+- **The list** is `<workbook>.md`, beside the workbook, with the reviewer's comments and today's sentences the workbook
+  doesn't have (rows deleted, or new since the export). It can hold the private packs' text, so the workbook too stands
+  outside the checkouts.
+- **A message is put together again** from all its rows: the reviewer's wording in its own variant, the others as they
+  were. FormatJS's own printer writes it, and it must read back as the rows say before it counts.
+- **After writing**, everything is read again; when one sentence doesn't read as it should, every file is put back. Then
+  the chat UI's tests of its texts run. It names the tests of the other repositories, and commits nothing. A test that
+  quotes a sentence word for word fails when the reviewer rewords it: the test is changed with it.
+
+**What was read** is kept per sentence in `docs/texts-reviewed/<lang>.json`, each repository its own: the reviewer's role
+and place (never a name: this repository is public), the date, and a mark made from the English and the wording they
+read. The next workbook gives such a row the status *Reviewed*, or *Changed since it was read* once either text differs.
+
+Take the English workbook in before the Dutch and the French go out: a changed English sentence opens its translations
+again.
 
 ## What the tests hold
 
