@@ -65,12 +65,14 @@ def test_the_full_room_is_given_only_when_it_is_free(shared):
     assert pool.full(shared).tokens == N
 
 
-def stream_of(text: str) -> str:
+def stream_of(text: str, reasoning: str = "") -> str:
     events = [{"choices": [{"delta": {"content": text}, "finish_reason": None}]}, {"choices": [{"delta": {}, "finish_reason": "stop"}]}]
+    if reasoning:
+        events.insert(0, {"choices": [{"delta": {"reasoning_content": reasoning}, "finish_reason": None}]})
     return "".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n"
 
 
-def server(per_char: float = 0.25):
+def server(per_char: float = 0.25, reasoning: str = ""):
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content) if request.content else {}
         if request.url.path == "/models":
@@ -80,7 +82,7 @@ def server(per_char: float = 0.25):
         if request.url.path == "/v1/chat/completions/input_tokens":
             return httpx.Response(200, json={"input_tokens": int(sum(len(m["content"]) for m in body["messages"]) * per_char)})
         if request.url.path == "/v1/chat/completions":
-            return httpx.Response(200, content=stream_of("De prijs staat in [1].").encode(), headers={"content-type": "text/event-stream"})
+            return httpx.Response(200, content=stream_of("De prijs staat in [1].", reasoning).encode(), headers={"content-type": "text/event-stream"})
         return httpx.Response(404)
     return LlamaServerClient(LLMSettings(base_url="http://llm", default_model="thinker-12b"), transport=httpx.MockTransport(handler))
 
@@ -121,6 +123,20 @@ async def test_with_others_at_work_it_reads_less_and_says_why(shared):
     assert not done.response.complete and done.response.busy
     for o in others:
         o.release()
+
+
+@pytest.mark.parametrize("others_at_work", [0, 2])
+async def test_a_whole_answer_with_reasoning_still_says_whether_others_were_at_work(shared, others_at_work):
+    """suveryn-tracker#420: the time spent thinking was kept under the name of the request's share of the pool, so
+    asking that share whether others were at work failed."""
+    chat = ChatService(server(reasoning="Clause 2 states the price."), deed(120_000))
+    others = [chat.pool.offer(shared) for _ in range(others_at_work)]
+    response = await chat.answer(ask(), "alice")
+    assert response.reasoning and response.thought_seconds is not None
+    assert response.busy is bool(others_at_work) and response.complete is not bool(others_at_work)
+    for o in others:
+        o.release()
+    assert chat.pool.in_use(shared.id) == 0  # the share is still given back
 
 
 async def test_with_every_slot_taken_it_waits_and_says_so(shared):

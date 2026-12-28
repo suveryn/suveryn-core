@@ -389,10 +389,10 @@ class ChatService:
             response = await self.llm.complete(prepared.model_copy(update={"thinking": False}), user=owner, kind="chat")
             response, cut = response.model_copy(update={"reasoning": reasoning}), True
         if response.reasoning:
-            # A whole answer at once has no moment when the thinking ended: its share of the call's time, by the
+            # A whole answer at once has no moment when the thinking ended: its part of the call's time, by the
             # length of what was written (finding 9: ``thought_seconds`` was empty without streaming).
-            share = 1.0 if cut else len(response.reasoning) / max(1, len(response.reasoning) + len(response.answer))
-            response = response.model_copy(update={"thought_seconds": round(took * share, 1)})
+            thought = 1.0 if cut else len(response.reasoning) / max(1, len(response.reasoning) + len(response.answer))
+            response = response.model_copy(update={"thought_seconds": round(took * thought, 1)})
         response = response.model_copy(update={"thinking_cut": cut})
         if not req.document_ids:
             return response
