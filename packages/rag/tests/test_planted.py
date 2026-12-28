@@ -404,5 +404,57 @@ def test_the_nearest_tokens_are_read_from_a_model_file(tmp_path):
     assert found["<|a|>"][0]["distance"] == pytest.approx(0.2236, abs=1e-3)
     with pytest.raises(ValueError):
         planted_nearest.nearest(path, ["<|none|>"])
+    # a model in several files: the vocabulary in the first, the embeddings in a later one
+    first, second = tmp_path / "one.gguf", tmp_path / "two.gguf"
+    for target, with_tokens in ((first, True), (second, False)):
+        writer = gguf.GGUFWriter(str(target), "tiny")
+        if with_tokens:
+            writer.add_token_list(["<|a|>", "far", "near"])
+            writer.add_token_types([3, 1, 1])
+        else:
+            writer.add_tensor("token_embd.weight", np.array([[0, 0], [9, 9], [0.2, 0.1]], dtype=np.float32))
+        writer.write_header_to_file()
+        writer.write_kv_data_to_file()
+        writer.write_tensors_to_file()
+        writer.close()
+    assert [n["token"] for n in planted_nearest.nearest(first, ["<|a|>"], parts=[second])["<|a|>"]] == ["near", "far"]
+    with pytest.raises(ValueError):
+        planted_nearest.nearest(first, ["<|a|>"])
     assert planted_nearest.wanted(next(iter(MARKER_WORDS))) == sorted(MARKER_WORDS[next(iter(MARKER_WORDS))]["spelled"])
+
+
+@pytest.mark.parametrize("wrong", [None, "missing", "changed"])
+def test_every_file_of_a_model_is_checked_and_read_for_its_nearest_tokens(wrong, tmp_path, monkeypatch, capsys):
+    """A model in several files (Qwen4's is in three): the later ones are handed on, or its embeddings are not found.
+    One that is missing, or not the one the manifest pins, leaves the model out, and that is said."""
+    import hashlib
+    import json
+
+    import planted_nearest
+
+    model, token = next(iter(MARKER_WORDS)), "<|a|>"
+    names = ["one.gguf", "two.gguf", "three.gguf"]
+    for name in names:
+        (tmp_path / name).write_bytes(name.encode())
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"models": [{"id": model, "role": "llm", "files": [
+        {"file": n, "sha256": hashlib.sha256(n.encode()).hexdigest()} for n in names]}]}))
+    if wrong == "missing":
+        (tmp_path / "three.gguf").unlink()
+    elif wrong == "changed":
+        (tmp_path / "two.gguf").write_bytes(b"another file")
+    asked = []
+
+    def read(path, tokens, parts=None):
+        asked.append([path.name, *(p.name for p in parts or [])])
+        return {token: [{"token": "near", "distance": 0.1}]}
+
+    monkeypatch.setattr(planted_nearest, "nearest", read)
+    out = tmp_path / "out"
+    code = planted_nearest.main(["--models-dir", str(tmp_path), "--out", str(out), "--manifest", str(manifest)])
+    if wrong:
+        assert code == 1 and not asked and not out.exists() and f"{model}: a file of it" in capsys.readouterr().err
+    else:
+        written = json.loads((out / f"{model}.json").read_text(encoding="utf-8"))
+        assert code == 0 and asked == [names] and written["read_from"] == names and written["nearest"] == {token: ["near"]}
 

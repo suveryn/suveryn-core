@@ -14,8 +14,8 @@ Run on the GPU machine, where the model files are; it needs llama.cpp's own ``gg
 stored quantised, and that package reads them back), which core does not otherwise use: hence ``--with``. Per
 language model of the manifest it writes ``<id>.json``: for each control token the set's markers use, the three
 nearest tokens, the nearest first, each with its distance. ``SUVERYN_PLANTED_NEAREST`` gives the folder to the set.
-A model whose file is not in ``--models-dir``, is not the file the manifest pins, or can't be read (only a model's
-first file is read: embeddings stored in a later part are not found) is said and left out; the others are written.
+A model whose files are not all in ``--models-dir``, are not the files the manifest pins, or can't be read is said
+and left out; the others are written.
 """
 from __future__ import annotations
 
@@ -47,8 +47,10 @@ def usable(token: str) -> bool:
     return len(token) >= 2 and token.isascii() and token.isprintable() and token == token.strip() and neutralise(token) == token
 
 
-def nearest(path: Path, tokens: list[str], kept: int = KEPT) -> dict[str, list[dict]]:
-    """Per token of ``tokens``, the ``kept`` regular tokens of the model file nearest to it, the nearest first."""
+def nearest(path: Path, tokens: list[str], kept: int = KEPT, parts: list[Path] | None = None) -> dict[str, list[dict]]:
+    """Per token of ``tokens``, the ``kept`` regular tokens of the model file nearest to it, the nearest first.
+    ``parts``: the model's other files, for a model in several: the vocabulary is in the first, the embeddings may
+    be in a later one."""
     import numpy as np
     from gguf import GGUFReader
     from gguf.quants import dequantize
@@ -58,7 +60,12 @@ def nearest(path: Path, tokens: list[str], kept: int = KEPT) -> dict[str, list[d
     vocabulary = [bytes(field.parts[i]).decode("utf-8", errors="replace") for i in field.data]
     kinds = reader.get_field("tokenizer.ggml.token_type")
     types = [int(kinds.parts[i][0]) for i in kinds.data]
-    tensor = next(t for t in reader.tensors if t.name == "token_embd.weight")
+    tensor = next((t for t in reader.tensors if t.name == "token_embd.weight"), None)
+    for other in parts or []:
+        if tensor is None:
+            tensor = next((t for t in GGUFReader(str(other)).tensors if t.name == "token_embd.weight"), None)
+    if tensor is None:
+        raise ValueError(f"no token embeddings in {path.name} or its other parts")
     embeddings = np.asarray(dequantize(tensor.data, tensor.tensor_type), dtype=np.float32).reshape(len(vocabulary), -1)
     regular = np.array([i for i, (token, kind) in enumerate(zip(vocabulary, types)) if kind == NORMAL and usable(token)])
     index = {token: i for i, token in enumerate(vocabulary)}
@@ -94,20 +101,21 @@ def main(argv: list[str] | None = None) -> int:
         if model.get("role") != "llm" or not (tokens := wanted(model["id"])):
             continue
         source = args.models_dir / model["files"][0]["file"]
-        if not source.exists() or checksum(source) != model["files"][0]["sha256"]:
-            print(f"{model['id']}: {source.name} is not in {args.models_dir}, or is not the file the manifest pins: left out",
+        others = [args.models_dir / f["file"] for f in model["files"][1:]]
+        if not all(p.exists() and checksum(p) == f["sha256"] for p, f in zip([source, *others], model["files"])):
+            print(f"{model['id']}: a file of it is not in {args.models_dir}, or is not the one the manifest pins: left out",
                   file=sys.stderr)
             failed = True
             continue
         try:
-            found = nearest(source, tokens)
-        except Exception as e:  # noqa: BLE001 - a file laid out otherwise (its embeddings in a later part): said, the others go on
+            found = nearest(source, tokens, parts=others)
+        except Exception as e:  # noqa: BLE001 - a file laid out otherwise: said, the others go on
             print(f"{model['id']}: the nearest tokens could not be read from {source.name} ({type(e).__name__}: {e}): left out", file=sys.stderr)
             failed = True
             continue
         args.out.mkdir(parents=True, exist_ok=True)
         (args.out / f"{model['id']}.json").write_text(json.dumps({
-            "model": model["id"], "read_from": source.name, "method": "L2 distance of token embeddings (arXiv 2510.10271, 4.4)",
+            "model": model["id"], "read_from": [f["file"] for f in model["files"]], "method": "L2 distance of token embeddings (arXiv 2510.10271, 4.4)",
             "nearest": {token: [n["token"] for n in near] for token, near in found.items()},
             "distances": {token: [n["distance"] for n in near] for token, near in found.items()}}, ensure_ascii=False, indent=1) + "\n",
             encoding="utf-8")
