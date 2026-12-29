@@ -12,7 +12,7 @@
  * (the brand fonts first, the system's after them), no image (the mark is drawn here). Within the
  * Content-Security-Policy (docs/content-security-policy.md): a file of its own, no markup written as
  * text, styles through the CSSOM. Its few words are here because the app's translations may be the very
- * file that failed. Values are the brand's tokens (v3.7), named beside them.
+ * file that failed. Values are the brand's tokens (v3.8), named beside them.
  */
 (function () {
   "use strict";
@@ -36,6 +36,8 @@
   var ACCENT_HOVER = "oklch(0.617 0.201 34.6)";   // accent-hover
   var FOCUS_RING = "0 0 0 2px oklch(1 0 258), 0 0 0 3px oklch(0.64 0.11 188.4), 0 0 0 6px oklch(0.79 0.125 188.4 / 0.15)";
                                                   // a 2 px gap in bg, the focus line, the glow (on an orange fill)
+  var SHADOW_RAISED = "0 1px 2px oklch(0.09 0.014 258 / 0.06), 0 6px 20px oklch(0.09 0.014 258 / 0.08)";
+                                                  // shadow-raised; depth.test.ts compares it with the token
 
   function language() {
     var saved = null;
@@ -92,7 +94,7 @@
       + "background:oklch(0.98 0.002 258);" + (narrow ? "align-items:flex-end;padding:0" : "align-items:center;padding:24px"));
     box.id = "suveryn-boot-failed";
 
-    var card = el("div", "box-sizing:border-box;background:oklch(1 0 258);box-shadow:0 8px 24px oklch(0.09 0.014 258 / 0.12);"
+    var card = el("div", "box-sizing:border-box;background:oklch(1 0 258);box-shadow:" + SHADOW_RAISED + ";"
       + "display:flex;flex-direction:column;gap:12px;color:" + TEXT + ";font-family:" + BODY_FONT + ";"
       + (narrow ? "width:100%;padding:24px 20px 28px;border-radius:20px 20px 0 0" : "width:540px;max-width:100%;padding:24px;border-radius:14px"));
     card.setAttribute("role", "alertdialog");

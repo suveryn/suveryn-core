@@ -171,9 +171,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; margin: 0; text
 .case-faces { display: inline-flex; align-items: center; gap: var(--space-2); }
 .case-faces-stack { display: inline-flex; gap: var(--space-1); }
 .case-faces-more { font-size: var(--text-caption); color: var(--text-dim); align-self: center; }
-/* a conversation in a case: the pane and its header on case-surface; the question bubbles white (§5, artboard 02) */
+/* a conversation in a case: the pane and its header on case-surface (§5, artboard 02) */
 .main[data-case] { background: var(--case-surface); --badge-surface: var(--case-surface); }  /* a badge on a photo */
-.main[data-case] .bubble { background: var(--bg); border: 1px solid var(--line); }
 .case-menu { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm);
              background: transparent; color: var(--text-dim); }
 .case-menu[data-hovered], .case-menu[aria-expanded="true"] { background: var(--surface-alt); color: var(--text); }
@@ -262,6 +261,8 @@ span.chip-run { cursor: default; }
 .run-group { display: flex; flex-direction: column; gap: var(--space-2); }
 .run-group-title { margin: 0; font-size: var(--text-label); font-weight: var(--weight-label); letter-spacing: var(--tracking-label);
                    text-transform: uppercase; color: var(--text-dim); }
+/* it asks for an answer, so it is raised (the brand's *Depth*) */
+.fact-card.ui-card[data-compact] { padding: var(--space-3) var(--space-4); border-color: var(--line-raised); box-shadow: var(--shadow-raised); }
 .fact-card { display: flex; flex-direction: column; gap: var(--space-2); }
 .fact-card-head { display: flex; align-items: flex-start; gap: var(--space-3); }
 .fact-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -380,10 +381,12 @@ span.chip-run { cursor: default; }
 .empty h1 { font-size: var(--text-h2); line-height: 1.2; }
 .empty p { color: var(--text-dim); margin: 0 auto; max-width: 52ch; font-size: var(--text-body); }
 
-/* the user's turn: attachments above the only bubble */
+/* the user's turn: attachments above the only bubble, the same in a case and outside (the brand's *One look for every
+   message*): flat, 16 px all round. One of them is the transparent border, which high-contrast colours draw. */
+.turn-user > .caption { color: var(--text-dimmer); }  /* name and time */
 .turn-user { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
 .attachments { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
-.bubble { background: var(--surface-alt); border-radius: var(--radius-lg); padding: var(--space-2) var(--space-3); font-size: var(--text-body-sm);
+.bubble { background: var(--surface-alt); border: 1px solid transparent; border-radius: var(--radius-lg); padding: 15px; font-size: var(--text-body-sm);
           line-height: 1.55; max-width: min(560px, 85%); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* the assistant's turn: no bubble */
@@ -507,8 +510,8 @@ span.chip-run { cursor: default; }
 .banner[data-tone="note"] { color: var(--text-dim); }
 
 /* attachment chip: outlined, unlike the citation chip */
-.chip-attachment { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 280px; font-size: var(--text-label); color: var(--text);
-                   background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: var(--space-1) var(--space-2); }
+.chip-attachment { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 280px; font-size: var(--text-caption); color: var(--text);
+                   background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-1) var(--space-2); }
 .chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip-status { color: var(--text-dim); white-space: nowrap; }
 .chip-remove { display: inline-flex; background: none; border: none; padding: 0; margin-left: 2px; color: var(--text-dim); cursor: pointer; }
@@ -579,13 +582,13 @@ span.chip-run { cursor: default; }
 .composer-wrap { padding: var(--space-3) var(--space-6) var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }
 .composer-wrap > * { width: 100%; max-width: 760px; margin-inline: auto; }
 .attachments.pending { justify-content: flex-start; }
-.composer { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4); background: var(--bg);
-            border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.composer { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-3); background: var(--bg);
+            border: 1px solid var(--line-raised); border-radius: var(--radius-lg); box-shadow: var(--shadow-raised); }
 .composer-tools { display: flex; align-items: center; gap: var(--space-2); margin-left: calc(-1 * var(--space-2)); }
 .composer-space { flex: 1; }
 /* the field's focus look on the composer's own border while its question box has the focus, none on the box itself
-   (chat-ui.md: one focus look; suveryn-tracker#305); a button inside the composer rings on its own */
-.composer:has(textarea:focus) { border-color: var(--focus-border); box-shadow: 0 0 0 3px var(--focus-glow); }
+   (chat-ui.md: one focus look; suveryn-tracker#305), and the box stays raised; a button inside the composer rings on its own */
+.composer:has(textarea:focus) { border-color: var(--focus-border); box-shadow: 0 0 0 3px var(--focus-glow), var(--shadow-raised); }
 .composer textarea:focus-visible { box-shadow: none; }
 .composer-field { flex: 1; min-width: 0; display: flex; }
 .composer textarea { flex: 1; min-width: 0; resize: none; border: none; outline: none; background: transparent;
@@ -613,7 +616,7 @@ span.chip-run { cursor: default; }
 
 /* narrow screens (docs/design/chat-ui.md §2, artboard 15): below 768px the column is a drawer
    (ui/dialog.tsx Drawer), a 56px top bar says where you are, every target is 44px, and the composer is
-   one pill; the model chip shortens to its family from 860px down */
+   one row; the model chip shortens to its family from 860px down */
 @media (max-width: 860px) {
   .conversation { padding-inline: var(--space-4); }
   .composer-wrap { padding-inline: var(--space-4); }
@@ -639,7 +642,8 @@ span.chip-run { cursor: default; }
 .top-bar-case { display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-caption); color: var(--text-dim); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .top-bar-case b { color: var(--text); font-weight: 600; }
 .top-bar-title { font-size: var(--text-ui); font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.composer[data-compact] { flex-direction: row; align-items: flex-end; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius: var(--radius-pill); }
+.composer[data-compact] { flex-direction: row; align-items: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); }
+.composer[data-compact] .composer-field { align-self: center; }  /* one line sits level with the buttons (board G15) */
 .composer[data-compact] .composer-tools { margin-left: 0; flex: none; }
 .composer-more { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: var(--radius-pill);
                  background: transparent; color: var(--text-dim); cursor: pointer; }

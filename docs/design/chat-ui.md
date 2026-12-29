@@ -60,6 +60,14 @@ These apply to every screen below.
   belongs to the whole table: the totals under Administration › Usage's per-user table, "Kept 180
   days." under the sign-in log with *Show all*, a link in ink (it takes you somewhere, it doesn't
   act). A table with nothing that belongs to the whole of it has no footer.
+- **Depth is the brand's three levels, and nothing between them** (suveryn-brand, "Depth", tokens v3.8):
+  `shadow-raised` with a `line-raised` border for the composer, a playbook's cards that ask for an answer
+  and the page that says sūveryn didn't load (without the border, board L01); `shadow-overlay` for menus,
+  pop-ups, choice lists and a chart's tip; `shadow-dialog` for dialogs, sheets and drawers, which have no
+  line around them (boards D01, G14, G15). Everything else is flat, a message too. The composer keeps its
+  shadow under the focus ring. A shadow written out in a stylesheet fails a test (`styles/depth.test.ts`).
+- **High-contrast colours** (Windows) draw no shadow and one background, so what has no line of its own, a
+  person's message and a dialog, has a transparent border: there it gets a colour, and the edge shows.
 - **Focus looks the same on every control**: the field's, a 1 px `focus` border with a 3 px glow
   against it, no gap (`--focus-ring` in `ui.css`; a control with its own border turns that border
   teal). A row draws it inside. On an orange or teal fill (the main action, send, a citation
@@ -200,7 +208,7 @@ A person shows one badge at a time: the one that matters where the avatar appear
   that names the case and the conversation. The drawer is a modal (focus inside, Escape or the scrim
   closes it, the focus returns to the menu button) and closes once something is chosen.
 - Every target is 44 px.
-- The composer is one pill. Document, playbook and model move behind a single "+" button.
+- The composer is one row, with the same corners and shadow as on a wide screen. Document, playbook and model move behind a single "+" button.
 
 **The start screen**: "Welcome, *first name*" over the question box; *Work in a case* lists the open
 cases the person is a member of, and *New case*.
@@ -319,7 +327,8 @@ A conversation in a case has:
   members (the manager first; the button opens *Settings and members*), the document count (it opens Documents
   filtered on the case) and the case's menu. The members are read when it opens and after *Settings and members*
   closes; the case's documents are read again every 30 seconds while the page is visible;
-- `case-surface` on the pane and the header;
+- `case-surface` on the pane and the header. Its messages look as they do outside a case (the brand's *One look for
+  every message*): a person's in a `surface-alt` bubble without a border, 16 px all round, sūveryn's without a bubble;
 - the composer placeholder "Ask about case 123…";
 - under the composer: "Answers in this case use only the documents of case 123."
 
@@ -632,7 +641,7 @@ answer, and both together) were drawn and **not chosen**: when the documents wer
 asks again with the right ones.
 
 **Ask about.** In a case, the composer has one control beside the paperclip (the + button in the
-narrow screen's pill): *Ask about: all documents* ▾.
+narrow screen's composer): *Ask about: all documents* ▾.
 
 - It opens a `DocumentPicker`, a new kit component: a `DialogTrigger` with a `Popover`, an
   "All documents" option ("The whole case, including what is added later"), a `SearchField` (from five sources), and a `ListBox`
