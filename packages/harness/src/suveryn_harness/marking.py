@@ -21,7 +21,8 @@ from functools import lru_cache
 
 from .schemas import Citation, SupportSpan
 from .language import any_of, words
-from .values import Style, decimal_style, read
+from .lines import BEFORE_ROW, BLANK, ITEM, join_hyphens
+from .values import Style, decimal_style, number_and_word, read
 
 # ---------------------------------------------------------------------------------------------- facts
 
@@ -102,10 +103,7 @@ def answer_sentences(text: str) -> list[str]:
 
 # The ways a passage breaks into sentences, tried in this order at each whitespace (as the browser's one regex).
 _AFTER_STOP = re.compile(r"(?<=[.!?;:])\s+")
-_BLANK = re.compile(r"\n\s*\n")
-_ITEM = re.compile(r"\n(?=\s*(?:[-*•▪]|\d+[.)])\s)")
 _PART = re.compile(r"(?<=\S)\s+(?=\d{1,2}\)\s)")
-_BEFORE_ROW = re.compile(r"\n(?=[^\n]*[|\t])")
 _NEWLINE = re.compile(r"\n")
 
 
@@ -114,7 +112,7 @@ def _break_at(passage: str, p: int) -> re.Match | None:
         c = passage[m.end()]
         if c.isupper() or c.isdigit() or c in "“\"'(":
             return m
-    for pattern in (_BLANK, _ITEM, _PART, _BEFORE_ROW):
+    for pattern in (BLANK, ITEM, _PART, BEFORE_ROW):
         if m := pattern.match(passage, p):
             return m
     # after a table row: the line ending here holds | or a tab
@@ -152,16 +150,11 @@ def sentence_ranges(passage: str) -> list[tuple[int, int]]:
 
 # Words that say nothing about which sentence a claim comes from (Dutch, French, English).
 STOP = set(words("stop_words"))
-_HYPHEN = re.compile(r"([^\W\d_])-[ \t]*\n\s*([^\W\d_])")
-
-
-def _join_hyphens(text: str) -> str:
-    return _HYPHEN.sub(lambda m: m.group(1) + m.group(2) if m.group(2).islower() else m.group(0), text)
 
 
 def tokens(raw: str, style: Style = None) -> set[str]:
     """The comparable words (``w:``) and facts (``n:``) of a text: words without line-break hyphens, facts normalised."""
-    text = _join_hyphens(raw)
+    text = join_hyphens(raw, number_and_word)
     found = facts(text, style)
     rest = list(text)
     for f in found:  # the facts' own words ("twelve", "March") count as facts, not words
@@ -215,18 +208,19 @@ def supporting_ranges(passage: str, claims: list[str], style: Style = None) -> l
 
 def _trim_lines(passage: str, a: int, z: int, claims: list[set[str]]) -> tuple[int, int]:
     """A sentence range without its first and last lines that share nothing with the claims (a heading, noise from a
-    figure). A word hyphenated over two lines keeps its lines together."""
+    figure). A word or a fact over two lines keeps its lines together."""
     def shares(line: str) -> bool:
         t = tokens(line)
         return any(c & t for c in claims)
 
+    over = [(a + f.start, a + f.end) for f in facts(passage[a:z])]  # "one million" / "two hundred thousand euros"
     lines: list[list[int]] = []
     for m in re.finditer(r"[^\n]*(?:\n|$)", passage[a:z]):
         s, e = a + m.start(), a + m.end()
         if e <= s:
             continue
-        if lines and re.search(r"[^\W\d_]-[ \t]*\n$", passage[lines[-1][0]:lines[-1][1]]) and re.match(r"\s*[^\W\d_]", m.group(0)) \
-                and m.group(0).lstrip()[:1].islower():
+        cut = any(f < s < g for f, g in over) or (re.search(r"[^\W\d_]-[ \t]*\n\Z", passage[a:s]) and m.group(0).lstrip()[:1].islower())
+        if lines and cut:
             lines[-1][1] = e
         else:
             lines.append([s, e])

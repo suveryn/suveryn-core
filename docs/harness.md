@@ -40,7 +40,14 @@ miljoen", "zesentwintigduizend achthonderd euro", "2021-03-12", "le douze mai de
 thing everywhere, so the citation check and the marking can't disagree about the same text. [`tests/reading_cases.json`](../packages/harness/tests/reading_cases.json)
 says what each form means. A figure with three digits after a lone separator ("412,500", "1.250") reads
 either way: the document's way of writing decimals decides, and a document that doesn't say reads it as
-thousands. The modules import one way only (`tests/test_layers.py`): `values` uses nothing of the harness;
+thousands. A line end inside an amount, a percentage or a date is read over, as Markdown reads one inside a
+paragraph: "one million / two hundred thousand euros" is one amount
+([`lines.py`](../packages/harness/src/suveryn_harness/lines.py), suveryn-tracker#423). The readers of PDFs and slides
+put one line end between paragraphs too, so a number stops at a blank line, an item of a list, a row of a table, a
+heading, and before a line that opens with a capital (unless both lines are in capitals); a figure runs on only when it is written in groups ("1 200 /
+000"). "Lot one hundred / five buyers" can't be told from a wrapped amount and reads as 105, as it does on one line.
+The modules import one way only
+(`tests/test_layers.py`): `values` uses only the languages' words and where a line ends;
 the calculator, the checks, the marking and the playbook's facts sit above it. The calculator keeps its own,
 stricter reading of the figures in a calculation: it refuses what it can't compute unambiguously. The reader also
 says whether a number is a percentage ("10%", "tien procent") and whether the text calls it approximate

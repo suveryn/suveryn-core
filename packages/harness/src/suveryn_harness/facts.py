@@ -36,6 +36,7 @@ from suveryn_playbooks.paths import MAX_ENTRIES, root
 from .schemas import MAX_SEARCH_CHARS, MAX_SEARCHES, Answer, ChatMessage, ChatRequest, ChatResponse, Citation, PassageContext
 from .grounding import PLAIN_INSTRUCTIONS
 from .language import any_of, words
+from .lines import apart
 from .marking import _utf16, cited_style, marks
 from .identifiers import valid
 from .support import _dates, _figures, citation_issues, unverified_figures
@@ -177,7 +178,7 @@ def read_facts(playbook: Playbook, response: ChatResponse, filenames: dict[str, 
     if sum(1 for f in facts if f.id in data) < max(1, len(facts) // 2):
         return None  # a JSON object, but not the one asked for
     citations = response.citations
-    source = "\n".join(c.text for c in citations)
+    source = apart(c.text for c in citations)
     style = cited_style(citations)
     out: list[RunFact] = []
     for f in facts:

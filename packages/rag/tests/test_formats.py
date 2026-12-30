@@ -788,3 +788,35 @@ def test_a_deck_that_lists_a_slide_it_doesnt_hold_is_damaged(tmp_path):
     with pytest.raises(Unreadable) as e:
         read(path, "pptx", LIMIT)
     assert e.value.code == "document.damaged"
+
+
+def test_an_amount_over_two_lines_is_one_amount_in_every_kind_of_file(tmp_path):
+    """Each kind of file that hands on a line end inside a sentence (suveryn-tracker#423)."""
+    from email.message import EmailMessage
+    from suveryn_harness.values import read as amounts
+    cut = "The purchase price is one million\ntwo hundred thousand euros."
+    mail = EmailMessage()
+    mail["Subject"] = "Price"
+    mail.set_content(cut)
+    files = {"txt": cut.encode(), "md": cut.encode(), "eml": bytes(mail), "html": f"<p>{cut.replace(chr(10), '<br>')}</p>".encode()}
+    for kind, content in files.items():
+        (tmp_path / f"test.{kind}").write_bytes(content)
+    paths = {kind: tmp_path / f"test.{kind}" for kind in files} | {"docx": word(tmp_path, lambda d: d.add_paragraph(cut))}
+    for kind, path in paths.items():
+        text = "\n\n".join(p.text for p in read(path, kind, LIMIT).passages)
+        assert "million\ntwo" in text, kind
+        assert [int(f.value) for f in amounts(text) if f.measure == "EUR"] == [1_200_000], kind
+
+
+def test_the_paragraphs_of_a_slide_never_make_one_amount(tmp_path):
+    """The reader puts one line end between a slide's paragraphs, without their bullets (suveryn-tracker#423)."""
+    from pptx import Presentation
+    from suveryn_harness.values import read as amounts
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[1])
+    slide.shapes.title.text = "Sale"
+    slide.placeholders[1].text = "Apartments sold: 12\n300 parking spaces are left\nPrice: one million\nTwo hundred thousand euros on signing"
+    deck.save(tmp_path / "test.pptx")
+    text = "\n\n".join(p.text for p in read(tmp_path / "test.pptx", "pptx", LIMIT).passages)
+    assert "12\n300" in text
+    assert [int(f.value) for f in amounts(text)] == [12, 300, 1_000_000, 200_000]

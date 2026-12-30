@@ -26,6 +26,7 @@ from .grounding import (
 )
 from .guard import instruction_like
 from .language import english_name, written_in
+from .lines import apart
 from . import models
 from .llm import BackendError, EmptyAnswer, LlamaServerClient, OverSlot, TooLong, UnreadableAnswer
 from .pool import STOP_HOLD_SECONDS, WAIT_SECONDS, Busy, Share, TokenPool
@@ -641,8 +642,7 @@ def _finish(calc: CalcRewriter, answer: str, citations: list[Citation],
     answer = without_earlier_markers(answer)
     answer = calc.cite_figures(answer, [c.text for c in citations], set(cited_numbers(answer, len(citations))))
     calculations = calc.check_figures(_cited_sources(answer, citations))
-    asked = "\n".join(m.content for m in req.messages if m.role == "user")
-    return (answer, calculations, unverified_figures(answer, calculations, _source(citations), asked, cited_style(citations)),
+    return (answer, calculations, unverified_figures(answer, calculations, _source(citations), _asked(req), cited_style(citations)),
             citation_issues(answer, citations, calculations))
 
 
@@ -701,9 +701,14 @@ def _written(citations: list[Citation]) -> list[tuple[str, str | None]]:
     return [(c.text, c.source.decimals if c.source else None) for c in citations]
 
 
+def _asked(req: ChatRequest) -> str:
+    """All the person's messages: a figure they wrote themselves is no unknown one."""
+    return apart(m.content for m in req.messages if m.role == "user")
+
+
 def _source(citations: list[Citation]) -> str:
     """All passages' text (sets the decimal style of whole-number calculation results)."""
-    return "\n".join(c.text for c in citations)
+    return apart(c.text for c in citations)
 
 
 def _cited_sources(answer: str, citations: list[Citation]) -> list[str]:
