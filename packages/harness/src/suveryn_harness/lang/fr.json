@@ -73,6 +73,10 @@
   "pourcent",
   "pour cent"
  ],
+ "fractions": ["demi", "demie", "moitie", "quart", "tiers", "quelques", "plusieurs"],
+ "part_of": ["de", "du", "des"],
+ "scales_short": ["k", "m"],
+ "minus": ["moins"],
  "approximately": [
   "environ",
   "approximativement",

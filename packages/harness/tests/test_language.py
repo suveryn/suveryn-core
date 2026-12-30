@@ -81,7 +81,7 @@ def _words_of(lang: str) -> set[str]:
 
 
 # Words of Dutch or French that are also English, or the code's own: what a word list can't tell apart.
-ALSO_CODE = {"day", "week", "month", "year", "workday", "eur", "usd", "gbp", "later", "exact"}
+ALSO_CODE = {"day", "week", "month", "year", "workday", "eur", "usd", "gbp", "later", "exact", "min"}
 
 
 def test_no_word_of_a_language_is_in_the_code():

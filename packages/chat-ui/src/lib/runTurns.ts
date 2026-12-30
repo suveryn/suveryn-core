@@ -39,7 +39,14 @@ export function playbookTurnText(meta: TurnMeta, m: Messages, words: PlaybookWor
       : m.runStepUnknown({ step: step(meta.step), fact: label(meta.fact ?? "") });
     case "checkpoint": return m.pbReviewIntroNone({ found: meta.found ?? 0, total: meta.total ?? 0 });
     case "changed": return m.runChanged({ label: label(meta.fact ?? ""), value: optionLabel(words, meta.fact ?? "", meta.value ?? "") });
-    case "unplaced": return meta.facts ? m.runUnplacedAsk : m.runUnplacedChange;
+    // the option a person's words were read as: nothing can check that against them, so it is shown (suveryn-tracker#439)
+    case "placed": return m.runPlaced({ label: label(meta.fact ?? ""), value: optionLabel(words, meta.fact ?? "", meta.value ?? "") });
+    // a value that isn't all in the person's words is never stored; at the checkpoint the fact has a field too
+    case "unplaced": {
+      const list = (meta.refused ?? []).map(label).join(", ");
+      if (list) return meta.facts ? m.runRefusedAsk({ list }) : m.runRefusedChange({ list });
+      return meta.facts ? m.runUnplacedAsk : m.runUnplacedChange;
+    }
     case "already_unknown": return m.runAlreadyUnknown({ facts: (meta.facts ?? []).map(label).join(", ") });
     case "read_in_part": return m.runReadInPart({ documents: (meta.documents ?? []).join(", ") });
     case "nothing_given": {  // a document deleted since has no name left: not named, as it has no button

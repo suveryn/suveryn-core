@@ -22,6 +22,9 @@
 #   MEANING=1 bash scripts/gpu-round.sh       # also: the model judging the planted-error benchmark's answers, beside
 #                                             # the rules (an experiment; MEANING=2: once more with thinking;
 #                                             # ONLY_MEANING=on: nothing but that, a few minutes)
+#   WORDS=on bash scripts/gpu-round.sh        # also: how many of the values a person gives a playbook in words the model
+#                                             # places on the right fact (suveryn-tracker#439; harness/tests/words_experiment.py):
+#                                             # counted, never a gate; with COMPARE_REF, by the code there too
 #   OWN_QUESTIONS=/workspace/own-questions bash scripts/gpu-round.sh  # questions about your own files (test_answers_e2e.py:
 #                                             # <name>.json beside its files); answers in results/answers/, for you.
 #                                             # The report and the summary name each question <name> #<number>: call
@@ -74,6 +77,7 @@ PACKS="${PACKS:-}"                          # a suveryn-packs checkout, for its 
 OWN_RUNS="${OWN_RUNS:-}"                    # a folder of run specs on your own files (never in a repository)
 ONLY_MEANING="${ONLY_MEANING:-off}"         # on: only the meaning experiment
 MEANING="${MEANING:-}"                      # how many times the meaning experiment runs. 1: once (harness/tests/meaning_experiment.py); 2: and again with thinking
+WORDS="${WORDS:-off}"                       # on: a person's words placed on facts, counted (harness/tests/words_experiment.py)
 PEOPLE="${PEOPLE:-}"                        # numbers of people at work at the same moment, as "1 2 4 8"; empty: not run
 PEOPLE_SPEC="${PEOPLE_SPEC:-}"              # the run spec they work on; empty: core's deed intake on the trap deed
 ONLY_RUNS="${ONLY_RUNS:-off}"               # on: only the playbook runs
@@ -110,7 +114,7 @@ is_on() {
   word="${word#"${word%%[![:space:]]*}"}"; word="${word%"${word##*[![:space:]]}"}"  # spaces around it don't count
   case "$word" in on) return 0 ;; off) return 1 ;; *) die "$1=${!1}: a switch is 'on' or 'off'" ;; esac
 }
-for switch in RUNS ONLY_RUNS ONLY_PEOPLE ONLY_VARIANTS ONLY_MEANING SHOW_FACTS PLANTED ONLY_PLANTED PLANTED_NEAREST; do is_on "$switch" || true; done  # a wrong word stops it now
+for switch in RUNS WORDS ONLY_RUNS ONLY_PEOPLE ONLY_VARIANTS ONLY_MEANING SHOW_FACTS PLANTED ONLY_PLANTED PLANTED_NEAREST; do is_on "$switch" || true; done  # a wrong word stops it now
 # MEANING is a number, not a switch: 0 (not run), 1, or 2 (once more with thinking). ONLY_MEANING alone means once.
 [ -n "$MEANING" ] || { if is_on ONLY_MEANING; then MEANING=1; else MEANING=0; fi; }
 case "$MEANING" in 0|1|2) ;; *) die "MEANING=$MEANING: 0, 1 or 2" ;; esac
@@ -341,6 +345,22 @@ playbook_runs() {  # a tag: the end-to-end stack's PostgreSQL, Keycloak and gate
   unset E2E_SERVICES E2E_KEYCLOAK_HOME E2E_LLM E2E_NO_UI E2E_RAG_DEVICE E2E_PACKS_DIR
 }
 
+persons_words() {  # a person's words placed on facts, counted; with COMPARE_REF, by the harness there too, the same script and set
+  local out="$RESULTS/words" script="$CORE/packages/harness/tests/words_experiment.py" ref="$WORK/ref-words"
+  step "a person's words"
+  set +e
+  rm -f "$out"*
+  uv run python "$script" --url "http://127.0.0.1:$PORT" --out "$out.json" 2>&1 | tee "$out.txt"
+  if [ -n "$COMPARE_REF" ]; then
+    git -C "$CORE" worktree remove --force "$ref" 2>/dev/null || rm -rf "$ref"
+    git -C "$CORE" worktree prune
+    git -C "$CORE" worktree add -q --detach "$ref" "$COMPARE_REF^{commit}" && (
+      cd "$ref" && uv sync --all-packages --dev -q && uv run python "$script" --url "http://127.0.0.1:$PORT" --out "$out-ref.json"
+    ) 2>&1 | tee "$out-ref.txt"
+  fi
+  set -e
+}
+
 for tag in $LLAMA_TAG $COMPARE; do
   step "llama-server $tag"
   serve "$tag"
@@ -358,6 +378,7 @@ for tag in $LLAMA_TAG $COMPARE; do
       --prompt "${MEANING_THINKING_PROMPT:-kind}" --thinking --out "$RESULTS/meaning-thinking.json" | tee -a "$RESULTS/meaning.txt"
     set -e
   fi
+  [ "$tag" = "$LLAMA_TAG" ] && is_on WORDS && persons_words
   if is_on ONLY_MEANING; then stop_all; continue; fi
   if is_on ONLY_PLANTED; then
     [ "$tag" = "$LLAMA_TAG" ] && { planted "$tag"; playbook_runs "$tag"; }
@@ -399,6 +420,10 @@ step "summary"
     echo "llama.cpp $tag (${LLAMA_COMMIT[$tag]:0:7}): peak $(sort -n "$csv" | tail -1) MiB used"
   done
   [ "$MEANING" != 0 ] && [ -f "$RESULTS/meaning.txt" ] && cat "$RESULTS/meaning.txt"
+  if is_on WORDS; then
+    cat "$RESULTS/words.txt"
+    [ -f "$RESULTS/words-ref.txt" ] && sed "s/^/$COMPARE_REF: /" "$RESULTS/words-ref.txt"
+  fi
   for xml in "$RESULTS"/*.xml; do
     [ -f "$xml" ] && ! is_on ONLY_MEANING || continue
     name="$(basename "$xml" .xml)"

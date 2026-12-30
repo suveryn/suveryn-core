@@ -1516,6 +1516,7 @@ export const TurnMetaKind = {
   late_documents: 'late_documents',
   unplaced: 'unplaced',
   already_unknown: 'already_unknown',
+  placed: 'placed',
   changed: 'changed',
   confirmed: 'confirmed',
   paused: 'paused',
@@ -1536,8 +1537,10 @@ export type TurnMetaAnswers = {[key: string]: string} | null;
  * A playbook's: ``request`` (``attachments``: the documents given earlier it suggests, suveryn-tracker#333),
  * ``nothing_given`` (``step``, ``attachments`` as a request's), ``ask`` (``facts`` asked, ``found`` of ``total``; ``given``: the facts are a person's to give, no read looked for them; ``needed``: asked again, they decide which steps run and can't stay open), ``checkpoint`` (``found``, ``total``,
  * ``issues``, ``failing``, ``differ``), ``skipped_step`` (``step``, ``fact``, ``value``, ``when``), ``read_in_part``
- * (``step``, ``documents``), ``late_documents`` (``step``, ``documents``, ``reads``, ``reopened``), ``unplaced`` and
- * ``already_unknown`` (``facts``), ``changed`` (``fact``, ``value``), ``confirmed``, ``paused``, ``resumed``,
+ * (``step``, ``documents``), ``late_documents`` (``step``, ``documents``, ``reads``, ``reopened``), ``unplaced``
+ * (``facts``: still asked at an ask; ``refused``: those given a value that isn't all in the person's words, never
+ * stored, suveryn-tracker#439), ``already_unknown`` (``facts``), ``placed`` (``fact``, ``value``: the option a
+ * person's words were read as at an ask), ``changed`` (``fact``, ``value``), ``confirmed``, ``paused``, ``resumed``,
  * ``stopped``, ``cancelled`` (``reason``). A person's: ``answers`` (a value per fact), ``attachments``, ``none``,
  * ``unknown``, ``case_documents``, ``late``.
  */
@@ -1559,6 +1562,7 @@ export interface TurnMeta {
   none?: boolean | null;
   reads?: string[] | null;
   reason?: string | null;
+  refused?: string[] | null;
   reopened?: boolean | null;
   step?: string | null;
   total?: number | null;
@@ -1940,6 +1944,7 @@ export const ThreadTurnKind = {
   late_documents: 'late_documents',
   unplaced: 'unplaced',
   already_unknown: 'already_unknown',
+  placed: 'placed',
   changed: 'changed',
   confirmed: 'confirmed',
   paused: 'paused',
@@ -1984,6 +1989,7 @@ export interface ThreadTurn {
   none?: boolean | null;
   reads?: string[] | null;
   reason?: string | null;
+  refused?: string[] | null;
   reopened?: boolean | null;
   role: ThreadTurnRole;
   seq: number;
@@ -6690,7 +6696,8 @@ export const getSayInRunUrl = (caseId: string,
  * - a ``request``: the documents just added to the case come with it (``documents``), and the run
  *   walks on once the case has what the step needs;
  * - an ``ask``: the answer in words is mapped to the facts asked by one model call
- *   (``suveryn_harness.facts.map_answer``), each value placed a proposed fact from this person;
+ *   (``suveryn_harness.facts.map_answer``), each value that is all in their words a proposed fact from this
+ *   person; the playbook says which wasn't (``unplaced`` with ``refused``, suveryn-tracker#439) and still waits;
  *   ``unknown`` (the quick reply) leaves them unknown. When nothing can be placed, the playbook says so
  *   and asks again in words (decision, 31 October 2026);
  * - the ``checkpoint``: a correction in words, mapped the same way over every fact, each a new

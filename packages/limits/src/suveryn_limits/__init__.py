@@ -222,8 +222,11 @@ class Facts(Area):
         6, "The most facts of one read that are asked for once more on their own; each is one call more.",
         "Chosen (suveryn-tracker#348, #394).")
     words_answer_tokens: int = a_limit(
-        512, "The room the model has to place an answer given in words onto the facts.",
-        "Chosen: a line per fact.")
+        1024, "The room the model has to place an answer given in words onto the facts.",
+        "Chosen (suveryn-tracker#439): some thirty tokens per fact in the reply's form, for a list of parties in one answer.")
+    beside_number_chars: int = a_limit(
+        60, "How far from a number a person writes its currency, its minus sign or a half is looked for.",
+        "Chosen (suveryn-tracker#439): the longest currency's name in our languages fits.")
     year_gap_chars: int = a_limit(
         12, "The most characters between a date's year and its day for them to be read as one date.",
         "Chosen: a comma, a full stop, a line or two.")

@@ -60,7 +60,8 @@ export const limits = {
     "read_answer_tokens": 6144,
     "asked_alone_chars": 8000,
     "asked_alone_facts": 6,
-    "words_answer_tokens": 512,
+    "words_answer_tokens": 1024,
+    "beside_number_chars": 60,
     "year_gap_chars": 12,
     "earliest_year": 1800,
     "latest_year": 2100
