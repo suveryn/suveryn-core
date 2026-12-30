@@ -16,7 +16,7 @@ import { CASE_118, CASE_124, CONVERSATION, MANAGES_109, MANAGES_118 } from "./sa
 import { Steps, type Step } from "./steps";
 import { hold, offline, replace } from "./fakeApi";
 import { AS_READER_123, CASE_TAKEN, CONVERSATIONS_DOWN, SHARED_TO_CHECK, TO_CHECK, UNREADABLE, USAGE_DOWN, VERSIONS, VERSIONS_STOPPED_FAILED } from "./sample";
-import { AS_READER, CACHE_OFF, EMPTY_OFFICE, KEY_TEST_DUE, NO_REFERENCES, NO_RUN, RUN_DONE, RUN_CANCELLED, RUN_FAILED, RUN_PAUSED, RUN_READING, RUN_STOPPED, RUN_SUGGESTING } from "./sample";
+import { AS_READER, CACHE_OFF, EMPTY_OFFICE, KEY_TEST_DUE, NO_REFERENCES, NO_RUN, PASSWORD_RESET, RUN_DONE, RUN_CANCELLED, RUN_FAILED, RUN_PAUSED, RUN_READING, RUN_STOPPED, RUN_SUGGESTING } from "./sample";
 import type { Lang } from "../i18n";
 
 type Preview = {
@@ -222,6 +222,11 @@ export const PREVIEWS: Preview[] = [
     render: app({ click: "Menu openen" }, { click: "Account: Test Beheerder" }, { click: "Beheer" }, { click: "Status" },
                 { scrollTo: "Fouten met een referentie" }) },
   { id: "b03-users", board: "B03", lang: "nl", title: "Gebruikers", render: admin("Gebruikers") },
+  { id: "b03-switch-off", board: "B03", lang: "nl", title: "Gebruikers: een account uitschakelen, wie neemt de dossiers over",
+    render: admin("Gebruikers", { click: "Acties voor Bram Goossens" }, { click: "Account uitschakelen…" }) },
+  { id: "b03-temporary-password", board: "B03", lang: "nl", title: "Gebruikers: een tijdelijk wachtwoord, één keer te zien",
+    setup: () => replace(PASSWORD_RESET),
+    render: admin("Gebruikers", { click: "Acties voor Bram Goossens" }, { click: "Wachtwoord opnieuw instellen" }, { click: "Opnieuw instellen" }) },
   { id: "b05-cases", board: "B05", lang: "nl", title: "Dossiers", render: admin("Dossiers") },
   { id: "b06-playbooks", board: "B06", lang: "nl", title: "Playbooks", render: admin("Playbooks") },
   { id: "b07-usage", board: "B07", lang: "nl", title: "Verbruik", render: admin("Verbruik") },
@@ -230,6 +235,8 @@ export const PREVIEWS: Preview[] = [
     setup: () => replace(USAGE_DOWN), render: admin("Verbruik") },
   { id: "b08-settings", board: "B08", lang: "nl", title: "Instellingen van het kantoor", render: admin("Instellingen") },
   { id: "b11-backups", board: "B11", lang: "nl", title: "Back-ups", render: admin("Back-ups") },
+  { id: "b11-recovery-sheet", board: "B11", lang: "nl", title: "Back-ups: het herstelblad",
+    render: admin("Back-ups", { click: "Herstelblad afdrukken" }) },
   // D01: the pattern, the four kinds
   { id: "d01-confirmation", board: "D01", title: "Confirmation: close a case",
     render: () => <CloseCaseDialog open kase={CASE_124} period="5y" onCloseCase={never} onCancel={nothing} /> },

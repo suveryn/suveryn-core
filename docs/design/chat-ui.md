@@ -12,8 +12,12 @@ This file says what the app does now; what is not built yet is named as such, an
 it. Where an artboard and this file disagree, this file wins; say so and the canvas gets fixed.
 
 The artboards are pictures, not code, and they are drawn in Dutch. Their HTML uses literal colour
-values: build with the tokens (`tokens.css` from suveryn-brand, v3.3) and the UI kit, never by
-copying a hex value from an artboard.
+values: build with the tokens (`tokens.css` from suveryn-brand) and the UI kit, never by copying a
+hex value from an artboard. In a stylesheet, `npm test` refuses any colour but a token or a token made
+see-through, any corner that isn't the brand's, a token given another value, and a token
+that doesn't exist (`packages/chat-ui/stylelint.config.mjs`). An exception for one line is named beside it,
+with why; those that hold everywhere (circles, avatars, corners under 5 px, a badge's own background) are in
+that file. It can't see a token used for the wrong thing, a font, nor a colour in a component.
 
 Interface text is quoted here in English, as `en.ts` has it or as proposed; the strings themselves
 are in `src/i18n/` (*Strings*, below).
@@ -54,8 +58,9 @@ These apply to every screen below.
   `oklch(0.62 0.12 230)`, chart-4 moss green `oklch(0.62 0.13 150)`; dark theme 0.58, 0.66, 0.64,
   0.63 at the same hues. Validated for colour-blind separation in both themes. Ochre on white is
   only 2.2:1, so every chart has a legend and *Show table*. A fifth series becomes "Other".
-- **Tables** (tokens v3.6): the header and a footer on `band`, rows on the page colour without
-  stripes, a hovered row `row-hover` (a cool blue-grey). A selected row has an ink bar on its left.
+- **Tables** (tokens v3.6), one in an answer too: the header and a footer on `band`, the header's text
+  dimmed, rows on the page colour without stripes, a hovered row `row-hover` (a cool blue-grey). A
+  selected row has an ink bar on its left.
   A row is never teal and never warm: its only teal is keyboard focus. A footer holds only what
   belongs to the whole table: the totals under Administration › Usage's per-user table, "Kept 180
   days." under the sign-in log with *Show all*, a link in ink (it takes you somewhere, it doesn't
@@ -92,7 +97,7 @@ These apply to every screen below.
 - **Navigation is never orange**: the active tab is underlined in ink, the active item of a side
   menu has an ink bar on its left and bold text.
 - **One notice box everywhere**: `surface-alt` (light) or `surface` (dark, one step lighter than
-  the page and a dialog) with a `line` border, radius 8, an icon on the left.
+  the page and a dialog) with a `line` border, `radius-notice` (8 px, for notices only), an icon on the left.
   The icon and the colour of the text carry the meaning (teal for a system status, ink otherwise),
   never the box: no white variant, no heavier border for errors.
 - **Warnings and errors are ink with their own icon** (triangle, cross, circle-alert). The brand has

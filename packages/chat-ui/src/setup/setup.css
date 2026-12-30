@@ -62,9 +62,8 @@ button { font: inherit; color: inherit; }
 .setup-register-ids { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .setup-register-ids .ui-eyebrow { margin-top: var(--space-2); }
 .setup-register-ids .ui-button { align-self: flex-start; margin-top: var(--space-3); }
-.setup-mono { margin: 0; font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: var(--text-ui-sm); overflow-wrap: anywhere; }
 /* the ID and the short fingerprint: on one line where there is room, else broken only at a hyphen or a space */
-.setup-mono-id { overflow-wrap: normal; }
+.setup-id { margin: 0; font-size: var(--text-ui-sm); }
 .setup-qr { margin: 0; flex: none; }
 .setup-how { margin: var(--space-4) 0 0; padding-left: 1.25rem; font-size: var(--text-ui); line-height: 1.6; color: var(--text-dim); }
 .setup-how b { color: var(--text); font-weight: 500; }

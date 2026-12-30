@@ -136,8 +136,10 @@
 .ui-tooltip { max-width: 240px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--text);
               color: var(--bg); font-size: var(--text-caption); line-height: var(--leading-caption);
               pointer-events: none; /* it never takes a click; tooltip.tsx keeps it while the pointer is on it */ }
+/* stylelint-disable-next-line declaration-property-value-disallowed-list -- the system's own colour, in Windows high contrast only */
 @media (forced-colors: active) { .ui-tooltip { border: 1px solid CanvasText; } }
 .ui-popover { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-2);
+              /* stylelint-disable-next-line no-unknown-custom-properties -- React Aria sets it on the popover */
               min-width: var(--trigger-width); box-shadow: var(--shadow-overlay); outline: none; }
 .ui-popover[data-entering] { animation: ui-pop 120ms ease-out; }
 @keyframes ui-pop { from { opacity: 0; transform: translateY(-4px); } }
@@ -153,6 +155,7 @@
 /* the chosen option of a choice of one: an ink dot in an icon's 16px box, never a check (Chosen, menus.tsx) */
 .ui-chosen { flex: none; justify-self: center; width: 8px; height: 8px; margin: 0 var(--space-1); border-radius: 50%; background: var(--text); }
 /* forced colours (Windows high contrast) drop backgrounds: keep the dot in the text's colour */
+/* stylelint-disable-next-line declaration-property-value-disallowed-list -- the system's own colour, in Windows high contrast only */
 @media (forced-colors: active) { .ui-chosen { background: CanvasText; forced-color-adjust: none; } }
 .ui-menu-item-label { font-size: var(--text-body-sm); font-weight: 500; }
 .ui-menu-item-desc { grid-column: 1; font-size: var(--text-caption); color: var(--text-dim); }
@@ -267,7 +270,7 @@
 .ui-rail-segment[data-done] { background: var(--text); }  /* a step done: ink (Filip, 8 November), not a system status */
 
 .ui-note { display: flex; gap: var(--space-3); align-items: flex-start; background: var(--surface-alt); border: 1px solid var(--line);
-           border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); font-size: var(--text-ui-sm); line-height: 1.55; color: var(--text-dim); }
+           border-radius: var(--radius-notice); padding: var(--space-3) var(--space-4); font-size: var(--text-ui-sm); line-height: 1.55; color: var(--text-dim); }
 .ui-note-icon { flex: none; display: flex; margin-top: 1px; color: var(--text); }
 
 .ui-facts { border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--bg); }
@@ -309,7 +312,7 @@
 .ui-drop { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; padding: 28px var(--space-4);
            border: 1.5px dashed oklch(from var(--ink) l c h / 0.28); border-radius: var(--radius-md); background: var(--bg); outline: none; }
 .ui-drop[data-focus-visible] { border-color: var(--focus-border); box-shadow: 0 0 0 3px var(--focus-glow); }
-.ui-drop-target { border-color: var(--accent); background: var(--surface-alt); }
+.ui-drop-target { border-color: var(--text); background: var(--surface-alt); }
 .ui-drop-icon { width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--surface-alt); display: flex;
                 align-items: center; justify-content: center; }
 .ui-drop-label { margin: 0; font-size: var(--text-control); font-weight: 600; }
@@ -390,7 +393,7 @@
 
 /* notices */
 .ui-notice { display: flex; gap: var(--space-3); align-items: flex-start; background: var(--surface-alt); border: 1px solid var(--line);
-             border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); font-size: var(--text-body-sm); line-height: 1.55; color: var(--text-dim); }
+             border-radius: var(--radius-notice); padding: var(--space-3) var(--space-4); font-size: var(--text-body-sm); line-height: 1.55; color: var(--text-dim); }
 /* One notice box everywhere (chat-ui.md section 1): the icon and the text carry the meaning, never the box. */
 .ui-notice[data-tone="warning"] .ui-note-icon { color: var(--text); }
 .ui-notice-title { display: block; color: var(--text); font-weight: 600; }

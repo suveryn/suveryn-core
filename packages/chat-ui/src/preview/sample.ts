@@ -269,7 +269,7 @@ const BACKUPS = {
   available: true, configured: true, target: "usb", retention_days: 30, last_attempt: ago(7 * HOUR),
   last_success: { at: ago(7 * HOUR), size: 1_234_567_890, on_target: 30, oldest: ago(30 * DAY), disk: "Samsung T7" }, last_error: null,
   key_test: { at: ago(12 * DAY), ok: true }, settings: { target: "usb", disk: "Samsung T7", protocol: null, address: null, user: null,
-  has_password: false, retention_days: 30, hour: 2, recipient: "test@kantoor.be", next_run: ago(-17 * HOUR) },
+  has_password: false, retention_days: 30, hour: 2, recipient: "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq", next_run: ago(-17 * HOUR) },
 };
 
 /** The installed playbooks (board B06): three certified, one of the office's own. */
@@ -625,3 +625,6 @@ export const refusal = (status: number, kind: string, code: string, params: Reco
 export const USAGE_DOWN: Route[] = [["GET", /^\/v1\/admin\/usage\?/, refusal(503, "unavailable", "system.database_unavailable")]];
 /** A new case under a number another case has (refused). */
 export const CASE_TAKEN: Route[] = [["POST", /^\/v1\/cases$/, refusal(409, "refused", "case.reference_exists")]];
+/** A reset password: the temporary one is seen once. */
+export const PASSWORD_RESET: Route[] = [["POST", /^\/v1\/admin\/users\/u-bram\/password$/, {
+  user: USERS.users.find((u) => u.sub === "u-bram"), password: "kq7m-tx42-rb9w-h3vd", address: "https://kantoor.local" }]];

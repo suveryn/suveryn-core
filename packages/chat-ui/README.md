@@ -18,7 +18,7 @@ ssh -N -L 8000:127.0.0.1:8000 -L 8180:127.0.0.1:8180 root@<gpu-host> -p <ssh-por
 Other commands:
 
 - `npm run generate`: write `src/generated` again from the gateway's description (see [below](#the-gateways-code-generated))
-- `npm test`: first that `src/generated` is what the gateway's description gives today, then the unit tests (SSE parsing, answer rendering, copy and download, that the brand files match `suveryn-brand`, the web setup's text and rules, and the Content-Security-Policy rules: `src/csp.test.ts`)
+- `npm test`: first that `src/generated` is what the gateway's description gives today, then the stylesheets' colours and corners (`npm run lint:css`, [Stylelint](https://stylelint.io)), then the unit tests (SSE parsing, answer rendering, copy and download, that the brand files match `suveryn-brand`, the web setup's text and rules, and the Content-Security-Policy rules: `src/csp.test.ts`)
 - `npm run brand:sync`: re-copy the brand files from `suveryn-brand` (see below)
 - `npm run typecheck`
 - `npm run build`: static files in `dist/` (the chat, `index.html`, and the appliance's web setup, `setup.html`), plus `THIRD-PARTY-NOTICES.txt`
@@ -184,7 +184,7 @@ SUVERYN_BRAND_REPO=../suveryn-brand npm run brand:sync -- <commit>   # from a lo
 
 The copies are committed, so building never needs the internet. `src/brand/brand-lock.json` records the commit and a hash of each file, and `npm test` fails if one is edited by hand. Never edit `tokens.css` or the brand files directly; change `suveryn-brand` and re-sync.
 
-**Colours are OKLCH** (brand tokens v3): every token in `tokens.css` is an `oklch()` value, exactly the colour its hex was, and every colour the library and the app derive from a token (a wash of the teal, the focus glow) is written as `oklch(from var(--token) l c h / alpha)`: the token's own hue and lightness with an alpha, never a new hex or rgba. The chart-colour test converts OKLCH to sRGB luminance (Ottosson's OKLab) for its contrast checks. Browsers draw both since 2023/24 (relative colour syntax: Chrome 119, Safari 16.4, Firefox 128), so there is no fallback.
+**Colours are OKLCH** (brand tokens v3): every token in `tokens.css` is an `oklch()` value, exactly the colour its hex was, and every colour the library and the app derive from a token (a wash of the teal, the focus glow) is written as `oklch(from var(--token) l c h / alpha)`: the token's own hue and lightness with an alpha, never a new hex or rgba. `npm test` refuses any other colour in a stylesheet, any corner that isn't the brand's and any token that doesn't exist: [`stylelint.config.mjs`](stylelint.config.mjs) holds the rules, [`src/styles/brand-check.test.ts`](src/styles/brand-check.test.ts) shows they refuse what they should. The chart-colour test converts OKLCH to sRGB luminance (Ottosson's OKLab) for its contrast checks. Browsers draw both since 2023/24 (relative colour syntax: Chrome 119, Safari 16.4, Firefox 128), so there is no fallback.
 
 **Text sizes come from the type scale** (brand tokens v3.2): `tokens.css` carries the brand's fourteen text styles as `--text-<style>` (the size), `--leading-<style>` and `--weight-<style>`, and the stylesheets say which style a thing has (`font-size: var(--text-ui-sm)`), never a pixel size of their own; `npm test` fails on a literal `font-size` in `app.css`, `ui.css` or `setup.css`. Weight and colour may vary within a style; size and family may not. Before v3.2 this UI had eighteen sizes of its own and the site fourteen; the scale is the fix for that drift.
 

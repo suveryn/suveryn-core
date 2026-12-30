@@ -15,7 +15,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "node scripts/generate.mjs --check && vitest run",
+    "test": "node scripts/generate.mjs --check && npm run lint:css && vitest run",
+    "lint:css": "stylelint \"src/**/*.css\"",
     "generate": "node scripts/generate.mjs",
     "typecheck": "tsc -b",
     "prebuild": "node scripts/notices.mjs",
@@ -54,6 +55,7 @@
     "playwright": "1.56.0",
     "pngjs": "7.0.0",
     "read-excel-file": "9.3.32",
+    "stylelint": "18.3.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.7",
     "vitest": "^5.0.3"

@@ -53,9 +53,9 @@ export function Support({ state, onBack, onDone, headingId }: Props) {
             <div className="setup-register">
               <div className="setup-register-ids">
                 <p className="ui-eyebrow">{t.applianceId}</p>
-                <p className="setup-mono setup-mono-id">{id.id}</p>
+                <p className="setup-id">{id.id}</p>
                 <p className="ui-eyebrow">{t.keyFingerprint}</p>
-                <p className="setup-mono setup-mono-id" title={groupedFingerprint(id.fingerprint)}>{shortFingerprint(id.fingerprint)}</p>
+                <p className="setup-id" title={groupedFingerprint(id.fingerprint)}>{shortFingerprint(id.fingerprint)}</p>
                 <CopyButton text={`${id.id}\n${groupedFingerprint(id.fingerprint)}`} label={t.copyBoth} copiedLabel={t.copied}
                             onFail={() => setCopyFailed(true)} />
                 {copyFailed && <p className="setup-detail-note" role="status">{t.copyFailed}</p>}
