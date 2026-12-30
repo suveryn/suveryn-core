@@ -273,7 +273,7 @@ span.chip-run { cursor: default; }
 /* the checks at the review (format 3): one line each, the rule's words and whether it holds */
 .run-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .run-check { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-body-sm); }
-.run-check > svg { flex: none; margin-top: 3px; color: var(--teal); }
+.run-check > svg { flex: none; margin-top: 3px; color: var(--teal-ink); }
 .run-check[data-status="fails"] > svg, .run-check[data-status="open"] > svg { color: var(--text); }
 .run-check-text { font-weight: 600; }
 /* On its own line: as .fact-note (inline-flex) the space before it collapsed, and the page and a screen reader read
@@ -314,7 +314,7 @@ span.chip-run { cursor: default; }
 .fact-issue { color: var(--text); }
 /* a case's run in the lists: ink while it waits for a person, teal only while sūveryn reads (board P04, 7) */
 .playbook-chip { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-caption); color: var(--text);
-                 padding: 2px var(--space-2); border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
+                 padding: 2px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-pill); white-space: nowrap; }
 .playbook-chip[data-status="reading"] { color: var(--teal-ink); border-color: var(--teal-ink); }
 .playbook-chip[data-status="paused"] { color: var(--text-dim); border-color: var(--line); }
 .playbook-reason textarea { width: 100%; min-height: 64px; padding: 11px var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-sm);
@@ -436,7 +436,7 @@ span.chip-run { cursor: default; }
 .answer-table-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }  /* white on the tinted page, as on G16 */
 .answer-table table { border-collapse: collapse; font-size: var(--text-body-sm); line-height: 1.45; }
 .answer-table th, .answer-table td { padding: var(--space-2) var(--space-2); border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
-.answer-table th { background: var(--surface-alt); font-weight: 600; white-space: nowrap; }
+.answer-table th { background: var(--band); color: var(--text-dim); font-weight: 600; white-space: nowrap; }
 .answer-table tr:last-child td { border-bottom: none; }
 /* Strictly confidential (§11): the band above the case header, in violet (tokens v3.4: confidential, with
    on-confidential for its text and icon); the switch in Members and access. */
@@ -465,7 +465,7 @@ span.chip-run { cursor: default; }
 /* Ask about (§10): the chip in the composer, and under each question what it was asked about. */
 .chip-about { height: 28px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-pill); background: var(--surface-alt);
               font-size: var(--text-caption); color: var(--text); white-space: nowrap; }
-.chip-about[data-hovered] { background: oklch(from var(--surface-alt) calc(l - 0.03) c h); }
+.chip-about[data-hovered] { background: var(--line); }
 .chip-about[aria-expanded="true"] { box-shadow: 0 0 0 1.5px var(--text-dim); }
 .chip-about-dim { color: var(--text-dim); }
 .chip-about-value { font-weight: 500; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
@@ -889,10 +889,10 @@ span.chip-run { cursor: default; }
 .temporary-password dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-6); margin: 0; font-size: var(--text-body-sm); }
 .temporary-password dt { color: var(--text-dim); }
 .temporary-password dd { margin: 0; overflow-wrap: anywhere; }
-.temporary-password-value { font-family: var(--font-mono); letter-spacing: 0.04em; }
+.temporary-password-value { letter-spacing: 0.04em; }
 .handover-table { width: 100%; border-collapse: collapse; font-size: var(--text-ui-sm); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .handover-table th, .handover-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
-.handover-table thead th { font-size: var(--text-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--text-dim); font-weight: 600; }
+.handover-table thead th { background: var(--band); font-size: var(--text-label); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--text-dim); font-weight: 600; }
 .handover-table tbody th { font-weight: 400; }
 .handover-table .ui-field { margin: 0; }
 /* Backups, editable (artboard 36) */
@@ -921,7 +921,6 @@ span.chip-run { cursor: default; }
 .recovery-sheet dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); }
 .recovery-sheet dt { color: var(--text-dim); }
 .recovery-sheet dd { margin: 0; overflow-wrap: anywhere; }
-.recovery-sheet-mono { font-family: var(--font-mono); }
 .recovery-sheet-key { font-size: var(--text-ui-sm); overflow-wrap: anywhere; padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .recovery-sheet ol { margin: 0; padding-left: 1.4em; }
 .recovery-sheet-kept { margin-top: var(--space-5); min-height: 4.5em; padding: var(--space-2) var(--space-3); border: 1px solid var(--text);
@@ -933,6 +932,7 @@ span.chip-run { cursor: default; }
   .ui-modal-overlay:has(.temporary-password) .ui-dialog-actions { display: none !important; }
   /* the recovery sheet printed the same way, with its own title */
   .recovery-sheet h2 { display: block; font-size: 20pt; margin: 0 0 12pt; }
+  /* stylelint-disable-next-line color-no-hex -- paper is white, whatever the theme */
   .ui-modal-overlay:has(.recovery-sheet), .ui-modal-overlay:has(.recovery-sheet) * { background: #fff !important; box-shadow: none !important; }
   .ui-modal-overlay:has(.recovery-sheet) [role="dialog"] { border: 0 !important; max-width: none !important; width: 100% !important; }
   body:has(.recovery-sheet) > *:not(:has(.recovery-sheet)) { display: none !important; }

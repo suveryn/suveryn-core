@@ -350,11 +350,11 @@ export function RecoverySheet({ status, onSaved }: { status: BackupStatus; onSav
           <dl>
             <dt>{m.sheetAppliance}</dt><dd>{window.location.hostname}</dd>
             <dt>{m.whereBackupsAre}</dt><dd>{where}</dd>
-            <dt>{t.keyFingerprint}</dt><dd className="recovery-sheet-mono">{keyFingerprint(s.recipient)}</dd>
+            <dt>{t.keyFingerprint}</dt><dd>{keyFingerprint(s.recipient)}</dd>
             <dt>{m.sheetMade}</dt><dd>{fmt.date(new Date())}</dd>
           </dl>
           {fresh
-            ? <><p>{m.sheetWithKey}</p><p className="recovery-sheet-mono recovery-sheet-key">{fresh.identity}</p></>
+            ? <><p>{m.sheetWithKey}</p><p className="recovery-sheet-key">{fresh.identity}</p></>
             : <p>{m.sheetNoKey}</p>}
           <h3>{m.sheetRestoreTitle}</h3>
           <ol>{m.sheetRestoreSteps.map((step) => <li key={step}>{step}</li>)}</ol>
