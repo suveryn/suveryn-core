@@ -164,6 +164,17 @@
    "strong": [
     "1 275 000"
    ]
+  },
+  {
+   "name": "an amount over two lines (suveryn-tracker#423)",
+   "answer": "It costs 1,200,000 euro [1].",
+   "passage": "The parties agree as follows.\nThe purchase price is one million\ntwo hundred thousand euros.\nThe keys follow later.",
+   "marked": [
+    "The purchase price is one million\ntwo hundred thousand euros."
+   ],
+   "strong": [
+    "one million\ntwo hundred thousand"
+   ]
   }
  ]
 }

@@ -505,6 +505,19 @@ def test_an_amount_written_as_a_share_is_worked_out_from_the_amount_it_is_a_shar
     assert {f.id: f for f in read_facts(DEED_INTAKE, response(vague, PASSAGES), {})}["deposit"].needs == "not_an_amount"
 
 
+def test_an_amount_over_two_lines_is_the_playbooks_price_and_its_share():
+    """Only the whole amount passes, not the part on either line (suveryn-tracker#423)."""
+    passages = [PASSAGES[0].model_copy(update={"text": PASSAGES[0].text.replace("EUR 412.500,00", "een miljoen\ntweehonderdduizend euro")}), PASSAGES[1]]
+    def read_with(price):
+        answer = {**ANSWER, "price": leaf(price, 1), "deposit": leaf("tien\nprocent van de koopprijs", 2)}
+        return {f.id: f for f in read_facts(DEED_INTAKE, response(answer, passages), {})}
+    right = read_with("EUR 1.200.000,00")
+    assert right["price"].issues == [] and right["deposit"].value == "EUR 120.000,00"
+    assert read_with("een miljoen\ntweehonderdduizend euro")["deposit"].value.startswith("120.000")
+    for part in ("EUR 200.000,00", "EUR 1.000.000,00"):
+        assert read_with(part)["price"].issues
+
+
 def test_an_amount_the_document_gives_as_approximate_goes_under_check():
     from suveryn_harness.facts import _by_meaning
     assert _by_meaning("amount", "ongeveer € 450.000", ["Een prijs van ongeveer € 450.000."], "comma") == ("approximate", None)

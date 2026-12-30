@@ -28,6 +28,7 @@ import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 
+from .lines import apart
 from .messages import message as msg
 from .schemas import Calculation
 from .values import Style, figure_value, read
@@ -402,7 +403,7 @@ class CalcRewriter:
             if at == -1:
                 continue
             pos = at + len(shown)
-            covered = "\n".join(passages[n - 1] for n in cited)
+            covered = apart(passages[n - 1] for n in cited)
             missing = [f for f in figures if f not in CONSTANTS and not held_by(f, covered, style)]
             holders = {n: {f for f in missing if held_by(f, p, style)} for n, p in enumerate(passages, 1)}
             added: list[int] = []
@@ -421,7 +422,7 @@ class CalcRewriter:
 
     def check_figures(self, cited_sources: list[str]) -> list[Calculation]:
         """Fill in ``figures_not_in_sources`` against the passages the answer cites; return the calculations."""
-        text = "\n".join(cited_sources)
+        text = apart(cited_sources)
         for calc, figures, style in zip(self.calculations, self._figures, self._styles, strict=True):
             calc.figures_not_in_sources = [f for f in figures if f not in CONSTANTS and not held_by(f, text, style)]
         return self.calculations

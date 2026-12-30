@@ -1,8 +1,11 @@
 """suveryn-tracker#11: each citation is checked against its own passage (suveryn_harness.support)."""
 
+import json
+
 import pytest
 from suveryn_harness import Calculation, Citation, SourceRef
-from suveryn_harness.support import citation_issues
+from suveryn_harness.lines import apart
+from suveryn_harness.support import citation_issues, unverified_figures
 
 
 def passage(text: str) -> Citation:
@@ -206,3 +209,55 @@ def test_a_sentences_first_word_and_a_date_in_words_are_no_false_failure():
     assert flagged("The deed was signed on 12 March 2021 [1].",
                    "Signed on the eleventh day of March two thousand and twenty-one.") == ["12 March 2021"]
     assert flagged("De akte dateert van 2020 [1].", "Verleden op twaalf maart tweeduizend eenentwintig.") == ["2020"]
+
+
+@pytest.mark.parametrize("source, right, wrong", [
+    ("The purchase price is one million\ntwo hundred thousand euros.", "The price is 1,200,000 euros", ["The price is 200,000 euros", "The price is 1,000,000 euros"]),
+    ("De koopprijs bedraagt een miljoen\ntweehonderdduizend euro.", "De prijs is 1.200.000 euro", ["De prijs is 200.000 euro", "De prijs is 1.000.000 euro"]),
+    ("Le prix est d'un million\ndeux cent mille euros.", "Le prix est de 1.200.000 euros", ["Le prix est de 200.000 euros", "Le prix est de 1.000.000 euros"]),
+])
+def test_an_amount_over_two_lines_is_held_as_one(source, right, wrong):
+    """The check once turned round: it flagged the right price and passed a part of it (suveryn-tracker#423)."""
+    assert citation_issues(right + " [1].", [passage(source)], []) == [] and unverified_figures(right + ".", [], source) == []
+    for answer in wrong:
+        assert len(unverified_figures(answer + ".", [], source)) == 1
+
+
+def test_the_end_of_one_passage_never_runs_on_into_the_next():
+    assert unverified_figures("The rent is 100,000 euros.", [], apart(["The rent is one hundred thousand", "five hundred euros is the deposit."])) == []
+    assert unverified_figures("The rent is 100,500 euros.", [], apart(["The rent is one hundred thousand", "five hundred euros is the deposit."])) == ["100,500"]
+
+
+def test_every_check_reads_the_passages_apart():
+    """The chat's source, a calculation's cited passages and a playbook's (suveryn-tracker#423)."""
+    from suveryn_harness.calc import CalcRewriter
+    from suveryn_harness.facts import read_facts
+    from suveryn_harness.schemas import ChatResponse
+    from suveryn_harness.service import _source
+    from suveryn_playbooks import DEED_INTAKE
+    two = [passage("The rent is one hundred thousand"), passage("five hundred euros is the deposit.")]
+    assert unverified_figures("The rent is 100,500 euros.", [], _source(two)) == ["100,500"]
+
+    calc = CalcRewriter(_source(two), [(c.text, None) for c in two])
+    calc.feed("[[calc: 100500 * 2]]")
+    calc.flush()
+    [checked] = calc.check_figures([c.text for c in two])
+    assert "100500" in checked.figures_not_in_sources
+
+    answer = {f.id: [] if f.kind == "list" else {"value": None, "sources": []} for f in DEED_INTAKE.facts} | {"price": {"value": "100,500 euros", "sources": []}}
+    facts = {f.id: f for f in read_facts(DEED_INTAKE, ChatResponse(id="x", answer=json.dumps(answer), model="m", citations=two), {})}
+    assert facts["price"].issues == ["100,500"]
+
+
+def test_calculations_and_questions_are_read_apart_too():
+    """A figure is held by one passage or one message, never by the end of one and the start of the next (suveryn-tracker#423)."""
+    from suveryn_harness.calc import CalcRewriter
+    from suveryn_harness.service import _asked
+    from suveryn_harness.schemas import ChatMessage, ChatRequest
+    texts = ["The rent is one hundred thousand", "five hundred euros is the deposit.", "In all 100,500 euros is due."]
+    calc = CalcRewriter(apart(texts), [(t, None) for t in texts])
+    answer = calc.feed("[[calc: 100500 * 2]]") + calc.flush()
+    assert "[3]" in calc.cite_figures(answer, texts, {1, 2})  # the first two hold it together only when they run on
+
+    asked = _asked(ChatRequest(messages=[ChatMessage(role="user", content=t) for t in texts[:2]]))
+    assert unverified_figures("That is 100,500 euros.", [], "", asked) == ["100,500"]

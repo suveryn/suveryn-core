@@ -1,6 +1,6 @@
 """The harness's modules import one way only (decision of 10 November 2026): what a module may use sits in a lower
-layer. ``values`` reads amounts, numbers and dates for everything above it and uses only the languages' words, so a
-check, a marking and a playbook's facts can't come to read a figure their own way again."""
+layer. ``values`` reads amounts, numbers and dates for everything above it and uses only the languages' words and
+where a line ends, so a check, a marking and a playbook's facts can't come to read a figure their own way again."""
 import ast
 from pathlib import Path
 
@@ -9,7 +9,7 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "suveryn_harness"
 # Lowest first. A module may import only from modules in a lower layer.
 LAYERS = [
     {"settings"},                                                              # how settings are read from the environment
-    {"language", "messages", "released", "models"},                            # each language's words; the registry of codes and its released list; the models (manifest)
+    {"language", "lines", "messages", "released", "models"},                   # each language's words; where a line ends; the registry of codes and its released list; the models (manifest)
     {"values", "identifiers", "names", "schemas", "config", "audit", "usage", "guard", "thinking"},  # reading, names, shapes, settings
     {"calc", "terms", "grounding", "llm", "history", "pool"},                  # computing, terms, the prompt, the model client, a conversation's history, the model server's cache shared out
     {"marking"},                                                               # where a claim's support is in its passage
@@ -33,8 +33,9 @@ def test_every_module_has_a_layer():
     assert {p.stem for p in SRC.glob("*.py")} == set().union(*LAYERS)
 
 
-def test_values_uses_only_the_languages_words():
-    assert _imports(SRC / "values.py") == {"language"}
+def test_values_uses_only_the_languages_words_and_where_a_line_ends():
+    assert _imports(SRC / "values.py") == {"language", "lines"}
+    assert _imports(SRC / "lines.py") == set()
     assert _imports(SRC / "language.py") == set()  # its thresholds come from the limits register, a package below
 
 

@@ -13,19 +13,20 @@ and English, and ``tests/reading_cases.json`` says what each form means:
 
 Deterministic and small on purpose: a value it can't read is left alone (no warning made up), and what uses it
 still compares facts with their passage, never with what a model thinks they mean. Of the harness it uses only
-the languages' words (``language``).
+the languages' words (``language``) and where a line end is no break (``lines``).
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from datetime import date
 from decimal import Decimal
 from typing import Literal
 
 from .language import NUMBER_WORDS, any_of, fold, table, together, words
+from .lines import unwrapped
 from suveryn_limits import limits
 
 # The words for numbers and the months' names come from the languages' files (``language``), generated from the
@@ -269,8 +270,16 @@ def _real(day: int, month: int, year: int) -> bool:
 def read(text: str, style: Style = None) -> list[Found]:
     """Every amount, number and date in a text, in order, as one reader sees them for the whole harness (the
     citation check, the source marking, a playbook's facts and checks): ``reading_cases.json`` says what each written
-    form means. ``style``: how the document writes decimals (``decimal_style``). Dates are read first, so a date's
-    figures are no amounts; then figures, with a scale word after them; then numbers in words."""
+    form means. ``style``: how the document writes decimals (``decimal_style``). A line end inside an amount or a date
+    is read over (``lines``, suveryn-tracker#423)."""
+    whole, at = unwrapped(text, number_and_word)
+    found = _read(whole, style)
+    return found if at is None else [replace(f, start=at[f.start], end=at[f.end - 1] + 1) for f in found]
+
+
+def _read(text: str, style: Style) -> list[Found]:
+    """``read`` for a text whose lines were never cut. Dates are read first, so a date's figures are no amounts; then
+    figures, with a scale word after them; then numbers in words."""
     out: list[Found] = []
 
     def free(a: int, z: int) -> bool:
@@ -312,6 +321,12 @@ def read(text: str, style: Style = None) -> list[Found]:
     for f in _word_numbers(text):
         add(f)
     return sorted(out, key=lambda f: f.start)
+
+
+def number_and_word(a: str, z: str) -> bool:
+    """Whether a hyphen at a line end stands between a number and another word or number ("three-" / "year lease",
+    "ten-" / "twenty years"), rather than inside one number or a month ("twenty-" / "five", "sept-" / "ember")."""
+    return _pieces(a) is not None and number([a + z]) is None and fold(a + z) not in MONTHS
 
 
 def _spans(text: str) -> list[re.Match]:
