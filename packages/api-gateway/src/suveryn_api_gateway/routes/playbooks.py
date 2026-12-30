@@ -463,7 +463,8 @@ async def say_in_run(case_id: str, run_id: str, body: SayIn, request: Request):
     - a ``request``: the documents just added to the case come with it (``documents``), and the run
       walks on once the case has what the step needs;
     - an ``ask``: the answer in words is mapped to the facts asked by one model call
-      (``suveryn_harness.facts.map_answer``), each value placed a proposed fact from this person;
+      (``suveryn_harness.facts.map_answer``), each value that is all in their words a proposed fact from this
+      person; the playbook says which wasn't (``unplaced`` with ``refused``, suveryn-tracker#439) and still waits;
       ``unknown`` (the quick reply) leaves them unknown. When nothing can be placed, the playbook says so
       and asks again in words (decision, 31 October 2026);
     - the ``checkpoint``: a correction in words, mapped the same way over every fact, each a new
@@ -497,33 +498,42 @@ async def say_in_run(case_id: str, run_id: str, body: SayIn, request: Request):
     elif step.kind == "ask":
         asked = await run_in_threadpool(runtime.unanswered, run, step)
         labels = runtime.askable(pb, asked, run.language)  # a list the documents named none of: its first entry's values
-        mapped = {} if body.unknown or not text else await _mapped(request, labels, {}, text, _choices(pb, labels, run.language))
+        labels |= {fid: pb.wording(run.language).label(fid) for fid in runtime.refused_open(run, step) if fid not in labels}
+        values, refused = ({}, []) if body.unknown or not text else await _mapped(request, pb, labels, {}, text, run.language)
         # A choice placed in words that are none of its options is no value: dropped here it would leave the fact empty
-        # without a word (the GPU round's playbook runs, 5 November: the care mandate's pay), so it counts as unplaced.
-        mapped = {k: v for k, v in mapped.items() if runtime.normalise(pb, k, v, run.language)}
-        if not body.unknown and not mapped and said_unknown(text, labels):
+        # without a word (the GPU round's playbook runs, 5 November: the care mandate's pay), so it counts as refused.
+        mapped = {k: v for k, v in values.items() if runtime.normalise(pb, k, v, run.language)}
+        unknown = [] if body.unknown else said_unknown(text, labels)
+        refused = [k for k in (*refused, *(k for k in values if k not in mapped)) if k not in unknown]
+        if not body.unknown and not mapped and not refused and unknown:
             pass  # "nog niet bekend" in words: as the quick reply, they stay unknown (VM regression 03c8f74, finding 8)
         elif not body.unknown and not mapped:
-            await run_in_threadpool(store.say, run, "playbook", pb.id, "", step.id, {"kind": "unplaced", "facts": asked})
+            await run_in_threadpool(store.say, run, "playbook", pb.id, "", step.id,
+                                    {"kind": "unplaced", "facts": asked, **({"refused": refused} if refused else {})})
             return await run_in_threadpool(store.get, uuid.UUID(run.id), cid)
-        run = await run_in_threadpool(runtime.answer_ask, run, pb, step, mapped, username)
+        run = await run_in_threadpool(runtime.answer_ask, run, pb, step, mapped, username, True, refused)
     else:
         current = {f.id: f.value for f in run.facts}
         labels = _checkpoint_labels(pb, run)
-        mapped = await _mapped(request, labels, current, text, _choices(pb, labels, run.language)) if text else {}
-        changed = {k: v for k, v in mapped.items() if v.strip() and v.strip() != current.get(k, "")}
-        unknown = [] if changed else said_unknown(text, labels)
+        values, refused = await _mapped(request, pb, labels, current, text, run.language) if text else ({}, [])
+        changed = {k: v for k, v in values.items() if v.strip() and v.strip() != current.get(k, "")}
+        named = said_unknown(text, labels)
+        refused = [k for k in refused if k not in named]
+        unknown = [] if changed or refused else named
         if unknown and not any(current.get(f) for f in unknown):
             # "Bodemattest: nog niet bekend." of a fact that is unknown already: said so, rather than "that couldn't be
             # placed" (VM regression 03c8f74, finding 8). A value isn't emptied in words, as it isn't on a card.
             await run_in_threadpool(store.say, run, "playbook", pb.id, "", step.id, {"kind": "already_unknown", "facts": unknown})
             return await run_in_threadpool(store.get, uuid.UUID(run.id), cid)
+        unplaced = {"kind": "unplaced", **({"refused": refused} if refused else {})}
         if not changed:
-            await run_in_threadpool(store.say, run, "playbook", pb.id, "", step.id, {"kind": "unplaced"})
+            await run_in_threadpool(store.say, run, "playbook", pb.id, "", step.id, unplaced)
             return await run_in_threadpool(store.get, uuid.UUID(run.id), cid)
         run = await run_in_threadpool(runtime.correct, run, pb, step, changed, username)
         for fid, value in changed.items():
             await run_in_threadpool(store.say, run, "playbook", pb.id, "", step.id, {"kind": "changed", "fact": fid, "value": value})
+        if refused:
+            await run_in_threadpool(store.say, run, "playbook", pb.id, "", step.id, unplaced)
         await log_access(request, cid, "playbook_answered", {"playbook": pb.id, "run": run.id, "step": step.id})
         return await run_in_threadpool(store.get, uuid.UUID(run.id), cid)
     await log_access(request, cid, "playbook_answered", {"playbook": pb.id, "run": run.id, "step": step.id})
@@ -594,15 +604,16 @@ async def set_run_fact(case_id: str, run_id: str, fact_id: str, body: FactIn, re
 
 def _checkpoint_labels(pb: Playbook, run: Run) -> dict[str, str]:
     """What a correction in words at the checkpoint may land on: every fact the run has (a list's entries by
-    path), and, for a list, one entry beyond the last, so "a third founder, Anna Peeters" adds one."""
+    path), and, for a list, the values its entries lack ("Anna brings in EUR 5,000") and one entry beyond the last, so
+    "a third founder, Anna Peeters" adds one."""
     from ..playbook_runtime import entry_paths, shown_facts
     words = pb.wording(run.language)
     out = {f.id: words.label(f.id) for f in shown_facts(run.facts)}
     for f in pb.facts:
         if f.kind == "list":
             last = max((int(fid[len(f.id) + 1:].split("]")[0]) for fid in out if fid.startswith(f"{f.id}[")), default=0)
-            for path in entry_paths(pb, f.id, last + 1):
-                out[path] = words.label(path)
+            for path in (p for n in range(1, last + 2) for p in entry_paths(pb, f.id, n)):
+                out.setdefault(path, words.label(path))
     return out
 
 
@@ -617,18 +628,20 @@ def _choices(pb: Playbook, labels: dict[str, str], language: str) -> dict[str, d
     return out
 
 
-async def _mapped(request: Request, labels: dict[str, str], current: dict[str, str], text: str,
-                  choices: dict[str, dict[str, str]] | None = None) -> dict[str, str]:
-    """An answer in words as values per fact (one plain model call); 503 if the model can't be asked."""
+async def _mapped(request: Request, pb: Playbook, labels: dict[str, str], current: dict[str, str], text: str,
+                  language: str) -> tuple[dict[str, str], list[str]]:
+    """An answer in words as values per fact (one plain model call), and the facts given a value that isn't all in the
+    person's words, but for one the fact says already, which changes nothing; 503 if the model can't be asked."""
     owner = owner_of(request)
     try:
-        mapped, response = await map_answer(lambda req: request.app.state.chat.answer(req, owner), labels, current, text, choices)
-        # Counts only (an answer may hold a client's details): how many lines the model wrote, how many it placed.
-        log.info("answer in words: %d line(s) from the model, %d of %d fact(s) placed", len(response.answer.strip().splitlines()),
-                 len(mapped), len(labels))
+        mapped, response = await map_answer(lambda req: request.app.state.chat.answer(req, owner), labels, current, text,
+                                            _choices(pb, labels, language), {fid: pb.leaf_kind(fid) for fid in labels})
+        # Counts only (an answer may hold a client's details): how many values the model gave that are the person's.
+        log.info("answer in words: %d of %d fact(s) placed, %d refused, %d character(s) from the model", len(mapped.values),
+                 len(labels), len(mapped.refused), len(response.answer))
     except (BackendError, Busy):  # Busy: no share of the model's pool in time (suveryn-tracker#187); the same advice
         raise Problem("model.unavailable", "The model isn't available to read this answer; try again in a moment.") from None
-    return mapped
+    return mapped.values, [fid for fid, value in mapped.refused.items() if value != current.get(fid)]
 
 
 @router.put("/v1/cases/{case_id}/playbooks/runs/{run_id}/facts", response_model=Run, responses=refusals(404, 409, 422, 429))

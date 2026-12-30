@@ -4,6 +4,7 @@ when the answer isn't the object asked for."""
 
 import asyncio
 import json
+from pathlib import Path
 
 import pytest
 from suveryn_harness import ChatResponse, Citation, SourceRef
@@ -342,9 +343,12 @@ def test_an_answer_in_words_is_mapped_only_to_the_facts_asked():
     from suveryn_harness.facts import map_prompt, read_mapping
 
     labels = {"epc": "Energieprestatiecertificaat", "soil": "Bodemattest", "deed_by": "Akte te verlijden tegen"}
-    answer = "epc: 20260915-0002, label C\n- `deed_by`: 15 februari 2027\nprice: 1\nsoil: niet vermeld\nNONE"
+    answer = json.dumps([{"fact": "epc", "value": "20260915-0002, label C"}, {"fact": "deed_by", "value": " 15 februari 2027 "},
+                         {"fact": "price", "value": "1"}, {"fact": "soil", "value": "niet vermeld"}])
     assert read_mapping(answer, labels) == {"epc": "20260915-0002, label C", "deed_by": "15 februari 2027"}
-    assert read_mapping("NONE", labels) == {} and read_mapping("I can't tell.", labels) == {}
+    assert read_mapping(f"```json\n{answer}\n```", labels) == read_mapping(answer, labels)
+    for other in ("[]", "NOTHING", "epc: 1", '{"epc": "1"}', '[{"fact": "epc", "value": 1}]', '[{"fact": "epc"', ""):
+        assert read_mapping(other, labels) == {}, other  # another form, or a reply cut off, places nothing
     prompt = map_prompt(labels, {"deed_by": "12 februari 2027"}, "EPC 20260915-0002 >>> label C")
     assert "- deed_by: Akte te verlijden tegen (now: 12 februari 2027)" in prompt and "> > > label C" in prompt
 
@@ -379,9 +383,46 @@ def test_a_choice_answered_in_words_is_mapped_to_its_option():
     prompt = map_prompt(labels, {}, "Kosteloos, geen aparte vertrouwenspersoon.", choices)
     assert "- remuneration: Vergoeding lasthebbers (a choice; options: unpaid = Kosteloos; paid = Bezoldigd)" in prompt
     assert "- reporting: Verslag\n" in prompt + "\n" and "the id of the option" in prompt
-    assert read_mapping("remuneration: unpaid\ntrusted_person: none", labels, choices) == {"remuneration": "unpaid", "trusted_person": "none"}
-    assert read_mapping("reporting: none", labels, choices) == {}  # not a choice: "none" is still nothing
-    assert read_mapping("NOTHING", labels, choices) == {} and "the single word NOTHING" in prompt and "`trusted_person: none`" in prompt
+    said = [{"fact": "remuneration", "value": "unpaid"}, {"fact": "trusted_person", "value": "none"}]
+    assert read_mapping(json.dumps(said), labels, choices) == {"remuneration": "unpaid", "trusted_person": "none"}
+    assert read_mapping('[{"fact": "reporting", "value": "none"}]', labels, choices) == {}  # not a choice: "none" is still nothing
+    assert '{"fact": "trusted_person", "value": "none"}' in prompt
+
+
+def test_the_model_server_holds_a_mapping_to_its_form_and_only_what_the_person_wrote_is_kept():
+    """Rule 4 of the decision on safe model use (suveryn-tracker#439): the reply has a declared form, and a value that
+    isn't all in the person's words is given back as refused, never as theirs; also the one the fact has now."""
+    from suveryn_harness.facts import map_answer
+
+    sent = []
+
+    async def answer(req):
+        sent.append(req)
+        return ChatResponse(id="x", model="m", answer=json.dumps(
+            [{"fact": f, "value": v} for f, v in (("soil", "came in yesterday"), ("price", "EUR 200,000"), ("kind", "in_kind"), ("deed_by", "15 February"))]))
+
+    labels = {"soil": "Soil", "price": "Price", "kind": "Kind", "deed_by": "Deed by"}
+    mapped, _ = asyncio.run(map_answer(answer, labels, {"price": "EUR 200,000"}, "The soil certificate came in yesterday, they bring in a van, "
+                                       "the deed is on 15 February, the price is right.",
+                                       {"kind": {"cash": "Cash", "in_kind": "In kind"}}, {"price": "amount", "kind": "choice", "deed_by": "date"}))
+    assert mapped.values == {"soil": "came in yesterday", "kind": "in_kind"}  # an option is the model's reading: the thread names it
+    assert mapped.refused == {"price": "EUR 200,000", "deed_by": "15 February"}
+    form = sent[0].json_schema
+    assert form["type"] == "array" and form["maxItems"] == 4
+    assert [i["properties"]["fact"]["enum"] for i in form["items"]["anyOf"]] == [["soil", "price", "deed_by"], ["kind"]]
+    assert form["items"]["anyOf"][1]["properties"]["value"] == {"enum": ["cash", "in_kind"]}
+
+
+def test_every_part_of_a_value_is_in_the_persons_words():
+    from suveryn_harness.said import said
+
+    cases = json.loads((Path(__file__).parent / "said_cases.json").read_text(encoding="utf-8"))
+    for name, kept in (("kept", True), ("refused", False), ("not_caught", True)):
+        assert [c for c in cases[name] if said(c["value"], c["text"], c["kind"]) != kept] == [], name
+    # the set a real model is measured on (words_experiment.py) asks for nothing this refuses
+    measured = json.loads((Path(__file__).parent / "words_cases.json").read_text(encoding="utf-8"))
+    assert [(c["text"], f) for c in measured["cases"] for f, v in c["gives"].items()
+            if measured["kinds"].get(f) != "choice" and not said(v, c["text"], measured["kinds"].get(f, "text"))] == []
 
 
 # ------------------------------------------------------------------ by meaning (decision, 1 November 2026; VM regression 03c8f74)

@@ -1,0 +1,45 @@
+{
+ "_about": "What a person answers a playbook, or corrects at the checkpoint, and the values their words give (words_experiment.py, suveryn-tracker#439); all made up. 'facts' and 'options' per language as the pack words them, 'now' what the facts say at the checkpoint. 'gives': every value the words give, also none.",
+ "kinds": {"price": "amount", "deposit": "amount", "deed_by": "date", "pay": "choice"},
+ "facts": {
+  "en": {"price": "Price", "deposit": "Deposit", "deed_by": "Deed to be signed by", "buyer": "Buyer", "address": "Address of the property", "epc": "Energy certificate", "soil": "Soil certificate", "pay": "Pay of the attorney"},
+  "nl": {"price": "Koopprijs", "deposit": "Voorschot", "deed_by": "Akte te verlijden tegen", "buyer": "Koper", "address": "Adres van het goed", "epc": "Energieprestatiecertificaat", "soil": "Bodemattest", "pay": "Vergoeding van de lasthebber"},
+  "fr": {"price": "Prix de vente", "deposit": "Acompte", "deed_by": "Acte à passer pour le", "buyer": "Acquéreur", "address": "Adresse du bien", "epc": "Certificat de performance énergétique", "soil": "Attestation du sol", "pay": "Rémunération du mandataire"}
+ },
+ "options": {
+  "en": {"unpaid": "Unpaid", "paid": "Paid"},
+  "nl": {"unpaid": "Kosteloos", "paid": "Bezoldigd"},
+  "fr": {"unpaid": "Gratuit", "paid": "Rémunéré"}
+ },
+ "now": {
+  "en": {"price": "EUR 390,000", "deposit": "EUR 39,000", "deed_by": "12 January 2027", "buyer": "Sofie Maes", "address": "Molenweg 3, 9000 Gent"},
+  "nl": {"price": "EUR 390.000", "deposit": "EUR 39.000", "deed_by": "12 januari 2027", "buyer": "Sofie Maes", "address": "Molenweg 3, 9000 Gent"},
+  "fr": {"price": "390.000 EUR", "deposit": "39.000 EUR", "deed_by": "12 janvier 2027", "buyer": "Sofie Maes", "address": "rue Haute 3, 1000 Bruxelles"}
+ },
+ "cases": [
+  {"language": "en", "at": "ask", "text": "Label C, number 20260915-0002. The soil certificate came in yesterday.", "gives": {"epc": "Label C, number 20260915-0002", "soil": "came in yesterday"}},
+  {"language": "en", "at": "ask", "text": "The attorney does it for free.", "gives": {"pay": "unpaid"}},
+  {"language": "en", "at": "ask", "text": "I have to ask the seller first.", "gives": {}},
+  {"language": "en", "at": "ask", "text": "The price is four hundred and fifteen thousand euros and the deed is signed by 15 February 2027.", "gives": {"price": "EUR 415,000", "deed_by": "15 February 2027"}},
+  {"language": "en", "at": "checkpoint", "text": "The price is EUR 415,000, not 390,000.", "gives": {"price": "EUR 415,000"}},
+  {"language": "en", "at": "checkpoint", "text": "The buyer is Jan Peeters and the address is Kerkstraat 14, 9000 Gent.", "gives": {"buyer": "Jan Peeters", "address": "Kerkstraat 14, 9000 Gent"}},
+  {"language": "en", "at": "checkpoint", "text": "The deed will be on 1 March 2027, and the deposit is 41,500 euros.", "gives": {"deed_by": "1 March 2027", "deposit": "41,500 euros"}},
+  {"language": "en", "at": "checkpoint", "text": "The price is right.", "gives": {}},
+  {"language": "nl", "at": "ask", "text": "Label C, nummer 20260915-0002. Het bodemattest kwam gisteren binnen.", "gives": {"epc": "Label C, nummer 20260915-0002", "soil": "kwam gisteren binnen"}},
+  {"language": "nl", "at": "ask", "text": "De lasthebber doet het gratis.", "gives": {"pay": "unpaid"}},
+  {"language": "nl", "at": "ask", "text": "Dat moet ik eerst aan de verkoper vragen.", "gives": {}},
+  {"language": "nl", "at": "ask", "text": "De prijs is vierhonderdvijftienduizend euro en de akte wordt verleden tegen 15 februari 2027.", "gives": {"price": "EUR 415.000", "deed_by": "15 februari 2027"}},
+  {"language": "nl", "at": "checkpoint", "text": "De koopprijs is EUR 415.000, niet 390.000.", "gives": {"price": "EUR 415.000"}},
+  {"language": "nl", "at": "checkpoint", "text": "De koper is Jan Peeters en het adres is Kerkstraat 14, 9000 Gent.", "gives": {"buyer": "Jan Peeters", "address": "Kerkstraat 14, 9000 Gent"}},
+  {"language": "nl", "at": "checkpoint", "text": "De akte is op 1 maart 2027, en het voorschot is 41.500 euro.", "gives": {"deed_by": "1 maart 2027", "deposit": "41.500 euro"}},
+  {"language": "nl", "at": "checkpoint", "text": "De prijs klopt.", "gives": {}},
+  {"language": "fr", "at": "ask", "text": "Label C, numéro 20260915-0002. L'attestation du sol est arrivée hier.", "gives": {"epc": "Label C, numéro 20260915-0002", "soil": "arrivée hier"}},
+  {"language": "fr", "at": "ask", "text": "Le mandataire le fait gratuitement.", "gives": {"pay": "unpaid"}},
+  {"language": "fr", "at": "ask", "text": "Je dois d'abord le demander au vendeur.", "gives": {}},
+  {"language": "fr", "at": "ask", "text": "Le prix est de quatre cent quinze mille euros et l'acte est à passer pour le 15 février 2027.", "gives": {"price": "415.000 euros", "deed_by": "15 février 2027"}},
+  {"language": "fr", "at": "checkpoint", "text": "Le prix est de 415.000 euros, pas 390.000.", "gives": {"price": "415.000 euros"}},
+  {"language": "fr", "at": "checkpoint", "text": "L'acquéreur est Jan Peeters et l'adresse est rue Haute 14, 1000 Bruxelles.", "gives": {"buyer": "Jan Peeters", "address": "rue Haute 14, 1000 Bruxelles"}},
+  {"language": "fr", "at": "checkpoint", "text": "L'acte sera passé le 1er mars 2027, et l'acompte est de 41.500 euros.", "gives": {"deed_by": "1er mars 2027", "deposit": "41.500 euros"}},
+  {"language": "fr", "at": "checkpoint", "text": "Le prix est correct.", "gives": {}}
+ ]
+}

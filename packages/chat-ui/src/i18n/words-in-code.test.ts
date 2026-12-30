@@ -18,7 +18,7 @@ const NOT_READ = /^(i18n|setup\/i18n|preview)\/|\.test\.tsx?$/;
 const NOT_WORDS = new Set(["formal_address", "file_markers"]);
 // Words of Dutch or French that are also English, or the code's own (as harness/tests/test_language.py), and
 // where one file uses another as a name (an icon's).
-const ALSO_CODE = new Set(["day", "week", "month", "year", "workday", "eur", "usd", "gbp", "later", "exact"]);
+const ALSO_CODE = new Set(["day", "week", "month", "year", "workday", "eur", "usd", "gbp", "later", "exact", "min"]);
 const ALSO_CODE_IN: Record<string, string[]> = { "ui/allowedIcons.ts": ["mars", "van"] };
 
 const fold = (s: string) => s.normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "");

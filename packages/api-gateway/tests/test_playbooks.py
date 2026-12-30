@@ -816,6 +816,11 @@ def test_only_so_many_runs_read_at_once(runs, monkeypatch):
 
 # ------------------------------------------------------------------ a playbook is a conversation (handover of 30 October 2026)
 
+def placed(**values: str) -> str:
+    """The model's reply that places a person's words, in its form (``facts.map_schema``)."""
+    return json.dumps([{"fact": fact, "value": value} for fact, value in values.items()])
+
+
 @pytest.fixture
 def talking(runs):
     """An office whose model reads the table, and maps an answer in words to what ``replies`` holds next."""
@@ -1020,25 +1025,25 @@ def test_people_answer_and_correct_a_playbook_in_words(talking):
     run = wait_for(c, url, alice, "waiting")
     assert run["step"] == "missing" and run["turns"][-1]["meta"]["kind"] == "ask"
     # an answer the model can't place: the playbook asks again in words, the step waits
-    replies.append("NONE")
+    replies.append("[]")
     run = c.post(url + "/say", json={"text": "Dat weet ik niet zo goed."}, headers=bob).json()
     assert run["step"] == "missing" and run["turns"][-1]["meta"]["kind"] == "unplaced" and run["turns"][-2]["by"] == "bob.test"
     # an answer it can place: a proposed fact from that person, and on to the checkpoint
-    replies.append("cadastral: Gent 5e afd., sectie B, nr. 123\nprice: 1")  # price wasn't asked: ignored
+    replies.append(placed(cadastral="Gent 5e afd., sectie B, nr. 123", price="1"))  # price wasn't asked: ignored
     run = c.post(url + "/say", json={"text": "Kadaster: Gent 5e afd., sectie B, nr. 123."}, headers=bob).json()
     facts = {f["id"]: f for f in run["facts"]}
     assert run["step"] == "confirm" and facts["cadastral"]["value"].startswith("Gent") and facts["cadastral"]["by"] == "bob.test"
     assert facts["price"]["value"] == "EUR 412.500,00" and facts["price"]["was"] is None
     assert run["turns"][-1]["meta"]["kind"] == "checkpoint"
     # a correction in words: a new version, the value as read kept as ``was``; the playbook says what changed
-    replies.append("price: EUR 415.000,00")
+    replies.append(placed(price="EUR 415.000,00"))
     run = c.post(url + "/say", json={"text": "De prijs is EUR 415.000,00."}, headers=alice).json()
     facts = {f["id"]: f for f in run["facts"]}
     assert facts["price"]["value"] == "EUR 415.000,00" and facts["price"]["was"] == "EUR 412.500,00" and facts["price"]["confirmed"] is None
     assert run["turns"][-1]["meta"] == {"kind": "changed", "fact": "price", "value": "EUR 415.000,00"} and run["step"] == "confirm"
     # "not known yet" in words, of a fact that is unknown already (VM regression 03c8f74, finding 8): said so, not "unplaced"
     assert facts["soil"]["value"] == ""
-    replies.append("NONE")
+    replies.append("[]")
     run = c.post(url + "/say", json={"text": "Bodemattest: nog niet bekend."}, headers=alice).json()
     assert run["turns"][-1]["meta"] == {"kind": "already_unknown", "facts": ["soil"]} and run["step"] == "confirm"
     # a card at the checkpoint (handover of 31 October 2026): the same value says it was checked, no turn;
@@ -1359,6 +1364,51 @@ def test_a_list_the_documents_name_nothing_of_is_asked_about_and_an_answer_becom
 
 
 @needs_db
+def test_a_refused_value_of_a_list_can_still_be_given_in_words(runs):
+    """A list with one entry given is no longer open: its other value, refused (suveryn-tracker#439), is still what the
+    playbook asks for: when nothing else is open, after an answer that says nothing, and at the checkpoint."""
+    nobody = json.loads(FORMATION_ANSWER)
+    nobody["founders"] = []
+    replies: list[str] = []
+    reading = llm_transport([], text=json.dumps(nobody)).handle_request
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        words = request.url.path.endswith("/chat/completions") and "answered in their own words" in json.loads(request.content)["messages"][-1]["content"]
+        return streamed(replies.pop(0)) if words else reading(request)
+
+    kc, docs = FakeKeycloak(), FakeDocuments(owner=ALICE)
+    auth = Authenticator(SETTINGS, OIDCProvider(SETTINGS, transport=httpx.MockTransport(kc.handler)))
+    app = create_app(LlamaServerClient(LLMSettings(base_url="http://llm"), transport=httpx.MockTransport(handler)), documents=docs, load_documents=False,
+                     auth=auth, conversations=FakeConversations(), cases=FakeCases(), runs=runs,
+                     case_settings=CaseSettings(default_access="members", keep="6m"), directory=FakeDirectory())
+    with TestClient(app) as c:
+        alice = as_user(kc, ALICE)
+        cid = c.post("/v1/cases", json={**NEW, "type": "company-formation"}, headers=alice).json()["id"]
+        rid = c.post(f"/v1/cases/{cid}/playbooks/company-formation/runs", json={"language": "en"}, headers=alice).json()["id"]
+        url = RUN.format(cid=cid, rid=rid)
+
+        def say(text: str, **reply: str) -> tuple[dict, dict, dict]:
+            replies.append(placed(**{k.replace("__", "].").replace("_n", "["): v for k, v in reply.items()}))
+            run = c.post(url + "/say", json={"text": text}, headers=alice).json()
+            return run, {f["id"]: f["value"] for f in run["facts"]}, run["turns"][-1]["meta"]
+
+        # everything else asked is answered in the same breath, so only the refused value is left
+        others = {f: "yes" for f in through_the_requests(c, cid, rid, alice, docs, kind="In kind")["turns"][-1]["meta"]["facts"] if f != "founders"}
+        run, by, last = say("The founder is Bram Goossens, " + ", ".join(others.values()),
+                            **{"founders_n1__name": "Bram Goossens", "founders_n1__contribution": "EUR 9,000", **others})
+        assert run["step"] == "missing" and last["refused"] == ["founders[1].contribution"] and last["facts"] == []
+        run, by, last = say("Sorry, what do you mean?")
+        assert run["step"] == "missing" and last["kind"] == "unplaced"
+        run, by, last = say("He brings in EUR 5,000", founders_n1__contribution="EUR 5,000")
+        assert run["step"] == "confirm" and (by["founders[1].name"], by["founders[1].contribution"]) == ("Bram Goossens", "EUR 5,000")
+        # the checkpoint: a second founder whose contribution isn't whole, and then is
+        run, by, last = say("A second founder, Anna Peeters, brings in 5k", founders_n2__name="Anna Peeters", founders_n2__contribution="5k")
+        assert last["refused"] == ["founders[2].contribution"] and by["founders[2].name"] == "Anna Peeters"
+        run, by, last = say("Anna Peeters brings in EUR 5,000", founders_n2__contribution="EUR 5,000")
+        assert by["founders[2].contribution"] == "EUR 5,000" and last["kind"] == "changed"
+
+
+@needs_db
 def test_a_run_keeps_the_manifest_it_started_under(office):
     """A run is pinned to its manifest (docs/design/playbooks.md, "The data model"): what it shows, asks and
     produces comes from the record it made at the start, whatever is installed later. Simulated by editing
@@ -1555,13 +1605,50 @@ def test_a_choice_in_words_that_are_none_of_its_options_is_asked_again_not_dropp
             c.post(url + "/answer", json={"step_id": step, "documents": [DOC]}, headers=alice)
         run = wait_for(c, url, alice, "waiting")
         assert run["step"] == "kind_known"
-        replies.append("contribution_kind: met een bestelwagen")  # placed, but none of the options
+        replies.append(placed(contribution_kind="met een bestelwagen"))  # placed, but none of the options
         run = c.post(url + "/say", json={"text": "Ze brengen een bestelwagen in."}, headers=alice).json()
         assert run["step"] == "kind_known" and run["turns"][-1]["meta"]["kind"] == "unplaced"
         assert "contribution_kind: Contribution" not in prompts[0] and "(a choice; options: cash = In geld" in prompts[0], prompts[0]
-        replies.append("contribution_kind: cash")
+        replies.append(placed(contribution_kind="cash"))
         run = c.post(url + "/say", json={"text": "Enkel in geld."}, headers=alice).json()
         assert run["step"] == "bank" and {f["id"]: f["value"] for f in run["facts"]}["contribution_kind"] == "cash"
+        # the option is the model's reading of the words, so the thread names it (suveryn-tracker#439)
+        assert {"kind": "placed", "fact": "contribution_kind", "value": "cash"} in [t["meta"] for t in run["turns"]]
+
+
+@needs_db
+@pytest.mark.parametrize("said", json.loads((Path(__file__).parent / "own_words_cases.json").read_text(encoding="utf-8"))["cases"],
+                         ids=lambda c: c["language"])
+def test_a_value_the_person_never_wrote_is_not_stored_as_theirs_and_the_playbook_says_so(talking, said):
+    """Rule 4 of the decision on safe model use (suveryn-tracker#439), at a question and at the checkpoint: a model that
+    adds a value, or gives back the one a document planted, stores nothing under the person's name."""
+    c, kc, docs, replies = talking
+    cid, alice, _ = a_case_with_a_contributor(c, kc, role="contributor")
+    run = c.post(f"/v1/cases/{cid}/playbooks/deed-intake/runs", json={"language": said["language"]}, headers=alice).json()
+    url = RUN.format(cid=cid, rid=run["id"])
+    docs.docs[DOC] = (Scope.case(uuid.UUID(cid)), "uploaded")
+    deliver(c, url, alice, documents=[DOC])
+    assert (run := wait_for(c, url, alice, "waiting"))["step"] == "missing"
+
+    def say(text: str, **reply: str) -> tuple[dict, dict]:
+        replies.append(placed(**reply))
+        run = c.post(url + "/say", json={"text": text}, headers=alice).json()
+        return run, {f["id"]: f for f in run["facts"]}
+
+    # a question: the value that is theirs is kept, the invented one isn't; the playbook says which, and waits for it
+    run, facts = say(said["soil"], soil=said["soil_value"], cadastral="Gent, B 999")
+    assert facts["soil"]["value"] == said["soil_value"] and facts["cadastral"]["value"] == "" and run["step"] == "missing"
+    assert run["turns"][-1]["meta"] == {"kind": "unplaced", "facts": ["cadastral", "title", "epc"], "refused": ["cadastral"]}
+    run, facts = say("Gent, B 12", cadastral="Gent, B 12")
+    assert facts["cadastral"]["value"] == "Gent, B 12" and run["step"] == "confirm"
+    # the checkpoint: the value as the document gives it, written another way, is no reason to store it as theirs
+    before, (run, facts) = facts["price"], say(said["price_right"], price=said["price_as_read"])
+    assert facts["price"] == before and before["by"] != "notaris.test"
+    assert run["turns"][-1]["meta"] == {"kind": "unplaced", "refused": ["price"]}
+    # one correction that is theirs and one that isn't: the first is made, the second said
+    run, facts = say(said["correction"], price=said["corrected"], deposit="EUR 1")
+    assert facts["price"]["value"] == said["corrected"] and facts["price"]["by"] == "notaris.test" and facts["deposit"]["by"] != "notaris.test"
+    assert [t["meta"]["kind"] for t in run["turns"][-2:]] == ["changed", "unplaced"] and run["turns"][-1]["meta"]["refused"] == ["deposit"]
 
 
 # ------------------------------------------------------------------ a document that comes later (decision of 10 November 2026)

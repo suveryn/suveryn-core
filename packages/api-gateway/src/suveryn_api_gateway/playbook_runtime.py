@@ -21,7 +21,7 @@ in the run's language, from the pack's wording; people's turns are written by th
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 import unicodedata
 import uuid
 from datetime import datetime, timezone
@@ -111,7 +111,7 @@ class Runtime:
                 return step
             if step.kind == "ask":
                 open_facts = self.unanswered(run, step)
-                if not open_facts:
+                if not open_facts and not self.refused_open(run, step):
                     states[step.id] = StepState(status="skipped", at=_now())
                     continue
                 if states.get(step.id, StepState()).status != "active":
@@ -185,6 +185,15 @@ class Runtime:
             else:
                 out[fid] = words.label(fid)
         return out
+
+    @staticmethod
+    def refused_open(run: Run, step: Step) -> list[str]:
+        """The facts the playbook said it couldn't take from a person's words at this step, and that still have no value
+        (suveryn-tracker#439). ``unanswered`` misses one kind: a list with one entry given is no longer open, and its
+        entry's other value, refused, would have no place left to land."""
+        given = {f.id for f in run.facts if f.value}
+        refused = dict.fromkeys(f for t in run.turns if t.role == "playbook" and t.step_id == step.id for f in t.meta.refused or [])
+        return [f for f in refused if f not in given]
 
     # -- conditions (docs/design/playbooks.md, "Choices"): a step is skipped only when a person's choice says so, and says why
 
@@ -338,9 +347,12 @@ class Runtime:
         self.store.set_step(rid, step.id, "waiting", states)
         return self.store.get(rid, cid)  # type: ignore[return-value]
 
-    def answer_ask(self, run: Run, playbook: Playbook, step: Step, answers: dict[str, str], by: str) -> Run:
+    def answer_ask(self, run: Run, playbook: Playbook, step: Step, answers: dict[str, str], by: str,
+                   in_words: bool = False, refused: Collection[str] = ()) -> Run:
         """A person's answers to an ask: each non-empty one is a proposed fact from that person
-        (replacing the not-established reading); the step is done either way."""
+        (replacing the not-established reading). ``in_words``: a model placed them (``facts.map_answer``), so the thread
+        names each option it took, as nothing can check that against the words. ``refused``: facts it gave a value
+        that isn't the person's; what was placed is kept, the playbook says which weren't, and the step waits."""
         rid, cid = uuid.UUID(run.id), uuid.UUID(run.case_id)
         current = self.store.current_versions(rid)
         answers = {fid: self.normalise(playbook, fid, v, run.language) for fid, v in answers.items() if v}
@@ -351,16 +363,23 @@ class Runtime:
         # suveryn-tracker#413): what was answered is kept, and the playbook asks again for the rest, saying so.
         decide = deciding(playbook)
         still = [f for f in self.unanswered(run, step) if f in decide and f not in {r["fact_id"] for r in rows}]
-        if not still:
+        if not still and not refused:
             # a fact that is a person's to give and stays open is recorded as not known, so the checkpoint shows it
             given, read = {r["fact_id"] for r in rows}, read_facts(playbook.steps)
             rows += [dict(fact_id=f, kind=playbook.leaf_kind(f), value="", status="not_established", source={"kind": "none"}, by=playbook.id)
                      for f in step.facts if f not in read and f not in current and f not in given and playbook.leaf(f) is not None]
         self.store.write_facts(cid, rid, step.id, rows)
         self._settle_lists(playbook, current, [r["fact_id"] for r in rows])
+        if in_words:
+            for r in rows:
+                if r["kind"] == "choice" and r["value"]:
+                    self._say(run, playbook, step.id, {"kind": "placed", "fact": r["fact_id"], "value": r["value"]})
         states = dict(run.steps)
+        if refused:
+            self._say(run, playbook, step.id, {"kind": "unplaced", "facts": self.unanswered(run, step), "refused": list(refused)})
         if still:
             self._say(run, playbook, step.id, {**self.ask_turn(run, still, playbook), "needed": True})
+        if refused or still:
             self.store.set_step(rid, step.id, "waiting", states)  # still this step's turn
             return self.store.get(rid, cid)  # type: ignore[return-value]
         states[step.id] = StepState(status="done", by=by, at=_now())

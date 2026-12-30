@@ -10,6 +10,7 @@ French word in the code.
 | `<lang>.numbers.json` | Every number under a thousand as written, the words a number is written with, the words for a hundred, a thousand, a million and a milliard, the days of a month as ordinals, the months' names full and short, and as a date is written out | [`tools/number_words.py`](../../../tools/number_words.py); never by hand |
 | `<lang>.json` | What no standard holds, below | By hand; a native speaker reviews it |
 | `legal-forms.json` | The abbreviations of legal forms ("BV", "SRL", "Ltd") of every language's countries, from the ISO 20275 list: a capitalised word beside one is an organisation's name (`names.py`). One file, as a form is no language's word | [`tools/legal_forms.py`](../../../tools/legal_forms.py); never by hand |
+| `currencies.json` | Every currency of today and those the euro replaced, by code, sign and name in our languages, from Unicode CLDR: whether a person wrote the currency about to be stored as theirs (`said.py`). One file, as a code is no language's word | [`tools/currencies.py`](../../../tools/currencies.py); never by hand |
 
 Words are lower case (legal forms as they are written). A phrase's space matches any white space. Lists hold words and phrases, never patterns: the
 code makes its patterns from them. Where the reader folds text before comparing (number and term words), a word is
@@ -30,7 +31,8 @@ written without accents.
 | `no_number_after` | A number word that is no number after another word |
 | `number_only_near` | A number word that is another language's ordinary word: a number only near these words of its own language |
 | `figure_scales` | A scale word or its short form after a figure: "1,2 million" |
-| `currencies`, `areas`, `percent`, `approximately` | What a number measures, and that it isn't exact, in words (signs and codes are in the code: they are no language's) |
+| `currencies`, `areas`, `percent`, `minus`, `approximately` | What a number measures, that it is less than nothing, and that it isn't exact, in words (signs and codes are in the code: they are no language's) |
+| `fractions`, `part_of`, `scales_short` | What makes a number another amount than it reads: a half or a few ("half a million", "enkele honderdduizend"; without accents), what joins it to the number ("helft van"), and short words for a scale ("400 k"). Such an amount isn't stored as a person's (`said.py`) |
 | `time_units` | The unit of a term, also what a number of days, weeks, months or years measures |
 | `term_before`, `term_after`, `term_after_right_behind` | What makes a period a term before or after an event |
 | `working_after`, `working_before` | The word that makes days working days |

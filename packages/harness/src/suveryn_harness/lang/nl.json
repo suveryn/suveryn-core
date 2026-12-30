@@ -78,6 +78,10 @@
   "pct.",
   "pct"
  ],
+ "fractions": ["half", "halve", "helft", "anderhalf", "anderhalve", "kwart", "driekwart", "derde", "enkele", "paar"],
+ "part_of": ["van", "van de", "van het"],
+ "scales_short": ["k", "ton"],
+ "minus": ["min", "minus"],
  "approximately": [
   "ongeveer",
   "ong.",

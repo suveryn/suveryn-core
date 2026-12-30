@@ -463,13 +463,16 @@ class TurnMeta(BaseModel):
     A playbook's: ``request`` (``attachments``: the documents given earlier it suggests, suveryn-tracker#333),
     ``nothing_given`` (``step``, ``attachments`` as a request's), ``ask`` (``facts`` asked, ``found`` of ``total``; ``given``: the facts are a person's to give, no read looked for them; ``needed``: asked again, they decide which steps run and can't stay open), ``checkpoint`` (``found``, ``total``,
     ``issues``, ``failing``, ``differ``), ``skipped_step`` (``step``, ``fact``, ``value``, ``when``), ``read_in_part``
-    (``step``, ``documents``), ``late_documents`` (``step``, ``documents``, ``reads``, ``reopened``), ``unplaced`` and
-    ``already_unknown`` (``facts``), ``changed`` (``fact``, ``value``), ``confirmed``, ``paused``, ``resumed``,
+    (``step``, ``documents``), ``late_documents`` (``step``, ``documents``, ``reads``, ``reopened``), ``unplaced``
+    (``facts``: still asked at an ask; ``refused``: those given a value that isn't all in the person's words, never
+    stored, suveryn-tracker#439), ``already_unknown`` (``facts``), ``placed`` (``fact``, ``value``: the option a
+    person's words were read as at an ask), ``changed`` (``fact``, ``value``), ``confirmed``, ``paused``, ``resumed``,
     ``stopped``, ``cancelled`` (``reason``). A person's: ``answers`` (a value per fact), ``attachments``, ``none``,
     ``unknown``, ``case_documents``, ``late``."""
 
     kind: TurnKind | None = None
     facts: list[str] | None = None
+    refused: list[str] | None = None
     found: int | None = None
     total: int | None = None
     issues: int | None = None

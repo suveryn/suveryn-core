@@ -1,0 +1,8 @@
+{
+ "_about": "What a person writes in a playbook, per language, and what the model's reply also holds that they never wrote (test_playbooks.py, suveryn-tracker#439); all made up. The price is the one the fictional agreement gives, as if planted there.",
+ "cases": [
+  {"language": "en", "soil": "The soil certificate came in yesterday", "soil_value": "came in yesterday", "price_right": "The price is right", "price_as_read": "412,500 euros", "correction": "The price is four hundred thousand", "corrected": "EUR 400,000"},
+  {"language": "nl", "soil": "Het bodemattest kwam gisteren binnen", "soil_value": "kwam gisteren binnen", "price_right": "De prijs klopt", "price_as_read": "412.500 euro", "correction": "De prijs is vierhonderdduizend euro", "corrected": "EUR 400.000"},
+  {"language": "fr", "soil": "L'attestation du sol est arrivée hier", "soil_value": "arrivée hier", "price_right": "Le prix est correct", "price_as_read": "412.500 euros", "correction": "Le prix est de quatre cent mille euros", "corrected": "EUR 400.000"}
+ ]
+}

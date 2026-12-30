@@ -48,10 +48,18 @@ describe("a playbook's turns, worded on the screen (suveryn-tracker#126)", () =>
     const { en, nl, fr } = TABLES_FOR_TESTS;
     expect(playbookTurnText({ kind: "request", step: "agreement" }, nl, WORDS)).toBe("Laad de verkoopovereenkomst op.");
     expect(playbookTurnText({ kind: "changed", fact: "kind", value: "cash" }, en, WORDS)).toBe(en.runChanged({ label: "Inbreng", value: "In geld" }));
+    expect(playbookTurnText({ kind: "placed", fact: "kind", value: "cash" }, nl, WORDS)).toBe("Genoteerd: Inbreng is In geld.");
     expect(playbookTurnText({ kind: "late_documents", step: "agreement", documents: ["a.pdf"], reads: ["x"] }, nl, WORDS))
       .toBe("a.pdf: toegevoegd aan Verkoopovereenkomst. Sūveryn leest het opnieuw voor de gegevens die erin staan.");
     expect(playbookTurnText({ kind: "late_documents", step: "agreement", documents: ["a.pdf", "b.pdf"], reads: [] }, fr, WORDS))
       .toBe("a.pdf, b.pdf : ajoutés à Verkoopovereenkomst. Sūveryn les lira avec les autres.");
+  });
+
+  it("names the facts whose value wasn't all in the person's words, at a question and at the checkpoint (suveryn-tracker#439)", () => {
+    const { en, fr } = TABLES_FOR_TESTS;
+    expect(playbookTurnText({ kind: "unplaced", facts: ["kind"], refused: ["kind"] }, en, WORDS)).toBe(en.runRefusedAsk({ list: "Inbreng" }));
+    expect(playbookTurnText({ kind: "unplaced", refused: ["kind"] }, fr, WORDS)).toBe(fr.runRefusedChange({ list: "Inbreng" }));
+    expect(playbookTurnText({ kind: "unplaced", facts: ["kind"] }, en, WORDS)).toBe(en.runUnplacedAsk);
   });
 
   it("words a person's button or form answer from its values; what they wrote stays as written", () => {

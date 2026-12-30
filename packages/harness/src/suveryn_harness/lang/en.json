@@ -95,9 +95,11 @@
   "sq.m",
   "sqm"
  ],
- "percent": [
-  "percent"
- ],
+ "percent": ["percent", "per cent"],
+ "fractions": ["half", "halves", "quarter", "quarters", "third", "thirds", "several", "few", "couple", "some"],
+ "part_of": ["of", "of a"],
+ "scales_short": ["k", "m"],
+ "minus": ["minus"],
  "approximately": [
   "approximately",
   "approx.",

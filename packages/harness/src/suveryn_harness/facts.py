@@ -25,10 +25,11 @@ import re
 import unicodedata
 from functools import lru_cache
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from pydantic import ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from suveryn_playbooks import Playbook, entry, read_schema
 from suveryn_playbooks.paths import MAX_ENTRIES, root
 
@@ -39,6 +40,7 @@ from .language import any_of, words
 from .lines import apart
 from .marking import _utf16, cited_style, marks
 from .identifiers import valid
+from .said import theirs
 from .support import _dates, _figures, citation_issues, unverified_figures
 from .values import Style, as_date, as_number, first_amount, numbers_in
 from suveryn_limits import limits
@@ -499,10 +501,6 @@ async def _read_once(answer, playbook: Playbook, filenames: dict[str, str], case
 # ------------------------------------------------------------------ answers in words (docs/design/playbooks.md, "The chat UI")
 
 MAP_TOKENS = limits.facts.words_answer_tokens
-_MAPPED = re.compile(rf"^\s*[-*]?\s*`?([a-z][a-z0-9_]{{0,{limits.playbook.id_chars - 1}}}(?:\[\d{{1,2}}\](?:\.[a-z][a-z0-9_]{{0,{limits.playbook.id_chars - 1}}})?)?)`?\s*[:=]\s*(.+?)\s*$")
-# The model's "no value for any fact": NOTHING, as asked (it was NONE, which a choice's option "none" read like:
-# the GPU round's playbook runs, 5 November: "geen aparte vertrouwenspersoon" placed nothing), or NONE as before.
-_NOTHING = re.compile(r"^\s*(none|nothing|-)\s*\.?\s*$", re.IGNORECASE)
 
 MAP_INSTRUCTIONS = """A person answered in their own words about facts for a file. Say which of the facts below their
 words give a value for, and the value, copied as they wrote it (a date, an amount, a name, a number).
@@ -515,11 +513,13 @@ The person wrote:
 {text}
 >>>
 
-Answer with one line per fact the person gives a value for, as `id: value`, using only the ids above.
+Answer with a JSON array: one object per fact the person gives a value for, as {{"fact": <id>, "value": <value>}},
+using only the ids above.
+Copy the whole value from their words. Never add to it, and never copy the value as it stands now.
 For a fact that is a choice, the value is the id of the option their words mean, from its list, even when
-that option is "none" (for example `trusted_person: none` for "no trusted person").
+that option is "none" (for example {{"fact": "trusted_person", "value": "none"}} for "no trusted person").
 A fact the person says is not known yet, or will follow later, is not a value: leave it out.
-If their words give no value for any of the facts, answer with the single word NOTHING. Nothing else."""
+If their words give no value for any of the facts, answer with an empty array: []. Nothing else."""
 
 
 def map_prompt(labels: dict[str, str], current: dict[str, str], text: str,
@@ -535,19 +535,53 @@ def map_prompt(labels: dict[str, str], current: dict[str, str], text: str,
     return MAP_INSTRUCTIONS.format(facts=facts, text=text.replace(">>>", "> > >"))
 
 
+def map_schema(labels: dict[str, str], choices: dict[str, dict[str, str]] | None = None) -> dict:
+    """The mapping's form, to which the model server holds the reply: a list of facts asked for, each with its value; a
+    choice's is one of its options. A list, not an object with a key per fact: the server's grammar writes an object's
+    keys in the schema's order only, and a person names facts in their own. A value has no longest length here, as the
+    reply's own bounds it (``MAP_TOKENS``)."""
+    def item(facts: list[str], value: dict) -> dict:
+        return {"type": "object", "properties": {"fact": {"enum": facts}, "value": value},
+                "required": ["fact", "value"], "additionalProperties": False}
+    plain = [fid for fid in labels if not (choices or {}).get(fid)]
+    items = [item(plain, {"type": "string"})] if plain else []
+    items += [item([fid], {"enum": list(options)}) for fid, options in (choices or {}).items() if fid in labels and options]
+    return {"type": "array", "items": {"anyOf": items}, "maxItems": len(labels)}
+
+
+class _Placed(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+    fact: str
+    value: str
+
+
+_PLACED = TypeAdapter(list[_Placed])
+
+
 def read_mapping(answer: str, labels: dict[str, str], choices: dict[str, dict[str, str]] | None = None) -> dict[str, str]:
-    """The model's ``id: value`` lines, only for the facts asked about; anything else is ignored, so
-    an answer the model got wrong places nothing rather than something wrong. A choice's option id is a value
-    even when it reads as "nothing" (the trusted person's option ``none``)."""
+    """The reply's values, only for the facts asked about. A reply in any other form places nothing rather than
+    something wrong. A choice's option id is a value even when it reads as "nothing" (the trusted person's option
+    ``none``)."""
+    try:
+        placed = _PLACED.validate_json(_FENCE.sub("", answer.strip()))
+    except ValidationError:
+        return {}
     out: dict[str, str] = {}
-    for line in answer.splitlines():
-        if _NOTHING.match(line):
-            continue
-        m = _MAPPED.match(line)
-        option = m and m.group(2).strip().strip("`").lower() in (choices or {}).get(m.group(1), {})
-        if m and m.group(1) in labels and (option or not _NOT_FOUND.match(m.group(2))):
-            out[m.group(1)] = m.group(2).strip().strip("`")[:MAX_VALUE]
+    for p in placed:
+        value = p.value.strip()[:MAX_VALUE]
+        if p.fact in labels and value and (value in (choices or {}).get(p.fact, {}) or not _NOT_FOUND.match(value)):
+            out[p.fact] = value
     return out
+
+
+@dataclass(frozen=True)
+class Mapped:
+    """A person's words on a playbook's facts: the values that are theirs, and those the model gave that aren't all
+    in their words, which are never stored (``said``)."""
+
+    values: dict[str, str]
+    refused: dict[str, str]
 
 
 # "Not known yet" in a person's words, nl, fr and en (folded: lower case, no accents): at the checkpoint the
@@ -567,14 +601,21 @@ def said_unknown(text: str, labels: dict[str, str]) -> list[str]:
 
 
 async def map_answer(answer: Callable[[ChatRequest], Awaitable[ChatResponse]], labels: dict[str, str], current: dict[str, str],
-                     text: str, choices: dict[str, dict[str, str]] | None = None) -> tuple[dict[str, str], ChatResponse]:
+                     text: str, choices: dict[str, dict[str, str]] | None = None,
+                     kinds: dict[str, str] | None = None) -> tuple[Mapped, ChatResponse]:
     """A person's answer in words, mapped to the facts ``labels`` (id -> label) by one plain model call
-    (no documents): the values it gives, per fact id. What the model can't place stays out; the caller
-    then asks again in words (decision, 31 October 2026). ``answer`` is the call (the caller binds its user).
-    ``choices``: for a choice fact, its options (id -> words in the run's language)."""
+    (no documents), its reply held to a form (``map_schema``). A value is theirs only when all of it is in their words
+    (``said.theirs``; ``kinds``: a fact's kind); an option can't be checked so, as it is the model's reading of them. What the
+    model can't place stays out; the caller then asks again in words (decision, 31 October 2026). ``answer`` is the
+    call (the caller binds its user). ``choices``: for a choice fact, its options (id -> words in the run's language)."""
     # its own system message, the plain one: no question's language is said (suveryn-tracker#371), as a person's words
     # are copied as they wrote them
     req = ChatRequest(messages=[ChatMessage(role="system", content=PLAIN_INSTRUCTIONS),
-                                ChatMessage(role="user", content=map_prompt(labels, current, text, choices))], max_tokens=MAP_TOKENS)
+                                ChatMessage(role="user", content=map_prompt(labels, current, text, choices))],
+                      max_tokens=MAP_TOKENS, json_schema=map_schema(labels, choices))
     response = await answer(req)
-    return read_mapping(response.answer, labels, choices), response
+    placed = read_mapping(response.answer, labels, choices)
+    options = {fid: v for fid, v in placed.items() if fid in (choices or {})}
+    written = await asyncio.to_thread(theirs, {fid: v for fid, v in placed.items() if fid not in options}, text, kinds or {})
+    values = {fid: v for fid, v in placed.items() if fid in options or fid in written}
+    return Mapped(values, {fid: v for fid, v in placed.items() if fid not in values}), response
