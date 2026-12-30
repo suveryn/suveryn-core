@@ -3,7 +3,7 @@
  * chip with a menu; docs/design/chat-ui.md) and the model picker. Sending is disabled while the
  * model is unavailable or an attachment is still being read; Enter sends, Shift+Enter starts a new line.
  *
- * On a narrow screen (`compact`, §2) it is one pill: the question, one "+" menu for the document, the
+ * On a narrow screen (`compact`, §2) it is one row: the question, one "+" menu for the document, the
  * playbook and the model, and send. On the start screen, "Work in a case" chooses a case (§2, artboard 01).
  */
 import {
@@ -75,7 +75,7 @@ type Props = {
   onChangeType?: (() => void) | null;
   /** Per playbook (slug), its last run in this case in words (board P04, 9); none for one never run here. */
   playbookNotes?: Record<string, string>;
-  /** One pill with a "+" menu (narrow screens). */
+  /** One row with a "+" menu (narrow screens). */
   compact?: boolean;
   /** The line under the box instead of the default (which says where answers come from). */
   hint?: string | null;
@@ -210,7 +210,7 @@ export function Composer({ askAbout = null, caseNote = null, locked = false, att
     else workInCase?.onChoose(workInCase.cases.find((c) => `case:${c.id}` === id)!);
   };
 
-  // Ask about: beside the paperclip; on a narrow screen above the pill, full width, opening a sheet.
+  // Ask about: beside the paperclip; on a narrow screen above the box, full width, opening a sheet.
   const picker2 = askAbout && caseReference && (
     <DocumentPicker className="chip-about" narrow={compact} items={askAbout.items} selected={askAbout.selected}
                     onChange={askAbout.onChange} label={m.askAboutTitle} triggerLabel={m.askAboutLabel({ n: askAbout.selected.length })}
@@ -226,7 +226,7 @@ export function Composer({ askAbout = null, caseNote = null, locked = false, att
                       <ChevronDown size={12} aria-hidden />
                     </>} />
   );
-  // The cards sit inside the question box; on a narrow screen, where the box is one pill, above it.
+  // The cards sit inside the question box; on a narrow screen, where the box is one row, above it.
   const cards = attachments.length > 0 && (
       <UploadCards files={attachments} onRemove={onRemoveAttachment} onUseAsSource={onUseAsSource} onDelete={onDeleteAttachment}
                    inCase={!!caseReference} onReplace={(key, files) => { onRemoveAttachment(key); onAttach(files); }} />
@@ -236,7 +236,7 @@ export function Composer({ askAbout = null, caseNote = null, locked = false, att
       {compact && picker2}
       {compact && cards}
       {/* The canvas's composer: the question on top, the tools under it (docs/design/chat-ui.md). On a
-          narrow screen one pill: the question, "+" and send. */}
+          narrow screen one row: the question, "+" and send. */}
       <div className="composer" data-compact={compact || undefined}>
         {!compact && cards}
         <TextArea label={caseReference ? m.questionInCase({ ref: caseReference }) : m.yourQuestion} hideLabel value={text} onChange={setText} onKeyDown={onKey}
