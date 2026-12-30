@@ -9,12 +9,12 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import aclosing
 from dataclasses import dataclass
 
 from .audit import audit
-from .calc import CalcRewriter
+from .calc import Calculator
 from .grounding import (
     _MARKER,
     PLAIN_INSTRUCTIONS,
@@ -28,9 +28,10 @@ from .guard import instruction_like
 from .language import english_name, written_in
 from .lines import apart
 from . import models
-from .llm import BackendError, EmptyAnswer, LlamaServerClient, OverSlot, TooLong, UnreadableAnswer
+from .llm import FIT_MARGIN, BackendError, EmptyAnswer, LlamaServerClient, OverSlot, StreamChunk, TooLong, Tools, UnreadableAnswer
 from .pool import STOP_HOLD_SECONDS, WAIT_SECONDS, Busy, Share, TokenPool
 from .thinking import THINKING_SLACK, THINKING_TOKENS
+from .tools import MAX_EXPRESSION, ToolCall, expression_of, listed, turns_of
 from .schemas import (
     Calculation,
     ChatMessage,
@@ -47,10 +48,19 @@ from suveryn_limits import limits
 
 log = logging.getLogger("suveryn.harness")
 
+# The calculator in one answer (``ChatService._pieces``): turns, calculations per turn, and the room the answer keeps.
+MAX_ROUNDS = limits.answer.calculation_tries
+MAX_CALLS = limits.answer.calculator_requests
+LEAST_AFTER = limits.answer.least_after_calculating_tokens
+TURN_TOKENS = limits.answer.calculator_turn_tokens
+
 # Said to the model when its answer wrote figures in no passage that the server didn't compute (``_asked_again``).
 AGAIN = ("\n\nYour previous answer to this wrote figures that are in none of the excerpts: {figures}. Never work out a figure "
-         "yourself. Write every sum, difference, product or count as [[calc: …]] with the figures as the excerpts write them, "
-         "or quote the figure exactly as an excerpt writes it. Answer the question again.")
+         "yourself. Call the calculate tool for every sum, difference, product or count, with the figures as the excerpts write "
+         "them, or quote the figure exactly as an excerpt writes it. Answer the question again.")
+# Said to the model when it asked the calculator and its answer doesn't give the result (``_unstated``).
+AGAIN_RESULT = ("\n\nYour previous answer to this didn't give what the calculate tool found: {calculations}. Write each "
+                "calculation and its result exactly as the tool gives them. Answer the question again.")
 # Said to the model when its answer cited an excerpt for a name that the excerpt doesn't hold while another excerpt
 # it was given does (``_asked_again``, suveryn-tracker#109). On real documents (11 November 2026) 46 of
 # the 47 names the citation check flagged were in another passage the model had: it had the name and pointed at the
@@ -231,9 +241,10 @@ class ChatService:
             hits, complete, *named = searched[1]
             citations = [c for c, _ in hits]
             grounded = grounded_messages(history, last.content, citations, [name for _, name in hits], complete,
-                                         say_language=req.json_schema is None, spotlight=self.llm.settings.spotlight)
+                                         say_language=req.json_schema is None, spotlight=self.llm.settings.spotlight,
+                                         calculates=_calculates(req))
             prepared = req.model_copy(update={"messages": grounded})
-            fit = await self.llm.fit(prepared, limit)
+            fit = await self.llm.fit(prepared, limit, Tools() if _calculates(req) else None)
             if fit is None or fit.over <= 0:
                 _log_dropped(req.messages, messages)
                 fitted(fit)
@@ -377,8 +388,9 @@ class ChatService:
     async def _answer(self, req: ChatRequest, owner: str, share: Share | None = None) -> ChatResponse:
         """Whole answer at once, grounded only in ``owner``'s documents."""
         prepared, citations, complete, named = await self._prepare(req, owner, share)
+        calc = Calculator(_source(citations), _written(citations))
         began = time.monotonic()
-        response = await self.llm.complete(prepared, user=owner, kind="chat")
+        response = await self.llm.gathered(self._pieces(prepared, calc, owner, share), prepared)
         took = time.monotonic() - began
         cut = False
         if prepared.thinking and response.reasoning and not response.answer.strip():
@@ -387,7 +399,8 @@ class ChatService:
             log.info("thinking past its allowance without an answer: asked again without thinking (reasoning_chars=%d)",
                      len(response.reasoning))
             reasoning = response.reasoning
-            response = await self.llm.complete(prepared.model_copy(update={"thinking": False}), user=owner, kind="chat")
+            calc = Calculator(calc.source, calc.written)
+            response = await self.llm.gathered(self._pieces(prepared.model_copy(update={"thinking": False}), calc, owner, share), prepared)
             response, cut = response.model_copy(update={"reasoning": reasoning}), True
         if response.reasoning:
             # A whole answer at once has no moment when the thinking ended: its part of the call's time, by the
@@ -399,14 +412,75 @@ class ChatService:
             return response
         response = response.model_copy(update={"narrowed_to": named, "complete": complete,
                                                 "busy": bool(share and share.busy and not complete)})
-        first = await self._grounded(response, citations, req, owner)
-        return await self._asked_again(prepared, first, citations, req, owner) if _ask_again(first, req) else first
+        first = await self._grounded(response, calc, citations, req, owner)
+        return await self._asked_again(prepared, first, calc, citations, req, owner, share) if _ask_again(first, req) else first
 
-    async def _grounded(self, response: ChatResponse, citations: list[Citation], req: ChatRequest, owner: str) -> ChatResponse:
-        """A grounded answer's checks: its calculations made, its figures and citations checked against the passages."""
-        calc = CalcRewriter(_source(citations), _written(citations))
+    async def _pieces(self, prepared: ChatRequest, calc: Calculator, owner: str, share: Share | None = None) -> AsyncGenerator[StreamChunk]:
+        """The model's answer as it is generated. A question about documents is offered the calculator (``tools``): when
+        the model calls it, ``calc`` makes the calculation and the model goes on from its result, at most
+        ``MAX_ROUNDS`` times. After its first call it no longer thinks first: it has thought. The usage given is all the
+        turns' together.
+
+        A turn is asked only when it fits the room the request reserved (``_room_after``). When it doesn't, or the model
+        still calls after its last turn, the answer ends there, and the calculations are written into it (``_finish``)."""
+        if not _calculates(prepared):
+            async with aclosing(self.llm.stream(prepared, user=owner, kind="chat")) as chunks:
+                async for chunk in chunks:
+                    yield chunk
+            return
+        turns: list[dict] = []
+        used, wrote = Usage(), False
+        for turn in range(MAX_ROUNDS + 1):
+            text, thought, calls = "", "", []
+            async with aclosing(self.llm.stream(prepared, user=owner, kind="chat", tools=Tools(turns))) as chunks:
+                async for chunk in chunks:
+                    if turn < MAX_ROUNDS:
+                        calls = [c for c in chunk.tool_calls if listed(c)][:MAX_CALLS] or calls
+                    if calls:
+                        chunk.finish_reason = None  # the answer goes on after the calculation
+                    if chunk.usage:
+                        used = Usage(prompt_tokens=used.prompt_tokens + chunk.usage.prompt_tokens,
+                                     completion_tokens=used.completion_tokens + chunk.usage.completion_tokens)
+                        chunk.usage = used
+                    if chunk.text and not text and wrote:
+                        chunk.text = "\n\n" + chunk.text.lstrip()  # it had begun its answer before it calculated
+                    text, thought = text + chunk.text, thought + chunk.reasoning
+                    if chunk.text or chunk.reasoning or chunk.finish_reason or chunk.usage:
+                        yield chunk
+            if not calls:
+                return
+            wrote = wrote or bool(text.strip())
+            before = len(calc.calculations)
+            results = [await asyncio.to_thread(_calculated, calc, c) for c in calls]
+            log.info("the model calculated: %d call(s) in turn %d, %d made", len(calls), turn + 1,
+                     sum(c.result is not None for c in calc.calculations[before:]))
+            for i, c in enumerate(calls):
+                # an id of our own: llama-server's has 32 characters, and Mistral's chat template refuses any but nine
+                c.id = f"calc{turn:03d}{i:02d}"
+            added = turns_of(text, thought.strip(), calls, results)
+            turns += added
+            prepared = prepared.model_copy(update={"thinking": False})
+            room = await self._room_after(prepared, turns, len(added), share)
+            if room < LEAST_AFTER:
+                log.info("no room left for an answer after the calculations: %d tokens", room)
+                yield StreamChunk(finish_reason="length")
+                return
+            prepared = prepared.model_copy(update={"max_tokens": room})
+
+    async def _room_after(self, prepared: ChatRequest, turns: list[dict], added: int, share: Share | None) -> int:
+        """The tokens left for the answer once the calculator's turns (the last ``added`` new) are in the prompt, at most what it had: counted by
+        the model server against the request's share of the pool, or the most one request may hold; estimated, on the
+        safe side, when it can't be counted."""
+        fit = await self.llm.fit(prepared, share.tokens if share else None, Tools(turns))
+        if fit is None:  # a figure may take a token per character, and the template wraps every call and result
+            said = [t["content"] + "".join(c["function"]["arguments"] for c in t.get("tool_calls", ())) for t in turns[-added:]]
+            return prepared.max_tokens - sum(TURN_TOKENS + len(text) for text in said)
+        return min(prepared.max_tokens, prepared.max_tokens - fit.over)
+
+    async def _grounded(self, response: ChatResponse, calc: Calculator, citations: list[Citation], req: ChatRequest, owner: str) -> ChatResponse:
+        """A grounded answer's checks: its calculations' figures, its own and its citations checked against the passages."""
         # in a worker thread: the name recogniser takes seconds to load the first time, and the service answers others meanwhile
-        text, calculations, unverified, issues = await asyncio.to_thread(_finish, calc, calc.feed(response.answer) + calc.flush(), citations, req)
+        text, calculations, unverified, issues = await asyncio.to_thread(_finish, calc, response.answer, citations, req)
         suspicious = _suspicious(citations, owner, response.model)
         return response.model_copy(update={"answer": text, "citations": citations, "calculations": calculations,
                                            "unverified_figures": unverified, "citation_issues": issues,
@@ -414,15 +488,19 @@ class ChatService:
                                            "instruction_like_sources": suspicious,
                                            "warnings": answer_warnings(calculations, unverified, issues, suspicious)})
 
-    async def _asked_again(self, prepared: ChatRequest, first: ChatResponse, citations: list[Citation], req: ChatRequest,
-                           owner: str) -> ChatResponse:
+    async def _asked_again(self, prepared: ChatRequest, first: ChatResponse, calc: Calculator, citations: list[Citation], req: ChatRequest,
+                           owner: str, share: Share | None = None) -> ChatResponse:
         """Ask the model once more, told what was wrong with its first answer, and keep the second only when it is
-        better by the same rules. ``asked_again`` says it was asked. Three reasons, the first that applies:
+        better by the same rules. ``asked_again`` says it was asked. Four reasons, the first that applies:
 
         - **Figures in no passage** that sūveryn didn't compute: the model worked them out or made them up, which it
           must never do (the GPU round of 10 November 2026: 2 answers in 53). It is told which figures, and that a
-          sum, a difference or a count is written as ``[[calc: …]]``. The second answer is kept when it has no such
+          sum, a difference or a count is the calculator's. The second answer is kept when it has no such
           figure; else the first stays, with its warning.
+        - **A result the answer doesn't give** (suveryn-tracker#403): the model asked the calculator and then left its
+          result out, or copied it wrong. It is told the calculation with its result. The second answer is kept when it
+          gives every result and has no figure in no passage; else the first stays, with the result added to it. What was
+          calculated for the first answer holds for the second too, unless that one makes a calculation itself.
         - **A name cited to the wrong passage** (suveryn-tracker#109): a name the cited passage doesn't hold while
           another passage it was given does (``support.misplaced_names``). It is told, per name, which passage holds
           it. The second answer is kept when it has fewer citation issues, no figure in no passage, and still states
@@ -436,12 +514,16 @@ class ChatService:
         replaced is one written without thinking, and the first answer's reasoning goes with it.
         """
         figures = bool(first.unverified_figures)
-        misplaced = [] if figures else _misplaced(first)
-        language = None if figures or misplaced else _other_language(first, req)
+        unstated = [] if figures else _unstated(first)
+        misplaced = [] if figures or unstated else _misplaced(first)
+        language = None if figures or unstated or misplaced else _other_language(first, req)
         if figures:
             told = AGAIN.format(figures=", ".join(first.unverified_figures))
             log.info("answer asked again: figures in no passage and not computed by the server (count=%d)",
                      len(first.unverified_figures))
+        elif unstated:
+            told = AGAIN_RESULT.format(calculations="; ".join(unstated))
+            log.info("answer asked again: a calculation's result isn't in it (count=%d)", len(unstated))
         elif misplaced:
             told = AGAIN_CITED.format(misplaced="; ".join(misplaced))
             log.info("answer asked again: names cited to a passage that doesn't hold them (count=%d)", len(misplaced))
@@ -451,16 +533,25 @@ class ChatService:
             log.info("answer asked again: written in another language than the question (question=%s answer=%s)", asked, said)
         *history, last = prepared.messages
         again = prepared.model_copy(update={"messages": [*history, last.model_copy(update={"content": last.content + told})]})
+        again = again.model_copy(update={"thinking": False})
+        fit = await self.llm.fit(again, share.tokens if share else None, Tools() if _calculates(req) else None)
+        if fit and fit.over > FIT_MARGIN:  # the margin is there for the words added; more would be room others may be using
+            log.info("answer not asked again: %d tokens too many", fit.over - FIT_MARGIN)
+            return first
+        made, calc = calc, Calculator(calc.source, calc.written)
         try:
-            response = await self.llm.complete(again.model_copy(update={"thinking": False}), user=owner, kind="chat")
+            response = await self.llm.gathered(self._pieces(again, calc, owner, share), again)
         except (BackendError, UnreadableAnswer, OverSlot) as e:  # the first answer stands, with its warning (OverSlot: the
             # words added to ask again weren't counted, suveryn-tracker#187)
             log.warning("answer asked again: no second answer (%s); the first stands", type(e).__name__)
             return first.model_copy(update={"asked_again": True})
+        if not any(c.result for c in calc.calculations):  # it answered from what was made before, or left it out again
+            calc = made.for_another_try()
         second = await self._grounded(response.model_copy(update={"narrowed_to": first.narrowed_to, "complete": first.complete}),
-                                      citations, req, owner)
-        if figures or misplaced:
-            better = bool(second.answer.strip()) and not second.unverified_figures and (figures or _better_cited(first, second))
+                                      calc, citations, req, owner)
+        if figures or unstated or misplaced:
+            better = (bool(second.answer.strip()) and not second.unverified_figures and not _unstated(second)
+                      and (not misplaced or _better_cited(first, second)))
         else:  # in the question's language now, citing every passage the first did, and no worse
             cited = set(cited_numbers(first.answer, len(citations)))
             better = (bool(second.answer.strip()) and written_in(_plain_text(second.answer)) == language[0]
@@ -498,15 +589,14 @@ class ChatService:
             yield Status("reading", passages=len(citations), complete=complete)
         else:
             yield Status("writing")
-        # Grounded answers: calculation markers are replaced as they stream (see ``calc``).
-        calc = CalcRewriter(_source(citations), _written(citations)) if req.document_ids else None
+        calc = Calculator(_source(citations), _written(citations))
         parts: list[str] = []
         thought: list[str] = []
         began = ended = None  # when the reasoning began, and when the answer's first word came
         finish_reason, usage = None, Usage()
         cut = False
         for attempt in (prepared, prepared.model_copy(update={"thinking": False})):
-            async with aclosing(self.llm.stream(attempt, user=owner, kind="chat")) as chunks:
+            async with aclosing(self._pieces(attempt, calc, owner, share)) as chunks:
                 async for chunk in chunks:
                     if chunk.reasoning:
                         if began is None:
@@ -523,10 +613,9 @@ class ChatService:
                             break
                     if chunk.text and began is not None and ended is None:
                         ended = time.monotonic()
-                    text = calc.feed(chunk.text) if calc and chunk.text else chunk.text
-                    if text:
-                        parts.append(text)
-                        yield Delta(text)
+                    if chunk.text:
+                        parts.append(chunk.text)
+                        yield Delta(chunk.text)
                     finish_reason = chunk.finish_reason or finish_reason
                     usage = chunk.usage or usage
             # thought, and finished with no word of answer (at the end of its length, or of its own accord): the same,
@@ -538,12 +627,9 @@ class ChatService:
             log.info("thinking past its allowance without an answer: asked again without thinking (reasoning_chars=%d)",
                      sum(len(x) for x in thought))
             yield Status("writing")
-            parts, finish_reason = [], None
-        if calc and (rest := calc.flush()):
-            parts.append(rest)
-            yield Delta(rest)
+            parts, finish_reason, calc = [], None, Calculator(calc.source, calc.written)
         answer = "".join(parts)
-        answer, calculations, unverified, issues = (await asyncio.to_thread(_finish, calc, answer, citations, req) if calc
+        answer, calculations, unverified, issues = (await asyncio.to_thread(_finish, calc, answer, citations, req) if req.document_ids
                                                     else (answer, [], [], []))
         if not answer.strip():
             # Finished, and nothing to show (after the second try, when it thought first; also when all it wrote was a
@@ -553,7 +639,7 @@ class ChatService:
                      bool(thought), sum(len(x) for x in thought), finish_reason)
             raise EmptyAnswer("the model finished without a word of answer")
         model = await self.llm.model_name(req.model)
-        if calc and citations and not cited_numbers(answer, len(citations)):
+        if citations and not cited_numbers(answer, len(citations)):
             _log_uncited(req, citations, complete, answer, bool(thought))
         if began is not None and ended is None:
             ended = time.monotonic()
@@ -563,24 +649,43 @@ class ChatService:
         suspicious = _suspicious(citations, owner, model)
         done = ChatResponse(id=f"chat-{uuid.uuid4().hex}", model=model, answer=answer,
                                 citations=citations, calculations=calculations, unverified_figures=unverified,
-                                citation_issues=issues, support_spans=await self._support_spans(answer, citations) if calc else [],
+                                citation_issues=issues, support_spans=await self._support_spans(answer, citations) if citations else [],
                                 instruction_like_sources=suspicious,
                                 warnings=answer_warnings(calculations, unverified, issues, suspicious),
                                 finish_reason=finish_reason, usage=usage, reasoning="".join(thought).strip(),
                                 thought_seconds=round(ended - began, 1) if began is not None else None, thinking_cut=cut, narrowed_to=named,
                                 complete=complete if req.document_ids else None,
                                 busy=bool(req.document_ids and share and share.busy and not complete))
-        if calc and _ask_again(done, req):
+        if req.document_ids and _ask_again(done, req):
             # the streamed text is replaced by ``Done``'s answer, as the added citation markers already are
             yield Status("writing")
-            done = await self._asked_again(prepared, done, citations, req, owner)
+            done = await self._asked_again(prepared, done, calc, citations, req, owner, share)
         yield Done(done)
+
+
+def _calculates(req: ChatRequest) -> bool:
+    """Whether a request is offered the calculator: a question about documents. Not a plain answer, which has no
+    figures to check a calculation against, nor a playbook's read, whose answer has a fixed shape."""
+    return bool(req.document_ids) and req.json_schema is None
+
+
+def _unstated(answer: ChatResponse) -> list[str]:
+    """The calculations whose result the model's answer didn't give."""
+    return [f"{c.expression} = {c.result}" for c in answer.calculations if c.result is not None and not (c.stated or c.step)]
+
+
+def _calculated(calc: Calculator, call: ToolCall) -> str:
+    """What the model is told of a call to the calculator: the calculation with its result, or why there is none."""
+    expression = expression_of(call)
+    if expression is None:
+        return f"Not calculated: give one calculation of at most {MAX_EXPRESSION} characters as the text \"expression\"."
+    return calc.run(expression)
 
 
 def _ask_again(first: ChatResponse, req: ChatRequest) -> bool:
     """Whether a grounded answer is asked for once more (``ChatService._asked_again``). A playbook's read (an answer
     of a fixed shape, ``json_schema``) never is: its values are checked one by one."""
-    return req.json_schema is None and bool(first.unverified_figures or _misplaced(first) or _other_language(first, req))
+    return req.json_schema is None and bool(first.unverified_figures or _unstated(first) or _misplaced(first) or _other_language(first, req))
 
 
 _WORD = re.compile(r"[^\W\d_]+")
@@ -630,9 +735,9 @@ def _better_cited(first: ChatResponse, second: ChatResponse) -> bool:
     return len(second.citation_issues) < len(first.citation_issues) and states_words(second.answer, told)
 
 
-def _finish(calc: CalcRewriter, answer: str, citations: list[Citation],
+def _finish(calc: Calculator, answer: str, citations: list[Citation],
             req: ChatRequest) -> tuple[str, list[Calculation], list[str], list[CitationIssue]]:
-    """Cite the sources of calculation figures the answer left uncited, check every calculation
+    """Make every calculation's result the server's and cite its figures' sources (``calc.write_into``), check every calculation
     figure, list figures in the text that are in no passage and no calculation's result, and check
     each citation against its own passage (``support.citation_issues``).
 
@@ -640,7 +745,8 @@ def _finish(calc: CalcRewriter, answer: str, citations: list[Citation],
     A [*] the model copied from an earlier answer is taken out first (``without_earlier_markers``).
     """
     answer = without_earlier_markers(answer)
-    answer = calc.cite_figures(answer, [c.text for c in citations], set(cited_numbers(answer, len(citations))))
+    calc.settle()
+    answer = calc.write_into(answer, [c.text for c in citations], set(cited_numbers(answer, len(citations))))
     calculations = calc.check_figures(_cited_sources(answer, citations))
     return (answer, calculations, unverified_figures(answer, calculations, _source(citations), _asked(req), cited_style(citations)),
             citation_issues(answer, citations, calculations))

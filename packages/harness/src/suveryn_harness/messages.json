@@ -692,6 +692,36 @@
    },
    "since": "0.2.0"
   },
+  "calc.no_result": {
+   "kind": "warning",
+   "title": "A calculation has no result, a loan over no months for example (`calculation`: its place in the answer's calculations, from 0).",
+   "params": {
+    "calculation": {
+     "type": "number"
+    }
+   },
+   "since": "0.2.0"
+  },
+  "calc.too_long": {
+   "kind": "warning",
+   "title": "A calculation's figures or result have more digits than the calculator keeps (`calculation`: its place in the answer's calculations, from 0).",
+   "params": {
+    "calculation": {
+     "type": "number"
+    }
+   },
+   "since": "0.2.0"
+  },
+  "calc.unavailable": {
+   "kind": "warning",
+   "title": "The calculator can't run, so a calculation wasn't made (`calculation`: its place in the answer's calculations, from 0).",
+   "params": {
+    "calculation": {
+     "type": "number"
+    }
+   },
+   "since": "0.2.0"
+  },
   "calc.figure_unverified": {
    "kind": "warning",
    "title": "Figure `figure` of a calculation is in none of the passages the answer cites, so it should be checked; the result is right for the figure as given (`calculation`: its place in the answer's calculations, from 0).",

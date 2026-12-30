@@ -1,14 +1,20 @@
+import random
+from fractions import Fraction
+
 import pytest
-from suveryn_harness.calc import CalcError, CalcRewriter, evaluate
+from suveryn_harness import formula, spreadsheet
+from suveryn_harness.calc import CalcError, Calculator, evaluate
 from suveryn_harness.support import unverified_figures
 from suveryn_harness.values import decimal_style
+from suveryn_limits import limits
 
 
-def rewrite(answer: str, source: str, cited_sources: list[str] | None = None):
-    """Every calculation marker in a complete answer replaced, as the service does while streaming."""
-    r = CalcRewriter(source)
-    text = r.feed(answer) + r.flush()
-    return text, r.check_figures([source] if cited_sources is None else cited_sources)
+def calculated(expression: str, source: str, cited_sources: list[str] | None = None):
+    """A calculation as the model is told it, and as the answer carries it, its figures checked."""
+    c = Calculator(source)
+    text = c.run(expression)
+    return text, c.check_figures([source] if cited_sources is None else cited_sources)
+
 
 SOURCE = "Nettobedrag: + 6.507,11 EUR\nNettobedrag: + 6.417,42 EUR\n3.000 stukken aan 2,15 EUR"
 
@@ -23,16 +29,31 @@ SOURCE = "Nettobedrag: + 6.507,11 EUR\nNettobedrag: + 6.417,42 EUR\n3.000 stukke
     ("100 / 3", "33.33"),                          # division: at least 2 decimals, rounded half up
     ("0,25 * 0,25", "0,0625"),                     # products keep their exact decimals
     ("2,5 * 2,5", "6,25"),
-    ("99999999999999.99 * 99999999999999.99", "9999999999999998000000000000.0001"),
+    ("412.500,00 * 12%", "49.500,00"), ("412.500,00 * 12,5 %", "51.562,50"), ("10% + 5,5%", "15,5%"),
+    ("412.500,00 + 412.500,00 * 12%", "462.000,00"), ("412.500,00 * (1 + 12%)", "462.000,00"), ("412.500,00 * (1 - 3%)", "400.125,00"),
+    ("100,00 * (1 + 12% + 3%)", "115,00"), ("SUM(3%; 2,5%)", "5,5%"), ("412.500,00 * MAX(12%; 3%)", "49.500,00"),
+    ("245.000 * 1,5%", "3.675"), ("245.100 * 1,5%", "3.676,50"),
+    ("1.000,00 * 1,02 ^ 2", "1.040,40"), ("-2 ^ 2", "-4"), ("2 ^ 3 ^ 2", "512"),  # as in mathematics, not as Excel
+    ("SUM(1.200,00; 1.350,00; 990,00)", "3.540,00"), ("average(1.200,00; 1.350,00; 990,00)", "1.180,00"),
+    ("SUM(1.500, 2.250, 3,50)", "3.753,50"),       # a comma and a space separate too
+    ("DAYS('15 februari 2027'; '30/12/2026')", "47"), ("15/02/2027 - 30/12/2026", "47"),  # a date's strokes are no divisions
+    ("'12 maart 2026' + 30", "11/04/2026"),
+    ("412.500,00 * 3% * DAYS('15/02/2027'; '30/12/2026') / 365", "1.593,49"),
+    ("(99999999999,99 - 99999999999,98) * 1", "0,01"),
     ("6.507,11 EUR + 6.417,42 €", "12.924,53"),    # currencies are ignored
     ("1 + 2 × 3", "7"),
 ])
 def test_evaluate(expression, result):
-    assert evaluate(expression)[0] == result
+    assert evaluate(expression).text == result
 
 
 @pytest.mark.parametrize("expression", [
     "1.250 + 3.000", "1 / 0", "2 +", "(1 + 2", "import os", "",
+    "412.500,00 + 12%", "412.500,00 - 3%", "12% + 412.500,00", "(100,00 + 50,00) + 12%",  # no 412.500,12
+    "SUM(412.500,00; 12%)", "412.500,00 - SUM(3%; 2%)", "412.500,00 + MAX(12%; 3%)", "MAX(412.500,00; 12%)", "1 + 5 + 12%",
+    "SUM(1500,2250)", "SUM(1,500)", "DAYS('1/2/2026')", "DAYS(5; 3)", "MAX('1/2/2026'; 3)", "'1/2/2026' + '1/3/2026'",
+    "'1/2/2026' * 2", "3 - '1/2/2026'", "5%%", "WEBSERVICE('http://x')", "INFO('system')", "A1 + 1", "'x' + 1", "=1 + 1",
+    "SUM(1; 2", "HYPERLINK(1; 2)", "1 + #REF!", "$s.A1 + 1", "1:2", "{1; 2} + 1", "1 & 2", "'30/02/2026' + 1", "YEARFRAC('1/1/2026'; '1/7/2026')",
     "1.5 + 2,25", "12.5 + 1.000,00", "1.250,50 + 2,500.00", "1.250,50 + 3,000,000",  # mixed styles
 ])
 def test_refuses_rather_than_guesses(expression):
@@ -40,96 +61,82 @@ def test_refuses_rather_than_guesses(expression):
         evaluate(expression)
 
 
-def test_rewrite_replaces_marker_and_checks_figures_against_sources():
-    text, calcs = rewrite("Totaal: [[calc: 6.507,11 + 6.417,42]] EUR [1][2].", SOURCE)
-    assert text == "Totaal: 6.507,11 + 6.417,42 = 12.924,53 EUR [1][2]."
+def test_a_calculation_is_said_with_its_result_and_its_figures_are_checked_against_the_sources():
+    text, calcs = calculated("6.507,11 + 6.417,42", SOURCE)
+    assert text == "6.507,11 + 6.417,42 = 12.924,53"
     assert calcs[0].result == "12.924,53" and calcs[0].figures_not_in_sources == []
-    _, calcs = rewrite("[[calc: 6.507,11 + 999,99]]", SOURCE)
+    _, calcs = calculated("6.507,11 + 999,99", SOURCE)
     assert calcs[0].figures_not_in_sources == ["999,99"]
-    _, calcs = rewrite("[[calc: 2.500,00 + 1]]", "Prijs: 12.500,00 EUR, 1 perceel")
+    _, calcs = calculated("2.500,00 + 1", "Prijs: 12.500,00 EUR, 1 perceel")
     assert calcs[0].figures_not_in_sources == ["2.500,00"]  # part of a longer number is not a match
-    _, calcs = rewrite("[[calc: 6.507,11 + 6.417,42]]", SOURCE, cited_sources=["Nettobedrag: + 6.507,11 EUR"])
+    _, calcs = calculated("6.507,11 + 6.417,42", SOURCE, cited_sources=["Nettobedrag: + 6.507,11 EUR"])
     assert calcs[0].figures_not_in_sources == ["6.417,42"]  # only the cited passages count
 
 
 def test_share_as_percentage_is_exact_and_100_is_not_a_missing_figure():
-    text, calcs = rewrite("Aandeel: [[calc: 6.507,11 / (6.507,11 + 6.417,42) * 100]] % [1][2].", SOURCE)
+    text, calcs = calculated("6.507,11 / (6.507,11 + 6.417,42) * 100", SOURCE)
     assert calcs[0].result == "50,35" and calcs[0].error is None
     assert calcs[0].figures_not_in_sources == []
-    _, calcs = rewrite("[[calc: 6.507,11 / 200]]", SOURCE)
+    _, calcs = calculated("6.507,11 / 200", SOURCE)
     assert calcs[0].figures_not_in_sources == ["200"]  # only the percentage factor is exempt
 
 
 def test_whole_number_division_uses_the_sources_decimal_separator():
-    assert rewrite("[[calc: 1250 / 3]]", SOURCE)[0] == "1250 / 3 = 416,67"
+    assert calculated("1250 / 3", SOURCE)[0].startswith("1250 / 3 = 416,67\n")
 
 
 def test_failed_calculation_is_visible_not_silent():
-    text, calcs = rewrite("[[calc: 1.250 + 3.000]]", SOURCE)
-    assert text == "1.250 + 3.000 = ?"  # no words: the same in every language; the note under the answer says why
+    text, calcs = calculated("1.250 + 3.000", SOURCE)
+    assert text.startswith("1.250 + 3.000 = ? (")  # and why, for the model; the note under the answer says it to the reader
     assert calcs[0].result is None and calcs[0].error and calcs[0].code == "calc.decimal_separator_unclear"
 
 
 def test_why_a_calculation_fails_is_a_code_the_screen_words():
-    codes = {e: rewrite(f"[[calc: {e}]]", SOURCE)[1][0].code for e in ("10 / 0", "abc", "6.507,11 + 1,250.5")}
+    codes = {e: calculated(f"{e}", SOURCE)[1][0].code for e in ("10 / 0", "abc", "6.507,11 + 1,250.5")}
     assert codes == {"10 / 0": "calc.division_by_zero", "abc": "calc.unreadable", "6.507,11 + 1,250.5": "calc.number_styles_mixed"}
 
 
-def digits(result: str) -> int:
-    return int("".join(c for c in result if c.isdigit()))
-
-
-def test_figures_of_any_length_are_computed_exactly():
-    """No limit on the digits (the founder, 21 November 2026): the calculator kept 60 and rounded longer sums and
-    products without a word. Checked against Python's own whole numbers, which have no limit either."""
-    a, b = "7" * 140, "3" * 140
-    assert digits(evaluate(f"{a} * {b}")[0]) == int(a) * int(b)
-    assert digits(evaluate("1" * 70 + " + 1")[0]) == int("1" * 70) + 1
-    assert digits(evaluate("9" * 59 + " * 99")[0]) == int("9" * 59) * 99
-    assert digits(evaluate(f"{a} - {b}")[0]) == int(a) - int(b)
-    long = "1" * 80 + ",25"
-    assert evaluate(f"{long} + 0,75")[0] == "1" * 79 + "2,00"  # decimals too, in the figures' style
-    assert evaluate("1 / 3 * " + "9" * 100)[0] == "3" * 100 + ".00"  # refused before: now it is just computed
+def test_a_calculation_with_more_digits_than_a_spreadsheet_keeps_is_refused_never_rounded_without_a_word():
+    assert evaluate("9.999.999.999.998,99 + 1,00").text == "9.999.999.999.999,99"  # 15 digits
+    for expression in ("99.999.999.999.999,99 + 1,00", "9.999.999.999.999,99 + 1,00", "9999999999999999 + 1",
+                       "999.999.999,99 * 999.999.999,99"):
+        with pytest.raises(CalcError) as e:
+            evaluate(expression)
+        assert e.value.code == "calc.too_long", expression
 
 
 def test_a_division_inside_a_calculation_loses_nothing_on_the_way():
     """A third stays a third until the result is written: only the result is rounded, once."""
-    assert evaluate("(1 / 3 + 1 / 3 + 1 / 3) * 900")[0] == "900.00"
-    assert evaluate("1 / 3 * 3")[0] == "1.00"
-    assert evaluate("2 / 3")[0] == "0.67" and evaluate("1 / 3")[0] == "0.33"
-    assert evaluate("1 / 7 * 7000000")[0] == "1000000.00"
+    assert evaluate("(1 / 3 + 1 / 3 + 1 / 3) * 900").text == "900.00"
+    assert evaluate("1 / 3 * 3").text == "1.00"
+    assert evaluate("2 / 3").text == "0.67" and evaluate("1 / 3").text == "0.33"
+    assert evaluate("1 / 7 * 7000000").text == "1000000.00"
 
 
 def test_the_result_is_rounded_half_up_away_from_zero():
-    assert evaluate("1 / 8")[0] == "0.13" and evaluate("0 - 1 / 8")[0] == "-0.13"  # 0.125
-    assert evaluate("1 / 200")[0] == "0.01" and evaluate("1 / 201")[0] == "0.00"
-    assert evaluate("0 - 1 / 201")[0] == "0.00"  # what rounds to zero has no sign
-    assert evaluate("10 / 4")[0] == "2.50" and evaluate("0,5 * 0,5")[0] == "0,25"
-    assert evaluate("1,5 * 1,5 * 1,5 * 1,5")[0] == "5,0625" and evaluate("0,001 * 0,001 * 0,5")[0] == "0,000001"  # at most 6: 0.0000005
+    assert evaluate("1 / 8").text == "0.13" and evaluate("0 - 1 / 8").text == "-0.13"  # 0.125
+    assert evaluate("1 / 200").text == "0.01" and evaluate("1 / 201").text == "0.00"
+    assert evaluate("0 - 1 / 201").text == "0.00"  # what rounds to zero has no sign
+    assert evaluate("10 / 4").text == "2.50" and evaluate("0,5 * 0,5").text == "0,25"
+    assert evaluate("1,5 * 1,5 * 1,5 * 1,5").text == "5,0625" and evaluate("0,001 * 0,001 * 0,5").text == "0,000001"  # at most 6: 0.0000005
 
 
-def test_a_result_too_long_to_write_out_is_refused_never_a_crash():
-    """Beyond anything a marker can hold (300 characters): Python writes whole numbers of up to 4300 digits."""
-    with pytest.raises(CalcError):
-        evaluate("9" * 3000 + " * " + "9" * 3000)
+def test_a_calculator_that_cant_run_says_so(monkeypatch):
+    def gone(formulas):
+        raise spreadsheet.NoCalculator("LibreOffice isn't installed here")
+    monkeypatch.setattr(spreadsheet, "compute", gone)
+    text, calcs = calculated("6.507,11 + 6.417,42", SOURCE)
+    assert "= ?" in text and calcs[0].code == "calc.unavailable"
 
 
-def test_streaming_marker_split_across_chunks_and_citations_untouched():
-    r = CalcRewriter(SOURCE)
-    pieces = ["Totaal [1", "] is [", "[cal", "c: 6.507,11 + 6.", "417,42]", "] EUR [2]."]
-    out = "".join(r.feed(p) for p in pieces) + r.flush()
-    assert out == "Totaal [1] is 6.507,11 + 6.417,42 = 12.924,53 EUR [2]."
-
-
-def test_brackets_closed_far_away_are_not_a_marker():
-    text = "a [[ " + "x" * 400 + " ]] b"
-    assert rewrite(text, SOURCE)[0] == text
-
-
-def test_unclosed_brackets_are_released():
-    r = CalcRewriter(SOURCE)
-    out = r.feed("a [[ b " + "x" * 400) + r.flush()
-    assert out == "a [[ b " + "x" * 400 and r.calculations == []
+def test_the_formula_is_written_anew_from_what_was_read():
+    asked = []
+    def number(figure):
+        asked.append(figure)
+        return "7"
+    made = formula.write(formula.tokens("412.500,00 EUR × 3 % × days(“15 februari 2027”, '1/1/2026') ÷ 365"), number)
+    assert made.text == "7*(7)%*DAYS(DATE(2027;2;15);DATE(2026;1;1))/7" and asked == ["412.500,00", "3", "365"]
+    assert formula.write(formula.tokens("edate('31/1/2027'; 1)"), str).text == "(DATE(1899;12;30)+EDATE(DATE(2027;1;31);1))"
 
 
 DEED = "Kavel 1: 200.000,00 EUR. Kavel 2: 150.000,00 EUR. Verleden op 21.01.2026, artikel 3.2."
@@ -149,16 +156,14 @@ def test_unverified_figures_in_the_answer_text(answer, flagged):
 
 
 def test_system_calculations_and_the_users_own_figures_are_not_flagged():
-    r = CalcRewriter(DEED)
-    text = r.feed("Samen [[calc: 200.000,00 + 150.000,00]] EUR; dus 350.000,00 EUR in totaal.") + r.flush()
+    r = Calculator(DEED)
+    text = f"Samen {r.run('200.000,00 + 150.000,00')} EUR; dus 350.000,00 EUR in totaal."
     assert unverified_figures(text, r.calculations, DEED) == []
     assert unverified_figures("Nee, 410.000 staat niet in de akte.", [], DEED, asked="Is het 410.000?") == []
 
 
 def test_deep_nesting_is_a_calculation_error_not_a_crash():
-    from suveryn_harness.calc import CalcError, evaluate
-
-    for expression in ("(" * 400 + "1" + ")" * 400, "1 " + "- " * 3000 + "1"):
+    for expression in ("(" * 3000 + "1" + ")" * 3000, "2 ^ " * 3000 + "1"):
         with pytest.raises(CalcError):
             evaluate(expression)
 
@@ -182,16 +187,16 @@ def test_a_figure_that_reads_either_way_is_read_as_its_documents_write_it_and_on
             "Als vergoeding werden 48.197 nieuwe aandelen uitgegeven, zodat het totaal op 241.044 werd gebracht.")
     table = "Total 180.716 77.045 241.044 100,00% … EUR 822.15"
     agreement = "The Cash Investors invest 414,834.24 EUR for 28,848 Shares; the others for 48,197 Shares."
-    assert evaluate("28.848 + 48.197", ",", [(deed, "comma")])[:3:2] == ("77.045", ["28.848", "48.197"])
-    assert evaluate("28,848 + 48,197", ",", [(agreement, "point")])[0] == "77,045"
+    assert ((r := evaluate("28.848 + 48.197", ",", [(deed, "comma")])).text, r.read_as) == ("77.045", ["28.848", "48.197"])
+    assert evaluate("28,848 + 48,197", ",", [(agreement, "point")]).text == "77,045"
     # a "mixed" document says nothing, and doesn't stop a document that settles it
-    assert evaluate("241.044 - (28.848 + 48.197)", ",", [(table, "mixed"), (deed, "comma")])[0] == "163.999"
+    assert evaluate("241.044 - (28.848 + 48.197)", ",", [(table, "mixed"), (deed, "comma")]).text == "163.999"
     for written in ([], [(deed, None)], [(table, "mixed")], [(deed, "comma"), ("Total 28.848 at 1.25 EUR", "point")],
                     [("Er zijn 28.848 aandelen.", "comma")]):  # nothing, unknown, mixed only, two disagree, 48.197 not written
         with pytest.raises(CalcError):
             evaluate("28.848 + 48.197", ",", written)
-    r = CalcRewriter(deed, [(deed, "comma")])
-    assert r.feed("[[calc: 28.848 + 48.197]]") + r.flush() == "28.848 + 48.197 = 77.045"
+    r = Calculator(deed, [(deed, "comma")])
+    assert r.run("28.848 + 48.197") == "28.848 + 48.197 = 77.045"
     assert (r.calculations[0].read_as, r.calculations[0].read_with) == (["28.848", "48.197"], ",")
 
 
@@ -199,9 +204,9 @@ def test_a_calculations_figure_is_found_in_a_passage_that_writes_it_otherwise():
     """The calculator read figures by their text, so "412.500,00" was reported missing from a passage writing
     "412 500,00" (found with the planted-error benchmark, 10 November 2026). It now asks the harness's one reader."""
     src = "De prijs bedraagt 412 500,00 EUR en de kosten 10 000,00 EUR."
-    text, calcs = rewrite("Samen [[calc: 412.500,00 + 10.000,00]].", src)
+    text, calcs = calculated("412.500,00 + 10.000,00", src)
     assert "= 422.500,00" in text and calcs[0].figures_not_in_sources == []
-    text, calcs = rewrite("Samen [[calc: 412.500,00 + 11.000,00]].", src)
+    text, calcs = calculated("412.500,00 + 11.000,00", src)
     assert calcs[0].figures_not_in_sources == ["11.000,00"]  # a figure the passage doesn't hold still is
 
 
@@ -209,12 +214,278 @@ def test_a_part_of_a_whole_is_computed_when_either_reading_gives_the_same():
     """suveryn-tracker#112, from the GPU round of 11 November: "250.000 / 750.000 * 100" was refused, because no
     document said whether its figures are thousands or decimals, and the person got no percentage. Both readings
     give 33,33, so it is computed. A sum or a product still differs by the reading and is still refused."""
-    assert evaluate("250.000 / 750.000 * 100", ",")[0] == "33,33"
-    assert evaluate("77.045 / 241.044 * 100", ".")[0] == "31.96"
-    assert evaluate("(750.000 - 250.000) / 750.000 * 100", ",")[0] == "66,67"
-    r = CalcRewriter("Er zijn 250.000 aandelen van de 750.000.", [])
-    assert r.feed("[[calc: 250.000 / 750.000 * 100]]") + r.flush() == "250.000 / 750.000 * 100 = 33,33"
+    assert evaluate("250.000 / 750.000 * 100", ",").text == "33,33"
+    assert evaluate("77.045 / 241.044 * 100", ".").text == "31.96"
+    assert evaluate("(750.000 - 250.000) / 750.000 * 100", ",").text == "66,67"
+    r = Calculator("Er zijn 250.000 aandelen van de 750.000.", [])
+    assert r.run("250.000 / 750.000 * 100").startswith("250.000 / 750.000 * 100 = 33,33\n")
     assert r.calculations[0].error is None and r.calculations[0].read_as == []
     for expression in ("250.000 + 750.000", "250.000 * 3", "250.000 / 750"):
         with pytest.raises(CalcError):
             evaluate(expression, ",")
+
+
+def test_a_figure_written_in_words_money_is_still_a_figure():
+    assert evaluate("1.500 euro + 2.250,00 euros").text == "3.750,00" and evaluate("1,500 dollars + 2,250.50").text == "3,750.50"
+
+
+@pytest.mark.parametrize("asked, kept", [
+    (["1.250 + 3.000", "1.250,00 + 3.000,00"], ["1.250,00 + 3.000,00"]),                    # refused, then asked another way
+    (["6.507,11 + 6.417,42", "6.507,11  +  6.417,42"], ["6.507,11 + 6.417,42"]),            # asked for twice
+    (["4.210 + 1.250", "10 + 5"], ["4.210 + 1.250", "10 + 5"]),                              # refused, and another made: both told
+    (["10 + 5", "4.210 + 1.250"], ["10 + 5", "4.210 + 1.250"]),
+    (["1 / 0"], ["1 / 0"]),
+    (["4.210 - 1.250", "4.210,00 + 1.250,00"], ["4.210 - 1.250", "4.210,00 + 1.250,00"]),    # another calculation
+])
+def test_only_a_calculation_the_model_asked_another_way_is_left_out(asked, kept):
+    c = Calculator("Er zijn 4.210 aandelen A en 1.250 aandelen B.")
+    for expression in asked:
+        c.run(expression)
+    c.settle()
+    assert [x.expression for x in c.calculations] == kept
+
+
+def test_a_figure_that_is_an_earlier_result_is_the_servers_own():
+    c = Calculator(SOURCE)
+    for expression in ("6.507,11 + 6.417,42", "12.924,53 * 2", "12.924,54 * 2"):
+        c.run(expression)
+    assert [x.figures_not_in_sources for x in c.check_figures([SOURCE])] == [[], ["2"], ["12.924,54", "2"]]
+    deed = "Er zijn 250.000 aandelen A en 150.000 aandelen B, aan 12,50 EUR."
+    c = Calculator(deed, [(deed, "comma")])
+    c.run("250.000 + 150.000")
+    assert c.run("400.000 * 10 / 100").endswith("= 40.000,00")  # read as the server wrote it, though no document has it
+
+
+def test_a_date_is_looked_for_in_the_sources_by_what_it_says():
+    deed = "Verleden op 30 december 2026. De prijs van 412.500,00 EUR wordt betaald op vijftien februari tweeduizend zevenentwintig."
+    c = Calculator(deed)
+    c.run("DAYS('15/02/2027'; '30/12/2026')")
+    c.run("DAYS('16/02/2027'; '30/12/2026')")
+    c.run("'30/12/2026' + 47")
+    assert [x.figures_not_in_sources for x in c.check_figures([deed])] == [[], ["16/02/2027"], []]
+
+
+@pytest.mark.parametrize("expression, answer, stated", [
+    ("'30/12/2026' + 47", "Dat is op 15 februari 2027 [1].", True), ("'30/12/2026' + 47", "Dat is op 16 februari 2027 [1].", False),
+    ("10% + 5,5%", "Samen 15,5 % [1].", True), ("10% + 5,5%", "Samen 16,5 % [1].", False),
+])
+def test_a_date_or_a_percentage_is_given_however_the_answer_writes_it(expression, answer, stated):
+    c = Calculator("Op 30 december 2026, 47 dagen, 10% en 5,5%.")
+    c.run(expression)
+    assert (c.write_into(answer, [c.source], {1}) == answer) is stated and c.calculations[0].stated is stated
+
+
+LATE = "Saldo 412.500,00 EUR, interest 3% per jaar van 365 dagen, van 30 december 2026 tot 15 februari 2027."
+DAYS = "DAYS('15 februari 2027'; '30 december 2026') / 365"
+
+
+def ran(source: str, *asked: str) -> tuple[Calculator, list[str]]:
+    c = Calculator(source)
+    return c, [c.run(expression).split("\n")[0] for expression in asked]
+
+
+def test_a_rounded_result_has_a_name_that_stands_for_its_calculation():
+    """A review's find: 47 / 365 given as 0,13, and the interest over 0,13 of a year: 1.608,75 for 1.593,49."""
+    c = Calculator(LATE)
+    assert c.run(DAYS) == f"{DAYS} = 0,13\n(rounded; in a next calculation, write R1 for this result)"
+    assert c.run("412.500,00 * 3% * r1").startswith(f"412.500,00 * 3% * ({DAYS}) = 1.593,49\n")
+    assert c.run("R2 / 2").startswith(f"(412.500,00 * 3% * ({DAYS})) / 2 = 796,75")
+    c.settle()
+    assert c.write_into("De helft is 796,75 euro [1].", [LATE], {1}) == "De helft is 796,75 euro [1]."
+    assert [(x.result, x.step, x.figures_not_in_sources) for x in c.check_figures([LATE])] == [
+        ("0,13", True, []), ("1.593,49", True, []), ("796,75", False, ["2"])]
+
+
+def test_a_rounded_result_written_as_a_figure_is_only_added():
+    c, said = ran(LATE, f"412.500,00 * 3% * {DAYS}", "412.500,00 + 1.593,49", "414.093,49 / 2", "R2 / 2")
+    assert said[1].endswith("= 414.093,49")  # as money is added
+    # no more exact than its parts, so it has no name of its own: theirs
+    assert said[2] == "414.093,49 / 2 = ? (414.093,49 is a rounded result: write (412.500,00 + R1) for it)"
+    assert said[3] == "R2 / 2 = ? (R2 adds up rounded results: write (412.500,00 + R1) for it)"
+    assert c.run("(412.500,00 + R1) / 2").split("\n")[0].endswith("= 207.046,75")
+    c.settle()
+    assert [x.result for x in c.calculations] == ["1.593,49", "414.093,49", None, "207.046,75"]  # the first refusal was made
+    # two results that read the same: the model says which, the server never guesses
+    c, said = ran(LATE, "47 / 365", "48 / 365", "412.500,00 * 3% * 0,13", "412.500,00 * 3% * R1")
+    assert "write R1 or R2 for it" in said[2] and said[3].endswith("= 1.593,49")
+    c.settle()
+    assert [x.result for x in c.calculations] == ["0,13", "0,13", "1.593,49"]
+    # written out by the model itself
+    c, said = ran(LATE, DAYS, "412.500,00 * 3% * 0,13", f"412.500,00 * 3% * {DAYS}")
+    c.settle()
+    assert [x.result for x in c.calculations] == ["0,13", "1.593,49"]
+
+
+def test_the_advice_on_a_rounded_result_can_be_followed_as_it_is_written():
+    # over two periods, their parts of a year added up first: 2.598,75 with what was rounded
+    c, said = ran(LATE, "47 / 365", "29 / 365", "0,13 + 0,08", "412.500,00 * 3% * 0,21", "412.500,00 * 3% * R3", "412.500,00 * 3% * (R1 + R2)")
+    assert said[3].endswith("write (R1 + R2) for it)") and said[4].endswith("write (R1 + R2) for it)") and said[5].endswith("= 2.576,71")
+    c.settle()
+    assert c.write_into("De interest is 2.576,71 euro [1].", [LATE], {1}) == "De interest is 2.576,71 euro [1]."  # the sum is a step
+    # a total isn't a step because something else was calculated with a part of it
+    c, _ = ran(LATE, f"412.500,00 * 3% * {DAYS}", "412.500,00 + 1.593,49", "R1 / 2")
+    c.settle()
+    assert "= 414.093,49" in c.write_into("De halve interest is 796,75 euro; samen 412.500,00 euro [1].", [LATE], {1})
+    assert [x.stated or x.step for x in c.calculations] == [True, False, True]
+    # below zero, a percentage, and one written shorter than it was given
+    assert ran("", "(100,00 - 200,00) / 3", "-33,33 * 3")[1][1].endswith("(-33,33 is a rounded result: write R1 for it)")
+    assert ran("", "AVERAGE(3%; 4%; 4%)", "412.500,00 * 3,67%", "412.500,00 * R1")[1][1:] == [
+        "412.500,00 * 3,67% = ? (3,67% is a rounded result: write R1 for it)", "412.500,00 * (AVERAGE(3%; 4%; 4%)) = 15.125,00"]
+    assert "write R1 for it" in ran(LATE, "183 / 365", "412.500,00 * 3% * 0,5")[1][1]
+    assert "write R1 for it" in ran(LATE, f"412.500,00 * 3% * {DAYS}", "1593,49 * 2")[1][1]
+    assert ran(LATE, f"412.500,00 * 3% * {DAYS}", "R1 + 1.593,49")[1][1].endswith("= 3.186,98")
+
+
+def test_no_figure_that_comes_from_rounding_is_ever_multiplied_or_divided():
+    """The rule, over a thousand chains of calculations that go on from earlier results by name, as given, or written
+    shorter: each is refused, or right to what adding up rounded amounts may lose."""
+    r = random.Random(403)
+    document = ["412.500,00", "1.250,75", "365", "47", "99,90"]
+    held = {Fraction(f.replace(".", "").replace(",", ".")) for f in document}
+    made = refused = 0
+    for _ in range(1000):
+        c = Calculator(" en ".join(document))
+        exact: list[Fraction | None] = []
+        for _ in range(5):
+            sides = []
+            for _ in range(2):
+                i = r.randrange(len(exact)) if exact else 0
+                if exact and exact[i] is not None and r.random() < 0.7:
+                    given = c.calculations[i].result
+                    how = r.choice(["name", "given", "shorter"])
+                    written = f"R{i + 1}" if how == "name" else given.rstrip("0").rstrip(",") if how == "shorter" and "," in given else given
+                    value = None if how == "name" else Fraction(written.replace(".", "").replace(",", "."))
+                    sides.append((f"({written})", value if value is not None and abs(value) in held else exact[i]))  # one a document holds is the document's
+                else:
+                    figure = r.choice(document)
+                    sides.append((figure, Fraction(figure.replace(".", "").replace(",", "."))))
+            (a, x), (b, y) = sides
+            sign = r.choice("+-*/")
+            said = c.run(f"{a} {sign} {b}")
+            result = c.calculations[-1].result
+            if result is None:
+                exact.append(None)
+                refused += "rounded result" in said
+                continue
+            right = x + y if sign == "+" else x - y if sign == "-" else x * y if sign == "*" else x / y
+            got = Fraction(result.replace(".", "").replace(",", "."))
+            # a figure without decimals ("3" for 3,00) is one of its own: the reader is told it stands in no source
+            told = c.check_figures([c.source])[-1].figures_not_in_sources
+            assert told or abs(got - right) <= Fraction(8, 100), ([x.expression for x in c.calculations], result, right)
+            exact.append(None if told else right)
+            made += not told
+    assert made > 2000 and refused > 200
+
+
+def test_a_refused_calculation_that_is_never_made_stays_though_another_was():
+    c, _ = ran(LATE, DAYS, "412.500,00 * 3% * 0,13", "100,00 + 50,00")
+    c.settle()
+    assert [(x.code, x.step) for x in c.calculations] == [(None, False), ("calc.unreadable", False), (None, False)]
+
+
+@pytest.mark.parametrize("asked", [
+    ("3% / 12", "240 + 0 * 3"),                      # 0,00 is a result, 0 a figure
+    ("47,99 / 4", "412.500,00 * 3% / 12"),           # 12,00 and 12
+    ("100,00 / 4", "25,00 * 3"),                     # not rounded
+    ("1 / 3", "0,33 * 100,00"),                      # the document holds it
+])
+def test_a_figure_that_only_looks_like_a_result_is_a_figure(asked):
+    _, said = ran("0,33 deel van 100,00", *asked)
+    assert "?" not in said[1] and said[1].startswith(f"{asked[1]} = ")
+
+
+def test_names_stand_only_for_results_made_before_and_never_grow_without_end():
+    for asked in (("R1 + 1",), ("1 / 0", "R1 + 1"), ("1 / 3", "R2 + 1"), ("1 / 3", "R0 + 1")):
+        assert "= ? (there is no result of that name)" in ran("", *asked)[1][-1]
+    _, said = ran("", "1 / 3", "MAX(R1; 0,10)", "R2 / 2", "0 - 0,33", "0,33 + 1")  # none goes back to itself
+    assert said[2].endswith("= 0,17") and said[4].endswith("= 1,33")
+    _, said = ran("", "1 / 3", *["MAX(0,33; 0,10)"] * 40, "0,33 * 2")  # nor does the advice
+    assert max(map(len, said)) < 20 * limits.answer.written_out_chars and "the whole calculation" in said[-1]
+    c, said = ran("", "1 / 3", *(f"R{i} + R{i}" for i in range(1, 30)))
+    assert max(len(x.expression) for x in c.calculations) <= limits.answer.written_out_chars and any("too long" in x for x in said)
+
+
+def test_the_twelve_months_of_a_years_rate_are_no_figure_to_check():
+    c = Calculator("300.000,00 EUR aan 3% over 240 maanden")
+    c.run("300.000,00 * 3% / 12")
+    c.run("300.000,00 / 12")
+    assert [x.figures_not_in_sources for x in c.check_figures([c.source])] == [[], ["12"]]
+
+
+@pytest.mark.parametrize("answer, added", [
+    ("Er is een overschot van 500,00 euro [1].", True), ("Er is een tekort van 500,00 euro [1].", True),  # no rule tells them apart
+    ("Het saldo is -500,00 euro [1].", False), ("Het saldo is - EUR 500,00 [1].", False),
+])
+def test_a_result_below_zero_given_without_its_sign_is_added_with_it(answer, added):
+    c = Calculator("1.000,00 ontvangen, 1.500,00 betaald")
+    c.run("1.000,00 - 1.500,00")
+    assert c.write_into(answer, [c.source], {1}) == answer + ("\n\n1.000,00 - 1.500,00 = -500,00" if added else "")
+    assert c.calculations[0].stated  # not asked again for it
+
+
+def test_a_calculator_that_cant_run_is_asked_once_in_an_answer(monkeypatch):
+    asked = []
+    def gone(formulas):
+        asked.append(formulas)
+        raise spreadsheet.NoCalculator("too slow")
+    monkeypatch.setattr(spreadsheet, "compute", gone)
+    c = Calculator(SOURCE)
+    for expression in ("1 + 1", "2 + 2", "3 + 3"):
+        c.run(expression)
+    assert len(asked) == 1 and [x.code for x in c.calculations] == ["calc.unavailable"] * 3
+
+
+def test_the_100_of_a_percentage_is_no_figure_to_check_but_any_other_is():
+    c = Calculator(SOURCE)
+    for expression in ("6.507,11 / 6.417,42 * 100", "100 * 100 * 100"):
+        c.run(expression)
+    assert [x.figures_not_in_sources for x in c.check_figures([SOURCE])] == [[], ["100"]]
+
+
+MADE = "6.507,11 + 6.417,42 = 12.924,53"
+
+
+@pytest.mark.parametrize("answer, written, stated", [
+    ("Samen 6.507,11 + 6.417,42 = 12.924,53 EUR.", "Samen 6.507,11 + 6.417,42 = 12.924,53 [1] EUR.", True),
+    ("Samen **12.924,53** EUR.", "Samen **12.924,53** [1] EUR.", True),  # only the result, in bold
+    ("Samen 12 924,53 EUR.", "Samen 12 924,53 [1] EUR.", True),          # written another way
+    # copied wrong, also as a figure of the passage, or left out: the calculation is added, and the model is asked again
+    ("Samen 6.507,11 + 6.417,42 = 6.417,42 EUR.", f"Samen 6.507,11 + 6.417,42 = 6.417,42 EUR.\n\n{MADE} [1]", False),
+    ("Samen 12.924,35 EUR.", f"Samen 12.924,35 EUR.\n\n{MADE} [1]", False),
+    ("Dat is de som.", f"Dat is de som.\n\n{MADE} [1]", False),
+    ("", f"{MADE} [1]", False),
+])
+def test_the_result_in_the_answer_is_the_servers_and_its_sources_are_cited(answer, written, stated):
+    c = Calculator(SOURCE)
+    c.run("6.507,11 + 6.417,42")
+    assert c.write_into(answer, [SOURCE], set()) == written and c.calculations[0].stated is stated
+
+
+def test_a_source_is_never_added_to_a_number_that_may_be_something_else():
+    """The result 3, and an article 3: the sources go with the calculation, at the end."""
+    c = Calculator("Er zijn 1 kavel A en 2 kavels B.")
+    c.run("1 + 2")
+    answer = c.write_into("Volgens artikel 3 van de akte zijn er drie kavels.", ["Er zijn 1 kavel A en 2 kavels B."], set())
+    assert answer == "Volgens artikel 3 van de akte zijn er drie kavels.\n\n1 + 2 = 3 [1]"
+
+
+def test_a_result_used_in_a_later_calculation_need_not_be_in_the_answer():
+    c = Calculator(SOURCE)
+    c.run("6.507,11 + 6.417,42")
+    c.run("12.924,53 / 2")
+    c.write_into("De helft is 6.462,27 EUR [1].", [SOURCE], {1})
+    assert [(x.stated, x.step) for x in c.calculations] == [(False, True), (True, False)]
+
+
+@pytest.mark.parametrize("answer", [
+    "Alles samen: 500,00 + 1.500,00 + 2.250,75 = 4.250,75; zonder kosten 1.500,00 + 2.250,75 = 3.750,75 [1].",
+    "Alles samen 4.250,75 euro, zonder kosten 3.750,75 euro [1].",
+    "Dat is 1.500,00 / 2.250,75 = 66,64 % [1].", "Samen 3,75 miljoen euro [1].",
+])
+def test_the_models_own_words_are_never_changed(answer):
+    """A review's find: a result put behind the model's "=" made a right total, a percentage or an amount in millions
+    wrong. The server only adds."""
+    c = Calculator("500,00 en 1.500,00 en 2.250,75")
+    for expression in ("500,00 + 1.500,00 + 2.250,75", "1.500,00 + 2.250,75", "1.500,00 / 2.250,75"):
+        c.run(expression)
+    assert c.write_into(answer, [c.source], {1}).startswith(answer)

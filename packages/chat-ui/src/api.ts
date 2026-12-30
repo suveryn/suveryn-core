@@ -25,7 +25,7 @@ export type AnswerWarning = gateway.Message;
  *  ``answer.citation_mismatch`` warnings of one marker (``citationIssues``): ``marker`` is the 0-based place of the
  *  [n] among the answer's valid markers; ``found_in``: other passages that do contain it. */
 export type CitationIssue = { marker: number; n: number; item: string; found_in: number[]; written_as: string | null };
-/** A calculation the server computed exactly; the model only chose the figures. ``result`` null: it couldn't be
+/** A calculation the server computed; the model only chose the figures. ``result`` null: it couldn't be
  *  computed (the answer's ``calc.*`` warning says why; ``error`` in English, for developers); ``read_as``: figures that
  *  read either way ("28.848"), read as the documents that write them write decimals. */
 export type Calculation = Kept<gateway.Calculation, "read_as" | "read_with">;

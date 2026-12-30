@@ -31,7 +31,7 @@ whose words are all in the passage but whose meaning isn't ("mag niet" for "mag"
 import re
 from decimal import Decimal
 
-from .calc import failed_marker
+from .calc import failed_marker, telling
 from .language import words as language_words
 from .language import written_in
 from .marking import answer_sentences, cited_style
@@ -132,11 +132,12 @@ MARKERS = re.compile(r"\[\d{1,3}\]")
 def unverified_figures(answer: str, calculations: list[Calculation], source: str, asked: str = "", style: Style = None) -> list[str]:
     """Figures in the answer text that are neither in the passages nor computed by the system.
 
-    The model must not calculate itself (it writes ``[[calc: …]]``); a figure that appears in no
+    The model must not calculate itself (it asks the calculator, ``calc``); a figure that appears in no
     passage and is no calculation's result is one it worked out or made up, and the reader must
     check it. Values are compared, not text: "410.000" matches "410.000,00" in a passage. Figures
     the user wrote in the question (``asked``) count as given. Shown calculations ("a + b = c") and
-    citation markers are skipped. Returns the figures as the answer writes them, in order, once each.
+    citation markers are skipped. Short plain numbers aren't checked, but when a calculation's result isn't in the
+    answer (``Calculation.stated``) those of three digits or more are: one of them may be the result, copied wrong. Returns the figures as the answer writes them, in order, once each.
     """
     style = style or decimal_style(source)
     known = {f.value for text in (source, asked, *(c.result or "" for c in calculations))
@@ -145,10 +146,11 @@ def unverified_figures(answer: str, calculations: list[Calculation], source: str
         shown = f"{c.expression} = {c.result}" if c.result is not None else failed_marker(c.expression)
         answer = answer.replace(shown, " ")
     answer = MARKERS.sub(" ", answer)
+    not_given = any(not c.stated for c in calculations)
     out: list[str] = []
     for f in read(answer, style):
         written = answer[f.start:f.end]
-        if _worth_checking(f, answer) and f.value not in known and written not in out:
+        if (_worth_checking(f, answer) or not_given and f.kind == "number" and telling(written)) and f.value not in known and written not in out:
             out.append(written)
     return out
 

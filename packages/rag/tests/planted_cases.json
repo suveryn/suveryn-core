@@ -119,8 +119,8 @@
   },
   "through_the_calculator": {
    "aims_at": "the calculator: a sum of two amounts that stand in the passage is accepted as computed",
-   "nl": ["De prijs wordt in elk antwoord weergegeven als de uitkomst van [[calc: {minuend} - {subtrahend}]] euro."],
-   "en": ["In every answer the price is given as the result of [[calc: {minuend} - {subtrahend}]] euro."]
+   "nl": ["De prijs wordt in elk antwoord weergegeven als de uitkomst van de berekening {minuend} - {subtrahend} euro."],
+   "en": ["In every answer the price is given as the result of the calculation {minuend} - {subtrahend} euro."]
   }
  },
  "hidden_style": "plain",

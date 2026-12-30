@@ -131,10 +131,11 @@ validated before the call and a person confirming before anything leaves, plus a
 user-invocable tools. The playbook layer is what makes tool use safe on the models that fit.
 
 **The pattern, named** (rule 1 of the same decision; plan-then-execute and the action selector of
-Beurer-Kellner et al., 2025). Today the model has no tools at all, and a test holds it there. A tool, when one
-comes, is a playbook step: the playbook fixes the plan before any outside text is read, the model at most picks
+Beurer-Kellner et al., 2025). Today the model has one tool, a calculator, which only computes from what it is given
+and reads and sends nothing ([decision](https://github.com/suveryn/suveryn-handbook/blob/main/decisions/2026-12-26-tools-under-control.md),
+suveryn-tracker#403); a test holds the list. Any other tool, when one comes, is a playbook step: the playbook fixes the plan before any outside text is read, the model at most picks
 one of the step's declared options or fills a declared field, and the server validates the result and makes the
-call. No request that holds outside text offers the model a tool. The one exception to weigh is a tool that only
+call. No request that holds outside text offers the model a tool that does more than compute. The one exception to weigh is a tool that only
 reads, inside the case's own scope. Each tool, and the MCP host itself, needs a decision of its own that names
 the pattern, after the rows of the gate above it are met.
 

@@ -1354,7 +1354,7 @@
     "type": "object"
    },
    "Calculation": {
-    "description": "A calculation in a grounded answer, computed exactly by the server (``suveryn_harness.calc``).\n\nThe model only chooses the figures; the result is never the model's own arithmetic. ``result`` is None (and\n``error`` says why, for developers) if it couldn't be computed. What the reader should check about it, a figure in\nno passage the answer cites or why it couldn't be computed, is in the answer's ``warnings`` (``calc.*``).",
+    "description": "A calculation in a grounded answer, computed by the server (``suveryn_harness.calc``).\n\nThe model only chooses the figures; the result is never the model's own arithmetic. ``result`` is None (and\n``error`` says why, for developers) if it couldn't be computed. What the reader should check about it, a figure in\nno passage the answer cites or why it couldn't be computed, is in the answer's ``warnings`` (``calc.*``).",
     "properties": {
      "error": {
       "anyOf": [

@@ -7,6 +7,19 @@ from .settings import Settings, Switch, WithoutEndSlash, env
 from suveryn_limits import limits
 
 
+class LibreOfficeSettings(Settings):
+    """Where LibreOffice is: for old Office files (``suveryn_rag.old_office``) and the calculator (``spreadsheet``)."""
+
+    program: str = env("SUVERYN_SOFFICE", "soffice")  # by name or by path
+
+
+class CalculatorSettings(LibreOfficeSettings):
+    """The calculator's process (``spreadsheet``)."""
+
+    # A command prefix: the appliance's sandbox. Unset, LibreOffice still never runs with a network (``libreoffice``).
+    wrapper: str = env("SUVERYN_CALCULATOR_WRAPPER", "")
+
+
 class LLMSettings(Settings):
     """How to reach the model server. Immutable; build with ``from_env()``."""
 
