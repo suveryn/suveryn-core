@@ -21,12 +21,13 @@ reader's private work directory ([`images.py`](src/suveryn_rag/images.py)): a pa
 (EXIF orientation), at the image's resolution (300 dpi when it has none worth trusting), a JPEG embedded unchanged;
 over 100 million pixels refused before decoding. HEIC photos are refused (`upload.heic_unsupported`: send it as JPEG),
 and a small picture an email shows in its own text (under 100 KB: a logo) is listed as part of the message
-(`upload.picture_not_attached`). A TIFF cut short is refused as damaged. **Old Word and PowerPoint files (.doc, .ppt)** are
-made into .docx or .pptx by LibreOffice in the reader's private work directory ([`old_office.py`](src/suveryn_rag/old_office.py):
+(`upload.picture_not_attached`). A TIFF cut short is refused as damaged. **Word files (.docx, .doc)** are opened by LibreOffice, which counts
+their articles and lists as Word does (a Word file doesn't store "2.2"), and read as OpenDocument ([`word.py`](src/suveryn_rag/word.py)); what can't be read right (an equation, an unknown symbol, a number
+that may not be Word's) gives a warning. **Old PowerPoint files (.ppt)** are made into .pptx by LibreOffice ([`old_office.py`](src/suveryn_rag/old_office.py)). Both in the reader's private work directory:
 headless, a fresh profile with macros off and links never updated, no network (checked each time: sockets refused,
 as in the appliance's sandbox, or a network namespace of its own; refused where neither; a link written as a host
-name may still cause a name lookup through a local socket, to check on the appliance image), a time limit; a protected one refused before it runs), then read below as Word and PowerPoint are. **Old Excel (.xls)** is read with
-xlrd, its values as last saved (LibreOffice would recalculate them). **Word (.docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
+name may still cause a name lookup through a local socket, to check on the appliance image), a time limit; a protected one refused before it runs. **Old Excel (.xls)** is read with
+xlrd, its values as last saved (LibreOffice would recalculate them). **Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
 .odp), Markdown (.md), CSV, TSV, text (.txt), JSON, XML, HTML and email (.eml)** files are read directly ([`formats.py`](src/suveryn_rag/formats.py)), in the same
 sandboxed reader: their text and structure are in the file, so there is no OCR, layout model or page check.
 Each passage keeps its place: the section (the headings above it) in Word, OpenDocument text, Markdown and HTML,
@@ -142,7 +143,8 @@ SUVERYN_TEST_DATABASE_URL=$SUVERYN_DATABASE_URL uv run pytest packages/rag
 
 - `test_integrity.py` and `test_units.py` are fast unit tests (`test_units.py` also checks the offline guard).
 - `test_isolation.py` checks the separate reader with a fake one (`fake_reader.py`): no secrets in its environment, JSON only, a crash, a hang and garbage fail only that document, progress arrives before the answer, a cancel stops the reader at once, a reason comes with its code, and an exception nobody planned for with its type and place only (a report not in that shape is "?", and its reader replaced).
-- `test_formats.py` checks the Word, Excel, PowerPoint, OpenDocument, Markdown, CSV, TSV, text, JSON, XML, HTML and email readers (`fixtures/deed.odt`, `prices.ods`, `deck.odp`: LibreOffice's conversions of fictional files; `protected.docx`, encrypted by msoffcrypto-tool, and `old.doc`): sections, cell ranges, tables, content controls and tracked changes, nothing left out, the limits, and the mark in the chat's own Word and Excel exports (`fixtures/marked-answer.docx`, `fixtures/marked-table.xlsx`).
+- `test_formats.py` checks the Excel, PowerPoint, OpenDocument, Markdown, CSV, TSV, text, JSON, XML, HTML and email readers (`fixtures/deed.odt`, `prices.ods`, `deck.odp`: LibreOffice's conversions of fictional files; `protected.docx`, encrypted by msoffcrypto-tool, and `old.doc`): sections, cell ranges, tables, nothing left out, the limits, and the mark in the chat's own Excel export (`fixtures/marked-table.xlsx`).
+- `test_word.py` reads one fictional contract Word itself saved (`fixtures/contract.docx`, `contract.doc`) and compares it with what Word shows: numbers, notes, boxes, fields; and sections, tables, tracked changes and the mark in the chat's own Word export (`marked-answer.docx`). It needs LibreOffice, as does CI's reader job, which runs it.
 - `test_old_office.py` reads `fixtures/deed.doc`, `prices.xls` and `deck.ppt` (LibreOffice's of the fictional originals
   beside them) and checks each reads exactly as its original; `formula.xls`'s stored result is read, not a
   recalculation; `protected.doc` and `protected.xls` are refused as protected; a picture linked on the web is never

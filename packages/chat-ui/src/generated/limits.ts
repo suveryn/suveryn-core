@@ -98,7 +98,7 @@ export const limits = {
     "file_name_chars": 200
   },
   "reader": {
-    "old_office_seconds": 180,
+    "libreoffice_seconds": 180,
     "image_pixels": 100000000,
     "image_default_dpi": 300,
     "startup_seconds": 600,

@@ -9,8 +9,6 @@ exactly as its original. LibreOffice can't save a protected .ppt, so none is tes
 LibreOffice, or a missing network namespace, fails them instead of hiding it."""
 
 import http.server
-import os
-import shutil
 import struct
 import threading
 import time
@@ -18,16 +16,13 @@ from pathlib import Path
 
 import pytest
 
+from through_libreoffice import REQUIRED, needs_libreoffice, read_word
 from suveryn_harness import libreoffice
-from suveryn_harness.settings import switch_is_on
 from suveryn_rag import formats, old_office
 from suveryn_rag.reading import Unreadable
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LIMIT = 1500
-REQUIRED = switch_is_on("SUVERYN_REQUIRE_LIBREOFFICE")
-HAVE = shutil.which(os.environ.get("SUVERYN_SOFFICE", "soffice")) is not None
-needs_libreoffice = pytest.mark.skipif(not HAVE and not REQUIRED, reason="LibreOffice (soffice) not installed")
 
 
 def as_read(reading) -> list:
@@ -36,7 +31,6 @@ def as_read(reading) -> list:
 
 def test_old_office_files_are_kinds_of_their_own_checked_as_compound_files():
     assert [formats.kind_of(n) for n in ("a.doc", "b.XLS", "c.ppt")] == ["doc", "xls", "ppt"]
-    assert formats.OLD_OFFICE_KINDS == set(old_office.MODERN) == {"doc", "ppt"}  # .xls is read, not converted
     ole = (FIXTURES / "deed.doc").read_bytes()[:formats.HEAD_BYTES]
     assert all(formats.looks_like(kind, ole) for kind in ("doc", "xls", "ppt"))
     assert not formats.looks_like("doc", b"PK\x03\x04") and not formats.looks_like("xls", b"%PDF-1.7")
@@ -92,42 +86,39 @@ def test_a_protected_or_damaged_old_file_says_so(tmp_path):
 @needs_libreoffice
 @pytest.mark.parametrize("old, original", [("deed.doc", "deed.odt"), ("deck.ppt", "deck.odp")])
 def test_an_old_word_or_powerpoint_file_reads_as_its_original(tmp_path, old, original):
-    kind = formats.kind_of(old)
-    converted = old_office.convert(FIXTURES / old, kind, tmp_path)
-    assert converted.parent.parent == tmp_path and converted.suffix == f".{old_office.MODERN[kind]}"
-    got = formats.read(converted, old_office.MODERN[kind], LIMIT)
+    got = read_word(FIXTURES / old, LIMIT) if old.endswith(".doc") else formats.read(old_office.convert(FIXTURES / old, tmp_path), "pptx", LIMIT)
     want = formats.read(FIXTURES / original, formats.kind_of(original), LIMIT)
     assert as_read(got) == as_read(want) and got.pages == want.pages  # sections, slides as pages
 
 
 @needs_libreoffice
-def test_protected_damaged_and_missing_libreoffice_each_say_so(tmp_path, monkeypatch):
-    with pytest.raises(Unreadable) as e:
-        old_office.convert(FIXTURES / "protected.doc", "doc", tmp_path)
-    assert e.value.code == "document.password_protected"
-    damaged = tmp_path / "cut.doc"
-    damaged.write_bytes((FIXTURES / "deed.doc").read_bytes()[:3000])
+def test_damaged_and_missing_libreoffice_each_say_so(tmp_path, monkeypatch):
+    damaged = tmp_path / "cut.ppt"
+    damaged.write_bytes((FIXTURES / "deck.ppt").read_bytes()[:3000])
     (tmp_path / "w").mkdir()
     with pytest.raises(Unreadable) as e:
-        old_office.convert(damaged, "doc", tmp_path / "w")
+        old_office.convert(damaged, tmp_path / "w")
     assert e.value.code == "document.damaged"
+    (tmp_path / "x").mkdir()
+
+    def refused():
+        for reading in (lambda: old_office.convert(FIXTURES / "deck.ppt", tmp_path / "x"), lambda: read_word(FIXTURES / "deed.doc", LIMIT)):
+            with pytest.raises(Unreadable) as e:
+                reading()
+            assert e.value.code == "document.converter_unavailable"
+
     monkeypatch.setattr(libreoffice, "network_refused", lambda: False)  # the reader can reach a network
     monkeypatch.setattr(libreoffice, "without_network", lambda seconds: [])  # and no network namespace can be made here
-    (tmp_path / "x").mkdir()
-    with pytest.raises(Unreadable) as e:
-        old_office.convert(FIXTURES / "deed.doc", "doc", tmp_path / "x")
-    assert e.value.code == "document.converter_unavailable"  # never with a network
-    assert not any((tmp_path / "x").iterdir())  # refused before LibreOffice runs
+    refused()  # never with a network
+    assert not (tmp_path / "x" / "libreoffice").exists()  # refused before LibreOffice runs
     monkeypatch.setenv("SUVERYN_SOFFICE", "no-such-libreoffice")
-    with pytest.raises(Unreadable) as e:
-        old_office.convert(FIXTURES / "deed.doc", "doc", tmp_path)
-    assert e.value.code == "document.converter_unavailable"  # a part of the installation, not the file
+    refused()  # a part of the installation, not the file
 
 
 @needs_libreoffice
 def test_a_picture_a_document_links_to_on_the_web_is_never_fetched(tmp_path):
     """fixtures/linked.doc names a picture by its web address (http://127.0.0.1:8765/linked.png, a Word INCLUDEPICTURE
-    field), made by LibreOffice from a fictional .docx; LibreOffice with a network fetches it while converting (seen
+    field), made by LibreOffice from a fictional .docx; LibreOffice with a network fetches it when it opens the file (seen
     when the fixture was made). It runs without a network, so the server below must hear nothing."""
     if REQUIRED:
         assert libreoffice.without_network(10), "CI's reader job must be able to run LibreOffice without a network"
@@ -157,7 +148,7 @@ def test_a_picture_a_document_links_to_on_the_web_is_never_fetched(tmp_path):
         assert subprocess.run(reach, capture_output=True, timeout=30).returncode == 0
         assert subprocess.run([*libreoffice.without_network(10), *reach], capture_output=True, timeout=30).returncode != 0
         heard.clear()
-        old_office.convert(FIXTURES / "linked.doc", "doc", tmp_path)
+        read_word(FIXTURES / "linked.doc", LIMIT)
         time.sleep(0.5)
         assert heard == []
     finally:
@@ -229,8 +220,11 @@ def test_core_checks_the_network_itself_and_never_runs_libreoffice_with_one(tmp_
         work = tmp_path / first.strip("/").replace("/", "-")
         work.mkdir()
         with pytest.raises(Stop):
-            old_office.convert(FIXTURES / "deed.doc", "doc", work)
+            old_office.convert(FIXTURES / "deck.ppt", work)
         assert run[-1][0] == first and "--convert-to" in run[-1]
+        with pytest.raises(Stop):
+            read_word(FIXTURES / "deed.doc", LIMIT)  # a Word file the same way, by the Python that asks LibreOffice
+        assert run[-1][0] == ("unshare" if first == "unshare" else "/usr/bin/python3") and "number" in run[-1]
 
 
 def test_a_conversion_over_its_time_limit_is_stopped_with_everything_it_started(tmp_path, monkeypatch):
@@ -245,7 +239,7 @@ def test_a_conversion_over_its_time_limit_is_stopped_with_everything_it_started(
     work = tmp_path / "work"
     work.mkdir()
     with pytest.raises(Unreadable) as e:
-        old_office.convert(FIXTURES / "deed.doc", "doc", work)
+        old_office.convert(FIXTURES / "deck.ppt", work)
     assert e.value.code == "document.reading_too_slow"
     child = int(marker.read_text())
     time.sleep(0.2)
@@ -260,7 +254,7 @@ def test_the_reader_reads_an_old_file_and_leaves_nothing_in_its_work_directory(t
     settings = RagSettings(work_dir=tmp_path / "work")
     ex = Extractor.__new__(Extractor)  # the old-Office paths need no models
     ex.settings = settings
-    for name in ("deck.ppt", "prices.xls"):
+    for name in ("contract.docx", "deck.ppt", "prices.xls"):
         upload = tmp_path / f"upload-{name}"
         upload.write_bytes((FIXTURES / name).read_bytes())
         result = ex.extract(upload)

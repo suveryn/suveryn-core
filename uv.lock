@@ -3759,6 +3759,7 @@ dev = [
     { name = "jsonschema" },
     { name = "pdf2image" },
     { name = "pytest" },
+    { name = "python-docx" },
     { name = "reportlab" },
 ]
 e2e = [
@@ -3776,6 +3777,7 @@ dev = [
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "pdf2image", specifier = ">=1.17" },
     { name = "pytest", specifier = ">=8.3" },
+    { name = "python-docx", specifier = ">=1.1" },
     { name = "reportlab", specifier = ">=4.0" },
 ]
 e2e = [{ name = "playwright", specifier = ">=1.55" }]
@@ -3853,6 +3855,7 @@ dependencies = [
     { name = "defusedxml" },
     { name = "docling" },
     { name = "img2pdf" },
+    { name = "lxml" },
     { name = "ocrmypdf" },
     { name = "olefile" },
     { name = "openpyxl" },
@@ -3861,7 +3864,6 @@ dependencies = [
     { name = "pillow" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pypdfium2" },
-    { name = "python-docx" },
     { name = "python-pptx" },
     { name = "sentence-transformers" },
     { name = "suveryn-harness" },
@@ -3874,6 +3876,7 @@ requires-dist = [
     { name = "defusedxml", specifier = ">=0.7" },
     { name = "docling", specifier = ">=2.40" },
     { name = "img2pdf", specifier = ">=0.6" },
+    { name = "lxml", specifier = ">=5.0" },
     { name = "ocrmypdf", specifier = ">=16.0" },
     { name = "olefile", specifier = ">=0.47" },
     { name = "openpyxl", specifier = ">=3.1" },
@@ -3882,7 +3885,6 @@ requires-dist = [
     { name = "pillow", specifier = ">=11.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pypdfium2", specifier = ">=5.0" },
-    { name = "python-docx", specifier = ">=1.1" },
     { name = "python-pptx", specifier = ">=1.0" },
     { name = "sentence-transformers", specifier = ">=3.0" },
     { name = "suveryn-harness", editable = "packages/harness" },

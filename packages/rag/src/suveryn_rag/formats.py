@@ -1,10 +1,10 @@
-"""Reading uploads other than PDFs and images: Word (.docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
+"""Reading uploads other than PDFs and images: Word (.docx, .doc: through LibreOffice, ``word``), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
 .odp), Markdown (.md), CSV and TSV, plain text (.txt), JSON, XML, HTML and an email's message (.eml).
 
 PDFs go through OCR and Docling's layout model (``extract``), and so do photos and scans, once made into a PDF
-(``images``). Old Word and PowerPoint files (.doc, .ppt) are made into their modern format by LibreOffice first
-(``old_office``), then read here as Word and PowerPoint files are; an old Excel file (.xls) is read here, its values
-as stored. These formats carry their text and
+(``images``). LibreOffice opens Word files and gives them as OpenDocument, with the numbers a person sees (``word``), and
+makes old PowerPoint files (.ppt) into .pptx (``old_office``); both are then read here. An old Excel file (.xls) is read
+here, its values as stored. These formats carry their text and
 structure in the file itself, so they are read directly, in the same sandboxed reader process
 (``isolation``): an Office file is a zip of XML, an email or a web page is text, all untrusted input like
 any PDF.
@@ -12,8 +12,8 @@ any PDF.
 What comes out is a list of passages, each with where it sits:
 
 - **Word, OpenDocument text, Markdown and HTML**: the section, as the chain of headings above the passage ("Article 2 ›
-  The price"). A Word heading is a paragraph in a Heading or Title style, or one with an outline
-  level; an HTML heading is h1 to h6. Tables are kept as rows of cells; a long table is split by rows,
+  The price"). A heading is what OpenDocument marks as one (for Word: a Heading or Title style, or an outline
+  level); an HTML heading is h1 to h6. Tables are kept as rows of cells; a long table is split by rows,
   its first row repeated.
 - **Excel, OpenDocument spreadsheets, CSV and TSV**: the cells, as a range in Excel's own notation ("Prices!A2:D31", "A2:D31" in a
   CSV): language-neutral, and what a spreadsheet user types to find them. Values are read as
@@ -69,9 +69,9 @@ SUFFIX = {"pdf": ".pdf", "docx": ".docx", "xlsx": ".xlsx", "pptx": ".pptx", "odt
           "webp": ".webp", "doc": ".doc", "xls": ".xls", "ppt": ".ppt"}
 # Photos and scans: read like a scanned PDF (``images``, then OCR and the layout model in ``extract``).
 IMAGE_KINDS = {"jpeg", "png", "tiff", "webp"}
-# Old Word and PowerPoint files (Office 97 to 2003): LibreOffice turns them into .docx or .pptx first (``old_office``).
-# Old Excel (.xls) is read here, as stored (``read_xls``).
-OLD_OFFICE_KINDS = {"doc", "ppt"}
+# Read through LibreOffice: Word files (``word``) and old PowerPoint (``old_office``). Old Excel (.xls) is read here, as
+# stored (``read_xls``).
+WORD_KINDS = {"docx", "doc"}
 # HEIC and HEIF photos (an iPhone's default) are refused with a code of their own: reading them needs an HEVC
 # decoder, a new dependency whose patents may need a licence (suveryn-tracker#285).
 HEIC_SUFFIXES = {".heic", ".heif"}
@@ -119,6 +119,7 @@ class Reading:
     passages: list[Passage]
     furniture: list[str] = field(default_factory=list)
     pages: int = 0  # a deck's slides; 0 for a file without pages
+    warnings: list[str] = field(default_factory=list)  # codes of the registry: what couldn't be read right (``word``)
 
 
 def kind_of(filename: str) -> str | None:
@@ -155,7 +156,7 @@ def looks_like(kind: str, head: bytes) -> bool:
         return head.startswith((b"PK\x03\x04", OLE))
     if kind in ("odt", "ods", "odp"):
         return head.startswith(b"PK\x03\x04")
-    if kind in OLD_OFFICE_KINDS or kind == "xls":  # a compound file (the reader tells a protected one apart)
+    if kind in ("doc", "xls", "ppt"):  # a compound file (the reader tells a protected one apart)
         return head.startswith(OLE)
     return head.startswith(BOMS[1:]) or b"\x00" not in head
 
@@ -163,7 +164,7 @@ def looks_like(kind: str, head: bytes) -> bool:
 def read(path: Path, kind: str, limit: int) -> Reading:
     """Read one non-PDF file of ``kind``; passages of at most ``limit`` characters where they can be split.
     Raises ``Unreadable`` with a code when the file can't be read."""
-    reader = {"docx": read_docx, "xlsx": read_xlsx, "xls": read_xls, "pptx": read_pptx, "odt": read_odt, "ods": read_ods, "odp": read_odp,
+    reader = {"xlsx": read_xlsx, "xls": read_xls, "pptx": read_pptx, "odt": read_odt, "ods": read_ods, "odp": read_odp,
               "md": read_markdown, "csv": read_csv, "tsv": read_tsv,
               "txt": read_text, "json": read_json, "xml": read_xml, "html": read_html, "eml": read_email}.get(kind)
     if reader is None:
@@ -334,11 +335,7 @@ def trimmed(cells: list[str]) -> list[str]:
     return cells
 
 
-# ---------------------------------------------------------------------- Word
-W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-HEADING_STYLE = re.compile(r"^heading\s*(\d)$", re.IGNORECASE)
-
-
+# ---------------------------------------------------------------------- Office files
 def check_zip(path: Path, member: str, what: str) -> None:
     """An Office file is a zip; refuse one that isn't (one protected with a password as such: Office encrypts it
     into a compound file with an EncryptionInfo stream, MS-OFFCRYPTO, read with olefile), lacks its main part, or
@@ -365,102 +362,6 @@ def check_zip(path: Path, member: str, what: str) -> None:
         raise Unreadable(f"the file is not a valid {what} file", "document.damaged")
     if len(infos) > MAX_ZIP_ENTRIES or sum(i.file_size for i in infos) > MAX_UNPACKED_BYTES:
         raise Unreadable(f"the {what} file is too large once unpacked", "document.too_large")
-
-
-def _text_of(element) -> str:
-    """The visible text inside a Word element: text runs (also in hyperlinks, fields' results, content
-    controls and text boxes), tabs and breaks; deleted text and field codes are other elements."""
-    parts = []
-    for el in element.iter(f"{W}t", f"{W}tab", f"{W}br", f"{W}cr"):
-        parts.append(el.text or "" if el.tag == f"{W}t" else ("\t" if el.tag == f"{W}tab" else "\n"))
-    return "".join(parts).strip()
-
-
-def _heading_level(paragraph, styles: dict[str, int]) -> int | None:
-    """0 (Title) to 9 for a heading paragraph, None for body text."""
-    ppr = paragraph.find(f"{W}pPr")
-    if ppr is not None:
-        outline = ppr.find(f"{W}outlineLvl")
-        if outline is not None and (v := outline.get(f"{W}val", "")).isdigit() and int(v) < 9:
-            return int(v) + 1
-        style = ppr.find(f"{W}pStyle")
-        if style is not None:
-            return styles.get(style.get(f"{W}val", ""))
-    return None
-
-
-def _heading_styles(document) -> dict[str, int]:
-    """Style id -> heading level: the built-in Title (0) and Heading 1-9 styles (Word stores their names in
-    English whatever the interface language), and any style with an outline level."""
-    levels: dict[str, int] = {}
-    for style in document.styles.element.iter(f"{W}style"):
-        sid = style.get(f"{W}styleId", "")
-        name = style.find(f"{W}name")
-        name = (name.get(f"{W}val", "") if name is not None else "").strip()
-        outline = style.find(f"{W}pPr/{W}outlineLvl")
-        if name.lower() == "title":  # above every heading: Heading 1 sections sit under it
-            levels[sid] = 0
-        elif (m := HEADING_STYLE.match(name)) and m.group(1) != "0":
-            levels[sid] = int(m.group(1))
-        elif outline is not None and (v := outline.get(f"{W}val", "")).isdigit() and int(v) < 9:
-            levels[sid] = int(v) + 1
-    return levels
-
-
-def _table_rows(table) -> list[list[str]]:
-    """A Word table's rows as cell texts; a cell merged across columns counts once."""
-    rows = []
-    for tr in table.iter(f"{W}tr"):
-        if tr.getparent() is not table:
-            continue  # a row of a table nested in a cell: part of that cell's text
-        cells = [_text_of(tc).replace("\n", " ") for tc in tr.findall(f"{W}tc")]
-        if any(cells):
-            rows.append(trimmed(cells))
-    return rows
-
-
-def read_docx(path: Path, limit: int) -> Reading:
-    """A Word document's body by section, its tables by rows; headers and footers as furniture."""
-    import docx
-
-    check_zip(path, "word/document.xml", "Word")
-    try:
-        document = docx.Document(str(path))
-    except Exception:  # noqa: BLE001 - python-docx raises many kinds for a broken file
-        raise Unreadable("the file is not a valid Word file", "document.damaged") from None
-    styles = _heading_styles(document)
-    outline = Outline()
-
-    def walk(container) -> None:
-        for el in container:
-            if el.tag == f"{W}p":
-                if not (text := _text_of(el)):
-                    continue
-                level = _heading_level(el, styles)
-                if level is None:
-                    outline.add("text", text)
-                else:
-                    outline.heading(level, " ".join(text.split()))
-            elif el.tag == f"{W}tbl":
-                if rows := _table_rows(el):
-                    outline.add("table", rows)
-            elif el.tag == f"{W}sdt":  # a content control around paragraphs or tables
-                if (content := el.find(f"{W}sdtContent")) is not None:
-                    walk(content)
-
-    walk(document.element.body)
-    passages = outline.passages(limit)
-
-    furniture = []
-    for section in document.sections:
-        for part in (section.header, section.footer, section.first_page_header, section.first_page_footer,
-                     section.even_page_header, section.even_page_footer):
-            try:
-                if not part.is_linked_to_previous and (text := _text_of(part._element)):
-                    furniture.append(text)
-            except Exception:  # noqa: BLE001, S112 - a header or footer that can't be read only loses the mark check
-                continue
-    return Reading(passages, list(dict.fromkeys(furniture)))
 
 
 # ---------------------------------------------------------------------- Excel
@@ -652,6 +553,13 @@ def _odf_part(path: Path, kind: str, member: str):
 
 OOO = "{http://openoffice.org/2009/office}"  # LibreOffice's own annotations on a slide
 ANNOTATIONS = (f"{O}annotation", f"{OOO}annotation")
+SVG = "{urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0}"
+FIELD = "{urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0}"  # an old Word form, as LibreOffice writes it
+# Boxes and ticks in two symbol fonts, as a Word file holds them (U+F000 and the place in the font). Any other symbol of
+# such a font is told as unknown (``word``).
+SYMBOLS = {"Wingdings": str.maketrans({"\uf06f": "☐", "\uf0a8": "☐", "\uf0fd": "☒", "\uf0fe": "☑", "\uf0fb": "✗", "\uf0fc": "✓"}),
+           "Wingdings 2": str.maketrans({"\uf0a3": "☐", "\uf052": "☑", "\uf050": "✓"})}
+PLAIN = str.maketrans({"\u2011": "-", "\u00ad": None})  # a hyphen that doesn't break is a hyphen; one for a line's end is none
 MAX_COLUMNS, MAX_ROWS = 16_384, 1_048_576  # a sheet's size, as Excel's and LibreOffice's
 
 
@@ -678,6 +586,14 @@ def _odf_text(element, notes: list[tuple[str, str]] | None = None, depth: int = 
             parts.append("\t")
         elif tag == f"{T}line-break":
             parts.append("\n")
+        elif tag == f"{FIELD}fieldmark" and child.get(f"{FIELD}type", "").endswith("FORMCHECKBOX"):  # an old Word form's
+            ticked = any(p.get(f"{FIELD}name") == "Checkbox_Checked" and p.get(f"{FIELD}value") == "true" for p in child)
+            parts.append("☒" if ticked else "☐")
+        elif tag == f"{FIELD}fieldmark" and child.get(f"{FIELD}type", "").endswith("FORMDROPDOWN"):
+            said = [(p.get(f"{FIELD}name"), p.get(f"{FIELD}value") or "") for p in child]
+            choices = [value for name, value in said if name == "Dropdown_ListEntry"]
+            chosen = _int(next((value for name, value in said if name == "Dropdown_Selected"), None), 0)
+            parts.append(choices[chosen] if 0 <= chosen < len(choices) else "")
         elif tag == f"{T}note" or tag in ANNOTATIONS:
             if notes is not None:
                 body = child.find(f"{T}note-body") if tag == f"{T}note" else child
@@ -688,7 +604,7 @@ def _odf_text(element, notes: list[tuple[str, str]] | None = None, depth: int = 
         else:
             parts.append(_odf_text(child, notes, depth + 1))
         parts.append(child.tail or "")
-    return "".join(parts)
+    return "".join(parts).translate(PLAIN)
 
 
 def _anchored(element) -> list:
@@ -812,6 +728,20 @@ def _outer_tables(element) -> list:
     return found
 
 
+def _symbols(content) -> None:
+    """Boxes and ticks inserted from a symbol font, as the characters Unicode has for them: a Word file holds such a
+    symbol as a place in that font (U+F0FE), which says nothing without it."""
+    named = {f.get(f"{S}name"): (f.get(f"{SVG}font-family") or "").strip("'\" ") for f in content.iter(f"{S}font-face")}
+    styles = {}
+    for style in content.iter(f"{S}style"):
+        properties = style.find(f"{S}text-properties")
+        if properties is not None and (font := named.get(properties.get(f"{S}font-name"))) in SYMBOLS:
+            styles[style.get(f"{S}name")] = SYMBOLS[font]
+    for span in content.iter(f"{T}span"):
+        if (table := styles.get(span.get(f"{T}style-name"))) and span.text:
+            span.text = span.text.translate(table)
+
+
 def _title_styles(content) -> set[str]:
     """The paragraph styles that are the Title style or derive from it (LibreOffice writes "P1", parent "Title")."""
     names = {"Title"}
@@ -867,6 +797,7 @@ def read_odt(path: Path, limit: int) -> Reading:
     body = content.find(f"{O}body/{O}text")
     if body is None:
         raise Unreadable(f"the file is not a valid {ODF_NAMES['odt']} file", "document.damaged")
+    _symbols(content)
     outline, outside = Outline(), []
     _odf_body(body, outline, outside, Budget(), _title_styles(content))
     styles = _odf_part(path, "odt", "styles.xml")

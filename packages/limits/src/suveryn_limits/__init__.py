@@ -331,8 +331,8 @@ class Upload(Area):
 class Reader(Area):
     """Reading one document, in the isolated reader (``suveryn_rag``)."""
 
-    old_office_seconds: int = a_limit(
-        180, "The longest LibreOffice may take to convert a .doc or .ppt.",
+    libreoffice_seconds: int = a_limit(
+        180, "The longest LibreOffice may take over a Word file or a .ppt.",
         "Chosen.")
     image_pixels: int = a_limit(
         100_000_000, "The most pixels one image may have; a larger one is refused before it is decoded.",

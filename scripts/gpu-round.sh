@@ -153,7 +153,7 @@ case "$(. /etc/os-release && echo "$VERSION_ID")" in
 esac
 apt-get install -y -qq "postgresql-$PG" "postgresql-$PG-pgvector" >/dev/null
 apt-get install -y -qq git cmake build-essential libssl-dev openjdk-21-jre-headless ocrmypdf tesseract-ocr-nld tesseract-ocr-fra \
-  tesseract-ocr-eng ghostscript poppler-utils libreoffice-calc-nogui >/dev/null  # Calc: the calculator's
+  tesseract-ocr-eng ghostscript poppler-utils libreoffice-calc-nogui libreoffice-writer-nogui python3-uno >/dev/null  # Writer: Word files; Calc: the calculator's
 
 step "uv $UV_VERSION"
 if [ "$("$WORK/bin/uv" --version 2>/dev/null | cut -d' ' -f2)" != "$UV_VERSION" ]; then

@@ -247,6 +247,7 @@ class Rag:
             raise Unreadable("the file has no text", "document.no_text")
         kinds = sorted({k for c in chunks for k in instruction_like(c.text)})
         warnings = [IntegrityWarning(None, "document.instruction_like_text", "text addressed to an AI: " + ", ".join(kinds))] if kinds else []
+        warnings += [IntegrityWarning(None, code, "noticed while the file was opened") for code in ex.warnings]
         vectors = self._embed_passages(chunks, ex.timings, t)
         t = time.perf_counter()
         noticed = None

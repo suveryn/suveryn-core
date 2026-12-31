@@ -1,6 +1,6 @@
-"""Old Word and PowerPoint files (.doc, .ppt: the binary formats of Office 97 to 2003) turned into .docx and .pptx by
-LibreOffice, then read as Word and PowerPoint files are (``formats``). Old Excel (.xls) is not converted: LibreOffice
-recalculates every formula, so ``formats.read_xls`` reads its values as stored.
+"""Old PowerPoint files (.ppt, the binary format of Office 97 to 2003) turned into .pptx by LibreOffice, then read as
+PowerPoint files are (``formats``). Word files, old and new, are read through LibreOffice too (``word``). Old Excel (.xls)
+is not: LibreOffice recalculates every formula, so ``formats.read_xls`` reads its values as stored.
 
 The old formats are compound files of records, poorly documented and full of special cases; LibreOffice is the
 maintained tool that opens them (suveryn-tracker#289, the founder's choice over a small reader per format). It runs
@@ -20,16 +20,18 @@ calculator uses too):
   as a host name may make the system's resolver look the name up through a local socket (to check on the appliance
   image); it holds for both, since local sockets are reachable inside a namespace too.
 - **A time limit** (``TIMEOUT_S``): LibreOffice and everything it started are killed, and the file is refused.
-- **Protected files** are refused as such before LibreOffice sees them: Word's "encrypted" flag, PowerPoint's
-  encrypted-summary stream (MS-DOC, MS-PPT; read with olefile).
-- **Without LibreOffice**, or without a way to run it offline, an old Word or PowerPoint file is refused with
+- **Protected files** are refused as such before LibreOffice sees them: PowerPoint's encrypted-summary stream, and for
+  ``word`` the old Word format's "encrypted" flag (MS-PPT, MS-DOC; read with olefile).
+- **Without LibreOffice**, or without a way to run it offline, a Word or old PowerPoint file is refused with
   ``document.converter_unavailable``: a part of this installation is missing, not a fault of the file.
 
 ``SUVERYN_SOFFICE`` names the program; by default ``soffice`` on the PATH.
 """
 
+import contextlib
 import shutil
 import struct
+from collections.abc import Iterator
 from pathlib import Path
 
 from .reading import Unreadable
@@ -37,11 +39,8 @@ from suveryn_limits import limits
 from suveryn_harness import libreoffice
 from suveryn_harness.config import LibreOfficeSettings
 
-# The old kind, and the modern one LibreOffice writes and ``formats`` reads.
-MODERN = {"doc": "docx", "ppt": "pptx"}
-FILTERS = {"docx": "docx:MS Word 2007 XML", "pptx": "pptx:Impress MS PowerPoint 2007 XML"}
-NAMES = {"doc": "Word", "ppt": "PowerPoint"}
-TIMEOUT_S = limits.reader.old_office_seconds
+FILTER = "pptx:Impress MS PowerPoint 2007 XML"  # what LibreOffice writes and ``formats`` reads
+TIMEOUT_S = limits.reader.libreoffice_seconds
 
 
 def protected(path: Path, kind: str) -> bool:
@@ -59,24 +58,28 @@ def protected(path: Path, kind: str) -> bool:
         return False
 
 
-def convert(path: Path, kind: str, work: Path) -> Path:
-    """Convert the old Word or PowerPoint file at ``path`` (of ``kind``: ``MODERN``) to its modern format in ``work``
-    (a private work directory) and return the converted file. Raises ``Unreadable`` with a code when it can't be
-    read."""
-    name = NAMES[kind]
-    if protected(path, kind):
-        raise Unreadable("the file is protected with a password", "document.password_protected")
-    source = work / f"document.{kind}"
-    shutil.copyfile(path, source)
+@contextlib.contextmanager
+def refusals(name: str) -> Iterator[None]:
+    """LibreOffice missing, or too slow, as the reader's own refusals for a ``name`` file ("Word")."""
     try:
-        converted = libreoffice.convert(source, FILTERS[MODERN[kind]], work, program=LibreOfficeSettings.from_env().program,
-                                        seconds=TIMEOUT_S, check_seconds=limits.reader.sandbox_check_seconds)
+        yield
     except libreoffice.Unavailable as e:
-        source.unlink()
-        raise Unreadable(f"old {name} files can't be read: {e}", "document.converter_unavailable") from None
+        raise Unreadable(f"{name} files can't be read: {e}", "document.converter_unavailable") from None
     except libreoffice.TooSlow:
         raise Unreadable(f"LibreOffice took longer than {TIMEOUT_S} seconds", "document.reading_too_slow",
                          minutes=max(1, TIMEOUT_S // 60)) from None
+
+
+def convert(path: Path, work: Path) -> Path:
+    """Convert the old PowerPoint file at ``path`` to .pptx in ``work`` (a private work directory) and return the
+    converted file. Raises ``Unreadable`` with a code when it can't be read."""
+    if protected(path, "ppt"):
+        raise Unreadable("the file is protected with a password", "document.password_protected")
+    source = work / "deck.ppt"
+    shutil.copyfile(path, source)
+    with refusals("old PowerPoint"):
+        converted = libreoffice.convert(source, FILTER, work, program=LibreOfficeSettings.from_env().program,
+                                        seconds=TIMEOUT_S, check_seconds=limits.reader.sandbox_check_seconds)
     if converted is None:
-        raise Unreadable(f"the file is not a valid {name} file", "document.damaged")
+        raise Unreadable("the file is not a valid PowerPoint file", "document.damaged")
     return converted
