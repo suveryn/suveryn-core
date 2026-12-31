@@ -192,8 +192,8 @@ tested:
   calculates. A question about documents offers it one tool, a calculator ([`tools.py`](../packages/harness/src/suveryn_harness/tools.py),
   suveryn-tracker#403; the only one, [architecture.md](architecture.md) §4, invariant 16): it calls it with the calculation, each figure as
   the excerpt writes it, and goes on from what the server gives back, at most four times in one answer. The server reads it and writes it anew as a formula
-  ([`formula.py`](../packages/harness/src/suveryn_harness/formula.py)): figures, dates, `+ - * / ^ %`, brackets and ten functions
-  (`SUM`, `MIN`, `MAX`, `AVERAGE`, `DAYS`, `EDATE`, `YEARFRAC`, `PMT`, `PV`, `FV`); anything else is refused, so a planted text can ask for
+  ([`formula.py`](../packages/harness/src/suveryn_harness/formula.py)): figures, dates, `+ - * / ^ %`, brackets and the functions of its fixed
+  list (sums and averages, days and dates, loans, roots and logarithms, sines and angles: `FUNCTIONS`); anything else is refused, so a planted text can ask for
   a calculation and nothing more. LibreOffice Calc computes the formula ([`spreadsheet.py`](../packages/harness/src/suveryn_harness/spreadsheet.py)): a fresh one for each
   calculation, about a third of a second, never with a network, at most 20 seconds. The server writes the result in the figures' style and gives `figures = result`, which the model is told to write as it is. The result the reader gets is
   the server's (`Calculator.write_into`): when the answer doesn't give a result (left out, or copied wrong), the question is
@@ -202,7 +202,8 @@ tested:
   one when the right number stands elsewhere in the answer; the note under the answer gives each calculation. A result below zero that the answer gives without its sign is added at the end with its calculation,
   since no rule can tell a shortage from a surplus. A turn is asked only when it fits the room the request reserved, counted by the model
   server; when there is none left, the calculations end the answer. A sum keeps the decimals of its most precise figure, a product, a power or a percentage
-  the decimals its result has (up to 6), and a division, an average or a loan is rounded half up to at least 2. A spreadsheet keeps 15 digits: a
+  the decimals its result has (up to 6), and a division, an average or a loan is rounded half up to at least 2 (a root, a sine or a logarithm under 10 to at most 4). An angle is in degrees and says so (`SIN(30°)`):
+  a spreadsheet counts in radians, so a bare number there is refused. A spreadsheet keeps 15 digits: a
   calculation that needs more (amounts from ten thousand billion) is refused; as in any spreadsheet, a result that lies right between two cents can end a cent off after two nearly equal amounts are subtracted (more when that difference is then multiplied), or for a percentage of an amount above a billion. A rounded result gets a name (`R1`), as a cell
   has in a spreadsheet, which stands for the calculation it came from: a next calculation that multiplies or divides it has to use the name, so the whole
   is rounded once, and the reader sees it written out. Written as a figure it may only be added, as money is; such a

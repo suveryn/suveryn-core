@@ -6,7 +6,7 @@ figures, dates, ``+ - * / ^ %``, brackets and the functions of ``FUNCTIONS``. No
 function: text in a document can't make the calculator do anything but calculate.
 
 It is checked as it is written, since LibreOffice doesn't: a bracket left open (it closes it), a date where an amount
-belongs (it takes a date for its number of days since 1899), two dates added up, a percentage added to an amount (it
+belongs (it takes a date for its number of days since 1899), a number where an angle belongs (it takes 30 for 30 radians), two dates added up, a percentage added to an amount (it
 takes 12% for 0.12). Powers and signs are written with
 brackets, so ``-2 ^ 2`` and ``2 ^ 3 ^ 2`` mean what they do in mathematics.
 """
@@ -25,7 +25,8 @@ _MONEY = re.compile(r"(?<![^\W_])" + any_of(["EUR", "USD", "GBP", *table("curren
 _TOKEN = re.compile(rf"{NUMBER.pattern}|[A-Za-z]+|\S")
 _QUOTES = "\"'“”‘’«»"
 
-Kind = Literal["number", "percent", "date"]
+Kind = Literal["number", "percent", "date", "angle"]
+ANGLE = "an angle is written in degrees with its sign, SIN(30°); angles can only be added up, or given to SIN, COS, TAN or DEGREES"
 MIXED = "a percentage isn't added to or compared with an amount: write the amount a percentage is of, a + a * 12%"
 
 
@@ -39,6 +40,7 @@ class Function:
     gives: Kind = "number"
     divides: bool = False
     many: bool = False
+    fine: bool = False  # its result may have to be written with more decimals than an amount's: a sine, a root
 
 
 FUNCTIONS = {
@@ -52,6 +54,24 @@ FUNCTIONS = {
     "PMT": Function(("number",) * 5, 3, divides=True),
     "PV": Function(("number",) * 5, 3, divides=True),
     "FV": Function(("number",) * 5, 3, divides=True),
+    "IPMT": Function(("number",) * 6, 4, divides=True),
+    "PPMT": Function(("number",) * 6, 4, divides=True),
+    "NPER": Function(("number",) * 5, 3, divides=True),
+    "RATE": Function(("number",) * 5, 3, gives="percent", divides=True, fine=True),
+    "MEDIAN": Function(("number",), 2, divides=True, many=True),
+    "SQRT": Function(("number",), 1, divides=True, fine=True),
+    "EXP": Function(("number",), 1, divides=True, fine=True),
+    "LN": Function(("number",), 1, divides=True, fine=True),
+    "LOG": Function(("number", "number"), 1, divides=True, fine=True),
+    "PI": Function((), 0, divides=True, fine=True),
+    "RADIANS": Function(("number",), 1, gives="angle", divides=True),  # degrees in, an angle out: what "30°" is too
+    "DEGREES": Function(("angle",), 1, divides=True),
+    "SIN": Function(("angle",), 1, divides=True, fine=True),
+    "COS": Function(("angle",), 1, divides=True, fine=True),
+    "TAN": Function(("angle",), 1, divides=True, fine=True),
+    "ASIN": Function(("number",), 1, gives="angle", divides=True),
+    "ACOS": Function(("number",), 1, gives="angle", divides=True),
+    "ATAN": Function(("number",), 1, gives="angle", divides=True),
 }
 
 
@@ -72,6 +92,7 @@ class Formula:
     kind: Kind
     divides: bool     # has a division, or a function rounded as one
     multiplies: bool  # has a product, a power or a percentage
+    fine: bool        # has a function whose result may need more decimals than an amount
 
 
 def of_a_percentage(parts: list[Token], i: int) -> bool:
@@ -82,7 +103,7 @@ def of_a_percentage(parts: list[Token], i: int) -> bool:
 def tokens(expression: str) -> list[Token]:
     """The parts of a calculation: its dates first, as the harness reads them ("15 februari 2027", "15/02/2027"), so
     the strokes of a date are no divisions."""
-    expression = expression.replace("×", "*").replace("÷", "/").replace("−", "-")
+    expression = expression.replace("×", "*").replace("÷", "/").replace("−", "-").replace("π", "PI()").replace("º", "°")
     out: list[Token] = []
     at = 0
     for d in [f for f in read(expression) if f.kind == "date"]:
@@ -102,18 +123,20 @@ def _between(text: str) -> list[Token]:
 
 class _Writer:
     """sum := product (('+'|'-') product)* ; product := signed (('*'|'/') signed)* ; signed := ('+'|'-')* power ;
-    power := percentage ('^' signed)? ; percentage := part '%'* ;
+    power := percentage ('^' signed)? ; percentage := part ('%' | '°')? ;
     part := FIGURE | DATE | '(' sum ')' | NAME '(' sum ((';'|',') sum)* ')'. Each gives its text and its kind."""
 
     def __init__(self, parts: list[Token], number: Callable[[str], str]):
         self.parts, self.number, self.i = parts, number, 0
-        self.divides = self.multiplies = False
+        self.divides = self.multiplies = self.fine = False
 
     def write(self) -> Formula:
         text, kind = self.sum()
         if self.i != len(self.parts):
             raise Unreadable(f"unexpected text in the calculation: {self.parts[self.i].text!r}")
-        return Formula(text, kind, self.divides, self.multiplies)
+        if kind == "angle":  # given in degrees
+            text = f"DEGREES({text})"
+        return Formula(text, kind, self.divides, self.multiplies, self.fine)
 
     def _sign(self, *any_of_these: str) -> str | None:
         """The next part when it is one of these signs, which is then passed."""
@@ -129,6 +152,8 @@ class _Writer:
             right, other = self.product()
             if kind == other == "date" and sign == "-":
                 kind = "number"  # days between
+            elif kind != other and "angle" in (kind, other):
+                raise Unreadable(ANGLE)
             elif "date" in (kind, other):
                 if kind == other or (other == "date" and sign == "-"):
                     raise Unreadable("dates can't be added up; DAYS(end; start) gives the days between two dates")
@@ -174,6 +199,11 @@ class _Writer:
 
     def percentage(self) -> tuple[str, Kind]:
         text, kind = self.part()
+        if self._sign("°"):
+            if kind != "number":
+                raise Unreadable(ANGLE)
+            self.divides = True
+            return f"RADIANS({text})", "angle"
         if self._sign("%"):
             if kind != "number":
                 raise Unreadable("a percentage is written once, after a number")
@@ -204,21 +234,24 @@ class _Writer:
         f = FUNCTIONS.get(name)
         if f is None or not self._sign("("):
             raise Unreadable(f"{written!r} is no function of the calculator; it has {', '.join(FUNCTIONS)}")
-        arguments = [self.sum()]
-        while self._sign(";", ","):
+        arguments = [] if self.i < len(self.parts) and self.parts[self.i].text == ")" else [self.sum()]
+        while arguments and self._sign(";", ","):
             arguments.append(self.sum())
         self._close()
         if len(arguments) < f.least or (len(arguments) > len(f.arguments) and not f.many):
             raise Unreadable(f"{name} has another number of values; they are separated by ;")
         for (_, kind), wanted in zip(arguments, f.arguments * (len(arguments) if f.many else 1), strict=False):
-            if (kind == "date") != (wanted == "date"):
-                raise Unreadable(f"{name} needs a {wanted} where it has a {'date' if kind == 'date' else 'number'}")
+            if wanted == "angle" and kind == "number":
+                raise Unreadable(ANGLE)
+            if (kind if kind in ("date", "angle") else "number") != wanted:
+                raise Unreadable(f"{name} needs {wanted if wanted != 'angle' else 'an angle'} where it has {kind}")
         gives = f.gives
         if f.many and len(kinds := {kind for _, kind in arguments}) > 1:
             raise Unreadable(MIXED)
         elif f.many:
             [gives] = kinds
         self.divides |= f.divides
+        self.fine |= f.fine
         text = f"{name}({';'.join(a for a, _ in arguments)})"
         # EDATE gives a number of days since 30 December 1899: added to that day, LibreOffice gives it as a date
         return (f"(DATE(1899;12;30)+{text})" if gives == "date" else text), gives
@@ -231,6 +264,8 @@ class _Writer:
     def _no_date(*kinds: Kind) -> None:
         if "date" in kinds:
             raise Unreadable("a date can't be multiplied, divided or given a sign")
+        if "angle" in kinds:
+            raise Unreadable(ANGLE)
 
 
 def write(parts: list[Token], number: Callable[[str], str]) -> Formula:

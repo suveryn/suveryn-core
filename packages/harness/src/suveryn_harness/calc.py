@@ -22,7 +22,7 @@ more is refused. The steps in between aren't seen: two nearly equal amounts subt
 billion, can end a cent off when the exact result lies right between two cents, and more when a tiny difference is then multiplied,
 as in any spreadsheet. Sums and differences keep the decimals of the most precise figure;
 products, powers and percentages keep the decimals the result has, up to 6; divisions, averages and loans are rounded
-half up to at least 2. Only the result is rounded, once: a rounded result is added to another amount as money is,
+half up to at least 2, a root, a sine or a logarithm under 10 to at most 4. Only the result is rounded, once: a rounded result is added to another amount as money is,
 but multiplied or divided only by its name (R1), which stands for the calculation it came from (``Calculator.run``).
 Figures are checked against the passages the answer cites, as whole numbers: "2.500,00" is not
 "found" inside "12.500,00".
@@ -42,6 +42,7 @@ from .schemas import Calculation
 from .values import Found, Style, figure_value, read
 from suveryn_limits import limits
 
+FINE_PLACES = limits.answer.fine_decimal_places
 ADDING = {"SUM", "MIN", "MAX"}  # the functions that neither multiply nor divide
 CONSTANTS = {"100"}  # the factor of a percentage ("a / (a + b) * 100"), not a figure from a document
 MAX_PRODUCT_PLACES = limits.answer.product_decimal_places
@@ -236,6 +237,9 @@ def _result(made: Formula, value: Decimal | date, parts: list[formula.Token], fi
     if room < least:
         raise CalcError("the figures are too long for the calculator", "calc.too_long")
     places = least
+    if made.fine and value.adjusted() < 1:  # a sine or a root under 10: 0,5736 says more than 0,57
+        most = value.quantize(Decimal(1).scaleb(-min(FINE_PLACES, room)), ROUND_HALF_UP)
+        places = max(least, -most.normalize().as_tuple().exponent)
     if made.multiplies and not made.divides:
         most = value.quantize(Decimal(1).scaleb(-min(MAX_PRODUCT_PLACES, room)), ROUND_HALF_UP)
         places = max(least, -most.normalize().as_tuple().exponent)
@@ -244,7 +248,7 @@ def _result(made: Formula, value: Decimal | date, parts: list[formula.Token], fi
     thousands = ("." if sep == "," else ",") if sep else None
     grouping = next((g for g in (thousands, *GROUPING_SPACES) if g and any(g in f for f in figures)), None)
     rounded = value.quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP)
-    text = _format(rounded, sep or default_sep, grouping) + ("%" if made.kind == "percent" else "")
+    text = _format(rounded, sep or default_sep, grouping) + {"percent": "%", "angle": "°"}.get(made.kind, "")
     return Result(text, Fraction(rounded), used, read_as, value != rounded)
 
 
@@ -481,7 +485,7 @@ class Calculator:
 
 def _amount(figure: str, style: Style) -> Value:
     """What a figure, a date or a result says: a number (of a percentage, the number before its sign) or day, month, year."""
-    value = figure_value(figure.lstrip("-").rstrip("%"), style)
+    value = figure_value(figure.lstrip("-").rstrip("%°"), style)
     if value is not None:
         return Fraction(value) * (-1 if figure.startswith("-") else 1)
     return next((f.value for f in read(figure) if f.kind == "date" and (f.start, f.end) == (0, len(figure))), None)

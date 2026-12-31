@@ -18,7 +18,8 @@ MAX_EXPRESSION = limits.answer.calculation_chars
 CALCULATE = {"type": "function", "function": {
     "name": "calculate",
     "description": "Calculates, as a spreadsheet does. Use it for everything that has to be worked out: sums, differences, "
-                   "products, percentages, shares, averages, interest, loans, days between dates. One call per result you "
+                   "products, percentages, shares, averages, interest, loans, days between dates, "
+                   "roots, angles and surfaces. One call per result you "
                    "need, with the whole calculation in it.",
     "parameters": {"type": "object", "additionalProperties": False, "required": ["expression"], "properties": {
         "expression": {"type": "string", "description": (
@@ -29,7 +30,11 @@ CALCULATE = {"type": "function", "function": {
             "SUM, MIN, MAX, AVERAGE; DAYS(end; start), for example 412.500,00 * 3% * DAYS('15/02/2027'; '30/12/2026') / 365; "
             "EDATE(date; months), the date so many months later; YEARFRAC(start; end; basis), basis 1 for actual days, 3 for "
             "365, 4 for European 30/360; PMT(rate per period; periods; -loan), a loan's payment per period; "
-            "PV(rate; periods; -payment); FV(rate; periods; -payment; -start)")}}}}}
+            "IPMT and PPMT(rate per period; period; periods; -loan), the interest and the capital in one payment; "
+            "NPER(rate per period; -payment; loan), the number of payments; RATE(periods; -payment; loan), the rate per period; "
+            "PV(rate; periods; -payment); FV(rate; periods; -payment; -start); MEDIAN, SQRT, EXP, LN, LOG(number; base), PI(); "
+            "SIN, COS and TAN of an angle in degrees, written with its sign: 25,00 * 40,00 * SIN(30°) / 2; "
+            "ASIN, ACOS and ATAN give an angle in degrees")}}}}}
 TOOLS = [CALCULATE]
 
 

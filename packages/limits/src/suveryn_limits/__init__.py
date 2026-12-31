@@ -188,6 +188,9 @@ class Answer(Area):
     calculator_turn_tokens: int = a_limit(
         64, "What one call to the calculator, or its result, is taken to add around its text when it can't be counted.",
         "Chosen (suveryn-tracker#403): the two models' templates add some 40.")
+    fine_decimal_places: int = a_limit(
+        4, "The most decimals of a root, a sine or a logarithm under 10.",
+        "Chosen (suveryn-tracker#403): what a table of sines gives.")
     product_decimal_places: int = a_limit(
         6, "The most decimal places a product is shown with.",
         "Chosen: beyond it, a product's exact decimals say nothing a reader uses.")

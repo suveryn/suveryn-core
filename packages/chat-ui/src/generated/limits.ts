@@ -48,6 +48,7 @@ export const limits = {
     "least_after_calculating_tokens": 256,
     "telling_figure_chars": 3,
     "calculator_turn_tokens": 64,
+    "fine_decimal_places": 4,
     "product_decimal_places": 6,
     "shortest_name_chars": 3,
     "defined_term_share": 0.3

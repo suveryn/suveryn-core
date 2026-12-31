@@ -34,7 +34,15 @@ needs_libreoffice = pytest.mark.skipif(shutil.which(os.environ.get("SUVERYN_SOFF
     ("MIN(1.200,00; 990,00)", "990,00"), ("MAX(1.200,00; 990,00)", "1.200,00"),
     # 300,000 over 240 months at 3%/12: P * i / (1 - (1 + i)^-n) = 1,663.79; 1,000 for ten years at 3%: 1,343.92;
     # ten yearly payments of 100 at 3%: 853.02
-    ("PMT(3%/12; 240; -300.000,00)", "1.663,79"), ("FV(3%; 10; 0; -1.000,00)", "1.343,92"), ("PV(3%; 10; -100,00)", "853,02"),
+    ("PMT(3%/12; 240; -300.000,00)", "1.663,79"), ("FV(3%; 10; 0; -1.000,00)", "1.343,92"),
+    # the first payment of that loan: 300,000 * 3%/12 = 750.00 interest, the rest capital; and the loan worked back
+    ("IPMT(3%/12; 1; 240; -300.000,00)", "750,00"), ("PPMT(3%/12; 1; 240; -300.000,00)", "913,79"),
+    ("NPER(3%/12; -1.663,79; 300.000,00)", "240,00"), ("RATE(240; -1.663,79; 300.000,00)", "0,25%"), ("MEDIAN(5; 1; 3)", "3,00"),
+    # a triangle of 25 by 40 m at 30 degrees: 250 m2; 3-4-5; a circle of 5 m; 45 degrees and back
+    ("25,00 * 40,00 * SIN(30°) / 2", "250,00"), ("SQRT(3,00 ^ 2 + 4,00 ^ 2)", "5,00"), ("PI() * 5,00 ^ 2", "78,54"), ("π * 5,00 ^ 2", "78,54"),
+    ("SIN(35°)", "0,5736"), ("COS(RADIANS(60))", "0,50"), ("TAN(45 °)", "1,00"), ("ATAN(1)", "45,00°"), ("DEGREES(ASIN(0,5))", "30,00"),
+    ("COS(90° - 30°)", "0,50"), ("ACOS(0,5) + 30°", "90,00°"), ("SIN(30°) ^ 2 + COS(30°) ^ 2", "1,00"),
+    ("LN(10)", "2,3026"), ("LOG(1000)", "3,00"), ("LOG(8; 2)", "3,00"), ("EXP(1)", "2,7183"), ("SQRT(200,00)", "14,14"), ("PV(3%; 10; -100,00)", "853,02"),
 ])
 def test_libreoffice_computes_each_kind_of_calculation(expression, result):
     assert evaluate(expression, ",").text == result
@@ -42,7 +50,7 @@ def test_libreoffice_computes_each_kind_of_calculation(expression, result):
 
 @needs_libreoffice
 @pytest.mark.parametrize("expression, code", [("10 / (5 - 5)", "calc.division_by_zero"), ("PMT(3%/12; 0; -1,00)", "calc.no_result"),
-                                              ("YEARFRAC('1/1/2026'; '1/7/2026'; 9)", "calc.no_result"), ("9^9^9^9", "calc.no_result"), ("'12/03/2026' + 3000000", "calc.no_result")])
+                                              ("YEARFRAC('1/1/2026'; '1/7/2026'; 9)", "calc.no_result"), ("9^9^9^9", "calc.no_result"), ("SQRT(-1)", "calc.no_result"), ("LN(0)", "calc.no_result"), ("ACOS(2)", "calc.no_result"), ("TAN(90°)", "calc.too_long"), ("'12/03/2026' + 3000000", "calc.no_result")])
 def test_what_has_no_result_says_why(expression, code):
     with pytest.raises(CalcError) as e:
         evaluate(expression)
@@ -148,4 +156,5 @@ def test_libreoffice_is_stopped_at_its_time_limit(tmp_path):
 def test_every_function_the_model_may_use_only_computes():
     """The list, held here too: a function that reads the machine, a file or the web (INFO, CELL, WEBSERVICE) is no
     calculation. A change that adds one is decided, not slipped in."""
-    assert set(FUNCTIONS) == {"SUM", "MIN", "MAX", "AVERAGE", "DAYS", "EDATE", "YEARFRAC", "PMT", "PV", "FV"}
+    assert set(FUNCTIONS) == {"SUM", "MIN", "MAX", "AVERAGE", "MEDIAN", "DAYS", "EDATE", "YEARFRAC", "PMT", "IPMT", "PPMT", "PV", "FV", "NPER", "RATE",
+                              "SQRT", "EXP", "LN", "LOG", "PI", "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "RADIANS", "DEGREES"}
