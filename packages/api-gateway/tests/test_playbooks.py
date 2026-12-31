@@ -818,7 +818,7 @@ def test_only_so_many_runs_read_at_once(runs, monkeypatch):
 
 def placed(**values: str) -> str:
     """The model's reply that places a person's words, in its form (``facts.map_schema``)."""
-    return json.dumps([{"fact": fact, "value": value} for fact, value in values.items()])
+    return json.dumps({"facts": [{"fact": fact, "value": value} for fact, value in values.items()]})
 
 
 @pytest.fixture

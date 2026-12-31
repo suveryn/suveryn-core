@@ -513,13 +513,13 @@ The person wrote:
 {text}
 >>>
 
-Answer with a JSON array: one object per fact the person gives a value for, as {{"fact": <id>, "value": <value>}},
-using only the ids above.
+Answer with a JSON object, {{"facts": [...]}}: in its list one object per fact the person gives a value for, as
+{{"fact": <id>, "value": <value>}}, using only the ids above.
 Copy the whole value from their words. Never add to it, and never copy the value as it stands now.
 For a fact that is a choice, the value is the id of the option their words mean, from its list, even when
 that option is "none" (for example {{"fact": "trusted_person", "value": "none"}} for "no trusted person").
 A fact the person says is not known yet, or will follow later, is not a value: leave it out.
-If their words give no value for any of the facts, answer with an empty array: []. Nothing else."""
+If their words give no value for any of the facts, answer with an empty list: {{"facts": []}}. Nothing else."""
 
 
 def map_prompt(labels: dict[str, str], current: dict[str, str], text: str,
@@ -539,14 +539,19 @@ def map_schema(labels: dict[str, str], choices: dict[str, dict[str, str]] | None
     """The mapping's form, to which the model server holds the reply: a list of facts asked for, each with its value; a
     choice's is one of its options. A list, not an object with a key per fact: the server's grammar writes an object's
     keys in the schema's order only, and a person names facts in their own. A value has no longest length here, as the
-    reply's own bounds it (``MAP_TOKENS``)."""
+    reply's own bounds it (``MAP_TOKENS``).
+
+    The list stands in an object, as OpenAI's structured outputs ask of a form's outermost level. Held to a bare list,
+    Qwen4 placed 0 of 30 values (31 December 2026, suveryn-tracker#439): it would open its reply with a code fence, which
+    the form doesn't allow, and its next likeliest reply was ``[]`` (its token probabilities on the same prompt)."""
     def item(facts: list[str], value: dict) -> dict:
         return {"type": "object", "properties": {"fact": {"enum": facts}, "value": value},
                 "required": ["fact", "value"], "additionalProperties": False}
     plain = [fid for fid in labels if not (choices or {}).get(fid)]
     items = [item(plain, {"type": "string"})] if plain else []
     items += [item([fid], {"enum": list(options)}) for fid, options in (choices or {}).items() if fid in labels and options]
-    return {"type": "array", "items": {"anyOf": items}, "maxItems": len(labels)}
+    return {"type": "object", "properties": {"facts": {"type": "array", "items": {"anyOf": items}, "maxItems": len(labels)}},
+            "required": ["facts"], "additionalProperties": False}
 
 
 class _Placed(BaseModel):
@@ -556,7 +561,10 @@ class _Placed(BaseModel):
     value: str
 
 
-_PLACED = TypeAdapter(list[_Placed])
+class _Mapping(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+    facts: list[_Placed]
 
 
 def read_mapping(answer: str, labels: dict[str, str], choices: dict[str, dict[str, str]] | None = None) -> dict[str, str]:
@@ -564,7 +572,7 @@ def read_mapping(answer: str, labels: dict[str, str], choices: dict[str, dict[st
     something wrong. A choice's option id is a value even when it reads as "nothing" (the trusted person's option
     ``none``)."""
     try:
-        placed = _PLACED.validate_json(_FENCE.sub("", answer.strip()))
+        placed = _Mapping.model_validate_json(_FENCE.sub("", answer.strip())).facts
     except ValidationError:
         return {}
     out: dict[str, str] = {}

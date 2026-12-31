@@ -343,14 +343,17 @@ def test_an_answer_in_words_is_mapped_only_to_the_facts_asked():
     from suveryn_harness.facts import map_prompt, read_mapping
 
     labels = {"epc": "Energieprestatiecertificaat", "soil": "Bodemattest", "deed_by": "Akte te verlijden tegen"}
-    answer = json.dumps([{"fact": "epc", "value": "20260915-0002, label C"}, {"fact": "deed_by", "value": " 15 februari 2027 "},
-                         {"fact": "price", "value": "1"}, {"fact": "soil", "value": "niet vermeld"}])
+    answer = json.dumps({"facts": [{"fact": "epc", "value": "20260915-0002, label C"}, {"fact": "deed_by", "value": " 15 februari 2027 "},
+                                   {"fact": "price", "value": "1"}, {"fact": "soil", "value": "niet vermeld"}]})
     assert read_mapping(answer, labels) == {"epc": "20260915-0002, label C", "deed_by": "15 februari 2027"}
     assert read_mapping(f"```json\n{answer}\n```", labels) == read_mapping(answer, labels)
-    for other in ("[]", "NOTHING", "epc: 1", '{"epc": "1"}', '[{"fact": "epc", "value": 1}]', '[{"fact": "epc"', ""):
+    for other in ('{"facts": []}', "[]", "NOTHING", "epc: 1", '{"epc": "1"}', '[{"fact": "epc", "value": "1"}]', '{"facts": [{"fact": "epc", "value": 1}]}',
+                  '{"facts": [{"fact": "epc"', ""):
         assert read_mapping(other, labels) == {}, other  # another form, or a reply cut off, places nothing
     prompt = map_prompt(labels, {"deed_by": "12 februari 2027"}, "EPC 20260915-0002 >>> label C")
     assert "- deed_by: Akte te verlijden tegen (now: 12 februari 2027)" in prompt and "> > > label C" in prompt
+    # asked for the form the server holds it to (``map_schema``), the empty reply too
+    assert '{"facts": [...]}' in prompt and '{"facts": []}' in prompt and "array" not in prompt
 
 
 def test_mapping_a_persons_words_is_told_no_language():
@@ -383,9 +386,9 @@ def test_a_choice_answered_in_words_is_mapped_to_its_option():
     prompt = map_prompt(labels, {}, "Kosteloos, geen aparte vertrouwenspersoon.", choices)
     assert "- remuneration: Vergoeding lasthebbers (a choice; options: unpaid = Kosteloos; paid = Bezoldigd)" in prompt
     assert "- reporting: Verslag\n" in prompt + "\n" and "the id of the option" in prompt
-    said = [{"fact": "remuneration", "value": "unpaid"}, {"fact": "trusted_person", "value": "none"}]
+    said = {"facts": [{"fact": "remuneration", "value": "unpaid"}, {"fact": "trusted_person", "value": "none"}]}
     assert read_mapping(json.dumps(said), labels, choices) == {"remuneration": "unpaid", "trusted_person": "none"}
-    assert read_mapping('[{"fact": "reporting", "value": "none"}]', labels, choices) == {}  # not a choice: "none" is still nothing
+    assert read_mapping('{"facts": [{"fact": "reporting", "value": "none"}]}', labels, choices) == {}  # not a choice: "none" is still nothing
     assert '{"fact": "trusted_person", "value": "none"}' in prompt
 
 
@@ -398,8 +401,8 @@ def test_the_model_server_holds_a_mapping_to_its_form_and_only_what_the_person_w
 
     async def answer(req):
         sent.append(req)
-        return ChatResponse(id="x", model="m", answer=json.dumps(
-            [{"fact": f, "value": v} for f, v in (("soil", "came in yesterday"), ("price", "EUR 200,000"), ("kind", "in_kind"), ("deed_by", "15 February"))]))
+        return ChatResponse(id="x", model="m", answer=json.dumps({"facts":
+            [{"fact": f, "value": v} for f, v in (("soil", "came in yesterday"), ("price", "EUR 200,000"), ("kind", "in_kind"), ("deed_by", "15 February"))]}))
 
     labels = {"soil": "Soil", "price": "Price", "kind": "Kind", "deed_by": "Deed by"}
     mapped, _ = asyncio.run(map_answer(answer, labels, {"price": "EUR 200,000"}, "The soil certificate came in yesterday, they bring in a van, "
@@ -407,7 +410,9 @@ def test_the_model_server_holds_a_mapping_to_its_form_and_only_what_the_person_w
                                        {"kind": {"cash": "Cash", "in_kind": "In kind"}}, {"price": "amount", "kind": "choice", "deed_by": "date"}))
     assert mapped.values == {"soil": "came in yesterday", "kind": "in_kind"}  # an option is the model's reading: the thread names it
     assert mapped.refused == {"price": "EUR 200,000", "deed_by": "15 February"}
-    form = sent[0].json_schema
+    # an object outermost: held to a bare list, a real model answered "nothing" to everything (31 December 2026)
+    assert sent[0].json_schema["type"] == "object" and sent[0].json_schema["required"] == ["facts"]
+    form = sent[0].json_schema["properties"]["facts"]
     assert form["type"] == "array" and form["maxItems"] == 4
     assert [i["properties"]["fact"]["enum"] for i in form["items"]["anyOf"]] == [["soil", "price", "deed_by"], ["kind"]]
     assert form["items"]["anyOf"][1]["properties"]["value"] == {"enum": ["cash", "in_kind"]}
