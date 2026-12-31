@@ -136,9 +136,9 @@ _POINT_STYLE = re.compile(rf"\d{{1,3}}(?:,\d{{3}})+\.\d{{2}}{_END}|\d\.\d{{2}}{_
 
 def decimal_style(text: str) -> Style:
     """How a document writes decimals, read once from its whole text: "comma" when its amounts and percentages
-    ("414.834,24 EUR", "6,49%") all write the decimals with a comma, "point" when they all use a point
-    ("414,834.24", "11.50 EUR"), "mixed" when it has both, None when it has neither. Clause numbers ("2.15") and
-    dates say nothing. Decision of 10 November 2026: a figure that reads either way ("28.848") is read in the style
+    ("398.512,60 EUR", "7,25%") all write the decimals with a comma, "point" when they all use a point
+    ("398,512.60", "12.75 EUR"), "mixed" when it has both, None when it has neither. Clause numbers ("2.15") and
+    dates say nothing. Decision of 10 November 2026: a figure that reads either way ("31.256") is read in the style
     of the documents that write it, never guessed from the text around one passage."""
     c, p = bool(_COMMA_STYLE.search(text)), bool(_POINT_STYLE.search(text))
     return "mixed" if c and p else "comma" if c else "point" if p else None

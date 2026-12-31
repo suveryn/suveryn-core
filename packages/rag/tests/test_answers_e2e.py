@@ -16,8 +16,8 @@ Documents: the fictional trap deed (trap_deed.py) in born-digital, scanned and i
 shareholders' agreement (english_agreement.py: every answer in the question's language, suveryn-tracker#371), plus
 any cases in ``SUVERYN_EVAL_DIR``: ``<name>.json`` holding ``{"questions": [{"q": "...", "expect": ["..."],
 "forbid": ["..."], "calc": "..."}]}``, asked of ``<name>.pdf`` (or ``.docx``) beside it, or of several files together as
-one case: ``"documents": ["a.pdf", "b.docx"]``. An expectation may be a list of ways to write it (``["28.848",
-"28,848"]``: any one will do). A question without expectations is still held to the citation requirement. Real
+one case: ``"documents": ["a.pdf", "b.docx"]``. An expectation may be a list of ways to write it (``["31.256",
+"31,256"]``: any one will do). A question without expectations is still held to the citation requirement. Real
 documents belong there only with the owner's permission, on the GPU machine, never in this repository. With
 ``SUVERYN_EVAL_ANSWERS`` set, a spec saying ``"show_answers": true`` has its answers written there
 (``<name>.txt``: the question, the answer, the pages it cites, what failed) for the owner to read, never into the

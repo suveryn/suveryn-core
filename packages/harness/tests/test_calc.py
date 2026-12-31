@@ -172,9 +172,9 @@ def test_deep_nesting_is_a_calculation_error_not_a_crash():
 
 
 def test_a_document_says_once_how_it_writes_decimals():
-    assert decimal_style("Ten belope van 398.512,60 EUR, 6,49%; zie punt 2.15 van 12.05.2014.") == "comma"
+    assert decimal_style("Ten belope van 398.512,60 EUR, 7,25%; zie punt 2.15 van 12.05.2014.") == "comma"
     assert decimal_style("Investors invest 398,512.60 EUR at 12.75 EUR per Share (clause 2.15).") == "point"
-    assert decimal_style("Total 241.044 100,00% … EUR 764.35") == "mixed"  # an English agreement with a Dutch table
+    assert decimal_style("Total 259.371 100,00% … EUR 764.35") == "mixed"  # an English agreement with a Dutch table
     assert decimal_style("Artikel 2.15, op 12.05.2014, 31.256 aandelen.") is None  # clause numbers and dates say nothing
     # An amount at the end of a clause, before a comma or a full stop, says the style too (suveryn-tracker#379)
     assert decimal_style("Larkspur subscribes for EUR 609,375.00, and Northgate for EUR 390,512.50.") == "point"
