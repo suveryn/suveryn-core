@@ -27,6 +27,11 @@ def values(text: str) -> set:
     return {f.value for f in read(text, decimal_style(text)) if f.kind in ("number", "date")}
 
 
+def near(want, got) -> bool:
+    """The same number, whatever its decimals: 1,95 for 1,9484. A date is the same or not."""
+    return want == got or not isinstance(want, tuple) and not isinstance(got, tuple) and abs(want - got) <= abs(want) / 500 and abs(want - got) < 1
+
+
 def count(case: dict, answer) -> dict[str, bool]:
     made = [c for c in answer.calculations if c.result]
     asked = " ".join(c.expression for c in made)
@@ -35,7 +40,7 @@ def count(case: dict, answer) -> dict[str, bool]:
         "figures_as_written": all(f in asked for f in case["figures"]),
         # its own words, before the server adds a result left out (the older code's server always wrote it)
         "model_gave_the_result": all(getattr(c, "stated", True) for c in made),
-        "result_right": values(case["result"]) <= values(answer.answer),
+        "result_right": all(any(near(want, got) for got in values(answer.answer)) for want in values(case["result"])),
         "nothing_to_check": not answer.warnings,
     }
 

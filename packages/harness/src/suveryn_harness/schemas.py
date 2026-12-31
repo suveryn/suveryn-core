@@ -12,6 +12,7 @@ misspelled names it had read correctly
 """
 
 import json
+from decimal import Decimal
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -192,6 +193,10 @@ class Calculation(Answer):
     # is neither is added by the server, and the question is asked once more.
     stated: SkipJsonSchema[bool] = Field(default=True, exclude=True)
     step: SkipJsonSchema[bool] = Field(default=False, exclude=True)
+    # The result before it was rounded: an answer may give it with more or fewer decimals (``calc.gives``).
+    exact: SkipJsonSchema[Decimal | None] = Field(default=None, exclude=True)
+    # What its figures stand for in the documents: 1,000,000 when they write "2.348 million" and it calculated with 2.348.
+    scales: SkipJsonSchema[list[int]] = Field(default_factory=list, exclude=True)
     # Figures that read either way ("28.848"), read as the documents that write them write decimals: the reader is
     # told, so the reading is seen and not trusted blindly (decision of 10 November 2026).
     read_as: list[str] = Field(default_factory=list)

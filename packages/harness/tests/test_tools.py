@@ -112,6 +112,59 @@ def test_the_model_asks_the_calculator_and_answers_from_its_result(stream):
     assert len(result["tool_call_id"]) == 9 and result["tool_call_id"].isalnum()  # Mistral's chat template refuses the server's own, longer id
 
 
+def held(expression: str):
+    """The turn in which the model has to begin with a calculation: its text is the call's arguments."""
+    return streamed(json.dumps({"expression": expression}))
+
+
+@pytest.mark.parametrize("cut", ['{"expression": "1.500,00 + ', "", "[]"])
+def test_a_first_calculation_that_cant_be_read_is_answered_and_never_shown(cut):
+    right = streamed("Het voorschot is 1.500,00 euro [1].")
+    r, sent = answered([streamed("Samen 3.750,99 euro [1]."), streamed(cut), right])
+    assert len(sent) == 3 and "Not calculated" in sent[2]["messages"][-1]["content"]
+    assert r.answer == "Het voorschot is 1.500,00 euro [1]." and r.calculations == []
+
+
+@pytest.mark.parametrize("stream", [True, False])
+def test_a_model_that_did_the_sum_itself_has_to_begin_with_a_calculation(stream):
+    """Mistral worked out small sums itself, and again when it was only told not to."""
+    own = streamed("Samen is dat 3.750,75 euro [1].")
+    r, sent = answered([own, held("1.500,00 + 2.250,75"), streamed("Samen is dat 3.750,75 euro [1].")], stream=stream)
+    assert [q["tool_choice"] for q in sent] == ["auto", "none", "auto"] and ["response_format" in q for q in sent] == [False, True, False]
+    assert sent[1]["response_format"]["json_schema"]["schema"] == TOOLS[0]["function"]["parameters"]
+    call, result = sent[2]["messages"][-2:]
+    assert call["content"] == "" and call["tool_calls"][0]["function"]["name"] == "calculate" and result["content"].endswith("= 3.750,75")
+    assert r.asked_again and r.calculations[0].result == "3.750,75" and r.warnings == []
+
+
+def test_the_calculators_answer_is_kept_over_the_models_own_though_one_figure_is_left_to_check():
+    """A surface with its own 0,5, or a square worked out on the way: the result is the server's now, and what is left is still said."""
+    own, half = streamed("Dat is 0,5 maal het totaal: 1.875,38 euro [1]."), "Dat is 0,5 maal het totaal: 1.875,38 euro [1]."
+    r, _ = answered([own, held("(1.500,00 + 2.250,75) / 2"), streamed(half)])
+    assert r.asked_again and r.calculations[0].result == "1.875,38" and r.unverified_figures == ["0,5"]
+    # more left to check than before: the first stands
+    r, _ = answered([own, held("(1.500,00 + 2.250,75) / 2"), streamed(half + " Of 1.234,56, 1.345,67 en 1.456,78.")])
+    assert r.asked_again and r.calculations == [] and r.unverified_figures == ["0,5", "1.875,38"]
+
+
+def test_a_date_the_model_worked_out_is_the_calculators_too():
+    passage = "De akte is van 12 maart 2026. De betaling volgt binnen 30 dagen."
+    r, sent = answered([streamed("Uiterlijk op 12 april 2026 [1]."), held("'12 maart 2026' + 30"),
+                        streamed("Uiterlijk op 11/04/2026 [1].")], passage)
+    assert sent[1]["tool_choice"] == "none" and "12 april 2026" in sent[1]["messages"][-1]["content"]
+    assert r.answer == "Uiterlijk op 11/04/2026 [1]." and r.calculations[0].result == "11/04/2026"
+    # a date the passage holds is nobody's calculation
+    r, sent = answered([streamed("De akte is van 12 maart 2026 [1].")], passage)
+    assert len(sent) == 1 and not r.asked_again
+
+
+def test_the_model_is_reminded_of_the_calculator_right_before_the_question_only_where_it_has_it():
+    from suveryn_harness.grounding import CALCULATE_IT, CITE_AGAIN
+    _, sent = answered([streamed("Dat is 1.500,00 [1].")])
+    last = sent[0]["messages"][-1]["content"]
+    assert 0 < last.index(CALCULATE_IT) < last.index(CITE_AGAIN)
+
+
 SUM = ("1.500,00 + 2.250,75", "1.500,00 + 2.250,75 = 3.750,75")
 
 

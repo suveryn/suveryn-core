@@ -23,6 +23,7 @@ GROUPING_SPACES = "\u00a0\u202f "
 NUMBER = re.compile(rf"\d+(?:[.,{GROUPING_SPACES}]\d+)*")
 _MONEY = re.compile(r"(?<![^\W_])" + any_of(["EUR", "USD", "GBP", *table("currencies")]) + r"(?![^\W_])|[€$£]", re.IGNORECASE)
 _TOKEN = re.compile(rf"{NUMBER.pattern}|[A-Za-z]+|\S")
+SCALES = table("figure_scales")  # "48,6 miljoen"
 _QUOTES = "\"'“”‘’«»"
 
 Kind = Literal["number", "percent", "date", "angle"]
@@ -100,6 +101,11 @@ def of_a_percentage(parts: list[Token], i: int) -> bool:
     return i + 1 < len(parts) and parts[i + 1].text == "%"
 
 
+def scaled(parts: list[Token], i: int) -> bool:
+    """Whether the figure at ``i`` has a word for its size ("48,6 miljoen")."""
+    return i + 1 < len(parts) and parts[i + 1].kind == "name" and parts[i + 1].text.lower() in SCALES
+
+
 def tokens(expression: str) -> list[Token]:
     """The parts of a calculation: its dates first, as the harness reads them ("15 februari 2027", "15/02/2027"), so
     the strokes of a date are no divisions."""
@@ -123,7 +129,7 @@ def _between(text: str) -> list[Token]:
 
 class _Writer:
     """sum := product (('+'|'-') product)* ; product := signed (('*'|'/') signed)* ; signed := ('+'|'-')* power ;
-    power := percentage ('^' signed)? ; percentage := part ('%' | '°')? ;
+    power := percentage ('^' signed)? ; percentage := part ('%' | '°' | SCALE)? ;
     part := FIGURE | DATE | '(' sum ')' | NAME '(' sum ((';'|',') sum)* ')'. Each gives its text and its kind."""
 
     def __init__(self, parts: list[Token], number: Callable[[str], str]):
@@ -199,6 +205,10 @@ class _Writer:
 
     def percentage(self) -> tuple[str, Kind]:
         text, kind = self.part()
+        if kind == "number" and scaled(self.parts, self.i - 1):
+            text = f"({text}*{SCALES[self.parts[self.i].text.lower()]})"
+            self.i += 1
+            self.multiplies = True
         if self._sign("°"):
             if kind != "number":
                 raise Unreadable(ANGLE)

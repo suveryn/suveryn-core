@@ -34,7 +34,7 @@ from .config import LLMSettings
 from .guard import neutralise
 from .schemas import ChatRequest, ChatResponse, ModelInfo, Usage
 from .thinking import THINKING_SLACK, THINKING_TOKENS, ThinkSplitter
-from .tools import TOOLS, ToolCall
+from .tools import CALCULATE, TOOLS, ToolCall
 from .usage import Kind, UsageRecord, UsageRecorder
 from suveryn_limits import limits
 
@@ -118,9 +118,15 @@ class StreamChunk:
 @dataclass
 class Tools:
     """The listed tools (``tools.TOOLS``) offered with a request: the turns so far in which the model called them and
-    was answered (``tools.turns_of``)."""
+    was answered (``tools.turns_of``). ``must``: the model has to begin with a calculation."""
 
     turns: list[dict] = field(default_factory=list)
+    must: bool = False
+
+    @property
+    def first(self) -> bool:
+        """Whether this turn is the calculation it has to begin with: its text is then the call's arguments."""
+        return self.must and not self.turns
 
 
 def _inert(turn: dict) -> dict:
@@ -303,6 +309,13 @@ class LlamaServerClient:
             # and reads the calls back.
             payload["tools"] = TOOLS
             payload["tool_choice"] = "auto"
+            if tools.first:
+                # ``tool_choice: "required"`` still lets the model write its answer before the call, in its head again
+                # (llama.cpp b13171 with Qwen4, 31 December 2026), so the turn is held to the shape of the call's
+                # arguments, as a playbook's read is to its schema: it can write a calculation and nothing else.
+                payload["tool_choice"] = "none"
+                payload["response_format"] = {"type": "json_schema", "json_schema": {
+                    "name": "calculate", "strict": True, "schema": CALCULATE["function"]["parameters"]}}
         payload["stream_options"] = {"include_usage": True}
         # llama-server: token counts on every chunk, so an answer stopped halfway still counts
         # what it used (``stream``); other servers ignore the field.

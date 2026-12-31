@@ -60,18 +60,24 @@ class CalcError(ValueError):
         self.code = msg(code)["code"]  # a listed code, or a programming error
 
 
+_FRACTION = re.compile(r"0[.,]\d+")  # "0.5": no thousands begin with a zero, so it reads one way in either style
+
+
 def _decimal_separator(figures: list[str]) -> str | None:
     """"," or "." as the decimal separator these figures use, or None if they have no decimals at all.
 
     Raises ``CalcError`` when a figure such as "1.250" could be read either way.
     """
+    others = [f for f in figures if not _FRACTION.fullmatch(f)]
+    if len(others) < len(figures) and (sep := _decimal_separator(others)):
+        return sep  # "0.5 * 25,00": the amounts say how amounts are written
     for f in figures:
         if "." in f and "," in f:
             return "," if f.rfind(",") > f.rfind(".") else "."
     for sep, other in ((",", "."), (".", ",")):
-        if any(re.search(rf"\{sep}\d{{1,2}}$", f) or f.count(other) > 1 for f in figures):
+        if any(re.search(rf"\{sep}(?:\d{{1,2}}|\d{{4,}})$", f) or f.count(other) > 1 for f in figures):
             return sep
-    if any(re.search(r"[.,]\d{3}$", f) or re.search(r"[.,]\d{4,}$", f) for f in figures):
+    if any(re.search(r"[.,]\d{3}$", f) for f in figures):
         raise AmbiguousSeparator("the figures don't show which separator is the decimal one", "calc.decimal_separator_unclear")
     return None
 
@@ -83,7 +89,7 @@ def failed_marker(expression: str) -> str:
 
 
 class AmbiguousSeparator(CalcError):
-    """A figure such as "28.848" reads either way, and the other figures don't say which."""
+    """A figure such as "31.256" reads either way, and the other figures don't say which."""
 
 
 def _check_style(figure: str, sep: str | None) -> None:
@@ -101,6 +107,8 @@ def _check_style(figure: str, sep: str | None) -> None:
 def _to_number(figure: str, sep: str | None) -> str:
     """The figure as the calculator takes it, "412500.00". Raises ``CalcError`` when it isn't well formed in the style, or
     has more digits than a spreadsheet keeps."""
+    if _FRACTION.fullmatch(figure):
+        sep = figure[1]
     _check_style(figure, sep)
     s = re.sub(f"[{GROUPING_SPACES}]", "", figure)
     if sep:
@@ -126,7 +134,9 @@ class Result:
     value: "Value"
     figures: list[str]
     read_as: list[str] = field(default_factory=list)
+    read_with: str | None = None  # the decimal separator those were read with
     rounded: bool = False  # the value has more decimals than the text
+    exact: Decimal | None = None  # the value as computed; a percentage's, the number before its sign
 
 
 Value = Fraction | tuple[int, ...] | None
@@ -137,7 +147,7 @@ def evaluate(expression: str, default_sep: str | None = None, written: list[tupl
     decimals (``Calculator`` takes it from the sources). Raises ``CalcError`` for anything that can't be done
     unambiguously; no other exception escapes.
 
-    A figure that reads either way ("28.848") is read in the style of the documents that write it
+    A figure that reads either way ("31.256") is read in the style of the documents that write it
     (``written``: each passage's text with its document's ``decimal_style``): every such figure must be in a
     passage, the documents writing them must agree on one style, and a "mixed" document says nothing either
     way. Where no document settles it, the calculation is still made when both readings give the same result: a part
@@ -173,7 +183,8 @@ def _evaluate(expression: str, default_sep: str | None, written: list[tuple[str,
         if sep is None:
             return _the_same_either_way(parts, figures, default_sep, unclear)
     made = formula.write(parts, lambda f: _to_number(f, sep))
-    return _result(made, _value(made), parts, figures, sep, default_sep, read_as)
+    result = _result(made, _value(made), parts, figures, sep, default_sep, read_as)
+    return replace(result, read_with=sep) if read_as else result
 
 
 def _value(made: Formula) -> Decimal | date:
@@ -204,7 +215,7 @@ def _the_same_either_way(parts: list[formula.Token], figures: list[str], default
 def _as_the_documents_write(figures: list[str], written: list[tuple[str, str | None]]) -> tuple[list[str], str | None]:
     """The figures that read either way, and the decimal separator of the documents that write them: every such figure
     must be in a passage and the documents writing them must agree on one style. None when that doesn't settle it."""
-    ambiguous = [f for f in figures if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d{4,}", f)]
+    ambiguous = [f for f in figures if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", f)]
     styles: set[str] = set()
     for f in ambiguous:
         where = [style for text, style in written if found_in(f, text)]
@@ -227,11 +238,11 @@ def _result(made: Formula, value: Decimal | date, parts: list[formula.Token], fi
         return Result(value.strftime("%d/%m/%Y"), (value.day, value.month, value.year), used, read_as)
     if made.kind == "percent":
         value *= 100
-    amounts = [p.text for i, p in enumerate(parts) if p.kind == "figure" and not (made.kind == "number" and formula.of_a_percentage(parts, i))]
+    amounts = [p.text for i, p in enumerate(parts) if p.kind == "figure" and not (made.kind == "number" and formula.of_a_percentage(parts, i)) and not formula.scaled(parts, i)]
     least = max((len(f.rsplit(sep, 1)[1]) if sep and sep in f else 0 for f in amounts), default=0)
     whole_digits = max(len(re.sub(r"\D", "", f.rsplit(sep, 1)[0] if sep else f)) for f in figures) if figures else 0
-    if made.divides:
-        least = max(least, 2)
+    if made.divides:  # a rate's decimals ("40,3399") say nothing of an amount's
+        least = 2 if value.adjusted() >= 1 else max(least, 2)
     # what 15 digits leave for decimals beside the longest whole part, of a figure or of the result
     room = SPREADSHEET_DIGITS - max(whole_digits, value.adjusted() + 1 if value else 1)
     if room < least:
@@ -247,9 +258,11 @@ def _result(made: Formula, value: Decimal | date, parts: list[formula.Token], fi
             places = 2  # a percentage of an amount is an amount: 3.675,50
     thousands = ("." if sep == "," else ",") if sep else None
     grouping = next((g for g in (thousands, *GROUPING_SPACES) if g and any(g in f for f in figures)), None)
+    if grouping is None and any(formula.scaled(parts, i) for i in range(len(parts))):
+        grouping = thousands or ("." if default_sep == "," else ",")  # millions, written out
     rounded = value.quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP)
     text = _format(rounded, sep or default_sep, grouping) + {"percent": "%", "angle": "°"}.get(made.kind, "")
-    return Result(text, Fraction(rounded), used, read_as, value != rounded)
+    return Result(text, Fraction(rounded), used, read_as, rounded=value != rounded, exact=value)
 
 
 def found_in(figure: str, source: str) -> bool:
@@ -290,6 +303,7 @@ class Calculator:
 
     source: str
     written: list[tuple[str, str | None]] = field(default_factory=list)
+    asked: str = ""  # the person's own words: a figure in them is theirs, no document's
     calculations: list[Calculation] = field(default_factory=list)
     _figures: list[list[str]] = field(default_factory=list)
     _styles: list[Style] = field(default_factory=list)  # per calculation: how its figures write decimals
@@ -328,13 +342,15 @@ class Calculator:
         for i, summed in enumerate(self._summed):  # a sum of rounded figures is gone on from by what stands for it
             if i in named or summed and "".join(self._names[i].split()).upper() in close:
                 self.calculations[i].step = True
-        calculation = Calculation(expression=expression, result=made.text, read_as=made.read_as,
-                                  read_with=("," if "." in made.read_as[0] else ".") if made.read_as else None)
+        calculation = Calculation(expression=expression, result=made.text, exact=made.exact, read_as=made.read_as,
+                                  read_with=made.read_with)
         try:
             sep = _decimal_separator([f for f in made.figures if NUMBER.fullmatch(f)])
         except AmbiguousSeparator:
             sep = calculation.read_with
-        self._add(calculation, made.figures, "comma" if sep == "," else "point" if sep == "." else None, made.rounded or bool(rounded), summed=rounded)
+        style: Style = "comma" if sep == "," else "point" if sep == "." else None
+        calculation.scales = self._scales(expression, style)
+        self._add(calculation, made.figures, style, made.rounded or bool(rounded), summed=rounded)
         said = f"{expression} = {made.text}"
         return f"{said}\n(rounded; in a next calculation, write {self._names[-1]} for this result)" if self._rounded[-1] else said
 
@@ -380,9 +396,36 @@ class Calculator:
                     out[p.text] = steps
         return out
 
+    def _scales(self, expression: str, style: Style) -> list[int]:
+        """The sizes ("million") a result has too, because the figures it was made from have them in the documents and
+        the calculation left them out. Only where the size carries over to the result: figures of one size added up, or
+        an amount multiplied or divided by others. A document may write "4 million" too when 4 is only how many times:
+        the size counts once, as no amount is multiplied by an amount."""
+        said = {f.value for text, how in self.written or [(self.source, None)] for f in read(text, how) if f.kind == "number"}
+        parts = formula.tokens(expression)
+        signs = {p.text for p in parts if p.kind not in ("figure", "name")} - {"(", ")", "%"}
+        figures = [(i, _amount(p.text, style)) for i, p in enumerate(parts) if p.kind == "figure"]
+        out = []
+        for scale in sorted({int(s) for s in formula.SCALES.values()}):
+            sized = [i for i, value in figures if isinstance(value, Fraction) and value * scale in said and value not in said]
+            adds = signs <= {"+", "-"} and len(sized) == len(figures)
+            multiplies = signs <= {"*", "/"} and bool(sized) and all(p.text != "/" for p in parts[:sized[-1]])
+            if sized and all(p.kind != "name" for p in parts) and (adds or multiplies):
+                out.append(scale)
+        return out
+
     def _made(self) -> list[tuple[str, str | None]]:
         """The results so far, each with how it writes decimals: a figure of a later calculation may be one."""
         return [(c.result, style) for c, style in zip(self.calculations, self._styles, strict=True) if c.result]
+
+    def without_names(self, answer: str) -> str:
+        """The answer with a result where the model wrote its name ("R2 of a year"), which only the model was told, and without
+        a call's id cited as if it were an excerpt ("[calc00100]"). Not where a document writes the same. Before ``settle``, which moves the calculations' places."""
+        def result(m: re.Match) -> str:
+            i = int(m.group(1)) - 1
+            known = 0 <= i < len(self.calculations) and self._rounded[i] and not re.search(rf"\b{m.group(0)}\b", self.source)
+            return self.calculations[i].result if known else m.group(0)
+        return re.sub(r"\bR(\d+)\b", result, re.sub(r" ?\[calc\d{5}\]", "", answer))
 
     def settle(self) -> None:
         """Leave out a calculation asked for twice, and one that couldn't be made when the model then asked for it
@@ -416,7 +459,7 @@ class Calculator:
 
     def for_another_try(self) -> "Calculator":
         """The calculator for a second answer that made no calculation itself: it is held to what was made for the first."""
-        return Calculator(self.source, self.written, [c.model_copy(update={"stated": True}) for c in self.calculations],
+        return Calculator(self.source, self.written, self.asked, [c.model_copy(update={"stated": True}) for c in self.calculations],
                           list(self._figures), list(self._styles), list(self._rounded), list(self._refused), list(self._summed),
                           list(self._names), list(self._full))
 
@@ -434,7 +477,12 @@ class Calculator:
         own = CONSTANTS if "/" in parts and len(self._figures[i]) > 1 else set()
         if parts.count("12") == sum(parts[k:k + 3] == ["%", "/", "12"] for k in range(len(parts))):
             own = own | {"12"}  # a year's rate by the month: 3% / 12
-        return [f for f in self._figures[i] if f not in own and not made(f) and not held_by(f, text, style)]
+        if parts.count("1") == sum(parts[k] == "1" and parts[k + 1] in ("+", "-") and parts[k + 3] == "%" for k in range(len(parts) - 3)):
+            own = own | {"1"}  # an amount grown by a rate: (1 + 3%)^10
+        if squares := {b for a, b in zip(parts, parts[1:], strict=False) if a == "^" and b in ("2", "3")}:
+            own = own | {f for f in squares if parts.count(f) == sum(parts[k:k + 2] == ["^", f] for k in range(len(parts)))}  # a surface, a volume
+        return [f for f in self._figures[i] if f not in own and not made(f) and not held_by(f, text, style)
+                and not held_by(f, self.asked, style)]
 
     def write_into(self, answer: str, passages: list[str], cited: set[int]) -> str:
         """The answer with every result the server made in it, and with the sources of its figures cited.
@@ -454,8 +502,11 @@ class Calculator:
             if calc.result is None:
                 continue
             style, value = self._styles[i], _amount(calc.result, self._styles[i])
-            calc.stated = value is not None and any(_is(f, value) for f in read(said, style))
+            calc.stated = self._gives(i, said)
             calc.step = calc.step or value is not None and any(_amount(f, was) == value for figures, was in zip(self._figures[i + 1:], self._styles[i + 1:], strict=True) for f in figures)
+            # part of a calculation whose result the answer gives: asked for beside it, no answer of its own
+            calc.step = calc.step or not calc.stated and any(self._gives(j, said) and _within(calc.expression, other.expression)
+                                                             for j, other in enumerate(self.calculations) if j != i and other.result)
             at = _where_given(answer, calc, value, style)
             missing = self._missing(i, apart(passages[n - 1] for n in cited))
             holders = {n: {f for f in missing if held_by(f, p, style)} for n, p in enumerate(passages, 1)}
@@ -466,7 +517,7 @@ class Calculator:
                     break  # the rest is in no passage
                 added.append(n)
                 missing = [f for f in missing if f not in holders[n]]
-            unsigned = isinstance(value, Fraction) and value < 0 and calc.stated and not _with_its_sign(said, value, style)
+            unsigned = isinstance(value, Fraction) and value < 0 and calc.stated and not _with_its_sign(said, calc, value, style)
             if (at is None and added) or unsigned or not (calc.stated or calc.step):
                 answer = f"{answer.rstrip()}\n\n{calc.expression} = {calc.result}".lstrip()
                 at = len(answer)
@@ -474,6 +525,11 @@ class Calculator:
                 answer = answer[:at] + " " + "".join(f"[{n}]" for n in sorted(added)) + answer[at:]
                 cited = cited | set(added)
         return answer
+
+    def _gives(self, i: int, answer: str) -> bool:
+        """Whether an answer gives the ``i``-th calculation's result."""
+        value = _amount(self.calculations[i].result, self._styles[i])
+        return value is not None and any(_is(f, value) or gives(f, self.calculations[i]) for f in read(answer, self._styles[i]))
 
     def check_figures(self, cited_sources: list[str]) -> list[Calculation]:
         """Fill in ``figures_not_in_sources`` against the passages the answer cites; return the calculations."""
@@ -493,7 +549,22 @@ def _amount(figure: str, style: Style) -> Value:
 
 def _is(found: Found, value: Fraction | tuple[int, ...]) -> bool:
     """Whether what a text says is this value, whatever a number's sign."""
-    return found.kind == "date" and found.value == value if isinstance(value, tuple) else found.kind == "number" and found.value == abs(value)
+    if isinstance(value, tuple) or found.kind != "number":
+        return found.kind == "date" and found.value == value
+    return found.value == abs(value)
+
+
+def gives(found: Found, calc: Calculation) -> bool:
+    """Whether a number in an answer is a calculation's result, rounded to the two or more decimals it has: "67.195,82"
+    for 67.195,818967, "0,1288" for 0,13 that is 0,12876..."""
+    if found.kind != "number" or calc.exact is None:
+        return False
+    for scale in calc.scales:  # calculated in the documents' millions: "9.392 million" for 4 * 2.348
+        said = found.value / scale
+        if said == abs(calc.exact) or -said.as_tuple().exponent >= 2 and said == abs(calc.exact).quantize(said, ROUND_HALF_UP):
+            return True
+    places = -found.value.as_tuple().exponent
+    return places >= 2 and found.value == abs(calc.exact).quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP)
 
 
 _NAME = re.compile(r"(?<!\w)R(\d+)(?!\w)", re.IGNORECASE)  # an earlier result: R1 is the first calculation's
@@ -522,17 +593,23 @@ def _size(value: Value) -> Value:
 def _only_adds(expression: str) -> bool:
     """Whether a calculation neither multiplies nor divides: rounded amounts may be added up, as money is."""
     parts = formula.tokens(_NAME.sub("1", expression))
-    return all(p.text in "+-();," for p in parts if p.kind == "sign") and {p.text.upper() for p in parts if p.kind == "name"} <= ADDING
+    return all(p.text in "+-();,%°" for p in parts if p.kind == "sign") and {p.text.upper() for p in parts if p.kind == "name"} <= ADDING
 
 
-def _with_its_sign(answer: str, value: Fraction, style: Style) -> bool:
-    return any(_is(f, value) and re.search(r"[-−–]\s?(?:€|EUR)?\s?$", answer[:f.start]) for f in read(answer, style))
+def _with_its_sign(answer: str, calc: Calculation, value: Fraction, style: Style) -> bool:
+    return any((_is(f, value) or gives(f, calc)) and re.search(r"[-−–]\s?(?:€|EUR)?\s?$", answer[:f.start]) for f in read(answer, style))
 
 
 def _shape(expression: str) -> list:
     """A calculation without its brackets and how its figures are written: "1.250 + 3.000" and "(1.250,00 + 3.000,00)"."""
     return [re.sub(r"\D", "", p.text).rstrip("0") or "0" if p.kind == "figure" else p.date or p.text.upper() for p in formula.tokens(expression)
             if p.text not in "()"]
+
+
+def _within(part: str, whole: str) -> bool:
+    """Whether a calculation is a part of another, as it is written."""
+    a, b = _shape(part), _shape(whole)
+    return len(a) < len(b) and any(b[k:k + len(a)] == a for k in range(len(b) - len(a) + 1))
 
 
 def telling(figure: str) -> bool:
@@ -547,8 +624,9 @@ def _where_given(answer: str, calc: Calculation, value: Fraction | None, style: 
     if (at := answer.find(shown)) != -1:
         end = at + len(shown)
     else:
-        given = [f for f in read(answer, style) if value is not None and _is(f, value)]
+        given = [f for f in read(answer, style) if value is not None and (_is(f, value) or gives(f, calc))]
         if len(given) != 1 or not telling(answer[given[0].start:given[0].end]):
             return None
         end = given[0].end
+        end += len(re.match(r"\s?[°%]|", answer[end:]).group(0))  # its sign goes with it
     return end + (2 if answer.startswith("**", end) else 0)

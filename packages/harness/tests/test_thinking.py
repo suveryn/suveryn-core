@@ -303,7 +303,7 @@ def test_an_answer_with_a_figure_it_worked_out_is_asked_again(stream):
     once more, told which figure; a clean second answer replaces it (GPU round of 10 November 2026)."""
     from suveryn_harness import Citation, SourceRef
 
-    replies = [streamed("Samen 1.000 aandelen [1]."), called("calculate", expression="400 + 600"), streamed("Samen 400 + 600 = 1000 aandelen [1].")]
+    replies = [streamed("Samen 1.000 aandelen [1]."), streamed('{"expression": "400 + 600"}'), streamed("Samen 400 + 600 = 1000 aandelen [1].")]
     seen: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -495,8 +495,8 @@ def test_a_question_in_two_languages_is_never_asked_again_for_its_language():
 def test_a_figure_in_no_passage_comes_first():
     """An answer with both a figure in no passage and a misplaced name is asked once, for the figure: one retry at most."""
     seen: list[str] = []
-    r = _two_parties(["The buyer Anna Peeters [1] paid 250.000 [1].", "The buyer is Anna Peeters [2]."], seen)
-    assert len(seen) == 2 and "250.000" in seen[1] and "calculate tool" in seen[1] and "is in [2]" not in seen[1]
+    r = _two_parties(["The buyer Anna Peeters [1] paid 250.000 [1].", '{"expression": "250.000"}', "The buyer is Anna Peeters [2]."], seen)
+    assert len(seen) == 3 and "250.000" in seen[1] and "calculate tool" in seen[1] and "is in [2]" not in seen[1]
     assert r.asked_again
 
 
@@ -520,7 +520,7 @@ def test_a_figure_retry_that_isnt_clean_leaves_the_first(second, caplog):
     with caplog.at_level("INFO", logger="suveryn.harness"):
         r = asyncio.run(service.answer(ChatRequest(messages=[ChatMessage(role="user", content="How many shares together?")],
                                                    document_ids=["d1"]), "alice"))
-    assert len(seen) == 2 and r.asked_again and r.answer == "Together 1.000 shares [1]." and r.unverified_figures == ["1.000"]
+    assert len(seen) == 3 and r.asked_again and r.answer == "Together 1.000 shares [1]." and r.unverified_figures == ["1.000"]
     assert "isn't better; the first stands" in caplog.text
 
 

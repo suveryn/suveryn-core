@@ -25,10 +25,10 @@ CALCULATE = {"type": "function", "function": {
         "expression": {"type": "string", "description": (
             "The calculation, with + - * / ^ % and brackets. Write every figure exactly as the excerpt writes it, character for "
             "character, with its own thousands separators and decimal sign; never convert or reformat it. For example "
-            "6.507,11 + 6.417,42, or 412.500,00 * 3%, or for a share as a percentage 6.507,11 / (6.507,11 + 6.417,42) * 100. "
-            "An amount with its percentage added is a + a * 12%. Write a date between single quotes, as the excerpt writes it. Functions, their values separated by ; : "
+            "6.507,11 + 6.417,42, from an English document 6,507.11 + 6,417.42, or 412.500,00 * 3%, or for a share as a percentage 6.507,11 / (6.507,11 + 6.417,42) * 100. "
+            "A size stays with its figure: 48,6 million - 31,2 million. An amount with its percentage added is a + a * 12%. Write a date between single quotes, as the excerpt writes it. Functions, their values separated by ; : "
             "SUM, MIN, MAX, AVERAGE; DAYS(end; start), for example 412.500,00 * 3% * DAYS('15/02/2027'; '30/12/2026') / 365; "
-            "EDATE(date; months), the date so many months later; YEARFRAC(start; end; basis), basis 1 for actual days, 3 for "
+            "a date so many days later is '30/12/2026' + 30, and EDATE(date; months) is the date so many months later; YEARFRAC(start; end; basis), basis 1 for actual days, 3 for "
             "365, 4 for European 30/360; PMT(rate per period; periods; -loan), a loan's payment per period; "
             "IPMT and PPMT(rate per period; period; periods; -loan), the interest and the capital in one payment; "
             "NPER(rate per period; -payment; loan), the number of payments; RATE(periods; -payment; loan), the rate per period; "

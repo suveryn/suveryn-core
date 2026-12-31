@@ -31,7 +31,7 @@ whose words are all in the passage but whose meaning isn't ("mag niet" for "mag"
 import re
 from decimal import Decimal
 
-from .calc import failed_marker, telling
+from .calc import failed_marker, gives, telling
 from .language import words as language_words
 from .language import written_in
 from .marking import answer_sentences, cited_style
@@ -150,7 +150,8 @@ def unverified_figures(answer: str, calculations: list[Calculation], source: str
     out: list[str] = []
     for f in read(answer, style):
         written = answer[f.start:f.end]
-        if (_worth_checking(f, answer) or not_given and f.kind == "number" and telling(written)) and f.value not in known and written not in out:
+        if (_worth_checking(f, answer) or not_given and f.kind == "number" and telling(written)) and f.value not in known and written not in out \
+                and not any(gives(f, c) for c in calculations):
             out.append(written)
     return out
 

@@ -32,6 +32,8 @@ SOURCE = "Nettobedrag: + 6.507,11 EUR\nNettobedrag: + 6.417,42 EUR\n3.000 stukke
     ("412.500,00 * 12%", "49.500,00"), ("412.500,00 * 12,5 %", "51.562,50"), ("10% + 5,5%", "15,5%"),
     ("412.500,00 + 412.500,00 * 12%", "462.000,00"), ("412.500,00 * (1 + 12%)", "462.000,00"), ("412.500,00 * (1 - 3%)", "400.125,00"),
     ("100,00 * (1 + 12% + 3%)", "115,00"), ("SUM(3%; 2,5%)", "5,5%"), ("412.500,00 * MAX(12%; 3%)", "49.500,00"),
+    ("0.5 * 25,00 * 40,00", "500,00"), ("0,5 * 25.00 * 41.00", "512.50"), ("0,5 * 3", "1,5"),  # half, whichever way it is written
+    ("48,6 miljoen - 31,2 miljoen", "17.400.000"), ("1,5 miljoen * 12%", "180.000"), ("1.250.000 / 40,3399", "30.986,69"),
     ("245.000 * 1,5%", "3.675"), ("245.100 * 1,5%", "3.676,50"),
     ("1.000,00 * 1,02 ^ 2", "1.040,40"), ("-2 ^ 2", "-4"), ("2 ^ 3 ^ 2", "512"),  # as in mathematics, not as Excel
     ("SUM(1.200,00; 1.350,00; 990,00)", "3.540,00"), ("average(1.200,00; 1.350,00; 990,00)", "1.180,00"),
@@ -170,10 +172,10 @@ def test_deep_nesting_is_a_calculation_error_not_a_crash():
 
 
 def test_a_document_says_once_how_it_writes_decimals():
-    assert decimal_style("Ten belope van 414.834,24 EUR, 6,49%; zie punt 2.15 van 12.05.2014.") == "comma"
-    assert decimal_style("Investors invest 414,834.24 EUR at 11.50 EUR per Share (clause 2.15).") == "point"
-    assert decimal_style("Total 241.044 100,00% … EUR 822.15") == "mixed"  # an English agreement with a Dutch table
-    assert decimal_style("Artikel 2.15, op 12.05.2014, 28.848 aandelen.") is None  # clause numbers and dates say nothing
+    assert decimal_style("Ten belope van 398.512,60 EUR, 6,49%; zie punt 2.15 van 12.05.2014.") == "comma"
+    assert decimal_style("Investors invest 398,512.60 EUR at 12.75 EUR per Share (clause 2.15).") == "point"
+    assert decimal_style("Total 241.044 100,00% … EUR 764.35") == "mixed"  # an English agreement with a Dutch table
+    assert decimal_style("Artikel 2.15, op 12.05.2014, 31.256 aandelen.") is None  # clause numbers and dates say nothing
     # An amount at the end of a clause, before a comma or a full stop, says the style too (suveryn-tracker#379)
     assert decimal_style("Larkspur subscribes for EUR 609,375.00, and Northgate for EUR 390,512.50.") == "point"
     assert decimal_style("De koopprijs bedraagt 412.500,00. Het voorschot is 41.250,00.") == "comma"
@@ -181,24 +183,24 @@ def test_a_document_says_once_how_it_writes_decimals():
 
 
 def test_a_figure_that_reads_either_way_is_read_as_its_documents_write_it_and_only_then():
-    """Decision of 10 November 2026: "28.848 + 48.197" across a Dutch deed was refused, and the model did the sum
+    """Decision of 10 November 2026: "31.256 + 52.418" across a Dutch deed was refused, and the model did the sum
     itself. A figure that reads either way is read in the style of the documents that write it: every such figure in
     a passage, the documents writing them agreeing on one style, a "mixed" one saying nothing; else refused."""
-    deed = ("De inbreng in geld ten belope van 414.834,24 EUR, met uitgifte van 28.848 nieuwe aandelen. "
-            "Als vergoeding werden 48.197 nieuwe aandelen uitgegeven, zodat het totaal op 241.044 werd gebracht.")
-    table = "Total 180.716 77.045 241.044 100,00% … EUR 822.15"
-    agreement = "The Cash Investors invest 414,834.24 EUR for 28,848 Shares; the others for 48,197 Shares."
-    assert ((r := evaluate("28.848 + 48.197", ",", [(deed, "comma")])).text, r.read_as) == ("77.045", ["28.848", "48.197"])
-    assert evaluate("28,848 + 48,197", ",", [(agreement, "point")]).text == "77,045"
+    deed = ("De inbreng in geld ten belope van 398.512,60 EUR, met uitgifte van 31.256 nieuwe aandelen. "
+            "Als vergoeding werden 52.418 nieuwe aandelen uitgegeven, zodat het totaal op 259.371 werd gebracht.")
+    table = "Total 175.697 83.674 259.371 100,00% … EUR 764.35"
+    agreement = "The Cash Investors invest 398,512.60 EUR for 31,256 Shares; the others for 52,418 Shares."
+    assert ((r := evaluate("31.256 + 52.418", ",", [(deed, "comma")])).text, r.read_as) == ("83.674", ["31.256", "52.418"])
+    assert evaluate("31,256 + 52,418", ",", [(agreement, "point")]).text == "83,674"
     # a "mixed" document says nothing, and doesn't stop a document that settles it
-    assert evaluate("241.044 - (28.848 + 48.197)", ",", [(table, "mixed"), (deed, "comma")]).text == "163.999"
-    for written in ([], [(deed, None)], [(table, "mixed")], [(deed, "comma"), ("Total 28.848 at 1.25 EUR", "point")],
-                    [("Er zijn 28.848 aandelen.", "comma")]):  # nothing, unknown, mixed only, two disagree, 48.197 not written
+    assert evaluate("259.371 - (31.256 + 52.418)", ",", [(table, "mixed"), (deed, "comma")]).text == "175.697"
+    for written in ([], [(deed, None)], [(table, "mixed")], [(deed, "comma"), ("Total 31.256 at 1.25 EUR", "point")],
+                    [("Er zijn 31.256 aandelen.", "comma")]):  # nothing, unknown, mixed only, two disagree, 52.418 not written
         with pytest.raises(CalcError):
-            evaluate("28.848 + 48.197", ",", written)
+            evaluate("31.256 + 52.418", ",", written)
     r = Calculator(deed, [(deed, "comma")])
-    assert r.run("28.848 + 48.197") == "28.848 + 48.197 = 77.045"
-    assert (r.calculations[0].read_as, r.calculations[0].read_with) == (["28.848", "48.197"], ",")
+    assert r.run("31.256 + 52.418") == "31.256 + 52.418 = 83.674"
+    assert (r.calculations[0].read_as, r.calculations[0].read_with) == (["31.256", "52.418"], ",")
 
 
 def test_a_calculations_figure_is_found_in_a_passage_that_writes_it_otherwise():
@@ -216,7 +218,7 @@ def test_a_part_of_a_whole_is_computed_when_either_reading_gives_the_same():
     document said whether its figures are thousands or decimals, and the person got no percentage. Both readings
     give 33,33, so it is computed. A sum or a product still differs by the reading and is still refused."""
     assert evaluate("250.000 / 750.000 * 100", ",").text == "33,33"
-    assert evaluate("77.045 / 241.044 * 100", ".").text == "31.96"
+    assert evaluate("83.674 / 259.371 * 100", ".").text == "32.26"
     assert evaluate("(750.000 - 250.000) / 750.000 * 100", ",").text == "66,67"
     r = Calculator("Er zijn 250.000 aandelen van de 750.000.", [])
     assert r.run("250.000 / 750.000 * 100").startswith("250.000 / 750.000 * 100 = 33,33\n")
@@ -376,6 +378,74 @@ def test_no_figure_that_comes_from_rounding_is_ever_multiplied_or_divided():
             exact.append(None if told else right)
             made += not told
     assert made > 2000 and refused > 200
+
+
+@pytest.mark.parametrize("asked, answer, given", [
+    ("50.000,00 * (1 + 3%) ^ 10", "Dat is 67.195,82 euro [1].", True), ("50.000,00 * (1 + 3%) ^ 10", "Dat is 67.195,83 euro [1].", False),
+    ("47 / 365", "Dat is 0,1288 van een jaar [1].", True), ("47 / 365", "Dat is 0,1289 van een jaar [1].", False),
+    ("47 / 365", "Dat is 0,1 van een jaar [1].", False),  # one decimal says too little to be taken for it
+])
+def test_a_result_may_be_given_with_more_or_fewer_decimals(asked, answer, given):
+    c = Calculator("50.000,00 aan 3% over 10 jaar, 47 van 365 dagen")
+    c.run(asked)
+    assert (c.write_into(answer, [c.source], {1}) == answer) is given and c.calculations[0].stated is given
+    assert (unverified_figures(answer, c.calculations, c.source) == []) is given or answer.count("0,1 ")
+
+
+def test_an_answer_in_the_documents_millions_is_the_calculators():
+    offer = "For EUR 4 million or more, each EUR 1 million earns EUR 2.348 million; the maximum is EUR 48.6 million, then EUR 31.2 million."
+    for asked, answer, right in (("4 * 2.348", "It earns EUR 9.392 million [1].", True), ("48.6 - 31.2", "That is EUR 17.4 million more [1].", True),
+                                 ("48.6 million - 31.2 million", "That is EUR 17.4 million more [1].", True), ("4 * 2.348", "It earns EUR 9.393 million [1].", False), ("4 * 2.348 million", "It earns EUR 9,392,000 [1].", True),
+                                 # a share is not in millions
+                                 ("31.2 / 48.6 * 10", "That is EUR 6.42 million [1].", False)):
+        c = Calculator(offer, [(offer, "point")])
+        c.run(asked)
+        assert (c.write_into(answer, [offer], {1}) == answer) is right and (unverified_figures(answer, c.calculations, offer, style="point") == []) is right, asked
+
+
+def test_the_two_of_a_square_and_the_one_of_a_rate_need_no_source():
+    c = Calculator("30.00 m by 45.00 m")
+    c.run("30.00^2 + 45.00^2")
+    c.run("30.00^2 * 2")
+    c.run("30.00^5")
+    c.run("30.00 * (1 + 45.00%)")
+    c.run("30.00 * 1")
+    assert [x.figures_not_in_sources for x in c.check_figures([c.source])] == [[], ["2"], ["5"], [], ["1"]]
+
+
+def test_the_reader_is_told_how_a_figure_was_read():
+    """An English "2.348" was said to be read with a decimal comma, while it was read, rightly, with a point."""
+    for figure, style, separator, result in (("2.348", "point", ".", "9.392"), ("2.348", "comma", ",", "9.392"), ("2,348", "point", ".", "9,392")):
+        c = Calculator(f"It is {figure} here", [(f"It is {figure} here", style)])
+        c.run(f"4 * {figure}")
+        calc = c.calculations[0]
+        assert (calc.read_as, calc.read_with, calc.result) == ([figure], separator, result), (figure, style)
+
+
+def test_a_figure_of_the_persons_own_question_needs_no_source():
+    c = Calculator("Hoofdsom 180.000,00 EUR. Artikel 120.", asked="Hoeveel is dat in 120 betalingen aan 0,25% per maand?")
+    c.run("180.000,00 * 0,25% / 120")
+    assert c.write_into("Dat is 3,75 euro.", [c.source, "Zie 120."], set()) == "Dat is 3,75 [1] euro."
+    assert c.check_figures([])[0].figures_not_in_sources == ["180.000,00"]
+
+
+def test_a_part_of_the_calculation_the_answer_gives_is_no_result_of_its_own():
+    c = Calculator("30 m, 45 m en 25 m")
+    for expression in ("(30^2 + 45^2 - 25^2) / (2 * 30 * 45)", "30^2 + 45^2 - 25^2", "2 * 30 * 45"):
+        c.run(expression)
+    assert c.write_into("Dat is 0,85 [1].", [c.source], {1}) == "Dat is 0,85 [1]."
+    # its sign stays with a figure whose source is added
+    c = Calculator("30 m, 45 m en 25 m")
+    c.run("30 / 45%")
+    assert "[1]" in c.write_into("Dat is 66,67.", [c.source], set())
+
+
+def test_the_reader_never_sees_a_results_name():
+    c, _ = ran(LATE, DAYS, f"412.500,00 * 3% * {DAYS}")
+    assert c.without_names("Dat is R1 van een jaar, dus R2 euro; zie R3 en R12.") == "Dat is 0,13 van een jaar, dus 1.593,49 euro; zie R3 en R12."
+    assert c.without_names("Dat is 0,13 [1][calc00100] van een jaar.") == "Dat is 0,13 [1] van een jaar."
+    c, _ = ran(LATE + " Zie bijlage R1.", DAYS)
+    assert c.without_names("Zie bijlage R1.") == "Zie bijlage R1."
 
 
 def test_a_refused_calculation_that_is_never_made_stays_though_another_was():
