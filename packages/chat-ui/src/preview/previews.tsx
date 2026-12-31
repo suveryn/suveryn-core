@@ -49,7 +49,7 @@ function PressMain({ children }: { children: ReactNode }) {
 /** A personal conversation, opened from the Gesprekken overview (Recent shows only the newest eight). */
 const HUURKOOP: Step[] = [{ click: "Gesprekken" }, { click: "Wat is een huurkoopformule?" }];
 
-/** The whole app, signed in as Mieke Delarivière, brought into a state by `steps`. */
+/** The whole app, signed in as Mieke Verhulst, brought into a state by `steps`. */
 const app = (...steps: Step[]) => () => <Steps steps={steps}><App /></Steps>;
 
 /** Administration on one of its pages, reached as an administrator does: the account menu, Beheer, the page. */
