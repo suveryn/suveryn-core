@@ -48,7 +48,7 @@ const USERS: UsersList = {
   agreement_users: 10,
   users: [
     account("u-test", "Test Beheerder", "test@kantoor.be", true, true, 2 * HOUR),
-    account("u-mieke", "Mieke Delarivière", "mieke@kantoor.be", true, true, 3 * HOUR),
+    account("u-mieke", "Mieke Verhulst", "mieke@kantoor.be", true, true, 3 * HOUR),
     account("u-bram", "Bram Goossens", "bram@kantoor.be", true, true, DAY),
     account("u-jonas", "Jonas Claes", "jonas.c@kantoor.be", false, true, null),
     account("u-miet", "Miet Vandenberghe", "miet@kantoor.be", false, false, 34 * DAY),
@@ -56,7 +56,7 @@ const USERS: UsersList = {
 };
 const ACCOUNT_EVENTS: AccountEvent[] = [
   { at: ago(2 * HOUR), kind: "signed_in", user: "u-test", name: "Test Beheerder", by: null, reason: null },
-  { at: ago(3 * HOUR), kind: "signed_in", user: "u-mieke", name: "Mieke Delarivière", by: null, reason: null },
+  { at: ago(3 * HOUR), kind: "signed_in", user: "u-mieke", name: "Mieke Verhulst", by: null, reason: null },
   { at: ago(DAY), kind: "added", user: "u-jonas", name: "Jonas Claes", by: "Test Beheerder", reason: null },
 ];
 const member = (user: string, username: string, name: string, role: Member["role"]): Member => ({
@@ -64,12 +64,12 @@ const member = (user: string, username: string, name: string, role: Member["role
 });
 const MEMBERS: Member[] = [
   member("u-test", "test@kantoor.be", "Test Beheerder", "manager"),
-  member("u-mieke", "mieke@kantoor.be", "Mieke Delarivière", "contributor"),
+  member("u-mieke", "mieke@kantoor.be", "Mieke Verhulst", "contributor"),
   member("u-bram", "bram@kantoor.be", "Bram Goossens", "contributor"),
 ];
 /** Case 118, which Mieke manages (strictly confidential). */
 const MEMBERS_118: Member[] = [
-  member("u-mieke", "mieke@kantoor.be", "Mieke Delarivière", "manager"),
+  member("u-mieke", "mieke@kantoor.be", "Mieke Verhulst", "manager"),
   member("u-test", "test@kantoor.be", "Test Beheerder", "contributor"),
 ];
 
@@ -103,7 +103,7 @@ const CASES: Case[] = [
   kase("c097", "097", "Erfenis Vermeulen", "estate", "reader", { state: "closed", closed_at: ago(5 * 365 * DAY), keep_until: ago(-4 * DAY) }),
 ];
 const CASES_OVERVIEW: CaseOverview[] = CASES.map((c) => ({
-  ...c, members: MEMBERS, last_activity_at: c.updated_at, last_activity_by: "Mieke Delarivière",
+  ...c, members: MEMBERS, last_activity_at: c.updated_at, last_activity_by: "Mieke Verhulst",
 }));
 const CASE_EVENTS: CaseEvent[] = [
   { id: 4, user: "u-mieke", at: ago(HOUR), action: "uploaded", detail: {}, name: "" },
@@ -259,7 +259,7 @@ const OFFICE_USAGE = {
     { user_id: "u-jan-1", username: "jan.peeters", name: "Jan Peeters", totals: totals(412, 2_200_000), cost: null },
     { user_id: "u-jan-2", username: "j.peeters2", name: "Jan Peeters", totals: totals(268, 1_500_000), cost: null },
     { user_id: "3f2a9c1e-5d0b-4c1e-9a6c-2e5d18b07f41", username: null, name: null, totals: totals(97, 500_000), cost: null },
-    { user_id: "u-mieke", username: "mieke@kantoor.be", name: "Mieke Delarivière", totals: totals(96, 400_000), cost: null },
+    { user_id: "u-mieke", username: "mieke@kantoor.be", name: "Mieke Verhulst", totals: totals(96, 400_000), cost: null },
     { user_id: "u-bram", username: "bram@kantoor.be", name: "Bram Goossens", totals: totals(31, 100_000), cost: null },
     { user_id: "u-test", username: "test@kantoor.be", name: "Test Beheerder", totals: totals(7, 20_000), cost: null },
   ],

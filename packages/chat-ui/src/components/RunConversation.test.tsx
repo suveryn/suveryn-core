@@ -391,7 +391,7 @@ describe("the playbook menu's line about the last run (board P04, 9)", () => {
     expect(lastRunLine({ ...done, status: "cancelled", finished_at: "2026-11-05T15:00:00" }, PLAYBOOK, en, "u-ines", null, now))
       .toBe(`Last: ${en.yesterday} · ${en.runCancelled} · starts a new conversation`);
     const asking = { ...SUMMARY, step: "missing", step_kind: "ask" as const };
-    expect(lastRunLine(asking, PLAYBOOK, en, "u-bob", "Mieke Delarivière", now)).toBe("Running: waiting for Mieke · opens that conversation");
+    expect(lastRunLine(asking, PLAYBOOK, en, "u-bob", "Mieke Verhulst", now)).toBe("Running: waiting for Mieke · opens that conversation");
     expect(lastRunLine(asking, PLAYBOOK, nl, "u-ines", null, now)).toBe("Loopt: wacht op u · opent dat gesprek");
     expect(lastRunLine({ ...SUMMARY, status: "paused" as const }, PLAYBOOK, en, "u-ines", null, now)).toBe("Running: paused · opens that conversation");
   });
