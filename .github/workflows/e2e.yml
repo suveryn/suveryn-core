@@ -220,7 +220,7 @@ jobs:
 
       - name: Every one was read, none skipped
         # The tests skip themselves without Docling, reportlab, Poppler, LibreOffice or a database; here that would
-        # pass without having read anything. Six reading tests, eleven of old Office files and 39 of the calculator.
+        # pass without having read anything. Six reading tests, eleven of old Office files and 65 of the calculator.
         if: always()
         run: |
           python3 - <<'PY'
@@ -228,5 +228,5 @@ jobs:
           suite = ET.parse("reader.xml").getroot().find("testsuite")
           tests, skipped = int(suite.get("tests")), int(suite.get("skipped"))
           print(f"{tests} tests, {skipped} skipped")
-          sys.exit(0 if tests >= 56 and skipped == 0 else 1)
+          sys.exit(0 if tests >= 82 and skipped == 0 else 1)
           PY
