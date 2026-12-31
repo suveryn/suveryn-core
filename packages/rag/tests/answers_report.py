@@ -27,7 +27,7 @@ def _plain(text: str) -> str:
 
 
 def says(answer: str, expected: str | list[str]) -> bool:
-    """An expectation is said: one text, or any of a list of ways to write it ("28.848" or "28,848")."""
+    """An expectation is said: one text, or any of a list of ways to write it ("31.256" or "31,256")."""
     return any(_plain(e) in _plain(answer) for e in ([expected] if isinstance(expected, str) else expected))
 
 

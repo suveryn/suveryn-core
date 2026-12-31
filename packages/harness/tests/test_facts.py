@@ -609,14 +609,14 @@ def test_a_register_number_whose_check_digits_dont_match_goes_under_check():
     good = "85.05.14-243." + f"{97 - 850514243 % 97:02d}"
     answer = {**ANSWER, "sellers": [{"name": leaf("Jan Peeters", 1), "address": leaf(None), "register": leaf(good, 1)},
                                     {"name": leaf("Marie Claes", 1), "address": leaf(None), "register": leaf("85.05.14-243.61", 1)}],
-              "buyers": [{"name": leaf("Brugwachter BV", 1), "address": leaf(None), "register": leaf("0878.117.640", 1)}]}
-    passages = [Citation(text=f"Verkopers: Jan Peeters ({good}) en Marie Claes (85.05.14-243.61). Koper: Brugwachter BV (0878.117.640).",
+              "buyers": [{"name": leaf("Brugwachter BV", 1), "address": leaf(None), "register": leaf("0999.888.767", 1)}]}
+    passages = [Citation(text=f"Verkopers: Jan Peeters ({good}) en Marie Claes (85.05.14-243.61). Koper: Brugwachter BV (0999.888.767).",
                          source=SourceRef(document_id=DOC, page=1))]
     by = {f.id: f for f in read_facts(DEED_INTAKE, response(answer, passages), {DOC: "compromis.pdf"})}
     assert by["sellers[1].register"].needs is None and by["buyers[1].register"].needs is None
     assert by["sellers[2].register"].needs == "invalid_number" and by["sellers[2].register"].value == "85.05.14-243.61"
     assert valid("iban", "BE71 0961 2345 6769") and valid("iban", "BE68 5390 0754 7035") is False
-    assert valid("be.vat", "0792.555.227") and valid("be.vat", "0878 117 641") is False
+    assert valid("be.vat", "0999.777.614") and valid("be.vat", "0999 888 768") is False
     assert valid("be.ssn", "born in 1961") is None  # no number of that form: nothing to check
 
 

@@ -50,29 +50,29 @@
   },
   {
    "form": "be.vat",
-   "value": "0878.117.640",
+   "value": "0999.888.767",
    "valid": true
   },
   {
    "form": "be.vat",
-   "value": "BE 878.117.640",
+   "value": "BE 999.888.767",
    "valid": true,
    "why": "nine digits, written before 2005"
   },
   {
    "form": "be.vat",
-   "value": "0878 117 641",
+   "value": "0999 888 768",
    "valid": false
   },
   {
    "form": "be.vat",
-   "value": "O878.117.640",
+   "value": "O999.888.767",
    "valid": false,
    "why": "an O read for a 0"
   },
   {
    "form": "be.ssn be.vat",
-   "value": "Brugwachter BV (0878.117.640)",
+   "value": "Brugwachter BV (0999.888.767)",
    "valid": true
   },
   {

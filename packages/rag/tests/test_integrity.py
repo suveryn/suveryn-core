@@ -22,7 +22,7 @@ def test_page_numbers(text):
     assert is_page_number(text)
 
 
-@pytest.mark.parametrize("text", ["49.118 12.095 54.107 89.016 100%", "Voor eensluidend afschrift", "Artikel 3"])
+@pytest.mark.parametrize("text", ["37.264 15.381 62.913 94.527 100%", "Voor eensluidend afschrift", "Artikel 3"])
 def test_not_page_numbers(text):
     assert not is_page_number(text)
 

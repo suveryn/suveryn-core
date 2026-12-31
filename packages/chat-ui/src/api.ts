@@ -27,7 +27,7 @@ export type AnswerWarning = gateway.Message;
 export type CitationIssue = { marker: number; n: number; item: string; found_in: number[]; written_as: string | null };
 /** A calculation the server computed; the model only chose the figures. ``result`` null: it couldn't be
  *  computed (the answer's ``calc.*`` warning says why; ``error`` in English, for developers); ``read_as``: figures that
- *  read either way ("28.848"), read as the documents that write them write decimals. */
+ *  read either way ("31.256"), read as the documents that write them write decimals. */
 export type Calculation = Kept<gateway.Calculation, "read_as" | "read_with">;
 /** What the source card marks for one marker, from the server (suveryn-tracker#25): the sentences of passage ``n``
  *  the claim rests on, and its facts; [start, end) offsets into the passage's text. ``how`` "meaning": found by the

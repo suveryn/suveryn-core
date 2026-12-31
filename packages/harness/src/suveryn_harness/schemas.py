@@ -199,7 +199,7 @@ class Calculation(Answer):
     exact: SkipJsonSchema[Decimal | None] = Field(default=None, exclude=True)
     # What its figures stand for in the documents: 1,000,000 when they write "2.348 million" and it calculated with 2.348.
     scales: SkipJsonSchema[list[int]] = Field(default_factory=list, exclude=True)
-    # Figures that read either way ("28.848"), read as the documents that write them write decimals: the reader is
+    # Figures that read either way ("31.256"), read as the documents that write them write decimals: the reader is
     # told, so the reading is seen and not trusted blindly (decision of 10 November 2026).
     read_as: list[str] = Field(default_factory=list)
     read_with: Literal[",", "."] | None = None   # the decimal separator they were read with
