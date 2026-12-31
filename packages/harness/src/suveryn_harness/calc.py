@@ -75,11 +75,12 @@ def _decimal_separator(figures: list[str]) -> str | None:
         if "." in f and "," in f:
             return "," if f.rfind(",") > f.rfind(".") else "."
     for sep, other in ((",", "."), (".", ",")):
-        if any(re.search(rf"\{sep}(?:\d{{1,2}}|\d{{4,}})$", f) or f.count(other) > 1 for f in figures):
+        if any(re.search(rf"\{sep}\d{{1,2}}$", f) or f.count(other) > 1 for f in figures):
             return sep
     if any(re.search(r"[.,]\d{3}$", f) for f in figures):
         raise AmbiguousSeparator("the figures don't show which separator is the decimal one", "calc.decimal_separator_unclear")
-    return None
+    # a rate's four or more decimals ("40,3399") settle it only when no other figure reads either way ("1.250")
+    return next((f[-len(m[0])] for f in figures if (m := re.search(r"[.,]\d{4,}$", f))), None)
 
 
 def failed_marker(expression: str) -> str:
@@ -303,7 +304,7 @@ class Calculator:
 
     source: str
     written: list[tuple[str, str | None]] = field(default_factory=list)
-    asked: str = ""  # the person's own words: a figure in them is theirs, no document's
+    asked: str = ""  # the person's own words: "zone R1" in them is no result's name
     calculations: list[Calculation] = field(default_factory=list)
     _figures: list[list[str]] = field(default_factory=list)
     _styles: list[Style] = field(default_factory=list)  # per calculation: how its figures write decimals
@@ -423,7 +424,7 @@ class Calculator:
         a call's id cited as if it were an excerpt ("[calc00100]"). Not where a document writes the same. Before ``settle``, which moves the calculations' places."""
         def result(m: re.Match) -> str:
             i = int(m.group(1)) - 1
-            known = 0 <= i < len(self.calculations) and self._rounded[i] and not re.search(rf"\b{m.group(0)}\b", self.source)
+            known = 0 <= i < len(self.calculations) and self._rounded[i] and not re.search(rf"\b{m.group(0)}\b", f"{self.source}\n{self.asked}")
             return self.calculations[i].result if known else m.group(0)
         return re.sub(r"\bR(\d+)\b", result, re.sub(r" ?\[calc\d{5}\]", "", answer))
 
@@ -479,10 +480,9 @@ class Calculator:
             own = own | {"12"}  # a year's rate by the month: 3% / 12
         if parts.count("1") == sum(parts[k] == "1" and parts[k + 1] in ("+", "-") and parts[k + 3] == "%" for k in range(len(parts) - 3)):
             own = own | {"1"}  # an amount grown by a rate: (1 + 3%)^10
-        if squares := {b for a, b in zip(parts, parts[1:], strict=False) if a == "^" and b in ("2", "3")}:
-            own = own | {f for f in squares if parts.count(f) == sum(parts[k:k + 2] == ["^", f] for k in range(len(parts)))}  # a surface, a volume
-        return [f for f in self._figures[i] if f not in own and not made(f) and not held_by(f, text, style)
-                and not held_by(f, self.asked, style)]
+        if squares := {b for a, b in zip(parts, parts[1:], strict=False) if a == "^" and b in ("2", "3")}:  # a surface, a volume
+            own = own | {f for f in squares if parts.count(f) == sum(parts[k:k + 2] == ["^", f] and not _grown(parts[:k]) for k in range(1, len(parts)))}  # (1 + 3%)^2 is two years
+        return [f for f in self._figures[i] if f not in own and not made(f) and not held_by(f, text, style)]
 
     def write_into(self, answer: str, passages: list[str], cited: set[int]) -> str:
         """The answer with every result the server made in it, and with the sources of its figures cited.
@@ -504,9 +504,9 @@ class Calculator:
             style, value = self._styles[i], _amount(calc.result, self._styles[i])
             calc.stated = self._gives(i, said)
             calc.step = calc.step or value is not None and any(_amount(f, was) == value for figures, was in zip(self._figures[i + 1:], self._styles[i + 1:], strict=True) for f in figures)
-            # part of a calculation whose result the answer gives: asked for beside it, no answer of its own
-            calc.step = calc.step or not calc.stated and any(self._gives(j, said) and _within(calc.expression, other.expression)
-                                                             for j, other in enumerate(self.calculations) if j != i and other.result)
+            # part of a calculation whose result the answer gives: not asked for again, but added under the answer
+            calc.part = calc.part or not calc.stated and any(self._gives(j, said) and _within(calc.expression, other.expression)
+                                                for j, other in enumerate(self.calculations) if j != i and other.result)
             at = _where_given(answer, calc, value, style)
             missing = self._missing(i, apart(passages[n - 1] for n in cited))
             holders = {n: {f for f in missing if held_by(f, p, style)} for n, p in enumerate(passages, 1)}
@@ -525,6 +525,14 @@ class Calculator:
                 answer = answer[:at] + " " + "".join(f"[{n}]" for n in sorted(added)) + answer[at:]
                 cited = cited | set(added)
         return answer
+
+    def keep_from(self, earlier: "Calculator") -> None:
+        """Take over the results an earlier try's answer gave and this one didn't calculate: they are the server's still,
+        so an answer that gives one isn't told it is unknown, and one that leaves it out has it added."""
+        made = [x for c in self.calculations if c.result for x in (_shape(c.expression), c.result)]
+        for i, c in enumerate(earlier.calculations):
+            if c.result and c.stated and _shape(c.expression) not in made and c.result not in made:
+                self._add(c.model_copy(update={"part": True}), earlier._figures[i], earlier._styles[i], earlier._rounded[i])
 
     def _gives(self, i: int, answer: str) -> bool:
         """Whether an answer gives the ``i``-th calculation's result."""
@@ -604,6 +612,18 @@ def _shape(expression: str) -> list:
     """A calculation without its brackets and how its figures are written: "1.250 + 3.000" and "(1.250,00 + 3.000,00)"."""
     return [re.sub(r"\D", "", p.text).rstrip("0") or "0" if p.kind == "figure" else p.date or p.text.upper() for p in formula.tokens(expression)
             if p.text not in "()"]
+
+
+def _grown(parts: list[str]) -> bool:
+    """Whether what stands before a power is an amount grown by a rate, "(1 + 3%)": its power counts years."""
+    if parts[-1:] != [")"]:
+        return False
+    depth = 0
+    for k in range(len(parts) - 1, -1, -1):
+        depth += (parts[k] == ")") - (parts[k] == "(")
+        if depth == 0:
+            return "%" in parts[k:] or "/" in parts[k:]
+    return False
 
 
 def _within(part: str, whole: str) -> bool:

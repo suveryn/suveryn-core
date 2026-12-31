@@ -193,12 +193,12 @@ tested:
   suveryn-tracker#403; the only one, [architecture.md](architecture.md) §4, invariant 16): it calls it with the calculation, each figure as
   the excerpt writes it, and goes on from what the server gives back, at most four times in one answer. A line right before the question reminds it of the tool. The server reads it and writes it anew as a formula
   ([`formula.py`](../packages/harness/src/suveryn_harness/formula.py)): figures, dates, `+ - * / ^ %`, brackets and the functions of its fixed
-  list (sums and averages, days and dates, loans, roots and logarithms, sines and angles: `FUNCTIONS`); anything else is refused, so a planted text can ask for
+  list (`SUM`, `MIN`, `MAX`, `AVERAGE`, `MEDIAN`; `DAYS`, `EDATE`, `YEARFRAC`; `PMT`, `IPMT`, `PPMT`, `NPER`, `RATE`, `PV`, `FV`; `SQRT`, `EXP`, `LN`, `LOG`, `PI`; `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `RADIANS`, `DEGREES`); anything else is refused, so a planted text can ask for
   a calculation and nothing more. LibreOffice Calc computes the formula ([`spreadsheet.py`](../packages/harness/src/suveryn_harness/spreadsheet.py)): a fresh one for each
   calculation, about a third of a second, never with a network, at most 20 seconds. The server writes the result in the figures' style and gives `figures = result`, which the model is told to write as it is. The result the reader gets is
   the server's (`Calculator.write_into`), also where the model wrote it with more or fewer decimals, or in the documents' millions ("9.392 million" for `4 * 2.348`): when the answer doesn't give a result (left out, or copied wrong), the question is
-  asked once more, and if it still doesn't, the calculation is added at the end; the model's own words are never changed. A
-  result that only a later calculation uses, or that is a part of one whose result is given, needn't be given. Two results swapped in words can't be seen, nor a wrong
+  asked once more, and if it still doesn't, the calculation is added at the end; the model's own words are never changed, but for a result's name (`R1`, below), which only the model was told: the result stands in its place. A
+  result that only a later calculation uses needn't be given; one that is a part of a calculation whose result is given is added without asking again. Two results swapped in words can't be seen, nor a wrong
   one when the right number stands elsewhere in the answer; the note under the answer gives each calculation. A result below zero that the answer gives without its sign is added at the end with its calculation,
   since no rule can tell a shortage from a surplus. A turn is asked only when it fits the room the request reserved, counted by the model
   server; when there is none left, the calculations end the answer. A sum keeps the decimals of its most precise figure, a product, a power or a percentage
@@ -209,7 +209,7 @@ tested:
   is rounded once, and the reader sees it written out, never the name. Written as a figure it may only be added, as money is; such a
   sum has no name of its own. No figure that comes from rounding is multiplied or divided, but for one that happens to
   stand in a document too: it is taken for the document's. A percentage added to an amount (`412.500,00 + 12%`) is refused too, since a spreadsheet takes it for 0,12. A date is written as day, month and year; a share as
-  a percentage is written `a / (a + b) * 100`, and its `100` isn't checked as a figure, nor the `1` of `(1 + 3%)`, the `2` of a square or a figure of the question. One that can't be done gives the model `figures = ?` and why; the model may ask again another way, and if it doesn't its
+  a percentage is written `a / (a + b) * 100`, and its `100` isn't checked as a figure, nor the `1` of `(1 + 3%)`, nor the `2` of a square. One that can't be done gives the model `figures = ?` and why; the model may ask again another way, and if it doesn't its
   `Calculation.code` (a code of the registry of messages, [design/messages.md](design/messages.md):
   `calc.number_styles_mixed`, `calc.decimal_separator_unclear`, `calc.division_by_zero`, `calc.no_figures`,
   `calc.no_result`, `calc.too_long`, `calc.unavailable` when LibreOffice can't run, `calc.unreadable`) for the note under the answer to say why in its reader's language (failures are
@@ -230,10 +230,10 @@ tested:
   underlines it. Values are compared (`410.000` is `410.000,00`). A figure with a separator or a scale word, of five
   digits or more, written in words from a thousand, or with a measure (below) is checked; plain numbers up to four
   digits (plot 1, page 57, 2026), counts of things and dates are not. The model worked it out or made it up, which it must never do, so the answer is
-  asked for once more, told which figures and that a calculation is the calculator's. When nothing was calculated (a date in no passage counts too then), the
+  asked for once more, told which figures and that a calculation is the calculator's. (When nothing was calculated, a date in no passage counts too.) Unless it only copied a result wrong, the
   second answer has to begin with a calculation: that turn is held to the shape of the tool's arguments, as a playbook's read is to its schema, since
   llama-server's own `tool_choice: required` lets a model write its answer first (`Tools.first`). The
-  second answer is kept when it has none, or no more of them and a result of the server's where the first had none; else the first, with the warning (`asked_again`). A
+  second answer is kept when it has none, or no more of them and a result of the server's where the first had none; a result it leaves out beside one it gives is added under it, and so is one that only the first answer gave; else the first, with the warning (`asked_again`). A
   streamed answer shows *writing* again, and the final answer replaces the streamed text. A
   playbook's read (an answer of a fixed shape) is never asked again for this: its values are
   checked one by one.

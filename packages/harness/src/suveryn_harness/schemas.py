@@ -193,6 +193,8 @@ class Calculation(Answer):
     # is neither is added by the server, and the question is asked once more.
     stated: SkipJsonSchema[bool] = Field(default=True, exclude=True)
     step: SkipJsonSchema[bool] = Field(default=False, exclude=True)
+    # A part of another calculation whose result is given: added too when it isn't given, but not asked for again.
+    part: SkipJsonSchema[bool] = Field(default=False, exclude=True)
     # The result before it was rounded: an answer may give it with more or fewer decimals (``calc.gives``).
     exact: SkipJsonSchema[Decimal | None] = Field(default=None, exclude=True)
     # What its figures stand for in the documents: 1,000,000 when they write "2.348 million" and it calculated with 2.348.

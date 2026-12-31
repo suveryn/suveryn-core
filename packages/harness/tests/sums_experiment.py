@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import json
 import time
+from decimal import ROUND_HALF_UP
 from pathlib import Path
 
 from suveryn_harness import ChatMessage, ChatRequest, ChatService, Citation, LlamaServerClient, LLMSettings, SourceRef
@@ -28,8 +29,12 @@ def values(text: str) -> set:
 
 
 def near(want, got) -> bool:
-    """The same number, whatever its decimals: 1,95 for 1,9484. A date is the same or not."""
-    return want == got or not isinstance(want, tuple) and not isinstance(got, tuple) and abs(want - got) <= abs(want) / 500 and abs(want - got) < 1
+    """The same number, or the same rounded to the two or more decimals it is given with: 0,57 for 0,5736. A date is
+    the same or not."""
+    if isinstance(want, tuple) or isinstance(got, tuple):
+        return want == got
+    places = -got.as_tuple().exponent
+    return want == got or places >= 2 and want.quantize(got, ROUND_HALF_UP) == got or places >= 2 and -want.as_tuple().exponent >= 2 and got.quantize(want, ROUND_HALF_UP) == want
 
 
 def count(case: dict, answer) -> dict[str, bool]:

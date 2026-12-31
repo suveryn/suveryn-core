@@ -410,7 +410,9 @@ def test_the_two_of_a_square_and_the_one_of_a_rate_need_no_source():
     c.run("30.00^5")
     c.run("30.00 * (1 + 45.00%)")
     c.run("30.00 * 1")
-    assert [x.figures_not_in_sources for x in c.check_figures([c.source])] == [[], ["2"], ["5"], [], ["1"]]
+    c.run("30.00 * (1 + 45.00%)^2")
+    c.run("(30.00 + 45.00)^2")
+    assert [x.figures_not_in_sources for x in c.check_figures([c.source])] == [[], ["2"], ["5"], [], ["1"], ["2"], []]
 
 
 def test_the_reader_is_told_how_a_figure_was_read():
@@ -422,18 +424,41 @@ def test_the_reader_is_told_how_a_figure_was_read():
         assert (calc.read_as, calc.read_with, calc.result) == ([figure], separator, result), (figure, style)
 
 
-def test_a_figure_of_the_persons_own_question_needs_no_source():
-    c = Calculator("Hoofdsom 180.000,00 EUR. Artikel 120.", asked="Hoeveel is dat in 120 betalingen aan 0,25% per maand?")
-    c.run("180.000,00 * 0,25% / 120")
-    assert c.write_into("Dat is 3,75 euro.", [c.source, "Zie 120."], set()) == "Dat is 3,75 [1] euro."
-    assert c.check_figures([])[0].figures_not_in_sources == ["180.000,00"]
+def test_a_figure_of_the_persons_own_question_is_still_reported():
+    c = Calculator("De prijs is 412.500,00 EUR.", asked="De prijs is toch 400.000,00 euro?")
+    c.run("400.000,00 * 12%")
+    assert "400.000,00" in c.check_figures([c.source])[0].figures_not_in_sources
+
+
+def test_a_name_in_the_question_is_no_results_name():
+    c = Calculator("De prijs is 1.500,00 EUR voor 7 percelen.", asked="Wat kost het in zone R1?")
+    c.run("1.500,00 / 7")
+    assert c.without_names("In zone R1 is dat 214,29.") == "In zone R1 is dat 214,29."
+
+
+def test_a_rates_many_decimals_dont_decide_how_an_amount_is_read():
+    """1.250 m2 at 40.3399, in a document that writes a decimal comma: never 1.25."""
+    deed = "1.250 m2 aan 40.3399, dat is 12,50 per stuk"
+    with pytest.raises(CalcError):
+        evaluate("1.250 * 40.3399", ",", [(deed, "comma")])
+    with pytest.raises(CalcError):
+        evaluate("0.5 * 1.250", ",", [])
+    assert evaluate("23000 * 0,000416", ",").text == "9,568000"
+
+
+def test_a_part_copied_wrong_is_added_beside_the_whole():
+    c = Calculator("1.500,00 en 2.250,75 en 4.210,00")
+    c.run("1.500,00 + 2.250,75")
+    c.run("1.500,00 + 2.250,75 + 4.210,00")
+    said = c.write_into("De prijs is 2.250,75; met het voorschot 7.960,75 [1].", [c.source], {1})
+    assert said.endswith("1.500,00 + 2.250,75 = 3.750,75") and c.calculations[0].part and not c.calculations[0].step
 
 
 def test_a_part_of_the_calculation_the_answer_gives_is_no_result_of_its_own():
     c = Calculator("30 m, 45 m en 25 m")
     for expression in ("(30^2 + 45^2 - 25^2) / (2 * 30 * 45)", "30^2 + 45^2 - 25^2", "2 * 30 * 45"):
         c.run(expression)
-    assert c.write_into("Dat is 0,85 [1].", [c.source], {1}) == "Dat is 0,85 [1]."
+    assert c.write_into("Dat is 0,85 [1].", [c.source], {1}).startswith("Dat is 0,85 [1].\n\n") and [x.part for x in c.calculations] == [False, True, True]
     # its sign stays with a figure whose source is added
     c = Calculator("30 m, 45 m en 25 m")
     c.run("30 / 45%")

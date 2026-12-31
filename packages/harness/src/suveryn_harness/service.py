@@ -503,11 +503,12 @@ class ChatService:
 
         - **Figures in no passage** that sūveryn didn't compute: the model worked them out or made them up, which it
           must never do (the GPU round of 10 November 2026: 2 answers in 53). It is told which figures, and that a
-          sum, a difference or a count is the calculator's; when it calculated nothing, it now has to begin with a
-          calculation (``Tools.first``: Mistral worked out 8 of 21 small sums itself, and again when asked again, on 31
+          sum, a difference or a count is the calculator's; unless it only
+          copied a result wrong, it now has to begin with a calculation (``Tools.first``: Mistral worked out 8 of 21 small sums itself, and again when asked again, on 31
           December 2026). A date in no passage counts as such a figure when nothing was calculated ("within 30 days").
           The second answer is kept when it has no such figure, or when it has no more of them and its result is the
-          server's while the first's was the model's own; else the first stays, with its warning.
+          server's while the first's was the model's own; else the first stays, with its warning. A second answer that
+          gives a result of the server's and leaves out another it made is kept too: that one is added under it.
         - **A result the answer doesn't give** (suveryn-tracker#403): the model asked the calculator and then left its
           result out, or copied it wrong. It is told the calculation with its result. The second answer is kept when it
           gives every result and has no figure in no passage; else the first stays, with the result added to it. What was
@@ -552,19 +553,22 @@ class ChatService:
             return first
         made, calc = calc, Calculator(calc.source, calc.written, calc.asked)
         try:
-            response = await self.llm.gathered(self._pieces(again, calc, owner, share, must=figures and not any(c.result for c in made.calculations)), again)
+            response = await self.llm.gathered(self._pieces(again, calc, owner, share, must=figures and not _unstated(first)), again)
         except (BackendError, UnreadableAnswer, OverSlot) as e:  # the first answer stands, with its warning (OverSlot: the
             # words added to ask again weren't counted, suveryn-tracker#187)
             log.warning("answer asked again: no second answer (%s); the first stands", type(e).__name__)
             return first.model_copy(update={"asked_again": True})
         if not any(c.result for c in calc.calculations):  # it answered from what was made before, or left it out again
             calc = made.for_another_try()
+        else:
+            calc.keep_from(made)
         second = await self._grounded(response.model_copy(update={"narrowed_to": first.narrowed_to, "complete": first.complete}),
                                       calc, citations, req, owner)
         if figures or unstated or misplaced:
             left = _worked_out(second)
             servers = figures and len(left) <= len(unknown) and _has_a_result(second) and not _has_a_result(first)
-            better = (bool(second.answer.strip()) and (not left or servers) and not _unstated(second)
+            better = (bool(second.answer.strip()) and (not left or servers)
+                      and (not _unstated(second) or figures and any(c.result is not None and c.stated for c in second.calculations))
                       and (not misplaced or _better_cited(first, second)))
         else:  # in the question's language now, citing every passage the first did, and no worse
             cited = set(cited_numbers(first.answer, len(citations)))
@@ -685,7 +689,7 @@ def _calculates(req: ChatRequest) -> bool:
 
 def _unstated(answer: ChatResponse) -> list[str]:
     """The calculations whose result the model's answer didn't give."""
-    return [f"{c.expression} = {c.result}" for c in answer.calculations if c.result is not None and not (c.stated or c.step)]
+    return [f"{c.expression} = {c.result}" for c in answer.calculations if c.result is not None and not (c.stated or c.step or c.part)]
 
 
 def _calculated(calc: Calculator, call: ToolCall) -> str:

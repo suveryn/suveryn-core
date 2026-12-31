@@ -147,6 +147,27 @@ def test_the_calculators_answer_is_kept_over_the_models_own_though_one_figure_is
     assert r.asked_again and r.calculations == [] and r.unverified_figures == ["0,5", "1.875,38"]
 
 
+def test_a_second_answer_that_leaves_out_a_result_beside_the_one_asked_for_is_kept():
+    """The model worked out the monthly payment too, on its way to what was asked: that is no reason to go back to its own sum."""
+    own = streamed("Samen is dat 3.750,99 euro [1].")
+    r, _ = answered([own, held("2.250,75 - 1.500,00"), called("calculate", expression="1.500,00 + 2.250,75"),
+                     streamed("Samen is dat 3.750,75 euro [1].")], max_tokens=2000)
+    assert r.answer == "Samen is dat 3.750,75 euro [1].\n\n2.250,75 - 1.500,00 = 750,75" and r.warnings == []
+    # none of its results given: the first stands
+    r, _ = answered([own, held("2.250,75 - 1.500,00"), streamed("Het voorschot is 1.500,00 euro [1].")])
+    assert r.unverified_figures == ["3.750,99"]
+
+
+@pytest.mark.parametrize("second, answer", [
+    ("Elk is dat 1.875,38 euro [1].", "Elk is dat 1.875,38 euro [1].\n\n1.500,00 + 2.250,75 = 3.750,75"),   # the total it leaves out is added
+    ("Samen 3.750,75 euro, elk 1.875,38 euro [1].", "Samen 3.750,75 euro, elk 1.875,38 euro [1]."),         # and it isn't unknown when it is given
+])
+def test_a_second_try_keeps_what_the_first_calculated(second, answer):
+    r, _ = answered([called("calculate", expression="1.500,00 + 2.250,75"), streamed("Samen 3.750,75 euro, of 1.875,99 elk [1]."),
+                     held("(1.500,00 + 2.250,75) / 2"), streamed(second)], max_tokens=2000)
+    assert r.answer == answer and r.unverified_figures == [] and {c.result for c in r.calculations} == {"1.875,38", "3.750,75"}
+
+
 def test_a_date_the_model_worked_out_is_the_calculators_too():
     passage = "De akte is van 12 maart 2026. De betaling volgt binnen 30 dagen."
     r, sent = answered([streamed("Uiterlijk op 12 april 2026 [1]."), held("'12 maart 2026' + 30"),
