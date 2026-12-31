@@ -374,7 +374,7 @@ describe("tables in answers (Word and Excel)", () => {
     expect(checkLines([{ expression: "1 + 1", result: "2", error: null }],
                       [w("calc.figure_unverified", { calculation: 0, figure: "7" }), w("calc.figure_unverified", { calculation: 0, figure: "8" })],
                       TABLES_FOR_TESTS.fr)[0])
-      .toMatch(/= 2\. Vérifiez 7 et 8 : ces montants/);  // a list in the language the lines are written in
+      .toMatch(/= 2\. Vérifiez 7 et 8 : introuvables/);  // a list in the language the lines are written in
   });
 
   it("reads the marks in an answer from its warnings: one citation finding per marker, its other sources gathered", () => {

@@ -27,6 +27,17 @@ def streamed(text: str) -> httpx.Response:
     return httpx.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"})
 
 
+def called(tool: str, **arguments) -> httpx.Response:
+    """A call to a tool as llama-server streams it: its name, then its arguments, in pieces."""
+    text = json.dumps(arguments)
+    pieces = [{"index": 0, "id": "W9NU4V1d1fRTBJDX2u8kuwNWyipXnvr4", "type": "function", "function": {"name": tool, "arguments": ""}},
+              *({"index": 0, "function": {"arguments": part}} for part in (text[:9], text[9:]))]
+    events = [*({"choices": [{"delta": {"tool_calls": [p]}, "finish_reason": None}]} for p in pieces),
+              {"choices": [{"delta": {}, "finish_reason": "tool_calls"}]}]
+    body = "".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n"
+    return httpx.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"})
+
+
 def ask(**over) -> ChatRequest:
     return ChatRequest(messages=[ChatMessage(role="user", content="What is the price?")], **over)
 
@@ -292,7 +303,7 @@ def test_an_answer_with_a_figure_it_worked_out_is_asked_again(stream):
     once more, told which figure; a clean second answer replaces it (GPU round of 10 November 2026)."""
     from suveryn_harness import Citation, SourceRef
 
-    replies = ["Samen 1.000 aandelen [1].", "Samen [[calc: 400 + 600]] aandelen [1]."]
+    replies = [streamed("Samen 1.000 aandelen [1]."), streamed('{"expression": "400 + 600"}'), streamed("Samen 400 + 600 = 1000 aandelen [1].")]
     seen: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -300,8 +311,7 @@ def test_an_answer_with_a_figure_it_worked_out_is_asked_again(stream):
             return httpx.Response(200, json={"data": [{"id": "Thinker-12B-Q4_K_M-00001-of-00002.gguf"}]})
         payload = json.loads(request.content)
         seen.append(payload["messages"][-1]["content"])
-        text = replies[min(len(seen) - 1, 1)]
-        return streamed(text)
+        return replies[len(seen) - 1]
 
     async def retriever(question, ids, k, owner, case_id):
         return [(Citation(text="A neemt 400 aandelen, B neemt 600 aandelen.", source=SourceRef(document_id="d1", page=1)), "akte.pdf")], True
@@ -315,7 +325,8 @@ def test_an_answer_with_a_figure_it_worked_out_is_asked_again(stream):
 
     r = asyncio.run(run())
     assert r.asked_again and r.unverified_figures == [] and "400 + 600 = 1000" in r.answer
-    assert len(seen) == 2 and "1.000" in seen[1] and "[[calc:" in seen[1]  # told which figure, and how
+    assert "1.000" in seen[1] and "calculate tool" in seen[1]  # told which figure, and how
+    assert len(seen) == 3 and seen[2] == "400 + 600 = 1000"   # and goes on from the calculator's result
 
 
 SELLER = "The seller is John Smith, living in Ghent, who sold 12.500 shares on 12 March 2021."
@@ -484,8 +495,8 @@ def test_a_question_in_two_languages_is_never_asked_again_for_its_language():
 def test_a_figure_in_no_passage_comes_first():
     """An answer with both a figure in no passage and a misplaced name is asked once, for the figure: one retry at most."""
     seen: list[str] = []
-    r = _two_parties(["The buyer Anna Peeters [1] paid 250.000 [1].", "The buyer is Anna Peeters [2]."], seen)
-    assert len(seen) == 2 and "250.000" in seen[1] and "[[calc:" in seen[1] and "is in [2]" not in seen[1]
+    r = _two_parties(["The buyer Anna Peeters [1] paid 250.000 [1].", '{"expression": "250.000"}', "The buyer is Anna Peeters [2]."], seen)
+    assert len(seen) == 3 and "250.000" in seen[1] and "calculate tool" in seen[1] and "is in [2]" not in seen[1]
     assert r.asked_again
 
 
@@ -509,7 +520,7 @@ def test_a_figure_retry_that_isnt_clean_leaves_the_first(second, caplog):
     with caplog.at_level("INFO", logger="suveryn.harness"):
         r = asyncio.run(service.answer(ChatRequest(messages=[ChatMessage(role="user", content="How many shares together?")],
                                                    document_ids=["d1"]), "alice"))
-    assert len(seen) == 2 and r.asked_again and r.answer == "Together 1.000 shares [1]." and r.unverified_figures == ["1.000"]
+    assert len(seen) == 3 and r.asked_again and r.answer == "Together 1.000 shares [1]." and r.unverified_figures == ["1.000"]
     assert "isn't better; the first stands" in caplog.text
 
 

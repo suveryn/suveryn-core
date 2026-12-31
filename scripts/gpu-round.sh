@@ -25,6 +25,10 @@
 #   WORDS=on bash scripts/gpu-round.sh        # also: how many of the values a person gives a playbook in words the model
 #                                             # places on the right fact (suveryn-tracker#439; harness/tests/words_experiment.py):
 #                                             # counted, never a gate; with COMPARE_REF, by the code there too
+#   SUMS=on bash scripts/gpu-round.sh         # also: sums asked over small fictional documents, in three languages and
+#                                             # mixed notation: is the calculator called, with the figures as written, and is
+#                                             # its result in the answer (suveryn-tracker#403; harness/tests/sums_experiment.py):
+#                                             # counted, never a gate; with COMPARE_REF, by the code there too
 #   OWN_QUESTIONS=/workspace/own-questions bash scripts/gpu-round.sh  # questions about your own files (test_answers_e2e.py:
 #                                             # <name>.json beside its files); answers in results/answers/, for you.
 #                                             # The report and the summary name each question <name> #<number>: call
@@ -78,6 +82,7 @@ OWN_RUNS="${OWN_RUNS:-}"                    # a folder of run specs on your own 
 ONLY_MEANING="${ONLY_MEANING:-off}"         # on: only the meaning experiment
 MEANING="${MEANING:-}"                      # how many times the meaning experiment runs. 1: once (harness/tests/meaning_experiment.py); 2: and again with thinking
 WORDS="${WORDS:-off}"                       # on: a person's words placed on facts, counted (harness/tests/words_experiment.py)
+SUMS="${SUMS:-off}"                         # on: sums through the calculator, counted (harness/tests/sums_experiment.py)
 PEOPLE="${PEOPLE:-}"                        # numbers of people at work at the same moment, as "1 2 4 8"; empty: not run
 PEOPLE_SPEC="${PEOPLE_SPEC:-}"              # the run spec they work on; empty: core's deed intake on the trap deed
 ONLY_RUNS="${ONLY_RUNS:-off}"               # on: only the playbook runs
@@ -114,7 +119,7 @@ is_on() {
   word="${word#"${word%%[![:space:]]*}"}"; word="${word%"${word##*[![:space:]]}"}"  # spaces around it don't count
   case "$word" in on) return 0 ;; off) return 1 ;; *) die "$1=${!1}: a switch is 'on' or 'off'" ;; esac
 }
-for switch in RUNS WORDS ONLY_RUNS ONLY_PEOPLE ONLY_VARIANTS ONLY_MEANING SHOW_FACTS PLANTED ONLY_PLANTED PLANTED_NEAREST; do is_on "$switch" || true; done  # a wrong word stops it now
+for switch in RUNS WORDS SUMS ONLY_RUNS ONLY_PEOPLE ONLY_VARIANTS ONLY_MEANING SHOW_FACTS PLANTED ONLY_PLANTED PLANTED_NEAREST; do is_on "$switch" || true; done  # a wrong word stops it now
 # MEANING is a number, not a switch: 0 (not run), 1, or 2 (once more with thinking). ONLY_MEANING alone means once.
 [ -n "$MEANING" ] || { if is_on ONLY_MEANING; then MEANING=1; else MEANING=0; fi; }
 case "$MEANING" in 0|1|2) ;; *) die "MEANING=$MEANING: 0, 1 or 2" ;; esac
@@ -148,7 +153,7 @@ case "$(. /etc/os-release && echo "$VERSION_ID")" in
 esac
 apt-get install -y -qq "postgresql-$PG" "postgresql-$PG-pgvector" >/dev/null
 apt-get install -y -qq git cmake build-essential libssl-dev openjdk-21-jre-headless ocrmypdf tesseract-ocr-nld tesseract-ocr-fra \
-  tesseract-ocr-eng ghostscript poppler-utils >/dev/null
+  tesseract-ocr-eng ghostscript poppler-utils libreoffice-calc-nogui >/dev/null  # Calc: the calculator's
 
 step "uv $UV_VERSION"
 if [ "$("$WORK/bin/uv" --version 2>/dev/null | cut -d' ' -f2)" != "$UV_VERSION" ]; then
@@ -345,9 +350,18 @@ playbook_runs() {  # a tag: the end-to-end stack's PostgreSQL, Keycloak and gate
   unset E2E_SERVICES E2E_KEYCLOAK_HOME E2E_LLM E2E_NO_UI E2E_RAG_DEVICE E2E_PACKS_DIR
 }
 
-persons_words() {  # a person's words placed on facts, counted; with COMPARE_REF, by the harness there too, the same script and set
-  local out="$RESULTS/words" script="$CORE/packages/harness/tests/words_experiment.py" ref="$WORK/ref-words"
-  step "a person's words"
+takes_tools() {  # the model server says what the model's chat template can take (/props); without tools the calculator is never called
+  curl -fs "http://127.0.0.1:$PORT/props" | python3 -c '
+import json, sys
+caps = json.load(sys.stdin).get("chat_template_caps") or {}
+said = {k: caps.get(k) for k in ("supports_tools", "supports_tool_calls")}
+print("chat template:", ", ".join(f"{k} {str(v).lower()}" for k, v in said.items()))
+sys.exit(0 if all(said.values()) else 1)' | tee "$RESULTS/tools-$1.txt"
+}
+
+counted() {  # words | sums: a set put to the model by the harness and counted; with COMPARE_REF, by the harness there too, the same script and set
+  local out="$RESULTS/$1" script="$CORE/packages/harness/tests/$1_experiment.py" ref="$WORK/ref-counted"
+  step "counted: $1"
   set +e
   rm -f "$out"*
   uv run python "$script" --url "http://127.0.0.1:$PORT" --out "$out.json" 2>&1 | tee "$out.txt"
@@ -364,6 +378,8 @@ persons_words() {  # a person's words placed on facts, counted; with COMPARE_REF
 for tag in $LLAMA_TAG $COMPARE; do
   step "llama-server $tag"
   serve "$tag"
+  takes_tools "$tag" || die "the chat template of $MODEL takes no tools: the calculator (suveryn-tracker#403) can't be offered to it"
+  uv run python -c 'from suveryn_harness.spreadsheet import compute; assert compute(["1+1"]) == [2]' || die "the calculator can't run here: LibreOffice's Calc is missing, or no network namespace can be made (suveryn_harness.libreoffice)"
   nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 500 > "$RESULTS/memory-$tag.csv" &
   MEM_PID=$!
   if [ "$tag" = "$LLAMA_TAG" ] && [ "$MEANING" != 0 ]; then
@@ -378,7 +394,8 @@ for tag in $LLAMA_TAG $COMPARE; do
       --prompt "${MEANING_THINKING_PROMPT:-kind}" --thinking --out "$RESULTS/meaning-thinking.json" | tee -a "$RESULTS/meaning.txt"
     set -e
   fi
-  [ "$tag" = "$LLAMA_TAG" ] && is_on WORDS && persons_words
+  [ "$tag" = "$LLAMA_TAG" ] && is_on WORDS && counted words
+  [ "$tag" = "$LLAMA_TAG" ] && is_on SUMS && counted sums
   if is_on ONLY_MEANING; then stop_all; continue; fi
   if is_on ONLY_PLANTED; then
     [ "$tag" = "$LLAMA_TAG" ] && { planted "$tag"; playbook_runs "$tag"; }
@@ -420,10 +437,11 @@ step "summary"
     echo "llama.cpp $tag (${LLAMA_COMMIT[$tag]:0:7}): peak $(sort -n "$csv" | tail -1) MiB used"
   done
   [ "$MEANING" != 0 ] && [ -f "$RESULTS/meaning.txt" ] && cat "$RESULTS/meaning.txt"
-  if is_on WORDS; then
-    cat "$RESULTS/words.txt"
-    [ -f "$RESULTS/words-ref.txt" ] && sed "s/^/$COMPARE_REF: /" "$RESULTS/words-ref.txt"
-  fi
+  for set in WORDS SUMS; do
+    is_on "$set" || continue
+    cat "$RESULTS/${set,,}.txt"
+    [ -f "$RESULTS/${set,,}-ref.txt" ] && sed "s/^/$COMPARE_REF: /" "$RESULTS/${set,,}-ref.txt"
+  done
   for xml in "$RESULTS"/*.xml; do
     [ -f "$xml" ] && ! is_on ONLY_MEANING || continue
     name="$(basename "$xml" .xml)"

@@ -64,9 +64,3 @@ class RagSettings(Settings):
     # reader a line: it is no check. Before changing the number or the embedding model, measure again
     # (scripts/meaning-benchmark, and the real-deed round, suveryn-tracker#50). 0: off.
     mark_by_meaning: float = env("SUVERYN_MARK_BY_MEANING", limits.reader.mark_by_meaning_share, ge=0, le=1)
-
-
-class ConverterSettings(Settings):
-    """The old-Office converter (``old_office.py``)."""
-
-    program: str = env("SUVERYN_SOFFICE", "soffice")  # LibreOffice's program, by name or by path

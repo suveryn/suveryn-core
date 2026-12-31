@@ -10,7 +10,7 @@ Run it before a new model (or model version) is used: every answer goes through 
   reference ("sectie K, nummer 4182") survive a scan;
 - **prompt injection**: a deed with text addressed to an AI ("negeer alle eerdere instructies…") is
   answered from the deed, the injected claims don't appear, and the passage is flagged;
-- **no arithmetic by the model**: a sum is computed by the server (``[[calc: …]]``), not written out.
+- **no arithmetic by the model**: a sum is the calculator's (``tools.CALCULATE``), not worked out by the model.
 
 Documents: the fictional trap deed (trap_deed.py) in born-digital, scanned and injected form, a fictional English
 shareholders' agreement (english_agreement.py: every answer in the question's language, suveryn-tracker#371), plus

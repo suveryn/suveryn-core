@@ -215,12 +215,12 @@ jobs:
           SUVERYN_RAG_DEVICE: cpu
           SUVERYN_OCR_JOBS: "2"
           SUVERYN_EXTRACT_UNSANDBOXED: "on"  # no sandbox wrapper on a CI runner (the appliance has one)
-          SUVERYN_REQUIRE_LIBREOFFICE: "on"  # test_old_office.py fails here without LibreOffice, never skips
-        run: uv run pytest packages/rag/tests/test_e2e.py packages/rag/tests/test_old_office.py -v -rs -p no:cacheprovider --junitxml=reader.xml
+          SUVERYN_REQUIRE_LIBREOFFICE: "on"  # test_old_office.py and test_spreadsheet.py fail here without LibreOffice, never skip
+        run: uv run pytest packages/rag/tests/test_e2e.py packages/rag/tests/test_old_office.py packages/harness/tests/test_spreadsheet.py -v -rs -p no:cacheprovider --junitxml=reader.xml
 
       - name: Every one was read, none skipped
         # The tests skip themselves without Docling, reportlab, Poppler, LibreOffice or a database; here that would
-        # pass without having read anything. Five trap deeds and eleven old-Office tests.
+        # pass without having read anything. Six reading tests, eleven of old Office files and 39 of the calculator.
         if: always()
         run: |
           python3 - <<'PY'
@@ -228,5 +228,5 @@ jobs:
           suite = ET.parse("reader.xml").getroot().find("testsuite")
           tests, skipped = int(suite.get("tests")), int(suite.get("skipped"))
           print(f"{tests} tests, {skipped} skipped")
-          sys.exit(0 if tests >= 16 and skipped == 0 else 1)
+          sys.exit(0 if tests >= 56 and skipped == 0 else 1)
           PY

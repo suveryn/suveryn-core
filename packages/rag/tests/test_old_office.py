@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from suveryn_harness import libreoffice
 from suveryn_harness.settings import switch_is_on
 from suveryn_rag import formats, old_office
 from suveryn_rag.reading import Unreadable
@@ -110,8 +111,8 @@ def test_protected_damaged_and_missing_libreoffice_each_say_so(tmp_path, monkeyp
     with pytest.raises(Unreadable) as e:
         old_office.convert(damaged, "doc", tmp_path / "w")
     assert e.value.code == "document.damaged"
-    monkeypatch.setattr(old_office, "network_refused", lambda: False)  # the reader can reach a network
-    monkeypatch.setattr(old_office, "without_network", lambda: [])  # and no network namespace can be made here
+    monkeypatch.setattr(libreoffice, "network_refused", lambda: False)  # the reader can reach a network
+    monkeypatch.setattr(libreoffice, "without_network", lambda seconds: [])  # and no network namespace can be made here
     (tmp_path / "x").mkdir()
     with pytest.raises(Unreadable) as e:
         old_office.convert(FIXTURES / "deed.doc", "doc", tmp_path / "x")
@@ -129,8 +130,8 @@ def test_a_picture_a_document_links_to_on_the_web_is_never_fetched(tmp_path):
     field), made by LibreOffice from a fictional .docx; LibreOffice with a network fetches it while converting (seen
     when the fixture was made). It runs without a network, so the server below must hear nothing."""
     if REQUIRED:
-        assert old_office.without_network(), "CI's reader job must be able to run LibreOffice without a network"
-    elif not old_office.without_network():
+        assert libreoffice.without_network(10), "CI's reader job must be able to run LibreOffice without a network"
+    elif not libreoffice.without_network(10):
         pytest.skip("no network namespace can be made here")
     assert b"http://127.0.0.1:8765/linked.png" in (FIXTURES / "linked.doc").read_bytes()  # what the test is about
     heard = []
@@ -154,7 +155,7 @@ def test_a_picture_a_document_links_to_on_the_web_is_never_fetched(tmp_path):
         import sys
         reach = [sys.executable, "-c", "import socket; socket.create_connection(('127.0.0.1', 8765), 5).close()"]
         assert subprocess.run(reach, capture_output=True, timeout=30).returncode == 0
-        assert subprocess.run([*old_office.without_network(), *reach], capture_output=True, timeout=30).returncode != 0
+        assert subprocess.run([*libreoffice.without_network(10), *reach], capture_output=True, timeout=30).returncode != 0
         heard.clear()
         old_office.convert(FIXTURES / "linked.doc", "doc", tmp_path)
         time.sleep(0.5)
@@ -172,7 +173,7 @@ def test_core_checks_the_network_itself_and_never_runs_libreoffice_with_one(tmp_
     import socket as sockets
     real = sockets.socket
     namespace = ["unshare", "--net", "--map-root-user"]
-    monkeypatch.setattr(old_office, "without_network", lambda: namespace)
+    monkeypatch.setattr(libreoffice, "without_network", lambda seconds: namespace)
 
     def sockets_that(answer):
         """socket.socket, with each network family and kind answered by ``answer``: an errno raises it, None opens."""
@@ -202,14 +203,13 @@ def test_core_checks_the_network_itself_and_never_runs_libreoffice_with_one(tmp_
     ]
     for answer, refused in cases:
         monkeypatch.setattr(sockets, "socket", sockets_that(answer))
-        assert old_office.network_refused() is refused, cases.index((answer, refused))  # which case failed
-        assert old_office.no_network_prefix() == ([] if refused else namespace)
+        assert libreoffice.network_refused() is refused, cases.index((answer, refused))  # which case failed
+        assert libreoffice.no_network_prefix(10) == ([] if refused else namespace)
     monkeypatch.setattr(sockets, "socket", real)
-    monkeypatch.setattr(old_office, "without_network", lambda: [])
-    with pytest.raises(Unreadable) as e:
-        old_office.no_network_prefix()
-    assert e.value.code == "document.converter_unavailable"
-    assert "SUVERYN_READER_OFFLINE" not in Path(old_office.__file__).read_text()  # no setting to trust
+    monkeypatch.setattr(libreoffice, "without_network", lambda seconds: [])
+    with pytest.raises(libreoffice.Unavailable):
+        libreoffice.no_network_prefix(10)
+    assert "SUVERYN_READER_OFFLINE" not in Path(libreoffice.__file__).read_text()  # no setting to trust
 
     # what convert() runs: LibreOffice itself where every socket is refused, through the namespace where not
     import subprocess
@@ -221,7 +221,7 @@ def test_core_checks_the_network_itself_and_never_runs_libreoffice_with_one(tmp_
     def popen(command, **kwargs):
         run.append(command)
         raise Stop
-    monkeypatch.setattr(old_office, "without_network", lambda: namespace)
+    monkeypatch.setattr(libreoffice, "without_network", lambda seconds: namespace)
     monkeypatch.setattr(subprocess, "Popen", popen)
     monkeypatch.setenv("SUVERYN_SOFFICE", "/bin/true")  # convert() only needs a program it can find
     for answer, first in [(lambda f, k: errno.EACCES, "/bin/true"), (lambda f, k: None, "unshare")]:
@@ -240,7 +240,7 @@ def test_a_conversion_over_its_time_limit_is_stopped_with_everything_it_started(
     stand_in.write_text(f"#!/bin/sh\nsleep 600 &\necho $! > {marker}\nwait\n")
     stand_in.chmod(0o700)
     monkeypatch.setenv("SUVERYN_SOFFICE", str(stand_in))
-    monkeypatch.setattr(old_office, "no_network_prefix", lambda: [])  # the stand-in needs no namespace to show the time limit
+    monkeypatch.setattr(libreoffice, "no_network_prefix", lambda seconds: [])  # the stand-in needs no namespace to show the time limit
     monkeypatch.setattr(old_office, "TIMEOUT_S", 1)
     work = tmp_path / "work"
     work.mkdir()

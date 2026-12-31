@@ -1,7 +1,7 @@
 """Evaluating a playbook's check steps (format 3, "Checks"): the rule a manifest states
 (``suveryn_playbooks.rules``) against the run's values as they stand, read by kind the way the
 check by meaning reads them (``values``). The server computes; the model never does arithmetic
-(the harness's rule for ``[[calc]]``). A result is one of three: the rule holds, it fails (with both
+(the harness's rule for a calculation, ``calc``). A result is one of three: the rule holds, it fails (with both
 sides as computed, for the notary), or it is open (a value is missing or gives no amount, number or
 date as written: a person works it out first). A failed check is a point for the notary at the
 checkpoint, never a block.

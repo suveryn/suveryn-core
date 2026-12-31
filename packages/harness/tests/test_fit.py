@@ -203,16 +203,30 @@ async def test_a_search_that_gives_no_fewer_passages_ends_as_too_long_at_once(li
 
 
 async def test_an_answer_asked_again_that_the_server_refuses_as_too_long_keeps_the_first(limited):
-    """The words added to ask again aren't counted (a margin is kept for them): should the server still refuse the
-    second request, the first answer stands, with its warning, as when the model can't be reached."""
+    """The words added to ask again are counted first: should the server still refuse the second request, the first
+    answer stands, with its warning, as when the model can't be reached."""
     from suveryn_harness import ChatResponse
+    from suveryn_harness.calc import Calculator
 
     llm, _ = server(refuses=True)
     chat = ChatService(llm, retriever(4_000)[0])
     first = ChatResponse(id="c1", model="thinker-12b", answer="De prijs is EUR 2.", unverified_figures=["2"])
     req = ask()
-    again = await chat._asked_again(req, first, [], req, "alice")
+    again = await chat._asked_again(req, first, Calculator(""), [], req, "alice")
     assert again.answer == first.answer and again.asked_again and again.unverified_figures == ["2"]
+
+
+async def test_an_answer_whose_second_question_doesnt_fit_its_room_isnt_asked_again(limited):
+    from suveryn_harness import ChatResponse
+    from suveryn_harness.calc import Calculator
+    from suveryn_harness.pool import Share
+
+    llm, _ = server(refuses=True)
+    first = ChatResponse(id="c1", model="thinker-12b", answer="De prijs is EUR 2.", unverified_figures=["2"])
+    chat, req = ChatService(llm, retriever(4_000)[0]), ask()
+    share = Share(pool=chat.pool, model="thinker-12b", tokens=10, limit=10)
+    again = await chat._asked_again(req, first, Calculator(""), [], req, "alice", share)
+    assert again == first and not again.asked_again
 
 
 async def test_a_model_to_load_is_said_before_the_count_loads_it(limited, monkeypatch):

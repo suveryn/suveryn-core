@@ -81,9 +81,10 @@ def test_an_answer_about_documents_with_nothing_left_to_show_is_said_as_empty(an
 
 
 def test_an_answer_about_documents_that_is_only_a_calculation_is_an_answer():
-    chat, _ = service(finished({"content": "[[calc: 1 + 2]]"}), retriever=one_passage)
+    call = {"index": 0, "id": "abcdefghi", "type": "function", "function": {"name": "calculate", "arguments": '{"expression": "1 + 2"}'}}
+    chat, _ = service(*[finished({"tool_calls": [call]}, reason="tool_calls"), finished()] * 2, retriever=one_passage)
     seen, failed = asyncio.run(streamed(chat, ABOUT_A_DOCUMENT))
-    assert failed is None and "3" in seen[-1].response.answer
+    assert failed is None and seen[-1].response.answer.startswith("1 + 2 = 3")
 
 
 @pytest.mark.parametrize("reason", ["length", "stop"], ids=["thought to the end of its length", "thought, then stopped of its own accord"])

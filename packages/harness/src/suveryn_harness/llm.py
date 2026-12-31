@@ -9,8 +9,8 @@ document, a question or an earlier answer can never become a control token of th
 "[INST]", "<tool_response>"). sūveryn's own instructions contain no such sequences, so neutralising them changes
 nothing. Every message is built by the server: the browser sends a question, never a system message.
 
-No tools (suveryn-tracker#412): a request never offers the model a tool, and a tool call in a reply is never read:
-only its text and its reasoning are. ``tests/test_no_tools.py`` holds both.
+Tools: only the fixed list a decision names (``tools.TOOLS``), and only when the caller offers it (``Tools``); a tool
+call in the reply to any other request is never read. ``tests/test_tools.py`` holds both.
 
 Data handling: prompts and answers pass through this client but are never logged or stored
 here. Error messages may include up to 200 characters of the backend's error body (llama-server
@@ -20,9 +20,9 @@ error texts, e.g. "context size exceeded"), which the gateway passes on to the c
 import json
 import logging
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import aclosing
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Literal
 
@@ -34,6 +34,7 @@ from .config import LLMSettings
 from .guard import neutralise
 from .schemas import ChatRequest, ChatResponse, ModelInfo, Usage
 from .thinking import THINKING_SLACK, THINKING_TOKENS, ThinkSplitter
+from .tools import CALCULATE, TOOLS, ToolCall
 from .usage import Kind, UsageRecord, UsageRecorder
 from suveryn_limits import limits
 
@@ -111,6 +112,43 @@ class StreamChunk:
     reasoning: str = ""   # *Thorough*: the model's thinking before the answer, never in ``text``
     finish_reason: str | None = None
     usage: Usage | None = None
+    tool_calls: list[ToolCall] = field(default_factory=list)  # whole, with the finish; only when tools were offered
+
+
+@dataclass
+class Tools:
+    """The listed tools (``tools.TOOLS``) offered with a request: the turns so far in which the model called them and
+    was answered (``tools.turns_of``). ``must``: the model has to begin with a calculation."""
+
+    turns: list[dict] = field(default_factory=list)
+    must: bool = False
+
+    @property
+    def first(self) -> bool:
+        """Whether this turn is the calculation it has to begin with: its text is then the call's arguments."""
+        return self.must and not self.turns
+
+
+def _inert(turn: dict) -> dict:
+    """A tool's turn as it goes to the model: no text in it can act as a control token, as in every message."""
+    out = {**turn, "content": neutralise(turn["content"])}
+    if "reasoning_content" in out:
+        out["reasoning_content"] = neutralise(out["reasoning_content"])
+    if "tool_calls" in out:
+        # inside the JSON: the server decodes it before the template writes it, so an escaped token would come out whole
+        out["tool_calls"] = [{**c, "function": {**c["function"], "arguments": json.dumps(
+            {k: neutralise(v) for k, v in json.loads(c["function"]["arguments"]).items()}, ensure_ascii=False)}} for c in out["tool_calls"]]
+    return out
+
+
+def _add_calls(calls: dict[int, ToolCall], pieces: list[dict]) -> None:
+    """Streamed pieces of tool calls, added to what came before: the id and the name once, the arguments in parts."""
+    for p in pieces:
+        call = calls.setdefault(int(p.get("index") or 0), ToolCall())
+        function = p.get("function") or {}
+        call.id = p.get("id") or call.id
+        call.name = function.get("name") or call.name
+        call.arguments += function.get("arguments") or ""
 
 
 def can_think(model_id: str) -> bool:
@@ -237,10 +275,11 @@ class LlamaServerClient:
         """Whether this request's answer is thought first: asked for, and the model can."""
         return req.thinking and can_think(req.model or self.settings.default_model)
 
-    def _payload(self, req: ChatRequest) -> dict:
+    def _payload(self, req: ChatRequest, tools: Tools | None = None) -> dict:
         thinking = self.thinks(req)
         payload = {
-            "messages": [{**m.model_dump(), "content": neutralise(m.content)} for m in req.messages],
+            "messages": [*({**m.model_dump(), "content": neutralise(m.content)} for m in req.messages),
+                         *(map(_inert, tools.turns) if tools else [])],
             # the reasoning comes on top of the answer's own length (thinking.THINKING_TOKENS)
             "max_tokens": req.max_tokens + (THINKING_TOKENS + THINKING_SLACK if thinking else 0),
             "temperature": req.temperature,
@@ -265,6 +304,18 @@ class LlamaServerClient:
             # compiled to a grammar per request): the answer has the schema's shape by construction. A
             # playbook's read step uses it; a chat answer never does.
             payload["response_format"] = {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": req.json_schema}}
+        if tools:
+            # The fixed list (``tools.TOOLS``), in the OpenAI form; llama-server writes it with the model's own template
+            # and reads the calls back.
+            payload["tools"] = TOOLS
+            payload["tool_choice"] = "auto"
+            if tools.first:
+                # ``tool_choice: "required"`` still lets the model write its answer before the call, in its head again
+                # (llama.cpp b13171 with Qwen4, 31 December 2026), so the turn is held to the shape of the call's
+                # arguments, as a playbook's read is to its schema: it can write a calculation and nothing else.
+                payload["tool_choice"] = "none"
+                payload["response_format"] = {"type": "json_schema", "json_schema": {
+                    "name": "calculate", "strict": True, "schema": CALCULATE["function"]["parameters"]}}
         payload["stream_options"] = {"include_usage": True}
         # llama-server: token counts on every chunk, so an answer stopped halfway still counts
         # what it used (``stream``); other servers ignore the field.
@@ -276,7 +327,7 @@ class LlamaServerClient:
         spec = models.find(req.model or self.settings.default_model)
         return spec is not None and spec.slot_tokens is not None
 
-    async def fit(self, req: ChatRequest, limit: int | None = None) -> Fit | None:
+    async def fit(self, req: ChatRequest, limit: int | None = None, tools: Tools | None = None) -> Fit | None:
         """How the request stands against the most one request may hold (suveryn-tracker#187), counted by llama-server
         itself: the request as it will be sent, to its token-count route (``POST /v1/chat/completions/input_tokens``,
         llama.cpp's counterpart of Anthropic's ``/v1/messages/count_tokens``), with the model's own tokenizer and chat
@@ -291,7 +342,7 @@ class LlamaServerClient:
         """
         if not self.counts(req):
             return None
-        payload = self._payload(req)
+        payload = self._payload(req, tools)
         try:
             r = await self._http.post("/v1/chat/completions/input_tokens", json=payload)
             r.raise_for_status()
@@ -322,8 +373,12 @@ class LlamaServerClient:
         times out or breaks off after the model began to answer still records what it used (suveryn-tracker#270);
         llama-server sends no counts before its first piece.
         """
+        return await self.gathered(self.stream(req, user=user, kind=kind), req)
+
+    async def gathered(self, pieces: AsyncGenerator[StreamChunk], req: ChatRequest) -> ChatResponse:
+        """The whole answer to ``req`` from its pieces."""
         answer, reasoning, finish_reason, usage = [], [], None, Usage()
-        async with aclosing(self.stream(req, user=user, kind=kind)) as chunks:
+        async with aclosing(pieces) as chunks:
             async for chunk in chunks:
                 answer.append(chunk.text)
                 reasoning.append(chunk.reasoning)
@@ -339,7 +394,7 @@ class LlamaServerClient:
         )
 
     async def stream(self, req: ChatRequest, *, user: str | None = None,
-                     kind: Kind = "chat") -> AsyncIterator[StreamChunk]:
+                     kind: Kind = "chat", tools: Tools | None = None) -> AsyncGenerator[StreamChunk]:
         """Yield the answer as it is generated.
 
         Text chunks come first; the finish reason and token usage arrive in the last events.
@@ -350,6 +405,9 @@ class LlamaServerClient:
         handle a partial answer. With
         ``user``, the token counts go to ``on_usage`` when llama-server reports them at the end.
 
+        ``tools``: the listed tools are offered, and what the model calls comes with the finish (``tool_calls``).
+        Without it nothing is offered and a call in the reply is never read.
+
         Stopping: closing this generator (or cancelling the task reading it, as the gateway does
         when the person stops the answer or goes away) closes the connection to llama-server, which
         then stops generating. What was used until then is still recorded: llama-server's running
@@ -358,8 +416,9 @@ class LlamaServerClient:
         recorded = finished = False
         prompt_n = predicted_n = chunks = 0
         split = ThinkSplitter()
+        calls: dict[int, ToolCall] = {}
         try:
-            async with self._http.stream("POST", "/v1/chat/completions", json=self._payload(req)) as r:
+            async with self._http.stream("POST", "/v1/chat/completions", json=self._payload(req, tools)) as r:
                 if r.status_code != 200:
                     body = (await r.aread()).decode(errors="replace")
                     if r.status_code == 400 and "exceed_context_size_error" in body:
@@ -390,10 +449,13 @@ class LlamaServerClient:
                             reasoning, chunk.text = split.feed(delta.get("content") or "")
                             chunk.reasoning = (delta.get("reasoning_content") or "") + reasoning
                             chunk.finish_reason = c.get("finish_reason")
+                            if tools:
+                                _add_calls(calls, delta.get("tool_calls") or [])
                             chunks += bool(chunk.text or chunk.reasoning)
                         if chunk.finish_reason:
                             reasoning, rest = split.flush()
                             chunk.reasoning, chunk.text = chunk.reasoning + reasoning, chunk.text + rest
+                            chunk.tool_calls = [calls[i] for i in sorted(calls)]
                         if d.get("usage"):
                             u = d["usage"]
                             chunk.usage = Usage(prompt_tokens=u.get("prompt_tokens", 0),

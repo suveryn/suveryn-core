@@ -16,6 +16,14 @@ def streamed(text: str, usage: dict | None = None) -> httpx.Response:
     return httpx.Response(200, text="".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n", headers=STREAM)
 
 
+def called(tool: str, **arguments) -> httpx.Response:
+    """A call to a tool, and no word of answer (suveryn-tracker#403)."""
+    call = {"index": 0, "id": "W9NU4V1d1fRTBJDX2u8kuwNWyipXnvr4", "type": "function", "function": {"name": tool, "arguments": json.dumps(arguments)}}
+    events = [{"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": None}]},
+              {"choices": [{"delta": {}, "finish_reason": "tool_calls"}]}]
+    return httpx.Response(200, text="".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n", headers=STREAM)
+
+
 def garbled() -> httpx.Response:
     """Answered, and not what an answer looks like."""
     return httpx.Response(200, text="data: {not json\n\n", headers=STREAM)

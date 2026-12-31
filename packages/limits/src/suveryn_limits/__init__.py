@@ -75,8 +75,8 @@ class Fit(Area):
     """Making a request fit its share (``llm.fit``, ``service._retrieve``)."""
 
     margin_tokens: int = a_limit(
-        512, "Tokens kept free beyond a request's counted prompt and answer: the words added when a question is asked "
-        "once more aren't counted.", "Chosen: those words are a few hundred characters.")
+        512, "Tokens kept free beyond a request's counted prompt and answer, for the words added when a question is asked "
+        "once more; it isn't asked when they need more.", "Chosen: those words are a few hundred characters.")
     smaller_read_tries: int = a_limit(
         3, "How many times a request too long for its share has its passages taken again in a smaller budget.",
         "Chosen: each try is a search and a count.")
@@ -161,9 +161,36 @@ class Answer(Area):
     meaning_wait_seconds: float = a_limit(
         3.0, "The longest marking by meaning waits for the embedding model (busy reading a document, say); after it, an answer's sources are marked by their words only.",
         "Chosen: the answer isn't held up.")
-    calculation_marker_chars: int = a_limit(
-        300, "A calculation marker not closed within this many characters is not a calculation.",
+    calculation_chars: int = a_limit(
+        300, "The longest calculation the model may ask the calculator for.",
         "Chosen: no calculation is that long.")
+    written_out_chars: int = a_limit(
+        2000, "The longest a calculation may be with the earlier ones it names written out.",
+        "Chosen (suveryn-tracker#403): a few steps of the longest calculation.")
+    calculator_seconds: int = a_limit(
+        20, "The longest LibreOffice may take for one calculation; then the calculator is said not to work.",
+        "Chosen (suveryn-tracker#403): one takes well under a second; the rest is a busy machine.")
+    calculator_figure_chars: int = a_limit(
+        15, "The digits the calculator keeps of a number; a calculation that needs more is refused.",
+        "What a spreadsheet keeps (an IEEE 754 double): amounts up to 9.999.999.999.999,99.")
+    calculation_tries: int = a_limit(
+        4, "How many times in one answer the model may turn to the calculator; then it writes its answer.",
+        "Chosen (suveryn-tracker#403): one is usual; the rest leave room for a calculation refused and asked again.")
+    calculator_requests: int = a_limit(
+        8, "The most calculations the model may ask for in one turn.",
+        "Chosen (suveryn-tracker#403): an overview's totals.")
+    least_after_calculating_tokens: int = a_limit(
+        256, "The least room for an answer after its calculations: with less, the calculations themselves end it.",
+        "Chosen (suveryn-tracker#403): a few sentences.")
+    telling_figure_chars: int = a_limit(
+        3, "The digits a number in an answer needs to be taken for a calculation's result: fewer is more often an article, a plot or a count.",
+        "Chosen (suveryn-tracker#403).")
+    calculator_turn_tokens: int = a_limit(
+        64, "What one call to the calculator, or its result, is taken to add around its text when it can't be counted.",
+        "Chosen (suveryn-tracker#403): the two models' templates add some 40.")
+    fine_decimal_places: int = a_limit(
+        4, "The most decimals of a root, a sine or a logarithm under 10.",
+        "Chosen (suveryn-tracker#403): what a table of sines gives.")
     product_decimal_places: int = a_limit(
         6, "The most decimal places a product is shown with.",
         "Chosen: beyond it, a product's exact decimals say nothing a reader uses.")

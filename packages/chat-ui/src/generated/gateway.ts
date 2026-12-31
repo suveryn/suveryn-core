@@ -1811,7 +1811,7 @@ export const CalculationReadWith = {
 } as const;
 
 /**
- * A calculation in a grounded answer, computed exactly by the server (``suveryn_harness.calc``).
+ * A calculation in a grounded answer, computed by the server (``suveryn_harness.calc``).
  *
  * The model only chooses the figures; the result is never the model's own arithmetic. ``result`` is None (and
  * ``error`` says why, for developers) if it couldn't be computed. What the reader should check about it, a figure in

@@ -39,7 +39,16 @@ export const limits = {
   },
   "answer": {
     "meaning_wait_seconds": 3,
-    "calculation_marker_chars": 300,
+    "calculation_chars": 300,
+    "written_out_chars": 2000,
+    "calculator_seconds": 20,
+    "calculator_figure_chars": 15,
+    "calculation_tries": 4,
+    "calculator_requests": 8,
+    "least_after_calculating_tokens": 256,
+    "telling_figure_chars": 3,
+    "calculator_turn_tokens": 64,
+    "fine_decimal_places": 4,
     "product_decimal_places": 6,
     "shortest_name_chars": 3,
     "defined_term_share": 0.3

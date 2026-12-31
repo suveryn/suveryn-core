@@ -5,14 +5,15 @@ import json
 import re
 import uuid
 from datetime import UTC
+from decimal import Decimal
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from model_server import streamed
+from model_server import called, streamed
 from suveryn_api_gateway.app import create_app
 from suveryn_api_gateway.auth import Authenticator
-from suveryn_harness import Citation, LlamaServerClient, LLMSettings, SourceRef
+from suveryn_harness import Citation, LlamaServerClient, LLMSettings, SourceRef, spreadsheet
 from suveryn_rag.service import Job
 from suveryn_rag.store import Scope
 
@@ -214,17 +215,22 @@ def test_follow_up_searches_with_the_question_before_it():
     assert captured[-1]["messages"][-1]["content"].endswith("QUESTION: bereken die")  # the model gets the question as asked
 
 
-@pytest.mark.parametrize("answer, shown, missing", [
+@pytest.mark.parametrize("expression, answer, shown, missing", [
     # The model cited nothing: the system adds the passage that holds the figures.
-    ("Samen [[calc: 412.500,00 + 412.500,00]] EUR.", "412.500,00 + 412.500,00 = 825.000,00 [1] EUR.", []),
+    ("412.500,00 + 412.500,00", "825.000,00 EUR.", "825.000,00 [1] EUR.", []),
     # Already cited: nothing is added.
-    ("Samen [[calc: 412.500,00 + 412.500,00]] EUR [1].", "412.500,00 + 412.500,00 = 825.000,00 EUR [1].", []),
+    ("412.500,00 + 412.500,00", "825.000,00 EUR [1].", "825.000,00 EUR [1].", []),
     # An invented figure gets no source and is still reported; the real one gets its source.
-    ("Samen [[calc: 412.500,00 + 999,00]] EUR.", "412.500,00 + 999,00 = 413.499,00 [1] EUR.", ["999,00"]),
-    ("Samen [[calc: 999,00 + 1.000,00]] EUR.", "999,00 + 1.000,00 = 1.999,00 EUR.", ["999,00", "1.000,00"]),
+    ("412.500,00 + 999,00", "413.499,00 EUR.", "413.499,00 [1] EUR.", ["999,00"]),
+    ("999,00 + 1.000,00", "1.999,00 EUR.", "1.999,00 EUR.", ["999,00", "1.000,00"]),
 ])
-def test_calculation_figures_are_cited_by_the_system_when_the_model_did_not(answer, shown, missing):
-    llm = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=llm_transport([], text=answer))
+def test_calculation_figures_are_cited_by_the_system_when_the_model_did_not(expression, answer, shown, missing, monkeypatch):
+    results = {"412500.00+412500.00": 825000, "412500.00+999.00": 413499, "999.00+1000.00": 1999}  # LibreOffice's, not asked here
+    monkeypatch.setattr(spreadsheet, "compute", lambda formulas: [Decimal(results[f]) for f in formulas])
+    replies = [called("calculate", expression=expression), streamed(f"Samen {expression} = {answer}")]
+    shown, plain = f"{expression} = {shown}", llm_transport([]).handle_request
+    llm = LlamaServerClient(LLMSettings(base_url="http://llm"), transport=httpx.MockTransport(
+        lambda request: replies.pop(0) if request.url.path == "/v1/chat/completions" else plain(request)))
     with TestClient(create_app(llm, documents=FakeDocuments(), load_documents=False, auth=Authenticator.disabled())) as c:
         body = ask(c, ASK).json()  # the done event
     assert body["answer"] == "Samen " + shown
