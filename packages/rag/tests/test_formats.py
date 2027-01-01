@@ -1,4 +1,4 @@
-"""Uploads read directly (suveryn_rag.formats): Word, Excel, PowerPoint, OpenDocument, Markdown, CSV and TSV, text,
+"""Uploads read directly (suveryn_rag.formats): Excel, PowerPoint, OpenDocument, Markdown, CSV and TSV, text,
 JSON, XML, HTML and an email's message: passages with their section, cells, path or slide, nothing left out, and sūveryn's export mark found
 wherever the export puts it. Fictional documents only."""
 import zipfile
@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-docx = pytest.importorskip("docx")
 openpyxl = pytest.importorskip("openpyxl")
 from suveryn_rag import formats
 from suveryn_rag.formats import (
@@ -76,95 +75,6 @@ def test_rows_are_split_with_the_first_row_repeated_and_their_cells_named():
     assert all(first == last + 1 for first, last in zip(first_rows[1:], last_rows, strict=False))  # no row twice, none left out
 
 
-# ---------------------------------------------------------------------- Word
-def word(tmp_path, build) -> Path:
-    d = docx.Document()
-    build(d)
-    path = tmp_path / "test.docx"
-    d.save(path)
-    return path
-
-
-def test_word_passages_carry_their_section_and_tables_their_rows(tmp_path):
-    def build(d):
-        d.add_paragraph("Deed of sale", style="Title")
-        d.add_paragraph("Before us, the notary.")
-        d.add_heading("Article 1. Parties", 1)
-        d.add_paragraph("The seller is A. The buyer is B.")
-        d.add_heading("Article 2", 1)
-        d.add_heading("2.1 Price", 2)
-        d.add_paragraph("The price is EUR 300,000.")
-        t = d.add_table(rows=3, cols=2)
-        for (r, c), v in {(0, 0): "Item", (0, 1): "Amount", (1, 0): "Price", (1, 1): "300,000"}.items():
-            t.cell(r, c).text = v
-        t.cell(2, 0).merge(t.cell(2, 1)).text = "Paid on signing"
-        d.add_heading("2.2 Costs", 2)  # nothing under it: still a passage
-        d.add_heading("Article 3. Occupancy", 1)
-        d.add_paragraph("Vacant.")
-
-    r = read(word(tmp_path, build), "docx", LIMIT)
-    assert texts(r) == [
-        (["Deed of sale"], "Before us, the notary.", None),
-        (["Deed of sale", "Article 1. Parties"], "The seller is A. The buyer is B.", None),
-        (["Deed of sale", "Article 2", "2.1 Price"], "The price is EUR 300,000.", None),
-        (["Deed of sale", "Article 2", "2.1 Price"], "| Item | Amount |\n| Price | 300,000 |\n| Paid on signing |", None),
-        (["Deed of sale", "Article 2"], "2.2 Costs", None),
-        (["Deed of sale", "Article 3. Occupancy"], "Vacant.", None),
-    ]
-    assert r.furniture == []
-
-
-def test_word_text_in_content_controls_and_tracked_changes(tmp_path):
-    from docx.oxml import parse_xml
-
-    w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
-
-    def build(d):
-        body = d.element.body
-        sect = body[-1]
-        body.insert(len(body) - 1, parse_xml(
-            f'<w:sdt {w}><w:sdtContent><w:p><w:r><w:t>Filled in a content control.</w:t></w:r></w:p></w:sdtContent></w:sdt>'))
-        body.insert(len(body) - 1, parse_xml(
-            f'<w:p {w}><w:r><w:t xml:space="preserve">Kept </w:t></w:r><w:del w:id="1" w:author="x"><w:r><w:delText>deleted</w:delText></w:r></w:del>'
-            f'<w:ins w:id="2" w:author="x"><w:r><w:t>inserted</w:t></w:r></w:ins></w:p>'))
-        assert sect is body[-1]
-
-    r = read(word(tmp_path, build), "docx", LIMIT)
-    assert [p.text for p in r.passages] == ["Filled in a content control.\n\nKept inserted"]  # one section: one passage
-
-
-def test_a_paragraph_with_an_outline_level_is_a_heading(tmp_path):
-    from docx.oxml import parse_xml
-
-    w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
-
-    def build(d):
-        body = d.element.body
-        body.insert(0, parse_xml(f'<w:p {w}><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>Conditions</w:t></w:r></w:p>'))
-        d.add_paragraph("No suspensive conditions.")
-
-    assert texts(read(word(tmp_path, build), "docx", LIMIT)) == [(["Conditions"], "No suspensive conditions.", None)]
-
-
-def test_word_footers_are_furniture_where_the_mark_is_found(tmp_path):
-    def build(d):
-        d.add_paragraph("The answer.")
-        d.sections[0].footer.paragraphs[0].text = "Made by sūveryn: answer · sūveryn-ref A-0123abcd"
-
-    r = read(word(tmp_path, build), "docx", LIMIT)
-    assert [p.text for p in r.passages] == ["The answer."]  # the footer is not a passage
-    assert find_mark(r.furniture)["ref"] == "A-0123abcd"
-
-
-def test_a_word_answer_exported_by_the_chat_carries_the_mark():
-    """fixtures/marked-answer.docx: an answer exported to Word by the chat UI (lib/office.ts), as
-    downloaded; the mark is its footer line. The same file saved as PDF is marked-answer.pdf."""
-    r = read(FIXTURES / "marked-answer.docx", "docx", LIMIT)
-    assert r.passages and r.passages[0].headings == ["What is the price?"]
-    found = find_mark([*r.furniture, *(p.text for p in r.passages)])
-    assert found and found["ref"] == "A-e063906e" and found["kind"] == "answer"
-
-
 # ---------------------------------------------------------------------- Excel and CSV
 def test_every_sheet_by_rows_with_their_cells(tmp_path):
     wb = openpyxl.Workbook()
@@ -230,7 +140,6 @@ def test_markdown_by_section_with_comments_as_furniture(tmp_path):
 
 # ---------------------------------------------------------------------- broken files
 @pytest.mark.parametrize("kind, content, says", [
-    ("docx", b"PK\x03\x04 not really a zip", "not a valid Word file"),
     ("xlsx", b"PK\x03\x04 not really a zip", "not a valid Excel file"),
 ])
 def test_a_broken_office_file_is_refused_with_a_reason(tmp_path, kind, content, says):
@@ -240,12 +149,9 @@ def test_a_broken_office_file_is_refused_with_a_reason(tmp_path, kind, content, 
         read(path, kind, LIMIT)
 
 
-def test_a_word_file_that_is_really_a_workbook_or_unpacks_too_large_is_refused(tmp_path, monkeypatch):
-    wb = openpyxl.Workbook()
-    path = tmp_path / "t.docx"
-    wb.save(path)
-    with pytest.raises(ValueError, match="not a valid Word file"):
-        read(path, "docx", LIMIT)
+def test_an_office_file_that_unpacks_too_large_is_refused(tmp_path, monkeypatch):
+    path = tmp_path / "t.xlsx"
+    openpyxl.Workbook().save(path)
     monkeypatch.setattr(formats, "MAX_UNPACKED_BYTES", 100)
     with pytest.raises(ValueError, match="too large once unpacked"):
         read(path, "xlsx", LIMIT)
@@ -256,7 +162,7 @@ def test_passages_are_plain_data():
 
 
 def test_the_reader_reads_these_formats_without_the_pdf_pipeline(tmp_path):
-    """The reader process's Extractor sends a .docx, .xlsx, .md or .csv to formats (no OCR, no layout model)."""
+    """The reader process's Extractor sends an .xlsx, .md or .csv to formats (no OCR, no layout model)."""
     from suveryn_rag.config import RagSettings
     from suveryn_rag.extract import Extractor
 
@@ -580,6 +486,19 @@ NS = ('xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:tex
       'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"')
 
 
+@pytest.mark.parametrize("fonts, said", [  # LibreOffice 24.2's way to name a style's font, and 26.2's
+    ('<office:font-face-decls><style:font-face style:name="F1" svg:font-family="Wingdings"/></office:font-face-decls>', 'style:font-name="F1"'),
+    ("", 'fo:font-family="Wingdings"'), ("", "fo:font-family=\"'Wingdings 2'\"")])
+def test_a_ticked_box_of_a_symbol_font_is_read_however_the_font_is_named(tmp_path, fonts, said):
+    spaces = " ".join(f'xmlns:{k}="urn:oasis:names:tc:opendocument:xmlns:{v}:1.0"' for k, v in
+                      (("style", "style"), ("fo", "xsl-fo-compatible"), ("svg", "svg-compatible")))
+    box = "\uf052" if "Wingdings 2" in said else "\uf0fe"
+    content = (f'<office:document-content {NS} {spaces}>{fonts}<office:automatic-styles><style:style style:name="T1" style:family="text">'
+               f'<style:text-properties {said}/></style:style></office:automatic-styles><office:body><office:text>'
+               f'<text:p>Agreed: <text:span text:style-name="T1">{box}</text:span></text:p></office:text></office:body></office:document-content>')
+    assert texts(read(odf(tmp_path, "odt", content), "odt", LIMIT)) == [([], "Agreed: ☑", None)]
+
+
 def test_an_opendocument_texts_spaces_notes_comments_and_deletions_are_read_as_it_reads(tmp_path):
     content = (f'<office:document-content {NS}><office:body><office:text>'
                '<text:tracked-changes><text:changed-region><text:deletion><text:p>deleted words</text:p></text:deletion>'
@@ -701,7 +620,7 @@ def test_an_opendocument_title_is_the_heading_above_the_rest(tmp_path):
     assert texts(read(odf(tmp_path, "odt", content), "odt", LIMIT)) == [(["Deed of sale", "Price"], "EUR 300.", None)]
 
 
-@pytest.mark.parametrize("kind", ["docx", "xlsx", "pptx"])
+@pytest.mark.parametrize("kind", ["xlsx", "pptx"])
 def test_an_office_file_protected_with_a_password_is_refused_as_such(tmp_path, kind):
     """fixtures/protected.docx: a fictional note encrypted by msoffcrypto-tool (MS-OFFCRYPTO, as Office does);
     fixtures/old.doc: LibreOffice's .doc of it, unencrypted. Both are compound files, not zips."""
@@ -801,7 +720,7 @@ def test_an_amount_over_two_lines_is_one_amount_in_every_kind_of_file(tmp_path):
     files = {"txt": cut.encode(), "md": cut.encode(), "eml": bytes(mail), "html": f"<p>{cut.replace(chr(10), '<br>')}</p>".encode()}
     for kind, content in files.items():
         (tmp_path / f"test.{kind}").write_bytes(content)
-    paths = {kind: tmp_path / f"test.{kind}" for kind in files} | {"docx": word(tmp_path, lambda d: d.add_paragraph(cut))}
+    paths = {kind: tmp_path / f"test.{kind}" for kind in files}
     for kind, path in paths.items():
         text = "\n\n".join(p.text for p in read(path, kind, LIMIT).passages)
         assert "million\ntwo" in text, kind

@@ -6,8 +6,8 @@ particular has a history of memory-safety flaws. Until the 2026-10 code review t
 gateway's own process, so a malicious PDF could crash the gateway for everyone or, with a working
 exploit, read the database URL, the Keycloak client secret and other users' documents in memory.
 Word, Excel, Markdown and CSV files (``formats``: zip archives of XML, and text) are read here too, and photos and
-scans (Pillow and img2pdf make them a PDF first: ``images``), and old Word and PowerPoint files (LibreOffice makes
-them .docx or .pptx first, without a network where it can: ``old_office``).
+scans (Pillow and img2pdf make them a PDF first: ``images``), and Word and old PowerPoint files (LibreOffice opens
+them first, never with a network: ``word``, ``old_office``).
 
 How (``IsolatedExtractor``):
 
@@ -71,6 +71,7 @@ from suveryn_harness.messages import ERROR_TYPE, PLACE, unplanned
 
 from .config import RagSettings
 from .extract import Extraction
+from . import word
 from .formats import Passage
 from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
 from suveryn_limits import limits
@@ -137,6 +138,11 @@ def _boxes(value) -> list[list[tuple[float, float, float, float] | None]]:
 
 def _bad():
     raise ValueError("not a line's box")
+
+
+def noticed(answer: dict) -> list[str]:
+    """What the reader noticed in a Word file: the codes it may say (``word.WARNINGS``), and no others."""
+    return [code for code in _strings(answer.get("warnings", [])) if code in word.WARNINGS]
 
 
 def _strings(value) -> list[str]:
@@ -395,7 +401,8 @@ class IsolatedExtractor:
                                   timings={str(k): float(v) for k, v in r["timings"].items()},
                                   layout_failed_pages=[int(n) for n in r.get("layout_failed_pages", [])],
                                   passages=_passages_from_json(r.get("passages")),
-                                  furniture=_strings(r.get("furniture", [])))
+                                  furniture=_strings(r.get("furniture", [])),
+                                  warnings=noticed(r))
             except (KeyError, TypeError, ValueError, AttributeError) as e:
                 self._stop()  # a reader that sends malformed answers isn't trusted with the next document
                 raise ExtractionFailed(f"the document reader sent an invalid answer ({type(e).__name__})") from None
@@ -490,7 +497,8 @@ def serve(extract: Callable[..., Extraction], requests: IO[bytes], answers: IO[b
                 {"text": p.text, "headings": p.headings, "place": p.place, "page": p.page} for p in ex.passages]
             send({"ok": True, "document": doc, "pages": ex.pages, "ocr_pages": ex.ocr_pages,
                   "mixed_pages": ex.mixed_pages, "page_texts": ex.page_texts, "page_boxes": ex.page_boxes, "timings": ex.timings,
-                  "layout_failed_pages": ex.layout_failed_pages, "passages": passages, "furniture": ex.furniture})
+                  "layout_failed_pages": ex.layout_failed_pages, "passages": passages, "furniture": ex.furniture,
+                  "warnings": ex.warnings})
         except Unreadable as e:  # a reason the reader knows: its own sentence, its code and numbers
             send({"ok": False, "error": str(e)[:limits.reader.error_chars], "code": e.code, "detail": e.detail})
         except Exception as e:  # noqa: BLE001 - reported to the gateway; the reader carries on

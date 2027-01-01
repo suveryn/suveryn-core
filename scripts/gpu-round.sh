@@ -153,7 +153,12 @@ case "$(. /etc/os-release && echo "$VERSION_ID")" in
 esac
 apt-get install -y -qq "postgresql-$PG" "postgresql-$PG-pgvector" >/dev/null
 apt-get install -y -qq git cmake build-essential libssl-dev openjdk-21-jre-headless ocrmypdf tesseract-ocr-nld tesseract-ocr-fra \
-  tesseract-ocr-eng ghostscript poppler-utils libreoffice-calc-nogui >/dev/null  # Calc: the calculator's
+  tesseract-ocr-eng ghostscript poppler-utils libreoffice-calc-nogui libreoffice-writer-nogui python3-uno >/dev/null  # Writer: Word files; Calc: the calculator's
+# Writer's -nogui package leaves out the screens of its comments, and without them LibreOffice stops on a Word file with
+# one (suveryn-tracker#442). 22.04 has no such package.
+case "$(. /etc/os-release && echo "$VERSION_ID")" in
+  24.04|26.04) apt-get install -y -qq libreoffice-uiconfig-writer >/dev/null ;;
+esac
 
 step "uv $UV_VERSION"
 if [ "$("$WORK/bin/uv" --version 2>/dev/null | cut -d' ' -f2)" != "$UV_VERSION" ]; then

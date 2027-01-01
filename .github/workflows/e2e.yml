@@ -168,6 +168,8 @@ jobs:
         # stalled without a word (run 42281173931): each apt call has a time limit, apt's own retries, IPv4
         # only and a limit on waiting for the package lock, prints its progress (-q, not -qq) so a stall shows
         # where it is, and the whole step is tried three times before it fails.
+        # libreoffice-uiconfig-writer: Writer's -nogui package leaves it out, and without it LibreOffice stops on any Word
+        # file with a comment (suveryn-tracker#442).
         timeout-minutes: 25
         run: |
           mkdir -p ~/apt-archives/partial
@@ -175,7 +177,8 @@ jobs:
           for attempt in 1 2 3; do
             if timeout 120 sudo apt-get $APT update -q \
                && timeout 360 sudo DEBIAN_FRONTEND=noninteractive apt-get $APT install -y -q ocrmypdf tesseract-ocr-nld tesseract-ocr-fra tesseract-ocr-eng ghostscript poppler-utils \
-                    libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui; then
+                    libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
+                    libreoffice-uiconfig-writer; then
               sudo chown -R "$USER" ~/apt-archives  # for the cache to save them
               exit 0
             fi
@@ -215,12 +218,13 @@ jobs:
           SUVERYN_RAG_DEVICE: cpu
           SUVERYN_OCR_JOBS: "2"
           SUVERYN_EXTRACT_UNSANDBOXED: "on"  # no sandbox wrapper on a CI runner (the appliance has one)
-          SUVERYN_REQUIRE_LIBREOFFICE: "on"  # test_old_office.py and test_spreadsheet.py fail here without LibreOffice, never skip
-        run: uv run pytest packages/rag/tests/test_e2e.py packages/rag/tests/test_old_office.py packages/harness/tests/test_spreadsheet.py -v -rs -p no:cacheprovider --junitxml=reader.xml
+          SUVERYN_REQUIRE_LIBREOFFICE: "on"  # test_old_office.py, test_word.py and test_spreadsheet.py fail here without LibreOffice, never skip
+        run: uv run pytest packages/rag/tests/test_e2e.py packages/rag/tests/test_old_office.py packages/rag/tests/test_word.py packages/harness/tests/test_spreadsheet.py -v -rs -p no:cacheprovider --junitxml=reader.xml
 
       - name: Every one was read, none skipped
         # The tests skip themselves without Docling, reportlab, Poppler, LibreOffice or a database; here that would
-        # pass without having read anything. Six reading tests, eleven of old Office files and 65 of the calculator.
+        # pass without having read anything. Six reading tests, eleven of old Office files, 34 of Word
+        # files and 65 of the calculator.
         if: always()
         run: |
           python3 - <<'PY'
@@ -228,5 +232,5 @@ jobs:
           suite = ET.parse("reader.xml").getroot().find("testsuite")
           tests, skipped = int(suite.get("tests")), int(suite.get("skipped"))
           print(f"{tests} tests, {skipped} skipped")
-          sys.exit(0 if tests >= 82 and skipped == 0 else 1)
+          sys.exit(0 if tests >= 116 and skipped == 0 else 1)
           PY

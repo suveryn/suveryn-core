@@ -358,6 +358,26 @@
    },
    "since": "0.2.0"
   },
+  "document.equation_unsupported": {
+   "kind": "warning",
+   "title": "Read, with a note: the file holds an equation, which isn't read.",
+   "since": "0.2.0"
+  },
+  "document.field_unsupported": {
+   "kind": "warning",
+   "title": "Read, with a note: this old Word file (.doc) holds a value Word fills in by itself, such as today's date, which isn't read.",
+   "since": "0.2.0"
+  },
+  "document.symbol_unsupported": {
+   "kind": "warning",
+   "title": "Read, with a note: the file holds a symbol of a symbol font that isn't known; a sign for an unknown character stands in its place.",
+   "since": "0.2.0"
+  },
+  "document.numbers_unverified": {
+   "kind": "warning",
+   "title": "Read, with a note: in this Word file, some numbers of articles or list items may be missing or differ from what Word shows.",
+   "since": "0.2.0"
+  },
   "document.header_footer_recovered": {
    "kind": "warning",
    "title": "Read, with a note: a header or footer on page `page` was kept without its layout.",

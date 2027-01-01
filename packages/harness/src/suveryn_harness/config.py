@@ -8,9 +8,12 @@ from suveryn_limits import limits
 
 
 class LibreOfficeSettings(Settings):
-    """Where LibreOffice is: for old Office files (``suveryn_rag.old_office``) and the calculator (``spreadsheet``)."""
+    """Where LibreOffice is: for Word files (``suveryn_rag.word``), old PowerPoint files (``old_office``) and
+    the calculator (``spreadsheet``)."""
 
     program: str = env("SUVERYN_SOFFICE", "soffice")  # by name or by path
+    # A Python with LibreOffice's module ``uno``, which gives a Word file's numbers: Ubuntu's own has it with LibreOffice.
+    python: str = env("SUVERYN_SOFFICE_PYTHON", "/usr/bin/python3")
 
 
 class CalculatorSettings(LibreOfficeSettings):
