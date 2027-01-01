@@ -87,6 +87,7 @@ const fr: Messages = {
     "document.field_unsupported": "Ce fichier contient un élément que Word remplit lui-même, comme la date du jour ou un numéro de page, qui n'a pas été lu. Vérifiez-le dans l'original.",
     "document.symbol_unsupported": "Ce fichier contient un symbole qui n'a pas pu être lu ; � le remplace. Vérifiez-le dans l'original.",
     "document.numbers_unverified": "Certains numéros d'articles ou de listes peuvent manquer ou différer de ce que Word affiche. Vérifiez-les avec l'original.",
+    "document.formulas_unverified": "Certaines formules de ce fichier Excel n'ont pas été calculées : leurs résultats peuvent manquer ou être faux. Ouvrez-le dans Excel, enregistrez-le et ajoutez-le à nouveau.",
     "document.header_footer_recovered": m("{count, plural, one {En-têtes et pieds de page de la page {pages} récupérés sans mise en page.} other {En-têtes et pieds de page des pages {pages} récupérés sans mise en page.}}"),
     "run.too_many": "Trop de playbooks sont en cours. Lancez celui-ci dès que l'un d'eux est terminé.",
     "run.already_going": "Ce playbook est déjà en cours dans ce dossier.",

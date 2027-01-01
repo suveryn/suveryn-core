@@ -26,7 +26,7 @@ Each passage keeps its place: the section (the headings above it) in Word, OpenD
 a deck's slide numbered as a page (under its title), the cells in Excel notation (`Prices!A2:D31`) in a
 spreadsheet (Excel or OpenDocument), CSV or TSV, the path in JSON (a JSON Pointer,
 `/parties/0/name`) and XML (an XPath, `/deed/party[2]/name`). XML is read with defusedxml (no entities, no
-outside files; so is OpenDocument's). Spreadsheet values are read as last calculated, never as formulas; a sheet's first row is repeated in
+outside files; so is OpenDocument's). Spreadsheet values are read as last calculated, never as formulas; an .xlsx whose formulas were never calculated (other software made it) gives a warning, and isn't calculated here (`not_calculated`); a sheet's first row is repeated in
 every passage of that sheet; a long Word or HTML table is split by rows. Headers and footers, comments (Word,
 OpenDocument, Markdown, HTML), a slide's footer and number and an HTML page's title are not stored, only checked for sūveryn's export mark ([`marks.py`](src/suveryn_documents/marks.py)).
 Limits: 300 MB unpacked for an Office or OpenDocument file, 250,000 filled cells and 5 million characters in one file, counted as it is read (OpenDocument's repeated rows and cells included).

@@ -87,6 +87,7 @@ const nl: Messages = {
     "document.field_unsupported": "Dit bestand bevat iets wat Word zelf invult, zoals de datum van vandaag of een paginanummer, en dat is niet gelezen. Controleer daarvoor het origineel.",
     "document.symbol_unsupported": "Dit bestand bevat een symbool dat niet kon worden gelezen; op die plaats staat �. Controleer daarvoor het origineel.",
     "document.numbers_unverified": "Sommige nummers van artikelen of opsommingen kunnen ontbreken of afwijken van wat Word toont. Controleer ze met het origineel.",
+    "document.formulas_unverified": "Sommige formules in dit Excel-bestand zijn niet berekend, dus hun resultaten kunnen ontbreken of fout zijn. Open het in Excel, sla het op en voeg het opnieuw toe.",
     "document.header_footer_recovered": m("{count, plural, one {Kop- en voetteksten op pagina {pages} hersteld zonder opmaak.} other {Kop- en voetteksten op pagina''s {pages} hersteld zonder opmaak.}}"),
     "run.too_many": "Er lopen nu te veel playbooks. Start dit zodra er een klaar is.",
     "run.already_going": "Dit playbook loopt al in dit dossier.",
