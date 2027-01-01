@@ -480,10 +480,10 @@ def test_a_zip_adds_each_document_inside_and_says_what_was_left_out():
         assert c.get(f"/v1/documents/jobs/{body['jobs'][0]['id']}").json()["status"] == "queued"
         stored = sorted(p.suffix for p in (svc.settings.work_dir / "uploads").iterdir())
         assert stored == [".zip"]  # kept until its documents are read, each unpacked in its turn
-        r = c.post("/v1/documents", files={"file": ("photos.zip", io.BytesIO(zip_of({"a.heic": b"\0\0\0\x18ftypheic", "b.docm": b"PK\x03\x04"})),
+        r = c.post("/v1/documents", files={"file": ("photos.zip", io.BytesIO(zip_of({"a.heic": b"\0\0\0\x18ftypheic", "b.dotm": b"PK\x03\x04"})),
                                                     "application/zip")})
         assert r.status_code == 202 and r.json()["jobs"] == []  # nothing to read: each file says why
-        assert r.json()["skipped"] == [{"name": "a.heic", "failure": HEIC}, {"name": "b.docm", "failure": UNSUPPORTED}]
+        assert r.json()["skipped"] == [{"name": "a.heic", "failure": HEIC}, {"name": "b.dotm", "failure": UNSUPPORTED}]
         r = c.post("/v1/documents", files={"file": ("empty.zip", io.BytesIO(zip_of({})), "application/zip")})
         assert r.status_code == 415 and r.json()["code"] == "upload.archive_empty"
 

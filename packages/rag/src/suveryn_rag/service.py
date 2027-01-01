@@ -96,7 +96,7 @@ JOB_RETENTION_S = limits.upload.finished_kept_seconds
 
 
 # What an upload may be (formats.py); said when anything else is uploaded.
-ACCEPTED = ("PDF, Word (.docx, .doc), Excel (.xlsx, .xls), PowerPoint (.pptx, .ppt), OpenDocument (.odt, .ods, .odp), Markdown (.md), "
+ACCEPTED = ("PDF, Word (.docx, .docm, .doc), Excel (.xlsx, .xlsm, .xls), PowerPoint (.pptx, .pptm, .ppt), OpenDocument (.odt, .ods, .odp), Markdown (.md), "
             "CSV, TSV, text (.txt), JSON, XML and HTML files, emails (.eml), photos and scans (JPEG, PNG, TIFF, WebP), "
             "or a .zip of them")
 # An archive: at most this many entries listed, and this much unpacked in all (each entry is also held
@@ -105,7 +105,7 @@ MAX_ARCHIVE_ENTRIES = limits.upload.archive_entries
 MAX_ARCHIVE_UNPACKED = limits.upload.unpacked_bytes
 LABELS = {"pdf": "PDF", "docx": "Word", "xlsx": "Excel", "pptx": "PowerPoint", **ODF_NAMES, "md": "Markdown", "csv": "CSV", "tsv": "TSV", "txt": "text",
           "json": "JSON", "xml": "XML", "html": "HTML", "eml": "email", "jpeg": "JPEG", "png": "PNG", "tiff": "TIFF",
-          "webp": "WebP", "doc": "Word", "xls": "Excel", "ppt": "PowerPoint"}
+          "webp": "WebP", "doc": "Word", "xls": "Excel", "ppt": "PowerPoint", "docm": "Word", "xlsm": "Excel", "pptm": "PowerPoint"}
 
 
 class UploadRejected(Problem):

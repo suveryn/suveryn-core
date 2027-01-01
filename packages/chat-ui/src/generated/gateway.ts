@@ -7999,7 +7999,7 @@ export const getCreateUploadUrl = (params?: CreateUploadParams,) => {
 
 /**
  * Add a document to the caller's personal space, or to the case ``case`` (a contributor's right): a PDF,
- * Word (.docx, .doc), Excel (.xlsx, .xls), PowerPoint (.pptx, .ppt), OpenDocument (.odt, .ods, .odp), Markdown (.md), CSV, TSV, text
+ * Word (.docx, .docm, .doc), Excel (.xlsx, .xlsm, .xls), PowerPoint (.pptx, .pptm, .ppt), OpenDocument (.odt, .ods, .odp), Markdown (.md), CSV, TSV, text
  * (.txt), JSON, XML or HTML file, or a photo or scan (JPEG, PNG, TIFF, WebP), recognised by its extension and first bytes. Returns a job immediately; poll ``GET /v1/documents/jobs/{id}`` until it is
  * ``ready`` (or ``needs_review``), then use its ``document_id`` in chat requests.
  *
@@ -8501,7 +8501,22 @@ export type getDocumentOriginalResponse200ApplicationVndMsExcel = {
   status: 200
 }
 
+export type getDocumentOriginalResponse200ApplicationVndMsExcelSheetMacroEnabled12 = {
+  data: Blob
+  status: 200
+}
+
 export type getDocumentOriginalResponse200ApplicationVndMsPowerpoint = {
+  data: Blob
+  status: 200
+}
+
+export type getDocumentOriginalResponse200ApplicationVndMsPowerpointPresentationMacroEnabled12 = {
+  data: Blob
+  status: 200
+}
+
+export type getDocumentOriginalResponse200ApplicationVndMsWordDocumentMacroEnabled12 = {
   data: Blob
   status: 200
 }
@@ -8596,7 +8611,7 @@ export type getDocumentOriginalResponse503 = {
   status: 503
 }
 
-export type getDocumentOriginalResponseSuccess = (getDocumentOriginalResponse200ApplicationMsword | getDocumentOriginalResponse200ApplicationOctetStream | getDocumentOriginalResponse200ApplicationPdf | getDocumentOriginalResponse200ApplicationVndMsExcel | getDocumentOriginalResponse200ApplicationVndMsPowerpoint | getDocumentOriginalResponse200ApplicationVndOasisOpendocumentPresentation | getDocumentOriginalResponse200ApplicationVndOasisOpendocumentSpreadsheet | getDocumentOriginalResponse200ApplicationVndOasisOpendocumentText | getDocumentOriginalResponse200ApplicationVndOpenxmlformatsOfficedocumentPresentationmlPresentation | getDocumentOriginalResponse200ApplicationVndOpenxmlformatsOfficedocumentSpreadsheetmlSheet | getDocumentOriginalResponse200ApplicationVndOpenxmlformatsOfficedocumentWordprocessingmlDocument | getDocumentOriginalResponse200ImageJpeg | getDocumentOriginalResponse200ImagePng | getDocumentOriginalResponse200ImageTiff | getDocumentOriginalResponse200ImageWebp | getDocumentOriginalResponse200MessageRfc822 | getDocumentOriginalResponse200TextPlain) & {
+export type getDocumentOriginalResponseSuccess = (getDocumentOriginalResponse200ApplicationMsword | getDocumentOriginalResponse200ApplicationOctetStream | getDocumentOriginalResponse200ApplicationPdf | getDocumentOriginalResponse200ApplicationVndMsExcel | getDocumentOriginalResponse200ApplicationVndMsExcelSheetMacroEnabled12 | getDocumentOriginalResponse200ApplicationVndMsPowerpoint | getDocumentOriginalResponse200ApplicationVndMsPowerpointPresentationMacroEnabled12 | getDocumentOriginalResponse200ApplicationVndMsWordDocumentMacroEnabled12 | getDocumentOriginalResponse200ApplicationVndOasisOpendocumentPresentation | getDocumentOriginalResponse200ApplicationVndOasisOpendocumentSpreadsheet | getDocumentOriginalResponse200ApplicationVndOasisOpendocumentText | getDocumentOriginalResponse200ApplicationVndOpenxmlformatsOfficedocumentPresentationmlPresentation | getDocumentOriginalResponse200ApplicationVndOpenxmlformatsOfficedocumentSpreadsheetmlSheet | getDocumentOriginalResponse200ApplicationVndOpenxmlformatsOfficedocumentWordprocessingmlDocument | getDocumentOriginalResponse200ImageJpeg | getDocumentOriginalResponse200ImagePng | getDocumentOriginalResponse200ImageTiff | getDocumentOriginalResponse200ImageWebp | getDocumentOriginalResponse200MessageRfc822 | getDocumentOriginalResponse200TextPlain) & {
   headers: Headers;
 };
 export type getDocumentOriginalResponseError = (getDocumentOriginalResponse401 | getDocumentOriginalResponse403 | getDocumentOriginalResponse404 | getDocumentOriginalResponse422 | getDocumentOriginalResponse500 | getDocumentOriginalResponse503) & {

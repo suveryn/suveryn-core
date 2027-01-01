@@ -164,19 +164,19 @@ def test_every_kind_read_is_accepted_and_kept_with_its_extension(tmp_path):
                        ("deed.xml", b"<deed/>"), ("page.htm", b"<p>x</p>"), ("deck.pptx", b"PK\x03\x04rest"),
                        ("deed.odt", b"PK\x03\x04rest"), ("prices.ods", b"PK\x03\x04rest"), ("deck.odp", b"PK\x03\x04rest"),
                        ("photo.JPG", b"\xff\xd8\xff\xe0"), ("scan.png", b"\x89PNG\r\n\x1a\n"), ("copier.tiff", b"II*\x00"),
-                       ("fax.tif", b"MM\x00*"), ("phone.webp", b"RIFF\x00\x00\x00\x00WEBPVP8 ")]:
-        job = docs.accept_upload(io.BytesIO(head), name, "user-a")
+                       ("fax.tif", b"MM\x00*"), ("form.docm", b"PK\x03\x04rest"), ("sheet.XLSM", b"PK\x03\x04rest"), ("deck.pptm", b"PK\x03\x04rest"), ("phone.webp", b"RIFF\x00\x00\x00\x00WEBPVP8 ")]:
+        job = docs.accept_upload(io.BytesIO(head), name, f"user-{name}")  # each its own: a person has 20 waiting at most
         assert job.filename == name
     stored = sorted(p.suffix for p in (tmp_path / "uploads").iterdir())
-    assert stored == [".csv", ".docx", ".html", ".jpg", ".json", ".md", ".odp", ".ods", ".odt", ".pdf", ".png", ".pptx", ".tif", ".tif",
-                      ".tsv", ".txt", ".txt", ".webp", ".xlsx", ".xml"]  # the reader goes by the extension
+    assert stored == [".csv", ".docm", ".docx", ".html", ".jpg", ".json", ".md", ".odp", ".ods", ".odt", ".pdf", ".png", ".pptm", ".pptx", ".tif", ".tif",
+                      ".tsv", ".txt", ".txt", ".webp", ".xlsm", ".xlsx", ".xml"]  # the reader goes by the extension
 
 
 @pytest.mark.parametrize("name, head, says", [
-    ("macro.docm", b"PK\x03\x04", r"only PDF, Word \(\.docx, \.doc\), Excel \(\.xlsx, \.xls\), PowerPoint \(\.pptx, \.ppt\), OpenDocument"),
+    ("template.dotm", b"PK\x03\x04", r"only PDF, Word \(\.docx, \.docm, \.doc\), Excel \(\.xlsx, \.xlsm, \.xls\), PowerPoint \(\.pptx, \.pptm, \.ppt\), OpenDocument"),
     ("old.doc", b"PK\x03\x04", "not a valid Word file"),  # an old Office file is a compound file (#289)
     ("binary.txt", b"MZ\x90\x00", "not a valid text file"),
-    ("macro.xlsm", b"PK\x03\x04", "only PDF"),
+    ("binary.xlsb", b"PK\x03\x04", "only PDF"),
     ("renamed.docx", b"%PDF-1.7", "not a valid Word file"),   # the content must fit the extension
     ("binary.csv", b"ab\x00cd", "not a valid CSV file"),
     ("deed.pdf", b"PK\x03\x04", "not a valid PDF file"),
@@ -320,14 +320,14 @@ def test_each_document_in_a_zip_becomes_a_job_named_after_its_file(tmp_path):
         "Dataroom/Project Kestrel FR.docx": b"PK\x03\x04 word", "Dataroom/Book1.xlsx": b"PK\x03\x04 excel",
         "deed.pdf": b"%PDF-1.7", "notes.md": b"# Notes\n", "Dataroom/": b"",
         "__MACOSX/Dataroom/._Book1.xlsx": b"junk", ".DS_Store": b"junk", "Thumbs.db": b"junk",
-        "old.doc": b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "macro.xlsm": b"PK\x03\x04", "inner.zip": b"PK\x05\x06", "empty.csv": b"", "renamed.pdf": b"PK\x03\x04",
+        "old.doc": b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "form.xltm": b"PK\x03\x04", "inner.zip": b"PK\x05\x06", "empty.csv": b"", "renamed.pdf": b"PK\x03\x04",
     }), "Dataroom.zip", "user-a")
     assert a.filename == "Dataroom.zip"
     assert sorted(j.filename for j in a.jobs) == ["Book1.xlsx", "Project Kestrel FR.docx", "deed.pdf", "notes.md", "old.doc"]
     assert all(j.status == "queued" and j.owner == "user-a" and j.archive == "Dataroom.zip" for j in a.jobs)
     # why each was left out: a code of the registry (suveryn-tracker#158)
     assert [(s["name"], s["failure"]["code"]) for s in a.skipped] == [
-        ("empty.csv", "upload.empty"), ("inner.zip", "upload.archive_inside_unsupported"), ("macro.xlsm", "upload.unsupported"),
+        ("empty.csv", "upload.empty"), ("form.xltm", "upload.unsupported"), ("inner.zip", "upload.archive_inside_unsupported"),
         ("renamed.pdf", "upload.content_mismatch")]
     assert uploads(tmp_path) == [".zip"]  # nothing unpacked yet: each entry waits in the archive
     assert len(docs.pending_jobs("user-a")) == 5
@@ -684,6 +684,21 @@ def test_old_office_files_attached_to_an_email_are_read_and_a_renamed_one_is_not
     assert [j.filename for j in a.jobs] == ["Files.eml", "deed.doc", "prices.xls", "deck.ppt"]
     assert [(s["name"], s["failure"]["code"]) for s in a.skipped] == [
         ("attachment-1.png", "upload.picture_not_attached"), ("letter.doc", "upload.content_mismatch")]
+
+
+def test_office_files_with_macros_are_read_from_a_zip_and_an_email_too(tmp_path):
+    import zipfile
+
+    docs = DocumentService(RagSettings(work_dir=tmp_path))
+    files = [("form.docm", b"PK\x03\x04rest"), ("sheet.xlsm", b"PK\x03\x04rest"), ("deck.pptm", b"PK\x03\x04rest")]
+    with zipfile.ZipFile(packed := io.BytesIO(), "w") as z:
+        for name, data in [*files, ("renamed.docm", b"%PDF-1.7")]:
+            z.writestr(name, data)
+    packed.seek(0)
+    for archive, name in ((packed, "Files.zip"), (mail([*files, ("renamed.docm", b"%PDF-1.7")]), "Files.eml")):
+        a = docs.accept_archive(archive, name, "user-a")
+        assert [j.filename for j in a.jobs if j.filename != "Files.eml"] == [n for n, _ in files]
+        assert ("renamed.docm", "upload.content_mismatch") in [(s["name"], s["failure"]["code"]) for s in a.skipped]
 
 
 def test_an_email_becomes_its_message_and_a_job_per_attachment_read(tmp_path):

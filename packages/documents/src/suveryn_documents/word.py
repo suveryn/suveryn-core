@@ -43,14 +43,22 @@ SYMBOL_FIELD = re.compile(r'\s*SYMBOL\s+(\d{1,3})\b.*?\\f\s*"?((?:Wingdings|Webd
 COUNTED = {"AUTONUM", "AUTONUMLGL", "AUTONUMOUT", "LISTNUM"}  # numbers Word makes in a field and doesn't save
 
 
+# A button Word shows as its text ("Click here and type a name"); a double click runs a macro or goes somewhere.
+BUTTON = re.compile(r'\s*(?:MACROBUTTON|GOTOBUTTON)\s+(?:"[^"]*"|\S+)(?:\s|$)', re.IGNORECASE)
+
+
 def _name(code: str) -> str:
     return (code.split() or [""])[0].upper()
 
 
 def _unsaved(code: str, warnings: set[str]):
-    """What stands for a field that saves no result: a symbol as Word otherwise inserts one; else None, and an equation or a
-    number is told."""
+    """What stands for a field that saves no result: a symbol as Word otherwise inserts one, a button's text; else None, and
+    an equation or a number is told."""
     name = _name(code)
+    if (button := BUTTON.match(code)) and (text := code[button.end():].strip()):
+        shown = etree.Element(f"{W}t")
+        shown.text = text
+        return shown
     if name == "SYMBOL":
         if found := SYMBOL_FIELD.match(code):
             return etree.Element(f"{W}sym", {f"{W}font": found[2].strip(), f"{W}char": f"F0{int(found[1]) & 0xFF:02X}"})
@@ -61,15 +69,39 @@ def _unsaved(code: str, warnings: set[str]):
     return None
 
 
+def _button(field: dict) -> bool:
+    """Whether the field is a button. What it shows stands in its code, after the macro's name or the place it goes to: kept
+    where it is, with its tabs, breaks and symbols."""
+    if not (button := BUTTON.match(field["code"])):
+        return False
+    before, kept = button.end(), []
+    for p in field["parts"]:
+        if p.tag in (f"{W}instrText", f"{W}t"):
+            text = p.text or ""
+            if len(text) > before:
+                p.text, p.tag = text[before:], f"{W}t"
+                p.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+                kept.append(p)
+            before = max(0, before - len(text))
+        elif p.tag != f"{W}fldChar" and not before:
+            kept.append(p)
+    if kept and kept[-1].tag == f"{W}t":
+        kept[-1].text = kept[-1].text.rstrip()  # the space before the field's end
+    if not any(p.tag != f"{W}t" or p.text for p in kept):
+        return False  # its code shows nothing: a result saved with it stays
+    field["parts"] = [p for p in field["parts"] if p not in kept] + field["shown"]
+    return True
+
+
 def _as_saved(story, warnings: set[str]) -> None:
     """Each field replaced by the result saved with it, in place; ``warnings`` hears of an equation or a number that has
     none. A field runs from its begin mark over its code to a separator, its result and its end mark, and may hold others."""
     for simple in list(story.iter(f"{W}fldSimple")):
         if _name(code := simple.get(f"{W}instr", "")) not in SHOWN:
             saved = [child for child in simple if child.tag != f"{W}fldData"]
-            if (symbol := _unsaved(code, warnings)) is not None:
+            if (made := _unsaved(code, warnings)) is not None:
                 saved = [etree.Element(f"{W}r")]
-                saved[0].append(symbol)
+                saved[0].append(made)
             parent, at = simple.getparent(), simple.getparent().index(simple)
             parent[at:at + 1] = saved
     for bound in list(story.iter(f"{W}dataBinding")):  # a control bound to other data: what it shows was saved
@@ -87,9 +119,11 @@ def _as_saved(story, warnings: set[str]) -> None:
                 elif kind == "end":
                     field = open_fields.pop()
                     if _name(field["code"]) not in SHOWN:
-                        if (symbol := _unsaved(field["code"], warnings)) is not None:
-                            part.addprevious(symbol)
-                            field["parts"] += field["shown"]  # the same symbol, saved
+                        if _button(field):
+                            pass
+                        elif (made := _unsaved(field["code"], warnings)) is not None:
+                            part.addprevious(made)
+                            field["parts"] += field["shown"]  # the same, saved
                         elif _name(field["code"]) == "SYMBOL" and not field["shown"]:
                             unknown = etree.Element(f"{W}t")
                             unknown.text = "\ufffd"
@@ -178,10 +212,10 @@ def _plain(text: str, warnings: set[str]) -> str:
 
 
 def read(path: Path, kind: str, work: Path, limit: int) -> formats.Reading:
-    """Read the Word file at ``path`` (``kind``: "docx" or "doc") in ``work``, a private work directory; passages of at
+    """Read the Word file at ``path`` (``kind``: "docx", "docm" or "doc") in ``work``, a private work directory; passages of at
     most ``limit`` characters where they can be split. Raises ``Unreadable`` with a code when it can't be read."""
-    source = work / f"document.{kind}"
-    if kind == "docx":
+    source = work / f"document.{formats.WITHOUT_MACROS.get(kind, kind)}"
+    if kind != "doc":
         formats.check_zip(path, "word/document.xml", "Word")
         try:
             warnings = _copy(path, source)
