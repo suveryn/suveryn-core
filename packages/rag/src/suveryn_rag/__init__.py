@@ -1,11 +1,12 @@
-"""Sūveryn RAG: extraction (ocr_fast), chunking, embeddings, pgvector store and retrieval.
+"""Sūveryn RAG: the upload queue, chunking, embeddings, pgvector store and retrieval. Files are read by
+``suveryn_documents``.
 
 Heavy dependencies (Docling, PyTorch) are imported lazily, so ``import suveryn_rag`` is cheap.
-Importing it also switches the model libraries to offline mode (see ``offline``), before any of
+Importing it also switches the model libraries to offline mode (see ``suveryn_documents.offline``), before any of
 them can be imported.
 """
 
-from . import offline
+from suveryn_documents import offline
 
 offline.enforce()
 

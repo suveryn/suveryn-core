@@ -42,7 +42,7 @@ export type ChatResponse = gateway.ChatResponse;
 
 /** An upload's state. */
 export type JobStatus = gateway.Upload["status"];
-/** How far reading has got (suveryn_rag.reading.Progress): text recognition page by page, the layout, storing. */
+/** How far reading has got (suveryn_documents.reading.Progress): text recognition page by page, the layout, storing. */
 export type JobProgress = gateway.Progress;
 /** What a reading noticed: a warning of the registry's document area with its page (`params.page`; none for a file
  *  without pages), and its detail, in English, for developers. */

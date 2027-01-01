@@ -306,7 +306,7 @@ def gateway_ready() -> bool:
 def gateway_start() -> None:
     spawn("gateway", ["uv", "run", "suveryn-gateway"], gateway_env())
     # the reader loads Docling and the embedder loads bge-m3 at start, from the cache suveryn-fetch-models filled
-    # (the gateway never downloads: suveryn_rag.offline); on a CI runner's CPU this takes a few minutes
+    # (the gateway never downloads: suveryn_documents.offline); on a CI runner's CPU this takes a few minutes
     try:
         wait_for("gateway", gateway_ready, 600, 5)
     except SystemExit:

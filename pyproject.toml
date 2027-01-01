@@ -1,7 +1,7 @@
 [project]
 name = "suveryn-core"
 version = "0.1.0"
-description = "Sūveryn core: the harness, RAG, playbooks, MCP host and API gateway (uv workspace root)"
+description = "Sūveryn core: the harness, documents, RAG, playbooks, MCP host and API gateway (uv workspace root)"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "AGPL-3.0-or-later"
@@ -16,11 +16,12 @@ Repository = "https://github.com/suveryn/suveryn-core"
 Documentation = "https://github.com/suveryn/suveryn-docs"
 
 [tool.uv.workspace]
-members = ["packages/limits", "packages/harness", "packages/api-gateway", "packages/rag", "packages/playbooks"]
+members = ["packages/limits", "packages/harness", "packages/documents", "packages/api-gateway", "packages/rag", "packages/playbooks"]
 
 [tool.uv.sources]
 suveryn-harness = { workspace = true }
 suveryn-api-gateway = { workspace = true }
+suveryn-documents = { workspace = true }
 suveryn-rag = { workspace = true }
 suveryn-playbooks = { workspace = true }
 
@@ -29,7 +30,7 @@ dev = [
     "pytest>=8.3",
     "reportlab>=4.0",
     "pdf2image>=1.17",
-    "python-docx>=1.1",  # Word files the reader's tests make (packages/rag/tests)
+    "python-docx>=1.1",  # Word files the reader's tests make (packages/documents/tests)
     "jsonschema>=4.23",  # the gateway's answers against its description (packages/api-gateway/tests/described.py)
 ]
 # The end-to-end scenarios (e2e/README.md): `uv sync --all-packages --group e2e`, then `uv run playwright install chromium`.
@@ -38,5 +39,7 @@ e2e = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["packages/limits/tests", "packages/harness/tests", "packages/api-gateway/tests", "packages/rag/tests", "packages/playbooks/tests"]
+testpaths = ["packages/limits/tests", "packages/harness/tests", "packages/documents/tests", "packages/api-gateway/tests", "packages/rag/tests", "packages/playbooks/tests"]
 addopts = "-q"
+# Helpers two packages' tests share: through_libreoffice.py (documents), the planted files of planted.py (rag).
+pythonpath = ["packages/documents/tests", "packages/rag/tests"]

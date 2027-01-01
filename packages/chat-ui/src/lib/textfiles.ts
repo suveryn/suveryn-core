@@ -4,7 +4,7 @@
  *
  * - Markdown: the question, the date and model, the answer with its [n] markers (tables as Markdown
  *   tables), what to check, every cited source with its passage as a quote, the disclaimer, and
- *   sūveryn's export mark as a comment, which the upload check reads (suveryn_rag.formats).
+ *   sūveryn's export mark as a comment, which the upload check reads (suveryn_documents.formats).
  * - CSV: the table with a last column naming each row's sources, as in the Excel sheet. UTF-8 with a
  *   byte order mark and semicolons, as Belgian Excel opens it. No mark, by decision: a CSV has no
  *   place for one that survives editing.

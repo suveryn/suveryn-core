@@ -3,8 +3,8 @@
 pypdfium2 and builds a DoclingDocument of plain paragraphs with page provenance. No OCR, no layout, no tables:
 enough for the end-to-end scenarios to upload, cite and run a playbook on a born-digital fixture.
 
-Started by ``reader-wrapper.sh`` in place of ``python -I -m suveryn_rag.isolation``, speaking the same protocol
-(``suveryn_rag.isolation.serve``). Nothing is logged: the file is a confidential document in real use.
+Started by ``reader-wrapper.sh`` in place of ``python -I -m suveryn_documents.isolation``, speaking the same protocol
+(``suveryn_documents.isolation.serve``). Nothing is logged: the file is a confidential document in real use.
 """
 
 from __future__ import annotations
@@ -14,9 +14,9 @@ import time
 from pathlib import Path
 
 from docling_core.types.doc import BoundingBox, DocItemLabel, DoclingDocument, ProvenanceItem, Size
-from suveryn_rag.extract import Extraction
-from suveryn_rag.isolation import protocol_streams, serve
-from suveryn_rag.reading import Unreadable, Watch
+from suveryn_documents.extract import Extraction
+from suveryn_documents.isolation import protocol_streams, serve
+from suveryn_documents.reading import Unreadable, Watch
 
 _HEADING = re.compile(r"^(AKTE VAN LEVERING|Artikel \d+ - .+|Bijlage \d+ - .+|Voor eensluidend afschrift)\s*$")
 

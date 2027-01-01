@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 
 PACKAGES = Path(__file__).resolve().parents[2]
-WATCHED = ["api-gateway/src", "rag/src", "playbooks/src"]
+WATCHED = ["api-gateway/src", "documents/src", "rag/src", "playbooks/src"]
 
 FORBIDDEN = [
     re.compile(r"/v1/chat/completions"),

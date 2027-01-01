@@ -196,7 +196,7 @@ def test_other_files_are_refused_and_leave_nothing_behind(tmp_path, name, head, 
 
 
 # ------------------------------------------------------------------ progress, cancelling, reasons (chat-ui.md §5)
-from suveryn_rag.reading import Progress, ReaderCrashed, Unreadable
+from suveryn_documents.reading import Progress, ReaderCrashed, Unreadable
 
 
 class WatchedIngest:
@@ -518,10 +518,25 @@ def test_each_document_read_is_logged_with_its_stage_times_and_never_its_name():
     assert " ? pages=" in reading_line(odd, {}, time.time())
 
 
+def test_the_reader_gets_no_setting_that_is_only_ours(monkeypatch):
+    """The database's address holds a password: it isn't among the reader's settings at all, never printed, and not in
+    what the gateway hands the reader's process."""
+    from suveryn_documents.config import ReaderSettings
+    from suveryn_documents.isolation import _settings_for_child
+    monkeypatch.setenv("SUVERYN_DATABASE_URL", "postgresql://suveryn:a-test-password@db/suveryn")
+    made = RagSettings.from_env()
+    assert "a-test-password" in made.database_url and "a-test-password" not in repr(made)
+    assert "database_url" not in ReaderSettings.model_fields and "a-test-password" not in str(_settings_for_child(made))
+    monkeypatch.setenv("SUVERYN_MARK_BY_MEANING", "7")
+    with pytest.raises(ValueError, match="SUVERYN_MARK_BY_MEANING") as stopped:
+        RagSettings.from_env()
+    assert "a-test-password" not in str(stopped.value)
+
+
 def test_batch_sizes_come_from_the_environment_and_reach_the_reader(monkeypatch):
     """#58: Docling's layout and table batches and the embedder's, set per appliance to measure them."""
     from suveryn_rag.config import RagSettings
-    from suveryn_rag.isolation import _settings_for_child
+    from suveryn_documents.isolation import _settings_for_child
     for k, v in (("SUVERYN_LAYOUT_BATCH_SIZE", "16"), ("SUVERYN_TABLE_BATCH_SIZE", "8"), ("SUVERYN_EMBED_BATCH_SIZE", "64")):
         monkeypatch.setenv(k, v)
     s = RagSettings.from_env()
@@ -609,19 +624,21 @@ def test_the_reader_says_its_reasons_and_notes_as_the_registrys_codes_and_keeps_
     import ast
     from pathlib import Path
     from suveryn_harness.messages import CODES as REGISTRY, message
-    from suveryn_rag import integrity, reading
+    from suveryn_documents import reading
+    from suveryn_rag import integrity
     from suveryn_rag.integrity import IntegrityWarning
-    from suveryn_rag.reading import Unreadable
+    from suveryn_documents.reading import Unreadable
     assert not hasattr(reading, "CODES") and not hasattr(integrity, "KINDS")
     said = {"Unreadable": set(), "ExtractionFailed": set(), "IntegrityWarning": set()}
-    for path in Path(reading.__file__).parent.glob("*.py"):
+    sources = [path for module in (reading, integrity) for path in Path(module.__file__).parent.glob("*.py")]
+    for path in sources:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             name = getattr(getattr(node, "func", None), "id", None)
             if isinstance(node, ast.Call) and name in said:
                 said[name] |= {a.value for a in node.args[1:2] if isinstance(a, ast.Constant) and isinstance(a.value, str)}
     reasons, notes = said["Unreadable"] | said["ExtractionFailed"], said["IntegrityWarning"]
     # and every code the reader writes anywhere else (a passage kept outside the layout carries its note's code)
-    written = {n.value for path in Path(reading.__file__).parent.glob("*.py") for n in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+    written = {n.value for path in sources for n in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
                if isinstance(n, ast.Constant) and isinstance(n.value, str) and re.fullmatch(r"(document|upload)\.[a-z_]+", n.value)
                and n.value != "document.pdf"}  # a file name, not a code
     assert written <= set(REGISTRY), written - set(REGISTRY)
@@ -659,7 +676,7 @@ def mail(attachments: list[tuple[str, bytes | EmailMessage]], body: str = "Dear 
 
 def test_old_office_files_attached_to_an_email_are_read_and_a_renamed_one_is_not(tmp_path):
     """suveryn-tracker#289: a .doc, .xls and .ppt attached become jobs; one that isn't a compound file is refused."""
-    fixtures = Path(__file__).parent / "fixtures"
+    fixtures = Path(__file__).parents[2] / "documents" / "tests" / "fixtures"
     docs = DocumentService(RagSettings(work_dir=tmp_path))
     a = docs.accept_archive(mail([("deed.doc", (fixtures / "deed.doc").read_bytes()), ("prices.xls", (fixtures / "prices.xls").read_bytes()),
                                   ("deck.ppt", (fixtures / "deck.ppt").read_bytes()), ("letter.doc", b"{\\rtf1 not a compound file}")]),
@@ -754,10 +771,95 @@ def test_a_plain_email_of_one_part_becomes_its_message(tmp_path):
 
 
 def test_an_email_with_more_parts_than_any_real_one_is_refused(tmp_path, monkeypatch):
-    from suveryn_rag import formats
+    from suveryn_documents import formats
     monkeypatch.setattr(formats, "MAX_EMAIL_PARTS", 3)
     docs = DocumentService(RagSettings(work_dir=tmp_path))
     with pytest.raises(UploadRejected) as e:
         docs.accept_archive(mail([("a.txt", b"a"), ("b.txt", b"b"), ("c.txt", b"c")]), "m.eml", "user-a")
     assert e.value.code == "upload.archive_files_too_many"
     assert not list((tmp_path / "uploads").iterdir())
+
+
+# ---------------------------------------------------------------- a reader running as another user
+# suveryn-tracker#15 (appliance): the sandboxed reader can't enter the gateway's 0700 work folder, so
+# uploads wait in a provisioned inbox (group = the reader's, 2750) and the reader has its own folder.
+
+def test_uploads_wait_privately_and_only_the_one_being_read_is_in_the_inbox(tmp_path):
+    import io
+    import stat
+
+    from suveryn_rag.service import DocumentService, UploadRejected
+
+    inbox = tmp_path / "inbox"
+    inbox.mkdir(mode=0o750)
+    docs = DocumentService(RagSettings(work_dir=tmp_path / "work", extract_inbox=inbox))
+    job = docs.accept_upload(io.BytesIO(b"%PDF-1.7 test"), "deed.pdf", "user-a")
+    docs.accept_upload(io.BytesIO(b"%PDF-1.7 other"), "b.pdf", "user-b")
+    # waiting: in the gateway's private folder, not where the reader can see them (security review)
+    assert not list(inbox.glob("*.pdf"))
+    [mine] = (tmp_path / "work" / "uploads").glob(f"{job.id}.pdf")
+    assert stat.S_IMODE(mine.stat().st_mode) == 0o600
+    staged = docs._stage(job, mine)  # what the worker does when it reads this one
+    assert staged.parent == inbox and stat.S_IMODE(staged.stat().st_mode) == 0o640  # the reader's group may read it
+    assert [f.name for f in inbox.glob("*.pdf")] == [mine.name]  # only the document being read
+    (inbox / "keep.txt").write_text("not ours")
+    docs.stop()  # removes waiting uploads, never the provisioned folder or other files
+    assert inbox.is_dir() and not list(inbox.glob("*.pdf")) and (inbox / "keep.txt").exists()
+
+    inbox.chmod(0o755)  # world-readable: refused rather than exposing uploads to every user
+    with pytest.raises(UploadRejected, match="readable by other users"):
+        docs.accept_upload(io.BytesIO(b"%PDF-1.7"), "b.pdf", "user-a")
+    with pytest.raises(UploadRejected, match="doesn't exist"):
+        DocumentService(RagSettings(work_dir=tmp_path / "w", extract_inbox=tmp_path / "missing")).accept_upload(
+            io.BytesIO(b"%PDF-1.7"), "c.pdf", "user-a")
+
+
+def test_one_user_cant_fill_the_queue(tmp_path, monkeypatch):
+    import io
+
+    from suveryn_rag import service
+    from suveryn_rag.service import DocumentService, UploadRejected
+
+    monkeypatch.setattr(service, "MAX_QUEUED_PER_OWNER", 2)
+    monkeypatch.setattr(service, "MAX_QUEUED", 3)
+    docs = DocumentService(RagSettings(work_dir=tmp_path))
+    for _ in range(2):
+        docs.accept_upload(io.BytesIO(b"%PDF-1.7"), "a.pdf", "user-a")
+    with pytest.raises(UploadRejected) as e:
+        docs.accept_upload(io.BytesIO(b"%PDF-1.7"), "a.pdf", "user-a")
+    assert e.value.status == 429
+    docs.accept_upload(io.BytesIO(b"%PDF-1.7"), "b.pdf", "user-b")  # someone else still can
+    with pytest.raises(UploadRejected):  # until the whole queue is full
+        docs.accept_upload(io.BytesIO(b"%PDF-1.7"), "c.pdf", "user-c")
+
+
+def test_the_inbox_copy_is_group_readable_whatever_the_umask(tmp_path):
+    import io
+    import os
+    import stat
+
+    from suveryn_rag.service import DocumentService
+
+    inbox = tmp_path / "inbox"
+    inbox.mkdir(mode=0o750)
+    docs = DocumentService(RagSettings(work_dir=tmp_path / "work", extract_inbox=inbox))
+    job = docs.accept_upload(io.BytesIO(b"%PDF-1.7 test"), "deed.pdf", "user-a")
+    [mine] = (tmp_path / "work" / "uploads").glob(f"{job.id}.pdf")
+    old = os.umask(0o077)  # a gateway started from a strict shell (the Pod's test runner)
+    try:
+        staged = docs._stage(job, mine)
+    finally:
+        os.umask(old)
+    assert stat.S_IMODE(staged.stat().st_mode) == 0o640
+    docs.stop()
+
+
+def test_without_an_inbox_uploads_stay_private(tmp_path):
+    import io
+    import stat
+
+    from suveryn_rag.service import DocumentService
+
+    DocumentService(RagSettings(work_dir=tmp_path)).accept_upload(io.BytesIO(b"%PDF-1.7"), "a.pdf", "user-a")
+    [f] = (tmp_path / "uploads").glob("*.pdf")
+    assert stat.S_IMODE(f.stat().st_mode) == 0o600 and stat.S_IMODE(f.parent.stat().st_mode) == 0o700

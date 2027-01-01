@@ -39,7 +39,7 @@ jobs:
 
       - name: System packages for the document reader
         # OCRmyPDF with Dutch, French and English Tesseract, Ghostscript and Poppler: what the appliance's
-        # provisioning installs for suveryn-rag's extraction.
+        # provisioning installs for suveryn-documents' extraction.
         # A hung mirror once kept this step waiting until the job's 45 minutes ran out, and later a download
         # stalled without a word (run 42281173931): each apt call has a time limit, apt's own retries, IPv4
         # only and a limit on waiting for the package lock, prints its progress (-q, not -qq) so a stall shows
@@ -79,7 +79,7 @@ jobs:
           restore-keys: hf-${{ runner.os }}-bge-m3-docling-
 
       - name: Fetch the models, as an appliance does at set-up
-        # The gateway never downloads at runtime (suveryn_rag.offline): without this the reader and the
+        # The gateway never downloads at runtime (suveryn_documents.offline): without this the reader and the
         # embedder find an empty cache and document handling fails to start. On a warm cache this is seconds.
         env:
           SUVERYN_RAG_DEVICE: cpu
@@ -219,7 +219,7 @@ jobs:
           SUVERYN_OCR_JOBS: "2"
           SUVERYN_EXTRACT_UNSANDBOXED: "on"  # no sandbox wrapper on a CI runner (the appliance has one)
           SUVERYN_REQUIRE_LIBREOFFICE: "on"  # test_old_office.py, test_word.py and test_spreadsheet.py fail here without LibreOffice, never skip
-        run: uv run pytest packages/rag/tests/test_e2e.py packages/rag/tests/test_old_office.py packages/rag/tests/test_word.py packages/harness/tests/test_spreadsheet.py -v -rs -p no:cacheprovider --junitxml=reader.xml
+        run: uv run pytest packages/rag/tests/test_e2e.py packages/documents/tests/test_old_office.py packages/documents/tests/test_word.py packages/harness/tests/test_spreadsheet.py -v -rs -p no:cacheprovider --junitxml=reader.xml
 
       - name: Every one was read, none skipped
         # The tests skip themselves without Docling, reportlab, Poppler, LibreOffice or a database; here that would

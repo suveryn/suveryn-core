@@ -873,7 +873,7 @@ const fr: Messages = {
   previousAnswer: "Réponse précédente",
   nextAnswer: "Réponse suivante",
   versionCount: m("{n} / {total}"),
-  // progression de la lecture, annulation et raisons d'un échec (les codes du lecteur : suveryn_rag.reading)
+  // progression de la lecture, annulation et raisons d'un échec (les codes du lecteur : suveryn_documents.reading)
   cardRecognising: m("Reconnaissance du texte · page {done, number} sur {total, number}"),
   cardRecognisingStart: "Reconnaissance du texte",
   cardLayout: "Lecture de la mise en page",

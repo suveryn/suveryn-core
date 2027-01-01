@@ -66,7 +66,7 @@
       "source": "https://huggingface.co/docling-project/docling-layout-heron",
       "revision": "8f39ad3c0b4c58e9c2d2c84a38465abf757272d8",
       "license": "Apache-2.0",
-      "used_by": "packages/rag (extract.py, via Docling)"
+      "used_by": "packages/documents (extract.py, via Docling)"
     },
     {
       "id": "docling-models",
@@ -74,7 +74,7 @@
       "source": "https://huggingface.co/docling-project/docling-models",
       "revision": "v2.3.0 (fc0f2d45e2218ea24bce5045f58a389aed16dc23)",
       "license": "CDLA-Permissive-2.0 AND Apache-2.0",
-      "used_by": "packages/rag (extract.py, via Docling)"
+      "used_by": "packages/documents (extract.py, via Docling)"
     }
   ]
 }

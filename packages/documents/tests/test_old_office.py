@@ -1,4 +1,4 @@
-"""Old Office files (suveryn-tracker#289): .doc and .ppt through LibreOffice (``suveryn_rag.old_office``), .xls read as
+"""Old Office files (suveryn-tracker#289): .doc and .ppt through LibreOffice (``suveryn_documents.old_office``), .xls read as
 stored (``formats.read_xls``).
 
 The fixtures are LibreOffice's own .doc, .xls and .ppt of the fictional deed.odt, prices.ods and deck.odp beside
@@ -18,8 +18,8 @@ import pytest
 
 from through_libreoffice import REQUIRED, needs_libreoffice, read_word
 from suveryn_harness import libreoffice
-from suveryn_rag import formats, old_office
-from suveryn_rag.reading import Unreadable
+from suveryn_documents import formats, old_office
+from suveryn_documents.reading import Unreadable
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LIMIT = 1500
@@ -248,10 +248,10 @@ def test_a_conversion_over_its_time_limit_is_stopped_with_everything_it_started(
 
 @needs_libreoffice
 def test_the_reader_reads_an_old_file_and_leaves_nothing_in_its_work_directory(tmp_path):
-    from suveryn_rag.config import RagSettings
-    from suveryn_rag.extract import Extractor
+    from suveryn_documents.config import ReaderSettings
+    from suveryn_documents.extract import Extractor
 
-    settings = RagSettings(work_dir=tmp_path / "work")
+    settings = ReaderSettings(work_dir=tmp_path / "work")
     ex = Extractor.__new__(Extractor)  # the old-Office paths need no models
     ex.settings = settings
     for name in ("contract.docx", "deck.ppt", "prices.xls"):

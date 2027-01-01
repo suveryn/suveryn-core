@@ -873,7 +873,7 @@ const nl: Messages = {
   previousAnswer: "Vorig antwoord",
   nextAnswer: "Volgend antwoord",
   versionCount: m("{n} / {total}"),
-  // leesvoortgang, annuleren en waarom lezen mislukte (de codes van de lezer: suveryn_rag.reading)
+  // leesvoortgang, annuleren en waarom lezen mislukte (de codes van de lezer: suveryn_documents.reading)
   cardRecognising: m("Tekst wordt herkend · pagina {done, number} van {total, number}"),
   cardRecognisingStart: "Tekst wordt herkend",
   cardLayout: "De opmaak wordt gelezen",

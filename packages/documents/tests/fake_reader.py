@@ -1,4 +1,4 @@
-"""A stand-in for the document reader process (suveryn_rag.isolation), for test_isolation.py.
+"""A stand-in for the document reader process (suveryn_documents.isolation), for test_isolation.py.
 
 Runs the real reader loop (``serve``) with a fake extraction. The file name asks for a behaviour:
 crash, hang, garbage, hostile (a forged crash report), env (report the names of PATH and SUVERYN_* variables), dumpable (report PR_GET_DUMPABLE), stdin (what the reader's and its child's stdin are), a spreadsheet's passages
@@ -12,10 +12,10 @@ import time
 from pathlib import Path
 
 from docling_core.types.doc import DoclingDocument
-from suveryn_rag.extract import Extraction
-from suveryn_rag.formats import Passage
-from suveryn_rag.isolation import protocol_streams, serve
-from suveryn_rag.reading import Progress, Unreadable, Watch
+from suveryn_documents.extract import Extraction
+from suveryn_documents.formats import Passage
+from suveryn_documents.isolation import protocol_streams, serve
+from suveryn_documents.reading import Progress, Unreadable, Watch
 
 
 def fake_extract(pdf: Path, watch: Watch | None = None) -> Extraction:

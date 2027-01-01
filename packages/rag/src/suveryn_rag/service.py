@@ -69,8 +69,8 @@ from suveryn_harness.language import document_language
 from suveryn_harness.messages import Problem, message, unplanned
 
 from .config import RagSettings
-from .formats import HEAD_BYTES, MAX_EMAIL_PARTS, ODF_NAMES, SUFFIX, email_parts, kind_of, looks_like, parse_email, unsupported
-from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
+from suveryn_documents.formats import HEAD_BYTES, MAX_EMAIL_PARTS, ODF_NAMES, SUFFIX, email_parts, kind_of, looks_like, parse_email, unsupported
+from suveryn_documents.reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
 from .store import Scope
 from .naming import named_document
 from suveryn_limits import limits
@@ -358,7 +358,7 @@ class DocumentService:
         self._search = None
         self._ingest = None
         # Uploads wait in the gateway's private folder. With an inbox (sandboxed reader, see
-        # RagSettings.extract_inbox) only the document being read is put there, group-readable: the
+        # ReaderSettings.extract_inbox) only the document being read is put there, group-readable: the
         # reader never sees the other users' waiting documents.
         self._inbox = settings.extract_inbox
         self._uploads = settings.work_dir / "uploads"

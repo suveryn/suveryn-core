@@ -1,6 +1,6 @@
 # rag
 
-Document ingestion and retrieval: extraction, chunking, embeddings, the vector store and retrieval.
+Storing documents and finding them again: the upload queue, chunking, embeddings, the vector store and retrieval. Reading a file is [`documents`](../documents/README.md)'s.
 
 ## Pipeline
 
@@ -16,38 +16,7 @@ however many documents it holds.
 **The queue takes uploaders in turns** (`FairQueue`): one document from each uploader in turn, each
 uploader's own in the order they came. A colleague's one deed is read next, even behind a data room.
 
-PDFs go through the steps below, and so do **photos and scans (JPEG, PNG, TIFF, WebP)**, once made into a PDF in the
-reader's private work directory ([`images.py`](src/suveryn_rag/images.py)): a page per image or TIFF page, upright
-(EXIF orientation), at the image's resolution (300 dpi when it has none worth trusting), a JPEG embedded unchanged;
-over 100 million pixels refused before decoding. HEIC photos are refused (`upload.heic_unsupported`: send it as JPEG),
-and a small picture an email shows in its own text (under 100 KB: a logo) is listed as part of the message
-(`upload.picture_not_attached`). A TIFF cut short is refused as damaged. **Word files (.docx, .doc)** are opened by LibreOffice, which counts
-their articles and lists as Word does (a Word file doesn't store "2.2"), and read as OpenDocument ([`word.py`](src/suveryn_rag/word.py)); what can't be read right (an equation, an unknown symbol, a number
-that may not be Word's) gives a warning. **Old PowerPoint files (.ppt)** are made into .pptx by LibreOffice ([`old_office.py`](src/suveryn_rag/old_office.py)). Both in the reader's private work directory:
-headless, a fresh profile with macros off and links never updated, no network (checked each time: sockets refused,
-as in the appliance's sandbox, or a network namespace of its own; refused where neither; a link written as a host
-name may still cause a name lookup through a local socket, to check on the appliance image), a time limit; a protected one refused before it runs. **Old Excel (.xls)** is read with
-xlrd, its values as last saved (LibreOffice would recalculate them). **Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
-.odp), Markdown (.md), CSV, TSV, text (.txt), JSON, XML, HTML and email (.eml)** files are read directly ([`formats.py`](src/suveryn_rag/formats.py)), in the same
-sandboxed reader: their text and structure are in the file, so there is no OCR, layout model or page check.
-Each passage keeps its place: the section (the headings above it) in Word, OpenDocument text, Markdown and HTML,
-a deck's slide numbered as a page (under its title), the cells in Excel notation (`Prices!A2:D31`) in a
-spreadsheet (Excel or OpenDocument), CSV or TSV, the path in JSON (a JSON Pointer,
-`/parties/0/name`) and XML (an XPath, `/deed/party[2]/name`). XML is read with defusedxml (no entities, no
-outside files; so is OpenDocument's). Spreadsheet values are read as last calculated, never as formulas; a sheet's first row is repeated in
-every passage of that sheet; a long Word or HTML table is split by rows. Headers and footers, comments (Word,
-OpenDocument, Markdown, HTML), a slide's footer and number and an HTML page's title are not stored, only checked for sūveryn's export mark ([`marks.py`](src/suveryn_rag/marks.py)).
-Limits: 300 MB unpacked for an Office or OpenDocument file, 250,000 filled cells and 5 million characters in one file, counted as it is read (OpenDocument's repeated rows and cells included).
-
-1. **Extraction (`extract.py`)** uses the `ocr_fast` approach from the [October 2026 benchmark](https://github.com/suveryn/suveryn-docs/blob/main/benchmarks/2026-10-hardware-benchmark.md#document-extraction):
-   - Pages with a usable text layer (at least 50 characters) and no large images are not OCR'd; their exact text is kept.
-   - [OCRmyPDF](https://github.com/ocrmypdf/OCRmyPDF) (Tesseract, `nld+fra+eng`) runs in parallel, in `redo_ocr` mode, on:
-     - scans, including scans with a thin digital layer such as a copier label or e-stamp, which OCRmyPDF's `skip_text` would wrongly skip;
-     - born-digital pages whose images cover at least 10% of the page, such as a pasted-in scan.
-
-     `redo_ocr` keeps visible digital text exactly and reads only what is drawn as an image. Small images (logos, signatures, stamps; 1–5% of a page) don't trigger OCR, so text inside them is not read.
-   - **Digitally signed PDFs and PDFs with form fields** (common for deeds) are OCR'd from a private copy with the form flattened: each field's visible content stays on the page, the form and the signature are dropped from that copy. OCRmyPDF refuses such files otherwise. The uploaded original is never changed, and sūveryn does not check signatures.
-   - [Docling](https://github.com/docling-project/docling) then reads the text layer with `do_ocr=False`, running only its layout and table models on the GPU.
+1. **Reading** is the `documents` package's: a PDF, photo or scan comes back as a Docling document with its page texts, any other file as passages that keep their place. Both go on below.
 2. **Chunking (`chunking.py`)** uses Docling's HybridChunker (384 tokens). Each chunk keeps the pages it comes from (`page_start`, `page_end`) and its section headings.
 3. **Embeddings (`embed.py`)** use [`BAAI/bge-m3`](https://huggingface.co/BAAI/bge-m3) (1024 dimensions, multilingual), in fp16 on the GPU; when the GPU is full, on the CPU (`gpu.py` says when it is full, for the layout model too).
 4. **Storage (`store.py`)** uses PostgreSQL with [pgvector](https://github.com/pgvector/pgvector): the tables `documents` and `chunks`, with a full-text index, and `originals`: the file each upload was read from, as uploaded, served by the gateway for *Open document at p. 3*. There is no vector index: answers compare the question with every chunk of the chosen documents exactly, and keeping an HNSW index up to date made storing a document a hundred times slower. Deleting a document deletes its chunks and its file.
@@ -84,14 +53,13 @@ PostgreSQL and pgvector are provisioned outside this repository (by [suveryn-app
 
 ## Confidential data
 
-- Intermediate files (searchable PDFs, OCR work files) are written only to a private `0700` directory under `SUVERYN_WORK_DIR`. They are deleted as soon as a document is processed, also on errors. While a document is processed, both `tempfile` and `TMPDIR` point there, so OCRmyPDF and its subprocesses do not use `/tmp`.
+- A file is read in a separate process without secrets, and its intermediate files are deleted at once ([`documents`](../documents/README.md#confidential-data)).
 - Uploads and work folders left behind by a crash are deleted when the document service starts.
-- **Uploaded files are read in a separate process** ([`isolation.py`](src/suveryn_rag/isolation.py)), Word and Excel files too. The PDF parsers (pypdfium2, qpdf, Ghostscript, Tesseract, Docling) run there, without the database URL, the sign-in settings or anything named like a secret in its environment, and with no core dumps. Only JSON comes back (validated, never pickle). A crash or a document that takes longer than `SUVERYN_EXTRACT_TIMEOUT_S` fails that document only: the reader and everything it started are killed, and a fresh one reads the next. A document of another user also gets a fresh reader, so a reader taken over by one user's PDF never sees another's. Waiting uploads stay in the gateway's private folder; only the document being read is in the reader's inbox. A separate user, no network and seccomp are for the appliance to add through `SUVERYN_EXTRACT_WRAPPER`; without it the gateway refuses to read documents unless `SUVERYN_EXTRACT_UNSANDBOXED=on` (development). At most 20 documents per user (200 in all) wait at once, and a PDF over `SUVERYN_MAX_PAGES` pages is refused. While it reads, the reader reports how far it has got (`reading.Progress`: text recognition page by page, through an OCRmyPDF progress plugin, `ocr_progress.py`; then the layout, which Docling reports as a whole; then storing), and a cancelled upload stops it at once: the reader is killed and a fresh one reads the next. A document it can't read fails with a code (`reading.Unreadable`: a password, damaged, too many pages, too large, no text, a time-out) that the interface says in its own language. Anything else that fails in it, nobody planned for: it sends only the exception's type and where it was raised (`reading.ReaderCrashed`), never its message, which may quote the document, and the job fails as `system.internal` with a reference the gateway's log has. The reader has its own copy of Docling's models, and on a GPU its own CUDA context (about 0.9 GB of GPU memory, measured on an RTX 4090). While a reader works, the next fresh one is started beside it (suveryn-tracker#385), so another user's document doesn't wait the 7 to 8 s a reader takes to start; that spare has read nothing, takes over only after the old reader is killed, and holds about 1 GB of GPU memory while it waits (L40S, 18 December 2026). Every reader makes itself not dumpable and keeps its pipes on private copies no program it starts inherits, so a reader a document took over can't reach the spare (Inspector Clauseau, #385); the working reader gets its document only once the spare has said so. `SUVERYN_EXTRACT_SPARE=off` starts readers only when needed.
 - Extracted text and file names are stored in PostgreSQL. Retention is decided (suveryn-tracker#31, the [data lifecycle](https://github.com/suveryn/suveryn-docs/blob/main/administration/data-lifecycle.md)): a document is kept until it is deleted, or with its case, which the office's keep period deletes after closing. Encryption at rest is the appliance's: the LUKS-encrypted data partition (which images have it: [where confidential data lives](../../docs/architecture.md#3-where-confidential-data-lives)). What deleting guarantees, and what it doesn't, is in the [known limitations](../../docs/architecture.md#6-known-limitations).
 
 ## Models stay offline
 
-Importing `suveryn_rag` switches the Hugging Face libraries (and so sentence-transformers and Docling) to offline mode, turns their telemetry off and keeps them from fetching compiled kernels from the Hub (`USE_HUB_KERNELS=NO`, also while models are fetched) (`offline.py`). Models load only from the local cache in `HF_HOME`; nothing is downloaded and huggingface.co is never contacted at runtime. Put the models in the cache once, when the machine is set up and has internet access:
+Importing `suveryn_rag` switches the Hugging Face libraries (and so sentence-transformers and Docling) to offline mode, turns their telemetry off and keeps them from fetching compiled kernels from the Hub (`USE_HUB_KERNELS=NO`, also while models are fetched) ([`offline.py`](../documents/src/suveryn_documents/offline.py)). Models load only from the local cache in `HF_HOME`; nothing is downloaded and huggingface.co is never contacted at runtime. Put the models in the cache once, when the machine is set up and has internet access:
 
 ```bash
 HF_HOME=/path/to/model-cache uv run suveryn-fetch-models
@@ -110,28 +78,14 @@ uv run suveryn-forget <document-id>
 
 ## Settings
 
-Settings come from environment variables, read by `RagSettings` (`config.py`, on the harness's `Settings`): an empty variable counts as not set, and a value that doesn't fit (a word for a number, zero pages) stops the reader with the variable's name.
+Settings come from environment variables, read by `RagSettings` (`config.py`), which has [reading's own](../documents/README.md#settings) and these: an empty variable counts as not set, and a value that doesn't fit (a word for a number, zero pages) stops the reader with the variable's name.
 
 | Variable | Default |
 |---|---|
 | `SUVERYN_DATABASE_URL` | none (required) |
 | `SUVERYN_EMBEDDING_MODEL` | `BAAI/bge-m3` |
-| `SUVERYN_RAG_DEVICE` | `cuda` |
-| `SUVERYN_OCR_LANGUAGES` | `nld+fra+eng` |
-| `SUVERYN_OCR_JOBS` | all available cores |
-| `SUVERYN_CHUNK_MAX_TOKENS` | `384` |
-| `SUVERYN_WORK_DIR` | `~/.local/state/suveryn/work` |
-| `SUVERYN_EXTRACT_TIMEOUT_S` | `1800`: the longest one document may take to read |
-| `SUVERYN_EXTRACT_WRAPPER` | unset; a command prefix for the PDF reader process, e.g. a sandbox (suveryn-appliance's `reader-sandbox`). Required, unless `SUVERYN_EXTRACT_UNSANDBOXED=on` |
-| `SUVERYN_EXTRACT_SPARE` | on; `off` starts a fresh reader only when a document needs one, instead of while the last one works |
-| `SUVERYN_EXTRACT_UNSANDBOXED` | unset; `on` lets the reader run without a wrapper, as the gateway's user with network access (development only) |
-| `SUVERYN_MAX_PAGES` | `2000`: a PDF with more pages is refused before OCR |
-| `SUVERYN_LAYOUT_BATCH_SIZE`, `SUVERYN_TABLE_BATCH_SIZE` | `4`: pages Docling's layout and table models take at once on the GPU (suveryn-tracker#58) |
 | `SUVERYN_EMBED_BATCH_SIZE` | `16`: passages the embedding model takes at once |
 | `SUVERYN_MARK_BY_MEANING` | `0.6`: the least similarity, by the embedding model, for the source card to mark a sentence that says a claim in other words or another language (suveryn-tracker#25, #123). `0` turns it off. The default is set in `config.py` with its measurement; it is no setting for an office |
-| `SUVERYN_EXTRACT_INBOX` | unset: uploads wait in `SUVERYN_WORK_DIR/uploads` (0700). Set when the reader runs as its own user: a provisioned folder, owner the gateway, group the reader, mode 2750; uploads in it are 0640 |
-| `SUVERYN_EXTRACT_WORK_DIR` | unset: `SUVERYN_WORK_DIR`. The reader's own folder for OCR intermediate files and temporary files (0700), when it runs as its own user |
-| `SUVERYN_EXTRACT_ISOLATION` | on; `off` reads PDFs inside the gateway process (debugging only) |
 | `HF_HOME` | `~/.cache/huggingface` (the local model cache) |
 | `SUVERYN_ALLOW_DOWNLOADS` | unset; `on` only for `suveryn-fetch-models` |
 
@@ -142,14 +96,6 @@ SUVERYN_TEST_DATABASE_URL=$SUVERYN_DATABASE_URL uv run pytest packages/rag
 ```
 
 - `test_integrity.py` and `test_units.py` are fast unit tests (`test_units.py` also checks the offline guard).
-- `test_isolation.py` checks the separate reader with a fake one (`fake_reader.py`): no secrets in its environment, JSON only, a crash, a hang and garbage fail only that document, progress arrives before the answer, a cancel stops the reader at once, a reason comes with its code, and an exception nobody planned for with its type and place only (a report not in that shape is "?", and its reader replaced).
-- `test_formats.py` checks the Excel, PowerPoint, OpenDocument, Markdown, CSV, TSV, text, JSON, XML, HTML and email readers (`fixtures/deed.odt`, `prices.ods`, `deck.odp`: LibreOffice's conversions of fictional files; `protected.docx`, encrypted by msoffcrypto-tool, and `old.doc`): sections, cell ranges, tables, nothing left out, the limits, and the mark in the chat's own Excel export (`fixtures/marked-table.xlsx`).
-- `test_word.py` reads one fictional contract Word itself saved (`fixtures/contract.docx`, `contract.doc`) and compares it with what Word shows: numbers, notes, boxes, fields; and sections, tables, tracked changes and the mark in the chat's own Word export (`marked-answer.docx`). It needs LibreOffice, as does CI's reader job, which runs it.
-- `test_old_office.py` reads `fixtures/deed.doc`, `prices.xls` and `deck.ppt` (LibreOffice's of the fictional originals
-  beside them) and checks each reads exactly as its original; `formula.xls`'s stored result is read, not a
-  recalculation; `protected.doc` and `protected.xls` are refused as protected; a picture linked on the web is never
-  fetched; LibreOffice runs as it is only where every network socket is refused, else in a namespace, else not at all; a time limit kills all LibreOffice started; a sparse sheet is read by its filled cells. Its LibreOffice tests skip without it, except in CI's reader
-  job (`SUVERYN_REQUIRE_LIBREOFFICE=on`).
 - `test_store.py` checks storage and the ranking answers use (`best_chunks`) against a real pgvector database.
 - `test_answers_e2e.py` is the harness for model updates (suveryn-tracker#21): answers through the whole pipeline, per model, against the citation requirement, the expected facts, the two OCR issues, an injected instruction and server-side sums. See its docstring and `docs/architecture.md` §7. Pages the layout model couldn't read (after a CPU retry when the GPU ran out of memory, `extract.convert_with_fallback`) get a `layout_failed` warning and put the document in `needs_review`. Ingestion adds an `instruction_like_text` warning on pages with text addressed to an AI; it doesn't change the document's status.
 - `answers_report.py` holds what `test_answers_e2e.py` checks in each answer and writes its report (`SUVERYN_EVAL_REPORT`): a question about one's own documents is named by its spec and number (`case03 #4`), a check by its kind and an expectation's number, never a question, an expected value or answer text (suveryn-tracker#323). `test_answers_report.py` tests it on a made-up spec, without a model.
@@ -163,7 +109,7 @@ SUVERYN_TEST_DATABASE_URL=$SUVERYN_DATABASE_URL uv run pytest packages/rag
   - the pasted-in scan's text read, with only that page OCR'd in the born-digital variant
   - an empty work directory and status `ok`
 
-The database and end-to-end tests are skipped without `SUVERYN_TEST_DATABASE_URL`. All rag tests are skipped where this package is not installed (plain `uv sync` installs only the gateway).
+The database and end-to-end tests are skipped without `SUVERYN_TEST_DATABASE_URL`. They need this package installed (`uv sync --all-packages`; plain `uv sync` installs only the gateway).
 
 ## Where reading time goes
 

@@ -579,7 +579,8 @@ def test_the_lists_the_gateway_describes_are_document_handlings_own():
     from typing import get_args
 
     from suveryn_api_gateway.routes import documents as described
-    from suveryn_rag import formats, reading, service, store
+    from suveryn_documents import formats, reading
+    from suveryn_rag import service, store
 
     assert get_args(described.UploadStatus) == get_args(service.JobStatus)
     assert get_args(described.ReadingStep) == get_args(reading.Step)

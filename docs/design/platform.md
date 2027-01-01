@@ -80,7 +80,7 @@ approved destinations, the egress rules, the resolver; air-gapped mode). A conne
 in that wall by construction, so it gets more discipline than the core, not less. The shape
 already exists in the repository: an uploaded PDF is untrusted input opened in an isolated
 process with a JSON-only protocol, a secret-stripped environment and no core dumps
-(`suveryn_rag.isolation`). A connector is untrusted input, untrusted code and an outbound
+(`suveryn_documents.isolation`). A connector is untrusted input, untrusted code and an outbound
 channel, and is treated as all three:
 
 1. **Sandboxed adapters only.** Never third-party code in the gateway process. A connector runs

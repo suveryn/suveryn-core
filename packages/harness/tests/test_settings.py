@@ -120,7 +120,7 @@ def test_an_address_loses_its_last_slash_and_a_choice_its_case_and_spaces(monkey
 READ_BY_HAND = {
     ("harness", "messages.py"): "read by the appliance's services with the standard library only",
     ("playbooks", "packs.py"): "the playbooks package is below the harness, where the settings' base is",
-    ("rag", "offline.py"): "a switch the fetch command sets for its own process, read before anything is loaded, by the switches' rule",
+    ("documents", "offline.py"): "a switch the fetch command sets for its own process, read before anything is loaded, by the switches' rule",
 }
 
 

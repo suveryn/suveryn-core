@@ -1,4 +1,4 @@
-"""Word files through LibreOffice (``suveryn_rag.word``, suveryn-tracker#442): the numbers, notes, boxes and fields a
+"""Word files through LibreOffice (``suveryn_documents.word``, suveryn-tracker#442): the numbers, notes, boxes and fields a
 person sees in Word.
 
 contract.docx and contract.doc are one fictional contract, both saved by Word 16; what Word shows was read from the PDF
@@ -13,8 +13,8 @@ import pytest
 
 docx = pytest.importorskip("docx")
 from through_libreoffice import needs_libreoffice, read_word
-from suveryn_rag.marks import find_mark
-from suveryn_rag.reading import Unreadable
+from suveryn_documents.marks import find_mark
+from suveryn_documents.reading import Unreadable
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LIMIT = 1500
@@ -220,7 +220,7 @@ def test_a_protected_or_damaged_word_file_says_so(tmp_path, monkeypatch, name, c
 
 
 def test_a_word_file_that_unpacks_too_large_is_refused(tmp_path, monkeypatch):
-    from suveryn_rag import formats
+    from suveryn_documents import formats
     monkeypatch.setattr(formats, "MAX_UNPACKED_BYTES", 100)
     with pytest.raises(Unreadable) as e:
         read_word(made(tmp_path, lambda d: d.add_paragraph("x")), LIMIT)
@@ -406,24 +406,17 @@ def test_numbers_in_a_table_are_read(tmp_path):
     assert "1. first" in text and "2. second" in text and "3. third" in text and "| no number |" in text
 
 
-def test_what_a_reading_noticed_reaches_the_stored_document():
-    """From the reader's process (its answer as JSON; a word of its own is dropped) to the warnings stored."""
+def test_what_a_reading_noticed_comes_back_from_the_readers_process():
+    """Its answer as JSON; a word of its own is dropped. Stored: ``test_units.py`` of ``packages/rag``."""
     import io
     import json
-    from types import SimpleNamespace
 
-    from suveryn_rag import isolation, pipeline, word
-    from suveryn_rag.extract import Extraction
-    from suveryn_rag.formats import Passage
+    from suveryn_documents import isolation, word
+    from suveryn_documents.extract import Extraction
+    from suveryn_documents.formats import Passage
 
     extraction = Extraction(document=None, pages=0, ocr_pages=0, mixed_pages=0, passages=[Passage("x")], warnings=[*word.WARNINGS, "made.up"])
     answers = io.BytesIO()
     isolation.serve(lambda path, watch: extraction, io.BytesIO(json.dumps({"file": "x"}).encode() + b"\n"), answers)
     answer = json.loads(answers.getvalue().splitlines()[-1])
     assert answer["ok"] and isolation.noticed(answer) == list(word.WARNINGS)
-
-    stored = []
-    store = SimpleNamespace(add_document=lambda *args, **kwargs: stored.extend(args[6]) or "id", document_status=lambda doc: ("ready", []))
-    self = SimpleNamespace(store=store, _embed_passages=lambda chunks, timings, t: [])
-    pipeline.Rag._store_passages(self, extraction, None, "x.docx", "0" * 64, "owner", None, None)
-    assert [w.code for w in stored][:len(word.WARNINGS)] == list(word.WARNINGS)

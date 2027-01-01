@@ -1,4 +1,4 @@
-"""Photos and scans made into a PDF (``suveryn_rag.images``, suveryn-tracker#285): a page per image or TIFF page, upright,
+"""Photos and scans made into a PDF (``suveryn_documents.images``, suveryn-tracker#285): a page per image or TIFF page, upright,
 at its resolution, a JPEG unchanged; limits checked before decoding. Fictional images, drawn here."""
 
 
@@ -6,8 +6,8 @@ import pikepdf
 import pytest
 from PIL import Image
 
-from suveryn_rag import formats, images
-from suveryn_rag.reading import Unreadable
+from suveryn_documents import formats, images
+from suveryn_documents.reading import Unreadable
 
 ORIENTATION = 0x0112
 

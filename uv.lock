@@ -20,6 +20,7 @@ resolution-markers = [
 members = [
     "suveryn-api-gateway",
     "suveryn-core",
+    "suveryn-documents",
     "suveryn-harness",
     "suveryn-limits",
     "suveryn-playbooks",
@@ -3783,6 +3784,45 @@ dev = [
 e2e = [{ name = "playwright", specifier = ">=1.55" }]
 
 [[package]]
+name = "suveryn-documents"
+version = "0.1.0"
+source = { editable = "packages/documents" }
+dependencies = [
+    { name = "defusedxml" },
+    { name = "docling" },
+    { name = "img2pdf" },
+    { name = "lxml" },
+    { name = "ocrmypdf" },
+    { name = "olefile" },
+    { name = "openpyxl" },
+    { name = "pikepdf" },
+    { name = "pillow" },
+    { name = "pypdfium2" },
+    { name = "python-pptx" },
+    { name = "suveryn-harness" },
+    { name = "suveryn-limits" },
+    { name = "xlrd" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "defusedxml", specifier = ">=0.7" },
+    { name = "docling", specifier = ">=2.40" },
+    { name = "img2pdf", specifier = ">=0.6" },
+    { name = "lxml", specifier = ">=5.0" },
+    { name = "ocrmypdf", specifier = ">=16.0" },
+    { name = "olefile", specifier = ">=0.47" },
+    { name = "openpyxl", specifier = ">=3.1" },
+    { name = "pikepdf", specifier = ">=10.0" },
+    { name = "pillow", specifier = ">=11.0" },
+    { name = "pypdfium2", specifier = ">=5.0" },
+    { name = "python-pptx", specifier = ">=1.0" },
+    { name = "suveryn-harness", editable = "packages/harness" },
+    { name = "suveryn-limits", editable = "packages/limits" },
+    { name = "xlrd", specifier = ">=2.0.1" },
+]
+
+[[package]]
 name = "suveryn-harness"
 version = "0.1.0"
 source = { editable = "packages/harness" }
@@ -3852,44 +3892,24 @@ name = "suveryn-rag"
 version = "0.1.0"
 source = { editable = "packages/rag" }
 dependencies = [
-    { name = "defusedxml" },
     { name = "docling" },
-    { name = "img2pdf" },
-    { name = "lxml" },
-    { name = "ocrmypdf" },
-    { name = "olefile" },
-    { name = "openpyxl" },
     { name = "pgvector" },
-    { name = "pikepdf" },
-    { name = "pillow" },
     { name = "psycopg", extra = ["binary"] },
-    { name = "pypdfium2" },
-    { name = "python-pptx" },
     { name = "sentence-transformers" },
+    { name = "suveryn-documents" },
     { name = "suveryn-harness" },
     { name = "suveryn-limits" },
-    { name = "xlrd" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "defusedxml", specifier = ">=0.7" },
     { name = "docling", specifier = ">=2.40" },
-    { name = "img2pdf", specifier = ">=0.6" },
-    { name = "lxml", specifier = ">=5.0" },
-    { name = "ocrmypdf", specifier = ">=16.0" },
-    { name = "olefile", specifier = ">=0.47" },
-    { name = "openpyxl", specifier = ">=3.1" },
     { name = "pgvector", specifier = ">=0.3" },
-    { name = "pikepdf", specifier = ">=10.0" },
-    { name = "pillow", specifier = ">=11.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
-    { name = "pypdfium2", specifier = ">=5.0" },
-    { name = "python-pptx", specifier = ">=1.0" },
     { name = "sentence-transformers", specifier = ">=3.0" },
+    { name = "suveryn-documents", editable = "packages/documents" },
     { name = "suveryn-harness", editable = "packages/harness" },
     { name = "suveryn-limits", editable = "packages/limits" },
-    { name = "xlrd", specifier = ">=2.0.1" },
 ]
 
 [[package]]

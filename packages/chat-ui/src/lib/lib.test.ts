@@ -424,7 +424,7 @@ describe("sūveryn's own output (docs/design/chat-ui.md §6)", () => {
   });
 
   it("the mark line carries the reference the server looks for, in every language", () => {
-    // the same expression as suveryn_rag.marks.REF, after accents are removed
+    // the same expression as suveryn_documents.marks.REF, after accents are removed
     const REF = /suveryn-ref[\s:]*([AP])-([0-9a-f]{8})\b/i;
     for (const m of Object.values(TABLES_FOR_TESTS)) {
       const line = m.exportMarkCase({ kind: "answer", caseRef: "2026/0611", date: "19-10-2026", ref: "A-3f9c2e1b" }).normalize("NFKD").replace(/\p{M}/gu, "");
@@ -459,7 +459,7 @@ describe("attachment cards (docs/design/chat-ui.md §5)", () => {
   });
 });
 
-describe("why an upload couldn't be read, in the interface's language (suveryn_rag.reading)", () => {
+describe("why an upload couldn't be read, in the interface's language (suveryn_documents.reading)", () => {
   it("says the reader's code in words, with its numbers", async () => {
     const { failureText } = await import("./review");
     const { setLang, t } = await import("../i18n");

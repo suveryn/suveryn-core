@@ -38,12 +38,12 @@ def enforce() -> None:
     """Set the offline variables, overriding any other value, unless downloads are explicitly allowed.
 
     Must run before huggingface_hub, transformers, sentence-transformers or Docling is imported:
-    they read these variables once, at import. ``suveryn_rag`` calls it on import, and its heavy
+    they read these variables once, at import. ``suveryn_documents`` and ``suveryn_rag`` call it on import, and their heavy
     imports are all lazy.
     """
     if downloads_allowed():
         for name in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "HF_DATASETS_OFFLINE"):
-            os.environ.pop(name, None)  # set by an earlier enforce() when suveryn_rag was imported
+            os.environ.pop(name, None)  # set by an earlier enforce() when this package was imported
         os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
         os.environ["DO_NOT_TRACK"] = "1"
         os.environ["USE_HUB_KERNELS"] = "NO"  # fetching models, never code to run (suveryn-tracker#410)

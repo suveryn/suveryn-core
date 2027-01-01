@@ -33,7 +33,7 @@ pytestmark = pytest.mark.skipif(not URL, reason="SUVERYN_TEST_DATABASE_URL not s
 
 import trap_deed
 from suveryn_rag.config import RagSettings
-from suveryn_rag.extract import text_layer
+from suveryn_documents.extract import text_layer
 from suveryn_rag.integrity import norm
 
 

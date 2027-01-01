@@ -1,0 +1,38 @@
+[project]
+name = "suveryn-documents"
+version = "0.1.0"
+description = "Sūveryn documents: reading an uploaded file into passages, in an isolated process"
+requires-python = ">=3.12"
+license = "AGPL-3.0-or-later"
+dependencies = [
+    "suveryn-limits",  # the limits register
+    "suveryn-harness",  # the messages' codes, the settings, and LibreOffice's runner
+    "docling>=2.40",
+    "ocrmypdf>=16.0",
+    "pikepdf>=10.0",  # flattening forms and signatures in a private copy before OCR (extract.without_form)
+    "pypdfium2>=5.0",
+    "lxml>=5.0",  # a Word file's own XML, changed as it stands before LibreOffice opens it (word.py); already Docling's
+    "openpyxl>=3.1",  # Excel uploads (formats.py)
+    "python-pptx>=1.0",  # PowerPoint uploads (formats.py)
+    "olefile>=0.47",  # telling a password-protected Office file (a compound file) from a damaged one (formats.py)
+    "defusedxml>=0.7",  # XML uploads, read without entities or outside files (formats.py)
+    "img2pdf>=0.6",  # photos and scans made into a PDF, losslessly (images.py); already OCRmyPDF's
+    "xlrd>=2.0.1",  # old Excel (.xls), its values as last saved; LibreOffice would recalculate them (formats.py)
+    "pillow>=11.0",  # reading photos and scans: orientation, resolution, TIFF pages (images.py); already Docling's
+]
+
+[project.urls]
+Homepage = "https://github.com/suveryn/suveryn-core"
+Repository = "https://github.com/suveryn/suveryn-core"
+Documentation = "https://github.com/suveryn/suveryn-docs"
+
+[tool.uv.sources]
+suveryn-limits = { workspace = true }
+suveryn-harness = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/suveryn_documents"]

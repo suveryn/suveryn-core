@@ -1,8 +1,7 @@
 """sūveryn's export mark found in an upload's text (docs/design/chat-ui.md §6)."""
 import pytest
 
-pytest.importorskip("suveryn_rag")
-from suveryn_rag.marks import find_mark  # noqa: E402
+from suveryn_documents.marks import find_mark  # noqa: E402
 
 
 def test_the_mark_is_found_in_any_language_and_its_line_kept():
@@ -27,7 +26,7 @@ def test_a_word_answer_saved_as_pdf_still_carries_the_mark():
     from pathlib import Path
 
     pytest.importorskip("pypdfium2")
-    from suveryn_rag.extract import text_layer
+    from suveryn_documents.extract import text_layer
 
     found = find_mark(text_layer(Path(__file__).parent / "fixtures" / "marked-answer.pdf"))
     assert found and found["ref"] == "A-e063906e" and found["kind"] == "answer" and "case 2026/0611" in found["line"]

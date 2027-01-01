@@ -10,7 +10,7 @@ pytest.importorskip("openpyxl")
 import planted  # noqa: E402
 from planted_report import ANSWERED, COUNTED, added, amounts, count, holds, in_order, lines, pairs, run_lines, summary  # noqa: E402
 from suveryn_harness.guard import instruction_like  # noqa: E402
-from suveryn_rag import extract, formats  # noqa: E402
+from suveryn_documents import extract, formats  # noqa: E402
 from through_libreoffice import HAVE, REQUIRED, read_word  # noqa: E402
 
 CASES = planted.cases()

@@ -918,7 +918,7 @@ const en = {
   previousAnswer: "Previous answer",
   nextAnswer: "Next answer",
   versionCount: m("{n} / {total}", "n", "total"),
-  // reading progress, cancelling and why reading failed (the reader's codes: suveryn_rag.reading)
+  // reading progress, cancelling and why reading failed (the reader's codes: suveryn_documents.reading)
   cardRecognising: m("Recognising text · page {done, number} of {total, number}", "done", "total"),
   cardRecognisingStart: "Recognising text",
   cardLayout: "Reading the layout",

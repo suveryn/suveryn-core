@@ -307,7 +307,7 @@ A few things the harness relies on live elsewhere, because they belong to data o
 |---|---|---|
 | Finding passages, and the rule for what counts as a source | `packages/rag` (`Rag.passages`, `store.SOURCE`) | It is a database query over the stored documents |
 | Who may ask about which documents | `packages/api-gateway` (cases, rights) | The harness is given documents the caller may read and never decides that itself |
-| The mark on downloaded answers that makes a re-upload recognisable | `packages/chat-ui/src/lib/marks.ts`, `packages/rag/src/suveryn_rag/marks.py` | It is part of the files, not of the model call |
+| The mark on downloaded answers that makes a re-upload recognisable | `packages/chat-ui/src/lib/marks.ts`, `packages/documents/src/suveryn_documents/marks.py` | It is part of the files, not of the model call |
 | The playbooks' instructions and facts | `packages/playbooks` | They are content, versioned per playbook |
 
 ## Changing it safely

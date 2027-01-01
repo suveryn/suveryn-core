@@ -3,6 +3,7 @@
 import os
 import stat
 import tempfile
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -10,7 +11,7 @@ import pytest
 
 pytest.importorskip("suveryn_rag")
 from suveryn_rag.chunking import Chunk, chunk_pages, in_reading_order, location_label
-from suveryn_rag.workspace import private_workdir
+from suveryn_documents.workspace import private_workdir
 
 
 def fake_chunk(*page_lists):
@@ -57,7 +58,7 @@ def test_private_workdir_removed_on_error(tmp_path):
 
 def test_plan_ocr_scans_thin_and_mixed_pages():
     pytest.importorskip("pypdfium2")
-    from suveryn_rag.extract import PageProfile, plan_ocr
+    from suveryn_documents.extract import PageProfile, plan_ocr
 
     profiles = [PageProfile(chars=2400, image_share=0.02),  # born-digital with a logo: keep
                 PageProfile(chars=0, image_share=1.0),       # plain scan: OCR
@@ -76,7 +77,7 @@ def test_job_status_maps_document_status():
 
 
 def test_offline_by_default_and_only_fetch_may_download(monkeypatch):
-    from suveryn_rag import offline
+    from suveryn_documents import offline
 
     for name in offline.OFFLINE:
         monkeypatch.setenv(name, "0")  # also makes monkeypatch restore them afterwards
@@ -127,7 +128,7 @@ class _Converter:
 def test_a_gpu_out_of_memory_layout_is_read_again_on_the_cpu():
     pytest.importorskip("docling")
     from docling.datamodel.base_models import ConversionStatus
-    from suveryn_rag.extract import convert_with_fallback
+    from suveryn_documents.extract import convert_with_fallback
 
     oom = ["CUDA out of memory. Tried to allocate 100.00 MiB."] * 11
     gpu = _Converter(_Result(ConversionStatus.PARTIAL_SUCCESS, [4], oom))
@@ -146,7 +147,7 @@ def test_a_gpu_out_of_memory_layout_is_read_again_on_the_cpu():
 
 
 def test_pages_with_text_the_layout_model_missed_are_found():
-    from suveryn_rag.extract import unread_pages
+    from suveryn_documents.extract import unread_pages
 
     texts = ["Een pagina met genoeg tekst om als tekstpagina te gelden, zeker." * 2] * 4 + ["5"]
     assert unread_pages(_Doc([2]), texts) == [1, 3, 4]  # page 5 has (almost) no text layer: nothing to miss
@@ -268,7 +269,7 @@ def test_another_gpu_failure_is_not_hidden(monkeypatch):
 
 
 def test_the_layout_fallback_knows_a_full_gpu_by_each_of_its_messages():
-    from suveryn_rag import gpu
+    from suveryn_documents import gpu
 
     for full in ("CUDA out of memory.", "CUDA error: out of memory", "CUBLAS_STATUS_ALLOC_FAILED", "CUDNN_STATUS_ALLOC_FAILED"):
         assert gpu.out_of_memory(full)
@@ -296,7 +297,7 @@ def test_a_long_document_is_embedded_in_slices_and_a_question_waits_for_one_slic
 def test_the_layout_is_read_again_on_the_cpu_when_cublas_cant_get_memory():
     pytest.importorskip("docling")
     from docling.datamodel.base_models import ConversionStatus
-    from suveryn_rag.extract import convert_with_fallback
+    from suveryn_documents.extract import convert_with_fallback
 
     gpu = _Converter(_Result(ConversionStatus.PARTIAL_SUCCESS, [], ["CUDA error: CUBLAS_STATUS_ALLOC_FAILED when calling `cublasCreate(handle)`"]))
     cpu = _Converter(_Result(ConversionStatus.SUCCESS, [1, 2]))
@@ -317,7 +318,7 @@ def test_a_documents_reading_line_says_when_its_passages_were_embedded_on_the_cp
 
 
 def test_the_download_switch_is_on_or_off_like_every_switch(monkeypatch):
-    from suveryn_rag import offline
+    from suveryn_documents import offline
 
     for word, allowed in (("on", True), (" On ", True), ("off", False), ("", False)):
         monkeypatch.setenv("SUVERYN_ALLOW_DOWNLOADS", word)
@@ -326,3 +327,46 @@ def test_the_download_switch_is_on_or_off_like_every_switch(monkeypatch):
         monkeypatch.setenv("SUVERYN_ALLOW_DOWNLOADS", word)
         with pytest.raises(ValueError, match="SUVERYN_ALLOW_DOWNLOADS"):
             offline.downloads_allowed()
+
+
+FIXTURES = Path(__file__).parents[2] / "documents" / "tests" / "fixtures"
+
+
+def test_a_decks_slides_are_stored_as_its_chunks_pages():
+    from suveryn_documents.extract import Extraction
+    from suveryn_documents import formats
+    from suveryn_rag.pipeline import Rag
+    from suveryn_rag.store import Original
+
+    class Store:
+        def add_document(self, name, digest, pages, ocr_pages, chunks, vectors, warnings, owner, case_id, **kw):
+            self.stored = (pages, [(c.page_start, c.page_end, c.headings) for c in chunks])
+            return "doc"
+
+        def document_status(self, doc_id):
+            return "ok", []
+
+    rag = Rag.__new__(Rag)
+    rag.store = Store()
+    rag._embed_passages = lambda chunks, timings, t: [[0.0]] * len(chunks)
+    reading = formats.read(FIXTURES / "deck.pptx", "pptx", 1500)
+    ex = Extraction(document=None, pages=reading.pages, ocr_pages=0, mixed_pages=0, passages=reading.passages, furniture=[])
+    result = rag._store_passages(ex, None, "deck.pptx", "digest", "user-a", None, Original("x", b""))
+    assert result.pages == 3
+    assert rag.store.stored == (3, [(1, 1, ["Deed intake"]), (2, 2, ["Parties"]), (2, 2, ["Parties"])])
+
+
+def test_what_a_reading_noticed_is_stored_with_the_document():
+    from types import SimpleNamespace
+
+    from suveryn_documents import word
+    from suveryn_documents.extract import Extraction
+    from suveryn_documents.formats import Passage
+    from suveryn_rag import pipeline
+
+    extraction = Extraction(document=None, pages=0, ocr_pages=0, mixed_pages=0, passages=[Passage("x")], warnings=list(word.WARNINGS))
+    stored = []
+    store = SimpleNamespace(add_document=lambda *args, **kwargs: stored.extend(args[6]) or "id", document_status=lambda doc: ("ready", []))
+    self = SimpleNamespace(store=store, _embed_passages=lambda chunks, timings, t: [])
+    pipeline.Rag._store_passages(self, extraction, None, "x.docx", "0" * 64, "owner", None, None)
+    assert [w.code for w in stored][:len(word.WARNINGS)] == list(word.WARNINGS)

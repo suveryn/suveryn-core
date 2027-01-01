@@ -58,14 +58,14 @@ def fetch_models_main() -> None:
     """
     import os
 
-    from . import offline
+    from suveryn_documents import offline
 
     os.environ["SUVERYN_ALLOW_DOWNLOADS"] = "on"
     offline.enforce()
     argparse.ArgumentParser(prog="suveryn-fetch-models", description=fetch_models_main.__doc__.splitlines()[0]).parse_args()
     from .chunking import Chunker
     from .embed import Embedder
-    from .extract import Extractor
+    from suveryn_documents.extract import Extractor
 
     settings = RagSettings.from_env()
     Embedder(settings.embedding_model, settings.device, settings.embed_batch_size)
