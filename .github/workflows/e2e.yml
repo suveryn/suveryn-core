@@ -168,6 +168,8 @@ jobs:
         # stalled without a word (run 42281173931): each apt call has a time limit, apt's own retries, IPv4
         # only and a limit on waiting for the package lock, prints its progress (-q, not -qq) so a stall shows
         # where it is, and the whole step is tried three times before it fails.
+        # libreoffice-uiconfig-writer: Writer's -nogui package leaves it out, and without it LibreOffice stops on any Word
+        # file with a comment (suveryn-tracker#442).
         timeout-minutes: 25
         run: |
           mkdir -p ~/apt-archives/partial
@@ -175,7 +177,8 @@ jobs:
           for attempt in 1 2 3; do
             if timeout 120 sudo apt-get $APT update -q \
                && timeout 360 sudo DEBIAN_FRONTEND=noninteractive apt-get $APT install -y -q ocrmypdf tesseract-ocr-nld tesseract-ocr-fra tesseract-ocr-eng ghostscript poppler-utils \
-                    libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui; then
+                    libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
+                    libreoffice-uiconfig-writer; then
               sudo chown -R "$USER" ~/apt-archives  # for the cache to save them
               exit 0
             fi

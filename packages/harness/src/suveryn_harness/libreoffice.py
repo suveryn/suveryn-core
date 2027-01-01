@@ -172,7 +172,9 @@ def numbered(source: Path, work: Path, *, program: str, python: str, seconds: fl
     """The Word file ``source`` as OpenDocument, each numbered paragraph starting with the number a person sees ("2.2",
     "Article 8."), which Word works out and doesn't store; and what it noticed (``_number``): "numbers", "fields". None when
     LibreOffice can't open the file. ``python`` is a Python with LibreOffice's module ``uno``: on Ubuntu the system's
-    own (python3-uno, which LibreOffice's packages bring). Raises as ``convert`` does."""
+    own (python3-uno, which LibreOffice's packages recommend). LibreOffice without a screen also needs
+    libreoffice-uiconfig-writer (Ubuntu 24.04 and 26.04): without it, it stops on a file with a comment
+    (suveryn-tracker#442). Raises as ``convert`` does."""
     offline, soffice = _command(work, program, check_seconds)
     out, said = work / "numbered.odt", work / "numbered.json"
     code = _run([*offline, python, "-I", str(Path(__file__).resolve()), "number", str(source), str(out), str(said), *soffice],
