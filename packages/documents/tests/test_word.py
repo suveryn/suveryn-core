@@ -6,13 +6,17 @@ Word made of it. numbered-styles.docx is numbered through paragraph styles that 
 python-docx. The tests need LibreOffice, as ``test_old_office`` says."""
 
 import re
+import shutil
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
 docx = pytest.importorskip("docx")
+from macro_files import RAN, SECRET, with_macros
 from through_libreoffice import needs_libreoffice, read_word
+from suveryn_harness.config import LibreOfficeSettings
 from suveryn_documents.marks import find_mark
 from suveryn_documents.reading import Unreadable
 
@@ -404,6 +408,99 @@ def test_numbers_in_a_table_are_read(tmp_path):
         d.add_paragraph("third", style="List Number")
     text = "\n".join(p.text for p in read_word(made(tmp_path, build), LIMIT).passages)
     assert "1. first" in text and "2. second" in text and "3. third" in text and "| no number |" in text
+
+
+def opened_visibly(source: Path, work: Path, settings: str, seconds: float) -> None:
+    """LibreOffice opens a copy of the file as a person would see it, not hidden, and is stopped after ``seconds`` or once a
+    macro ran. A copy each time: the lock a killed LibreOffice leaves beside a file keeps the next from running its macros."""
+    import os
+    import signal
+    import subprocess
+
+    (work / "user").mkdir(parents=True)
+    path = Path(shutil.copy(source, work))
+    (work / "user" / "registrymodifications.xcu").write_text(settings, encoding="utf-8")
+    ran = Path(os.environ[RAN])
+    office = subprocess.Popen([shutil.which(LibreOfficeSettings.from_env().program), "--headless", "--norestore",
+                               f"-env:UserInstallation={work.as_uri()}", str(path)], env={**os.environ, "HOME": str(work)},
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        until = time.monotonic() + seconds
+        while time.monotonic() < until and not ran.exists():
+            time.sleep(0.1)
+    finally:
+        os.killpg(office.pid, signal.SIGKILL)
+        office.wait()
+
+
+@needs_libreoffice
+def test_a_word_file_with_macros_reads_as_without_them_and_they_never_run(tmp_path, monkeypatch):
+    """The macros are real: LibreOffice runs them when it may and a person would see the file. It doesn't with the settings
+    sūveryn gives it, nor when sūveryn reads the file."""
+    from suveryn_harness.libreoffice import PROFILE
+
+    ran = tmp_path / "ran"
+    monkeypatch.setenv(RAN, str(ran))
+    path = with_macros(FIXTURES / "contract.docx", tmp_path / "x.docm")
+    allowed = ('<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry">'
+               '<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse">'
+               '<value>0</value></prop></item></oor:items>')
+    started = time.monotonic()
+    opened_visibly(path, tmp_path / "allowed", allowed, 60)
+    took = time.monotonic() - started
+    assert ran.exists()
+    ran.unlink()
+    opened_visibly(path, tmp_path / "ours", PROFILE, max(8, 3 * took))
+    reading = read_word(path, LIMIT)
+    assert not ran.exists()
+    assert reading == read_word(FIXTURES / "contract.docx", LIMIT) and SECRET not in "".join(p.text for p in reading.passages)
+
+
+@needs_libreoffice
+@pytest.mark.parametrize("code", ["MACROBUTTON NoMacro [Click here and type a name]", 'GOTOBUTTON  "the end" [Click here and type a name]'])
+def test_the_text_of_a_button_is_read(tmp_path, code):
+    """Word shows the text that stands in the field's code, and saves no result."""
+    def build(d):
+        from docx.oxml import parse_xml
+        from docx.oxml.ns import nsdecls
+        paragraph = d.add_paragraph("Buyer: ")
+        for inside in ('<w:fldChar w:fldCharType="begin"/>', f'<w:instrText xml:space="preserve"> {code} </w:instrText>', '<w:fldChar w:fldCharType="end"/>'):
+            paragraph._p.append(parse_xml(f"<w:r {nsdecls('w')}>{inside}</w:r>"))
+        paragraph.add_run(", Ghent.")
+        paragraph = d.add_paragraph("Seller: ")
+        paragraph._p.append(parse_xml(f"<w:fldSimple {nsdecls('w')} w:instr='{code}'/>"))
+    text = "\n".join(p.text for p in read_word(made(tmp_path, build), LIMIT).passages)
+    assert "Buyer: [Click here and type a name], Ghent." in text and "Seller: [Click here and type a name]" in text
+
+
+@needs_libreoffice
+def test_a_symbol_a_tab_and_a_field_in_a_buttons_text_stay(tmp_path):
+    def build(d):
+        from docx.oxml import parse_xml
+        from docx.oxml.ns import nsdecls
+        paragraph = d.add_paragraph("Agreed: ")
+        for inside in ('<w:fldChar w:fldCharType="begin"/>', "<w:instrText>MACROBUTTON </w:instrText>", '<w:instrText xml:space="preserve">Tick </w:instrText>',
+                       '<w:sym w:font="Wingdings" w:char="F0FE"/>', "<w:instrText>yes</w:instrText>", "<w:tab/>", "<w:instrText>on </w:instrText>",
+                       '<w:fldChar w:fldCharType="begin"/>', "<w:instrText>DATE</w:instrText>", '<w:fldChar w:fldCharType="separate"/>',
+                       "<w:t>1 June</w:t>", '<w:fldChar w:fldCharType="end"/>', '<w:fldChar w:fldCharType="end"/>'):
+            paragraph._p.append(parse_xml(f"<w:r {nsdecls('w')}>{inside.replace('<w:instrText>', '<w:instrText xml:space=\"preserve\">')}</w:r>"))
+    [passage] = read_word(made(tmp_path, build), LIMIT).passages
+    assert " ".join(passage.text.split()) == "Agreed: ☑yes on 1 June"
+
+
+@needs_libreoffice
+@pytest.mark.parametrize("inside, shown", [
+    ('<w:instrText xml:space="preserve">MACROBUTTON Tick </w:instrText><w:sym w:font="Wingdings" w:char="F0A8"/><w:instrText xml:space="preserve"> I agree</w:instrText>', "☐ I agree"),
+    ('<w:instrText xml:space="preserve">MACROBUTTON Tick </w:instrText><w:sym w:font="Wingdings" w:char="F0A8"/><w:instrText xml:space="preserve"> </w:instrText>', "☐"),
+    ('<w:instrText xml:space="preserve">MACROBUTTON Tick </w:instrText><w:fldChar w:fldCharType="separate"/><w:t>saved</w:t>', "saved")])
+def test_a_box_first_in_a_buttons_text_or_a_saved_result_stays(tmp_path, inside, shown):
+    def build(d):
+        from docx.oxml import parse_xml
+        from docx.oxml.ns import nsdecls
+        d.add_paragraph("Agreed: ")._p.append(parse_xml(
+            f'<w:r {nsdecls("w")}><w:fldChar w:fldCharType="begin"/>{inside}<w:fldChar w:fldCharType="end"/></w:r>'))
+    [passage] = read_word(made(tmp_path, build), LIMIT).passages
+    assert passage.text.strip() == f"Agreed: {shown}"
 
 
 def test_what_a_reading_noticed_comes_back_from_the_readers_process():

@@ -50,7 +50,8 @@ ORIGINALS = ("application/pdf", "application/vnd.openxmlformats-officedocument.w
              "application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.oasis.opendocument.text",
              "application/vnd.oasis.opendocument.spreadsheet", "application/vnd.oasis.opendocument.presentation",
              "message/rfc822", "text/plain", "image/jpeg", "image/png", "image/tiff", "image/webp", "application/msword",
-             "application/vnd.ms-excel", "application/vnd.ms-powerpoint",
+             "application/vnd.ms-excel", "application/vnd.ms-powerpoint", "application/vnd.ms-word.document.macroEnabled.12",
+             "application/vnd.ms-excel.sheet.macroEnabled.12", "application/vnd.ms-powerpoint.presentation.macroEnabled.12",
              "application/octet-stream")
 # The originals a browser shows itself: a PDF (at its page), plain text, and the images every browser draws.
 SHOWN = ("application/pdf", "text/plain", "image/jpeg", "image/png", "image/webp")
@@ -214,7 +215,7 @@ def _document_id(document_id: str) -> uuid.UUID:
 @router.post("/v1/documents", status_code=202, response_model=Upload | ArchiveUpload, responses=refusals(404, 411, 413, 415, 422, 429, 507))
 async def create_upload(request: Request, file: UploadFile = File(...), case: str | None = None):  # noqa: B008 - FastAPI's way to declare a form file
     """Add a document to the caller's personal space, or to the case ``case`` (a contributor's right): a PDF,
-    Word (.docx, .doc), Excel (.xlsx, .xls), PowerPoint (.pptx, .ppt), OpenDocument (.odt, .ods, .odp), Markdown (.md), CSV, TSV, text
+    Word (.docx, .docm, .doc), Excel (.xlsx, .xlsm, .xls), PowerPoint (.pptx, .pptm, .ppt), OpenDocument (.odt, .ods, .odp), Markdown (.md), CSV, TSV, text
     (.txt), JSON, XML or HTML file, or a photo or scan (JPEG, PNG, TIFF, WebP), recognised by its extension and first bytes. Returns a job immediately; poll ``GET /v1/documents/jobs/{id}`` until it is
     ``ready`` (or ``needs_review``), then use its ``document_id`` in chat requests.
 

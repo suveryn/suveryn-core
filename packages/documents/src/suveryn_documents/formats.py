@@ -1,5 +1,5 @@
-"""Reading uploads other than PDFs and images: Word (.docx, .doc: through LibreOffice, ``word``), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
-.odp), Markdown (.md), CSV and TSV, plain text (.txt), JSON, XML, HTML and an email's message (.eml).
+"""Reading uploads other than PDFs and images: Word (.docx, .docm, .doc: through LibreOffice, ``word``), Excel (.xlsx, .xlsm),
+PowerPoint (.pptx, .pptm), OpenDocument (.odt, .ods, .odp), Markdown (.md), CSV and TSV, plain text (.txt), JSON, XML, HTML and an email's message (.eml).
 
 PDFs go through OCR and Docling's layout model (``extract``), and so do photos and scans, once made into a PDF
 (``images``). LibreOffice opens Word files and gives them as OpenDocument, with the numbers a person sees (``word``), and
@@ -63,15 +63,18 @@ from suveryn_limits import limits
 KINDS = {".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx", ".odt": "odt", ".ods": "ods", ".odp": "odp", ".md": "md", ".markdown": "md", ".csv": "csv", ".tsv": "tsv",
          ".txt": "txt", ".json": "json", ".xml": "xml", ".html": "html", ".htm": "html", ".eml": "eml",
          ".jpg": "jpeg", ".jpeg": "jpeg", ".png": "png", ".tif": "tiff", ".tiff": "tiff", ".webp": "webp",
-         ".doc": "doc", ".xls": "xls", ".ppt": "ppt"}
+         ".doc": "doc", ".xls": "xls", ".ppt": "ppt", ".docm": "docm", ".xlsm": "xlsm", ".pptm": "pptm"}
 SUFFIX = {"pdf": ".pdf", "docx": ".docx", "xlsx": ".xlsx", "pptx": ".pptx", "odt": ".odt", "ods": ".ods", "odp": ".odp", "md": ".md", "csv": ".csv", "tsv": ".tsv", "txt": ".txt",
           "json": ".json", "xml": ".xml", "html": ".html", "eml": ".eml", "jpeg": ".jpg", "png": ".png", "tiff": ".tif",
-          "webp": ".webp", "doc": ".doc", "xls": ".xls", "ppt": ".ppt"}
+          "webp": ".webp", "doc": ".doc", "xls": ".xls", "ppt": ".ppt", "docm": ".docm", "xlsm": ".xlsm", "pptm": ".pptm"}
+# A file with macros is read as the same file without them; only the type it is served as differs. The macros never run and
+# are never read (suveryn-tracker#444).
+WITHOUT_MACROS = {"docm": "docx", "xlsm": "xlsx", "pptm": "pptx"}
 # Photos and scans: read like a scanned PDF (``images``, then OCR and the layout model in ``extract``).
 IMAGE_KINDS = {"jpeg", "png", "tiff", "webp"}
 # Read through LibreOffice: Word files (``word``) and old PowerPoint (``old_office``). Old Excel (.xls) is read here, as
 # stored (``read_xls``).
-WORD_KINDS = {"docx", "doc"}
+WORD_KINDS = {"docx", "docm", "doc"}
 # HEIC and HEIF photos (an iPhone's default) are refused with a code of their own: reading them needs an HEVC
 # decoder, a new dependency whose patents may need a licence (suveryn-tracker#285).
 HEIC_SUFFIXES = {".heic", ".heif"}
@@ -91,6 +94,9 @@ CONTENT_TYPE = {"pdf": "application/pdf",
                 "eml": "message/rfc822",
                 "jpeg": "image/jpeg", "png": "image/png", "tiff": "image/tiff", "webp": "image/webp",
                 "doc": "application/msword", "xls": "application/vnd.ms-excel", "ppt": "application/vnd.ms-powerpoint",
+                "docm": "application/vnd.ms-word.document.macroEnabled.12",
+                "xlsm": "application/vnd.ms-excel.sheet.macroEnabled.12",
+                "pptm": "application/vnd.ms-powerpoint.presentation.macroEnabled.12",
                 **{kind: "text/plain; charset=utf-8" for kind in ("md", "csv", "tsv", "txt", "json", "xml", "html")}}
 
 # Limits for one file, checked before and while reading, so one upload can't exhaust the reader.
@@ -153,7 +159,7 @@ def looks_like(kind: str, head: bytes) -> bool:
         return head.startswith((b"II*\x00", b"MM\x00*"))
     if kind == "webp":
         return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
-    if kind in ("docx", "xlsx", "pptx"):  # a zip, or a password-protected one (the reader says so)
+    if WITHOUT_MACROS.get(kind, kind) in ("docx", "xlsx", "pptx"):  # a zip, or a password-protected one (the reader says so)
         return head.startswith((b"PK\x03\x04", OLE))
     if kind in ("odt", "ods", "odp"):
         return head.startswith(b"PK\x03\x04")
@@ -167,7 +173,7 @@ def read(path: Path, kind: str, limit: int) -> Reading:
     Raises ``Unreadable`` with a code when the file can't be read."""
     reader = {"xlsx": read_xlsx, "xls": read_xls, "pptx": read_pptx, "odt": read_odt, "ods": read_ods, "odp": read_odp,
               "md": read_markdown, "csv": read_csv, "tsv": read_tsv,
-              "txt": read_text, "json": read_json, "xml": read_xml, "html": read_html, "eml": read_email}.get(kind)
+              "txt": read_text, "json": read_json, "xml": read_xml, "html": read_html, "eml": read_email}.get(WITHOUT_MACROS.get(kind, kind))
     if reader is None:
         raise Unreadable(f"no reader for {kind} files", "document.unsupported")
     reading = reader(Path(path), limit)
@@ -368,7 +374,8 @@ def check_zip(path: Path, member: str, what: str) -> None:
 # ---------------------------------------------------------------------- Excel
 def read_xlsx(path: Path, limit: int) -> Reading:
     """Every worksheet's non-empty rows, as cell ranges; hidden sheets too (their text is in the file). A formula reads
-    as the result saved with it; where that can't be trusted the reading says so (``not_calculated``)."""
+    as the result saved with it; where that can't be trusted the reading says so (``not_calculated``). A sheet that holds
+    Excel's older macros is left out (``macro_sheets``)."""
     import openpyxl
 
     check_zip(path, "xl/workbook.xml", "Excel")
@@ -379,7 +386,9 @@ def read_xlsx(path: Path, limit: int) -> Reading:
     passages: list[Passage] = []
     cells = 0
     try:
-        for sheet in workbook.worksheets:
+        macros = macro_sheets(path)
+        worksheets = [sheet for sheet in workbook.worksheets if sheet._worksheet_path.lower() not in macros]
+        for sheet in worksheets:
             sheet.reset_dimensions()  # some writers store wrong dimensions; read the rows as they are
             rows = []
             for number, values in enumerate(sheet.iter_rows(values_only=True), 1):
@@ -390,10 +399,21 @@ def read_xlsx(path: Path, limit: int) -> Reading:
                         raise Unreadable(f"the workbook has more than {MAX_CELLS:,} filled cells".replace(",", " "), "document.too_large")
                     rows.append((number, row))
             passages += rows_in_passages(rows, limit, sheet=sheet.title, cells=True)
-        sheets = [sheet._worksheet_path for sheet in workbook.worksheets]  # where the workbook says they are
+        sheets = [sheet._worksheet_path for sheet in worksheets]  # where the workbook says they are
     finally:
         workbook.close()
     return Reading(passages, warnings=[FORMULAS] if not_calculated(path, sheets) else [])
+
+
+def macro_sheets(path: Path) -> set[str]:
+    """The parts of an Excel file that are macro sheets, in small letters (a part's name has no case): Excel 4's macros stand in the cells of a sheet of their
+    own, and Excel still opens them. Its cells are code, not text of the document. The file says so in its list of types."""
+    from lxml import etree
+
+    with zipfile.ZipFile(path) as file:
+        parser = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, recover=True)  # openpyxl has read it
+        types = etree.fromstring(file.read("[Content_Types].xml"), parser)
+    return {part.get("PartName", "").lstrip("/").lower() for part in types.iter("{*}Override") if "macrosheet" in part.get("ContentType", "").lower()}
 
 
 def not_calculated(path: Path, sheets: list[str]) -> bool:

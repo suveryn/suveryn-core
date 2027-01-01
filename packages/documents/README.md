@@ -13,13 +13,13 @@ reader's private work directory ([`images.py`](src/suveryn_documents/images.py))
 (EXIF orientation), at the image's resolution (300 dpi when it has none worth trusting), a JPEG embedded unchanged;
 over 100 million pixels refused before decoding. HEIC photos are refused (`upload.heic_unsupported`: send it as JPEG),
 and a small picture an email shows in its own text (under 100 KB: a logo) is listed as part of the message
-(`upload.picture_not_attached`). A TIFF cut short is refused as damaged. **Word files (.docx, .doc)** are opened by LibreOffice, which counts
+(`upload.picture_not_attached`). A TIFF cut short is refused as damaged. **Word files (.docx, .docm, .doc)** are opened by LibreOffice, which counts
 their articles and lists as Word does (a Word file doesn't store "2.2"), and read as OpenDocument ([`word.py`](src/suveryn_documents/word.py)); what can't be read right (an equation, an unknown symbol, a number
 that may not be Word's) gives a warning. **Old PowerPoint files (.ppt)** are made into .pptx by LibreOffice ([`old_office.py`](src/suveryn_documents/old_office.py)). Both in the reader's private work directory:
 headless, a fresh profile with macros off and links never updated, no network (checked each time: sockets refused,
 as in the appliance's sandbox, or a network namespace of its own; refused where neither; a link written as a host
 name may still cause a name lookup through a local socket, to check on the appliance image), a time limit; a protected one refused before it runs. **Old Excel (.xls)** is read with
-xlrd, its values as last saved (LibreOffice would recalculate them). **Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
+xlrd, its values as last saved (LibreOffice would recalculate them). **Excel (.xlsx, .xlsm), PowerPoint (.pptx, .pptm), OpenDocument (.odt, .ods,
 .odp), Markdown (.md), CSV, TSV, text (.txt), JSON, XML, HTML and email (.eml)** files are read directly ([`formats.py`](src/suveryn_documents/formats.py)), in the same
 sandboxed reader: their text and structure are in the file, so there is no OCR, layout model or page check.
 Each passage keeps its place: the section (the headings above it) in Word, OpenDocument text, Markdown and HTML,
@@ -29,6 +29,7 @@ spreadsheet (Excel or OpenDocument), CSV or TSV, the path in JSON (a JSON Pointe
 outside files; so is OpenDocument's). Spreadsheet values are read as last calculated, never as formulas; an .xlsx whose formulas were never calculated (other software made it) gives a warning, and isn't calculated here (`not_calculated`); a sheet's first row is repeated in
 every passage of that sheet; a long Word or HTML table is split by rows. Headers and footers, comments (Word,
 OpenDocument, Markdown, HTML), a slide's footer and number and an HTML page's title are not stored, only checked for sūveryn's export mark ([`marks.py`](src/suveryn_documents/marks.py)).
+An Office file with macros (.docm, .xlsm, .pptm) is read as the same file without them: its macros never run and their code is never read, also Excel's older ones, which stand in a sheet of their own. The original is kept as it came, macros and all: sūveryn says nothing about them, and Office decides when a person opens it.
 Limits: 300 MB unpacked for an Office or OpenDocument file, 250,000 filled cells and 5 million characters in one file, counted as it is read (OpenDocument's repeated rows and cells included).
 
 ## PDF and scans

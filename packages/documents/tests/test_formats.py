@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 openpyxl = pytest.importorskip("openpyxl")
+from macro_files import SECRET, with_macros
 from suveryn_documents import formats
 from suveryn_documents.formats import (
     Passage,
@@ -38,7 +39,8 @@ def test_kinds_by_extension():
         ["txt", "tsv", "json", "xml", "html", "html", "eml"]
     assert [kind_of(n) for n in ("a.pptx", "b.ODT", "c.ods", "d.odp")] == ["pptx", "odt", "ods", "odp"]
     assert [kind_of(n) for n in ("a.doc", "b.xls", "e.ppt")] == ["doc", "xls", "ppt"]  # through LibreOffice (#289)
-    assert [kind_of(n) for n in ("c.xlsm", "d.rtf", "f.pptm", "noextension")] == [None] * 4
+    assert [kind_of(n) for n in ("c.xltm", "d.rtf", "f.xlsb", "noextension")] == [None] * 4
+    assert [kind_of(n) for n in ("a.docm", "b.XLSM", "c.pptm")] == ["docm", "xlsm", "pptm"]  # with macros (#444)
 
 
 def test_cell_references_are_written_as_excel_writes_them():
@@ -728,6 +730,41 @@ def test_looking_at_forty_thousand_formulas_takes_less_than_a_second(tmp_path):
     started = time.monotonic()
     assert formats.not_calculated(path, [SHEET]) is False  # each one looked at
     assert time.monotonic() - started < 1
+
+
+# ---------------------------------------------------------------- Office files with macros (suveryn-tracker#444)
+
+@pytest.mark.parametrize("source, kind", [("calculated.xlsx", "xlsm"), ("deck.pptx", "pptm")])
+def test_a_workbook_and_a_deck_with_macros_read_as_without_them(tmp_path, source, kind):
+    path = with_macros(FIXTURES / source, tmp_path / f"x.{kind}")
+    reading = read(path, kind, LIMIT)
+    assert reading == read(FIXTURES / source, formats.WITHOUT_MACROS[kind], LIMIT) and reading.passages
+    assert SECRET not in "".join(p.text for p in reading.passages)
+    assert formats.looks_like(kind, path.read_bytes()[:formats.HEAD_BYTES]) and not formats.looks_like(kind, b"%PDF-1.7")
+    assert formats.content_type(b"", kind).endswith(".macroEnabled.12")  # and the original goes back as what it is
+
+
+def test_a_sheet_of_excels_older_macros_is_left_out(tmp_path):
+    """Made from the workbook Excel saved: a second sheet whose type says it holds macros, as Excel 4 kept them in cells."""
+    path = tmp_path / "x.xlsm"
+    sheet = ('<?xml version="1.0"?><xm:macrosheet xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main" '
+             'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="str">'
+             '<f>ALERT("x")</f></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>PrintAllPages</t></is></c></row></sheetData></xm:macrosheet>')
+    added = {"[Content_Types].xml": ("</Types>", '<Override PartName="/xl/macrosheets/sheet1.xml" ContentType="application/vnd.ms-excel.macrosheet+xml"/></Types>'),
+             BOOK: ("</sheets>", '<sheet name="Macro1" sheetId="9" r:id="rId99"/></sheets>'),
+             "xl/_rels/workbook.xml.rels": ("</Relationships>", '<Relationship Id="rId99" Type="http://schemas.microsoft.com/office/2006/relationships/xlMacrosheet" Target="macrosheets/sheet1.xml"/></Relationships>')}
+    rewritten(FIXTURES / "calculated.xlsx", path, added)
+    with zipfile.ZipFile(path, "a") as file:
+        file.writestr("xl/macrosheets/sheet1.xml", sheet)
+    assert len(openpyxl.load_workbook(path, read_only=True).worksheets) == 2  # openpyxl takes it for a sheet like any other
+    assert read(path, "xlsm", LIMIT) == read(FIXTURES / "calculated.xlsx", "xlsx", LIMIT)
+
+
+def test_a_list_of_types_that_declares_an_entity_is_no_reason_to_refuse_a_workbook(tmp_path):
+    path = rewritten(FIXTURES / "calculated.xlsx", tmp_path / "y.xlsx", {"[Content_Types].xml": ("</Types>", "<!-- a remark --></Types>")})
+    assert read(path, "xlsx", LIMIT).passages
+    path = rewritten(FIXTURES / "calculated.xlsx", tmp_path / "x.xlsx", {"[Content_Types].xml": ("<Types", '<!DOCTYPE Types [<!ENTITY a "b">]><!-- made by hand --><Types')})
+    assert read(path, "xlsx", LIMIT) == read(FIXTURES / "calculated.xlsx", "xlsx", LIMIT)
 
 
 @pytest.mark.parametrize("name, kind", [("deck-footer.pptx", "pptx"), ("deck-footer.odp", "odp")])
