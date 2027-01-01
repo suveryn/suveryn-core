@@ -486,6 +486,19 @@ NS = ('xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:tex
       'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"')
 
 
+@pytest.mark.parametrize("fonts, said", [  # LibreOffice 24.2's way to name a style's font, and 26.2's
+    ('<office:font-face-decls><style:font-face style:name="F1" svg:font-family="Wingdings"/></office:font-face-decls>', 'style:font-name="F1"'),
+    ("", 'fo:font-family="Wingdings"'), ("", "fo:font-family=\"'Wingdings 2'\"")])
+def test_a_ticked_box_of_a_symbol_font_is_read_however_the_font_is_named(tmp_path, fonts, said):
+    spaces = " ".join(f'xmlns:{k}="urn:oasis:names:tc:opendocument:xmlns:{v}:1.0"' for k, v in
+                      (("style", "style"), ("fo", "xsl-fo-compatible"), ("svg", "svg-compatible")))
+    box = "\uf052" if "Wingdings 2" in said else "\uf0fe"
+    content = (f'<office:document-content {NS} {spaces}>{fonts}<office:automatic-styles><style:style style:name="T1" style:family="text">'
+               f'<style:text-properties {said}/></style:style></office:automatic-styles><office:body><office:text>'
+               f'<text:p>Agreed: <text:span text:style-name="T1">{box}</text:span></text:p></office:text></office:body></office:document-content>')
+    assert texts(read(odf(tmp_path, "odt", content), "odt", LIMIT)) == [([], "Agreed: ☑", None)]
+
+
 def test_an_opendocument_texts_spaces_notes_comments_and_deletions_are_read_as_it_reads(tmp_path):
     content = (f'<office:document-content {NS}><office:body><office:text>'
                '<text:tracked-changes><text:changed-region><text:deletion><text:p>deleted words</text:p></text:deletion>'

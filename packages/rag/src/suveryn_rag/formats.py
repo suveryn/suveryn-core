@@ -553,6 +553,7 @@ def _odf_part(path: Path, kind: str, member: str):
 
 OOO = "{http://openoffice.org/2009/office}"  # LibreOffice's own annotations on a slide
 ANNOTATIONS = (f"{O}annotation", f"{OOO}annotation")
+FO = "{urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0}"
 SVG = "{urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0}"
 FIELD = "{urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0}"  # an old Word form, as LibreOffice writes it
 # Boxes and ticks in two symbol fonts, as a Word file holds them (U+F000 and the place in the font). Any other symbol of
@@ -730,12 +731,19 @@ def _outer_tables(element) -> list:
 
 def _symbols(content) -> None:
     """Boxes and ticks inserted from a symbol font, as the characters Unicode has for them: a Word file holds such a
-    symbol as a place in that font (U+F0FE), which says nothing without it."""
-    named = {f.get(f"{S}name"): (f.get(f"{SVG}font-family") or "").strip("'\" ") for f in content.iter(f"{S}font-face")}
+    symbol as a place in that font (U+F0FE), which says nothing without it. A style names its font in a list of the file's
+    fonts (LibreOffice 24.2) or itself (26.2 and later)."""
+    def family(element, name: str) -> str:
+        return (element.get(name) or "").strip("'\" ")
+
+    named = {f.get(f"{S}name"): family(f, f"{SVG}font-family") for f in content.iter(f"{S}font-face")}
     styles = {}
     for style in content.iter(f"{S}style"):
         properties = style.find(f"{S}text-properties")
-        if properties is not None and (font := named.get(properties.get(f"{S}font-name"))) in SYMBOLS:
+        if properties is None:
+            continue
+        font = named.get(properties.get(f"{S}font-name")) or family(properties, f"{FO}font-family")
+        if font in SYMBOLS:
             styles[style.get(f"{S}name")] = SYMBOLS[font]
     for span in content.iter(f"{T}span"):
         if (table := styles.get(span.get(f"{T}style-name"))) and span.text:
