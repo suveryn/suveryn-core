@@ -641,6 +641,95 @@ def test_a_table_in_a_cell_and_a_footnote_in_a_cell_are_read_with_the_cell(tmp_p
     assert texts(read(odf(tmp_path, "odt", content), "odt", LIMIT)) == [([], "| Outer Inner value | Price Before costs. |", None)]
 
 
+# ---------------------------------------------------------------- Excel formulas that were never calculated (suveryn-tracker#443)
+
+def rewritten(source: Path, to: Path, changes: dict[str, tuple[str, str]]) -> Path:
+    """The workbook at ``source`` with one piece of text changed in each part named."""
+    with zipfile.ZipFile(source) as old, zipfile.ZipFile(to, "w") as new:
+        for part in old.namelist():
+            data = old.read(part).decode("utf-8")
+            if part in changes:
+                before, after = changes[part]
+                assert before in data
+                data = data.replace(before, after)
+            new.writestr(part, data)
+    return to
+
+
+def made_by(library: str, path: Path, formula: bool = True) -> Path:
+    total = "=SUM(B1:B2)" if formula else 300
+    if library == "openpyxl":
+        workbook = openpyxl.Workbook()
+        for row in (["Price", 100], ["Costs", 200], ["Total", total]):
+            workbook.active.append(row)
+        workbook.save(path)
+    else:
+        with pytest.importorskip("xlsxwriter").Workbook(path) as workbook:
+            sheet = workbook.add_worksheet()
+            for number, row in enumerate((["Price", 100], ["Costs", 200], ["Total", total])):
+                sheet.write_row(number, 0, row)
+    return path
+
+
+@pytest.mark.parametrize("library, total", [("openpyxl", "| Total |"), ("xlsxwriter", "| Total | 0 |")])
+def test_formulas_their_software_never_calculated_are_told(tmp_path, library, total):
+    """Both libraries write a formula without calculating it: openpyxl saves no result, XlsxWriter a 0."""
+    reading = read(made_by(library, tmp_path / "x.xlsx"), "xlsx", LIMIT)
+    assert total in reading.passages[0].text and reading.warnings == ["document.formulas_unverified"]
+    assert read(made_by(library, tmp_path / "y.xlsx", formula=False), "xlsx", LIMIT).warnings == []  # nothing to calculate
+
+
+def test_a_workbook_excel_calculated_gives_no_warning():
+    """fixtures/calculated.xlsx: saved by Excel 16 for Mac; the author's name and folder taken out. One formula shows an
+    empty text, which Excel saves as an empty result in a cell marked as text."""
+    reading = read(FIXTURES / "calculated.xlsx", "xlsx", LIMIT)
+    assert "2876.4" in reading.passages[0].text and reading.warnings == []
+
+
+SHEET, BOOK = "xl/worksheets/sheet1.xml", "xl/workbook.xml"
+
+
+@pytest.mark.parametrize("changes, told", [
+    ({SHEET: ("<v>2876.4</v>", "")}, True),                                                       # no result
+    ({SHEET: ("<v>2876.4</v>", "<v></v>")}, True),                                                # an empty one
+    ({BOOK: ('<calcPr calcId="181029"/>', '<calcPr calcId="181029" fullCalcOnLoad="1"/>')}, True),   # asks to be calculated
+    ({BOOK: ('<calcPr calcId="181029"/>', '<calcPr calcId="181029" fullCalcOnLoad="0"/>')}, False),
+    ({SHEET: ('<c r="C5"><f>SUM(C3:C4)</f><v>2876.4</v>', '<c r="C5" t="inlineStr"><f>SUM(C3:C4)</f><is><t>abc</t></is>')}, False),
+    ({SHEET: ("<v>2876.4</v>", "<is><t>abc</t></is>")}, True),                                    # a text openpyxl doesn't read
+    ({SHEET: ("<sheetData>", '<x:y xmlns:x="a b:c d"/><sheetData>')}, True),                        # read, but not by lxml
+    ({BOOK: ('<calcPr calcId="181029"/>', "")}, False),                                           # says nothing
+])
+def test_the_marks_of_a_workbook_that_was_not_calculated(tmp_path, changes, told):
+    path = rewritten(FIXTURES / "calculated.xlsx", tmp_path / "x.xlsx", changes)
+    assert read(path, "xlsx", LIMIT).warnings == (["document.formulas_unverified"] if told else [])
+
+
+def test_every_sheet_of_the_workbook_is_looked_at_wherever_it_is_and_no_other(tmp_path):
+    """A sheet's place in the file is the workbook's to say; a sheet left behind, which the workbook doesn't name, isn't read."""
+    source = tmp_path / "moved.xlsx"
+    with zipfile.ZipFile(FIXTURES / "calculated.xlsx") as old, zipfile.ZipFile(source, "w") as new:
+        for part in old.namelist():
+            data = old.read(part).decode("utf-8").replace("worksheets/sheet1.xml", "first.xml")
+            new.writestr(part.replace("worksheets/sheet1.xml", "first.xml"), data)
+        new.writestr("xl/worksheets/left.xml", old.read(SHEET).decode("utf-8").replace("<v>2876.4</v>", ""))
+    assert read(source, "xlsx", LIMIT).warnings == []
+    path = rewritten(source, tmp_path / "x.xlsx", {"xl/first.xml": ("<v>2876.4</v>", "")})
+    assert read(path, "xlsx", LIMIT).warnings == ["document.formulas_unverified"]
+
+
+def test_looking_at_forty_thousand_formulas_takes_less_than_a_second(tmp_path):
+    import time
+
+    rows = "".join(f'<row r="{n}"><c r="A{n}"><f>1+{n}</f><v>{n + 1}</v></c><c r="B{n}"><f>2+{n}</f><v>{n + 2}</v></c></row>'
+                   for n in range(1, 20_001))
+    sheet = zipfile.ZipFile(FIXTURES / "calculated.xlsx").read(SHEET).decode("utf-8")
+    data = sheet[sheet.index("<sheetData>"):sheet.index("</sheetData>")]
+    path = rewritten(FIXTURES / "calculated.xlsx", tmp_path / "x.xlsx", {SHEET: (data, "<sheetData>" + rows)})
+    started = time.monotonic()
+    assert formats.not_calculated(path, [SHEET]) is False  # each one looked at
+    assert time.monotonic() - started < 1
+
+
 @pytest.mark.parametrize("name, kind", [("deck-footer.pptx", "pptx"), ("deck-footer.odp", "odp")])
 def test_a_slides_footer_and_date_are_furniture(name, kind):
     """fixtures/deck-footer.pptx: python-pptx, a slide with its layout's footer and date; .odp: LibreOffice's of it,

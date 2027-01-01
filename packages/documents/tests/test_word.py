@@ -411,12 +411,12 @@ def test_what_a_reading_noticed_comes_back_from_the_readers_process():
     import io
     import json
 
-    from suveryn_documents import isolation, word
+    from suveryn_documents import formats, isolation, word
     from suveryn_documents.extract import Extraction
     from suveryn_documents.formats import Passage
 
-    extraction = Extraction(document=None, pages=0, ocr_pages=0, mixed_pages=0, passages=[Passage("x")], warnings=[*word.WARNINGS, "made.up"])
+    extraction = Extraction(document=None, pages=0, ocr_pages=0, mixed_pages=0, passages=[Passage("x")], warnings=[*word.WARNINGS, formats.FORMULAS, "made.up"])
     answers = io.BytesIO()
     isolation.serve(lambda path, watch: extraction, io.BytesIO(json.dumps({"file": "x"}).encode() + b"\n"), answers)
     answer = json.loads(answers.getvalue().splitlines()[-1])
-    assert answer["ok"] and isolation.noticed(answer) == list(word.WARNINGS)
+    assert answer["ok"] and isolation.noticed(answer) == [*word.WARNINGS, formats.FORMULAS]

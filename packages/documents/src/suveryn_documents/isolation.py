@@ -71,7 +71,7 @@ from suveryn_harness.messages import ERROR_TYPE, PLACE, unplanned
 
 from .config import ReaderSettings
 from .extract import Extraction
-from . import word
+from . import formats, word
 from .formats import Passage
 from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
 from suveryn_limits import limits
@@ -141,8 +141,8 @@ def _bad():
 
 
 def noticed(answer: dict) -> list[str]:
-    """What the reader noticed in a Word file: the codes it may say (``word.WARNINGS``), and no others."""
-    return [code for code in _strings(answer.get("warnings", [])) if code in word.WARNINGS]
+    """What the reader noticed in a Word or Excel file: the codes it may say, and no others."""
+    return [code for code in _strings(answer.get("warnings", [])) if code in (*word.WARNINGS, formats.FORMULAS)]
 
 
 def _strings(value) -> list[str]:

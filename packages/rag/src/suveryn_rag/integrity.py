@@ -58,7 +58,8 @@ class IntegrityWarning:
     code: str     # a warning of the registry's document area: document.text_recovered, .header_footer_recovered,
                   # .text_layer_recovered, .page_coverage_low, .instruction_like_text (text addressed to an AI;
                   # pipeline.py, suveryn-tracker#21), .layout_failed (Docling couldn't read the page; pipeline.py),
-                  # .equation_unsupported and .numbers_unverified (a Word file; word.py)
+                  # .equation_unsupported, .numbers_unverified (a Word file) and .formulas_unverified (an Excel file),
+                  # as the reader says them (suveryn_documents)
     detail: str
 
     def message(self) -> dict:

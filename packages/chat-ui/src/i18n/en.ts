@@ -99,6 +99,7 @@ const en = {
     "document.field_unsupported": "This file holds something Word fills in by itself, such as today's date or a page number, which wasn't read. Check the original for it.",
     "document.symbol_unsupported": "This file holds a symbol that couldn't be read; � stands in its place. Check the original for it.",
     "document.numbers_unverified": "Some article or list numbers may be missing or differ from what Word shows. Check them against the original.",
+    "document.formulas_unverified": "Some formulas in this Excel file were not calculated, so their results may be missing or wrong. Open it in Excel, save it, and add it again.",
     "document.header_footer_recovered": m("{count, plural, one {Headers and footers on page {pages} recovered without layout.} other {Headers and footers on pages {pages} recovered without layout.}}", "pages", "count"),
     "run.too_many": "Too many playbooks are reading right now. Start this one when one has finished.",
     "run.already_going": "This playbook is already going in this case.",

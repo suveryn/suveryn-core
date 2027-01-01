@@ -96,6 +96,7 @@ CONTENT_TYPE = {"pdf": "application/pdf",
 # Limits for one file, checked before and while reading, so one upload can't exhaust the reader.
 MAX_UNPACKED_BYTES = limits.upload.unpacked_bytes
 MAX_ZIP_ENTRIES = limits.reader.office_file_entries
+FORMULAS = "document.formulas_unverified"  # an Excel file's formulas without a result to trust (``not_calculated``)
 MAX_CELLS = limits.reader.cells
 MAX_CHARS = limits.reader.document_chars
 MAX_DEPTH = limits.reader.nesting_levels
@@ -119,7 +120,7 @@ class Reading:
     passages: list[Passage]
     furniture: list[str] = field(default_factory=list)
     pages: int = 0  # a deck's slides; 0 for a file without pages
-    warnings: list[str] = field(default_factory=list)  # codes of the registry: what couldn't be read right (``word``)
+    warnings: list[str] = field(default_factory=list)  # codes of the registry: what couldn't be read right (``word``, ``FORMULAS``)
 
 
 def kind_of(filename: str) -> str | None:
@@ -366,7 +367,8 @@ def check_zip(path: Path, member: str, what: str) -> None:
 
 # ---------------------------------------------------------------------- Excel
 def read_xlsx(path: Path, limit: int) -> Reading:
-    """Every worksheet's non-empty rows, as cell ranges; hidden sheets too (their text is in the file)."""
+    """Every worksheet's non-empty rows, as cell ranges; hidden sheets too (their text is in the file). A formula reads
+    as the result saved with it; where that can't be trusted the reading says so (``not_calculated``)."""
     import openpyxl
 
     check_zip(path, "xl/workbook.xml", "Excel")
@@ -388,9 +390,41 @@ def read_xlsx(path: Path, limit: int) -> Reading:
                         raise Unreadable(f"the workbook has more than {MAX_CELLS:,} filled cells".replace(",", " "), "document.too_large")
                     rows.append((number, row))
             passages += rows_in_passages(rows, limit, sheet=sheet.title, cells=True)
+        sheets = [sheet._worksheet_path for sheet in workbook.worksheets]  # where the workbook says they are
     finally:
         workbook.close()
-    return Reading(passages)
+    return Reading(passages, warnings=[FORMULAS] if not_calculated(path, sheets) else [])
+
+
+def not_calculated(path: Path, sheets: list[str]) -> bool:
+    """Whether one of an Excel file's ``sheets`` (their parts in the file) holds a formula whose saved result can't be
+    trusted (suveryn-tracker#443). Software that makes Excel files often can't calculate: it saves no result, or a 0. Seen
+    are the file's own marks (ECMA-376): a formula without a result, unless its cell is marked as text (Excel saves an
+    empty text so, and a text may stand in the cell itself); and any formula at all in a workbook that asks to be
+    calculated when it is opened (calcPr)."""
+    from lxml import etree
+
+    def elements(file: zipfile.ZipFile, part: str, name: str):
+        """Each ``name`` in ``part``, removed after use, so a large sheet stays small in memory."""
+        with file.open(part) as data:
+            for _, element in etree.iterparse(data, tag=f"{{*}}{name}", resolve_entities=False, no_network=True, load_dtd=False):
+                yield element
+                element.clear()
+                while element.getprevious() is not None:
+                    del element.getparent()[0]
+
+    try:
+        with zipfile.ZipFile(path) as file:
+            asked = any(e.get("fullCalcOnLoad") in ("1", "true") for e in elements(file, "xl/workbook.xml", "calcPr"))
+            for sheet in sheets:
+                for row in elements(file, sheet, "row"):
+                    for cell in row:
+                        held = {etree.QName(e).localname: e.text for e in cell if isinstance(e.tag, str)}
+                        if "f" in held and (asked or not held.get("v") and cell.get("t") not in ("str", "inlineStr")):
+                            return True
+    except etree.XMLSyntaxError:  # lxml is stricter than openpyxl, which has read the file: nobody knows, so it is said
+        return True
+    return False
 
 
 def read_xls(path: Path, limit: int) -> Reading:
