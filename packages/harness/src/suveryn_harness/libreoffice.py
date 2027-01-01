@@ -1,5 +1,5 @@
-"""LibreOffice, run without a network: for Word files (``suveryn_rag.word``) and old PowerPoint files
-(``suveryn_rag.old_office``), and as the calculator's engine (``spreadsheet``).
+"""LibreOffice, run without a network: for Word files (``suveryn_documents.word``) and old PowerPoint files
+(``suveryn_documents.old_office``), and as the calculator's engine (``spreadsheet``).
 
 - **Headless, with a fresh profile**: no macros, no links updated (``PROFILE``).
 - **Never with a network** (suveryn-tracker#297): checked every time, never taken from a setting (``no_network_prefix``).

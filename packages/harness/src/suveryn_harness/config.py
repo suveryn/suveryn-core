@@ -8,7 +8,7 @@ from suveryn_limits import limits
 
 
 class LibreOfficeSettings(Settings):
-    """Where LibreOffice is: for Word files (``suveryn_rag.word``), old PowerPoint files (``old_office``) and
+    """Where LibreOffice is: for Word files (``suveryn_documents.word``), old PowerPoint files (``old_office``) and
     the calculator (``spreadsheet``)."""
 
     program: str = env("SUVERYN_SOFFICE", "soffice")  # by name or by path

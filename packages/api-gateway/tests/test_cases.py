@@ -1929,7 +1929,7 @@ def test_every_answer_of_documents_is_what_the_description_says(office, monkeypa
 
     from described import Checked, same_every_run
     from suveryn_api_gateway.app import MAX_UPLOAD_BYTES
-    from suveryn_rag.reading import Progress
+    from suveryn_documents.reading import Progress
     from suveryn_rag.service import UploadRejected
     from suveryn_rag.store import Original
 

@@ -11,7 +11,7 @@ them first, never with a network: ``word``, ``old_office``).
 
 How (``IsolatedExtractor``):
 
-- **A separate process** (``python -I -m suveryn_rag.isolation``) loads Docling once and reads one
+- **A separate process** (``python -I -m suveryn_documents.isolation``) loads Docling once and reads one
   PDF at a time. It gets the path of the private copy of the upload and nothing else: no database
   connection, and an environment without secrets (``child_env`` removes the database URL, the
   sign-in settings and anything named like a secret, password, token or key).
@@ -69,14 +69,14 @@ from typing import IO
 
 from suveryn_harness.messages import ERROR_TYPE, PLACE, unplanned
 
-from .config import RagSettings
+from .config import ReaderSettings
 from .extract import Extraction
 from . import word
 from .formats import Passage
 from .reading import Cancelled, Progress, ReaderCrashed, Unreadable, Watch
 from suveryn_limits import limits
 
-log = logging.getLogger("suveryn.rag")
+log = logging.getLogger("suveryn.documents")
 
 STARTUP_TIMEOUT_S = limits.reader.startup_seconds
 CANCEL_CHECK_S = limits.reader.cancel_check_seconds
@@ -108,7 +108,7 @@ def child_env(environ: dict[str, str] | None = None) -> dict[str, str]:
             if not SECRET_ENV.search(k) and not (private_tmp and k != "PATH" and private_tmp in v) and k != "TMPDIR"}
 
 
-def _settings_for_child(settings: RagSettings) -> dict:
+def _settings_for_child(settings: ReaderSettings) -> dict:
     """What the reader needs to know: OCR and device settings, never the database URL."""
     return {"device": settings.device, "ocr_languages": settings.ocr_languages, "ocr_jobs": settings.ocr_jobs,
             "work_dir": str(settings.extract_work_dir or settings.work_dir), "max_pages": settings.max_pages,
@@ -174,11 +174,11 @@ class IsolatedExtractor:
     start-up as before. One document at a time. ``command`` replaces the reader for tests.
     """
 
-    def __init__(self, settings: RagSettings, command: list[str] | None = None, timeout_s: float | None = None):
+    def __init__(self, settings: ReaderSettings, command: list[str] | None = None, timeout_s: float | None = None):
         self.settings = settings
         self.timeout_s = timeout_s if timeout_s is not None else settings.extract_timeout_s
         wrapper = shlex.split(settings.extract_wrapper) if settings.extract_wrapper else []
-        self._command = command or [*wrapper, sys.executable, "-I", "-m", "suveryn_rag.isolation",
+        self._command = command or [*wrapper, sys.executable, "-I", "-m", "suveryn_documents.isolation",
                                     json.dumps(_settings_for_child(settings))]
         if command is None and not settings.extract_wrapper and not settings.extract_unsandboxed:
             raise RuntimeError("the document reader needs a sandbox (SUVERYN_EXTRACT_WRAPPER); "
@@ -459,7 +459,7 @@ def _crash_from_json(kind, where) -> tuple[str, str]:
             " < ".join(places) if places and all(PLACE.fullmatch(p) for p in places) else "?")
 
 
-def make_extractor(settings: RagSettings):
+def make_extractor(settings: ReaderSettings):
     """The extractor to use: isolated in its own process, unless ``SUVERYN_EXTRACT_ISOLATION=off``."""
     if settings.isolate_extraction:
         return IsolatedExtractor(settings)
@@ -556,12 +556,12 @@ def clear_leftovers(work_dir: Path) -> None:
         shutil.rmtree(leftover, ignore_errors=True)
 
 
-def reader_settings(options: dict) -> RagSettings:
+def reader_settings(options: dict) -> ReaderSettings:
     """The reader process's own settings, from what the gateway hands it on its command line: never the database,
     never another reader process. A number the gateway didn't hand over keeps its default."""
     numbers = {name: int(options[name]) for name in ("max_pages", "chunk_max_tokens", "layout_batch_size", "table_batch_size")
                if name in options}
-    return RagSettings(database_url="", device=options["device"], ocr_languages=options["ocr_languages"],
+    return ReaderSettings(device=options["device"], ocr_languages=options["ocr_languages"],
                        ocr_jobs=int(options["ocr_jobs"]), work_dir=Path(options["work_dir"]), isolate_extraction=False,
                        **numbers)
 

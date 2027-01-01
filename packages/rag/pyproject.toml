@@ -1,24 +1,14 @@
 [project]
 name = "suveryn-rag"
 version = "0.1.0"
-description = "Sūveryn RAG: document extraction (ocr_fast), chunking, embeddings, pgvector store and retrieval"
+description = "Sūveryn RAG: chunking, embeddings, pgvector store and retrieval"
 requires-python = ">=3.12"
 license = "AGPL-3.0-or-later"
 dependencies = [
     "suveryn-limits",  # the limits register
     "suveryn-harness",
-    "docling>=2.40",
-    "ocrmypdf>=16.0",
-    "pikepdf>=10.0",  # flattening forms and signatures in a private copy before OCR (extract.without_form)
-    "pypdfium2>=5.0",
-    "lxml>=5.0",  # a Word file's own XML, changed as it stands before LibreOffice opens it (word.py); already Docling's
-    "openpyxl>=3.1",  # Excel uploads (formats.py)
-    "python-pptx>=1.0",  # PowerPoint uploads (formats.py)
-    "olefile>=0.47",  # telling a password-protected Office file (a compound file) from a damaged one (formats.py)
-    "defusedxml>=0.7",  # XML uploads, read without entities or outside files (formats.py)
-    "img2pdf>=0.6",  # photos and scans made into a PDF, losslessly (images.py); already OCRmyPDF's
-    "xlrd>=2.0.1",  # old Excel (.xls), its values as last saved; LibreOffice would recalculate them (formats.py)
-    "pillow>=11.0",  # reading photos and scans: orientation, resolution, TIFF pages (images.py); already Docling's
+    "suveryn-documents",  # reading a file into passages
+    "docling>=2.40",  # its chunker (chunking.py)
     "sentence-transformers>=3.0",
     "psycopg[binary]>=3.2",
     "pgvector>=0.3",
@@ -37,6 +27,7 @@ suveryn-fetch-models = "suveryn_rag.cli:fetch_models_main"
 [tool.uv.sources]
 suveryn-limits = { workspace = true }
 suveryn-harness = { workspace = true }
+suveryn-documents = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

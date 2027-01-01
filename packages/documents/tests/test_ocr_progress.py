@@ -4,8 +4,8 @@ done when its last half is, and nothing is reported outside ``reporting``. No OC
 import pytest
 
 pytest.importorskip("ocrmypdf")
-from suveryn_rag import ocr_progress  # noqa: E402
-from suveryn_rag.ocr_progress import PageProgress, reporting  # noqa: E402
+from suveryn_documents import ocr_progress  # noqa: E402
+from suveryn_documents.ocr_progress import PageProgress, reporting  # noqa: E402
 
 
 def test_the_ocr_stage_reports_whole_pages_done_out_of_all():

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from suveryn_harness.settings import switch_is_on
-from suveryn_rag import formats, word
+from suveryn_documents import formats, word
 
 # On in CI's reader job: there a missing LibreOffice, or a missing network namespace, fails the tests instead of hiding it.
 REQUIRED = switch_is_on("SUVERYN_REQUIRE_LIBREOFFICE")

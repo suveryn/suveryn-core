@@ -1,5 +1,5 @@
 /**
- * The files sūveryn reads (suveryn_rag.formats on the server): PDF, Word (.docx, .doc), Excel (.xlsx, .xls), PowerPoint (.pptx, .ppt),
+ * The files sūveryn reads (suveryn_documents.formats on the server): PDF, Word (.docx, .doc), Excel (.xlsx, .xls), PowerPoint (.pptx, .ppt),
  * OpenDocument (.odt, .ods, .odp), Markdown (.md), CSV, TSV, text (.txt), JSON, XML, HTML, and photos and scans (JPEG, PNG,
  * TIFF, WebP). The server checks every upload; these lists only steer the file picker.
  * ``ACCEPTED_FILES`` adds a .zip of them and an email (.eml): each file inside, and each attachment, becomes a

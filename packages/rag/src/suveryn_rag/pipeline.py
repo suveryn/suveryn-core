@@ -25,10 +25,10 @@ from .integrity import (
     misdecoding,
     repair_characters,
 )
-from .isolation import make_extractor
-from .marks import find_mark
-from .reading import Progress, Unreadable, Watch
-from .formats import content_type, kind_of
+from suveryn_documents.isolation import make_extractor
+from suveryn_documents.marks import find_mark
+from suveryn_documents.reading import Progress, Unreadable, Watch
+from suveryn_documents.formats import content_type, kind_of
 from .store import Original, Scope, Store
 
 

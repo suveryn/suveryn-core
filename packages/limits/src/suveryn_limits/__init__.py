@@ -266,7 +266,7 @@ class Facts(Area):
 
 
 class Scan(Area):
-    """Telling a scanned page from one with text (``suveryn_rag.extract``)."""
+    """Telling a scanned page from one with text (``suveryn_documents.extract``)."""
 
     fewest_text_chars: int = a_limit(
         50, "A page with fewer extractable characters than this is treated as a scan.",
@@ -329,7 +329,7 @@ class Upload(Area):
 
 
 class Reader(Area):
-    """Reading one document, in the isolated reader (``suveryn_rag``)."""
+    """Reading one document, in the isolated reader (``suveryn_documents``)."""
 
     libreoffice_seconds: int = a_limit(
         180, "The longest LibreOffice may take over a Word file or a .ppt.",

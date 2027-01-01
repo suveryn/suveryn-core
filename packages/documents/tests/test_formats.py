@@ -1,4 +1,4 @@
-"""Uploads read directly (suveryn_rag.formats): Excel, PowerPoint, OpenDocument, Markdown, CSV and TSV, text,
+"""Uploads read directly (suveryn_documents.formats): Excel, PowerPoint, OpenDocument, Markdown, CSV and TSV, text,
 JSON, XML, HTML and an email's message: passages with their section, cells, path or slide, nothing left out, and sūveryn's export mark found
 wherever the export puts it. Fictional documents only."""
 import zipfile
@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 openpyxl = pytest.importorskip("openpyxl")
-from suveryn_rag import formats
-from suveryn_rag.formats import (
+from suveryn_documents import formats
+from suveryn_documents.formats import (
     Passage,
     cell_text,
     column_letter,
@@ -19,8 +19,8 @@ from suveryn_rag.formats import (
     sheet_ref,
     split_text,
 )
-from suveryn_rag.marks import find_mark
-from suveryn_rag.reading import Unreadable
+from suveryn_documents.marks import find_mark
+from suveryn_documents.reading import Unreadable
 
 FIXTURES = Path(__file__).with_name("fixtures")
 LIMIT = 1152  # chunk_max_tokens * 3, as the reader is configured
@@ -163,11 +163,11 @@ def test_passages_are_plain_data():
 
 def test_the_reader_reads_these_formats_without_the_pdf_pipeline(tmp_path):
     """The reader process's Extractor sends an .xlsx, .md or .csv to formats (no OCR, no layout model)."""
-    from suveryn_rag.config import RagSettings
-    from suveryn_rag.extract import Extractor
+    from suveryn_documents.config import ReaderSettings
+    from suveryn_documents.extract import Extractor
 
     reader = Extractor.__new__(Extractor)  # without loading Docling's models
-    reader.settings = RagSettings(chunk_max_tokens=100)
+    reader.settings = ReaderSettings(chunk_max_tokens=100)
     path = tmp_path / "notes.md"
     path.write_text("# Price\n\n" + "The price is fixed. " * 40)
     ex = reader.extract(path)
@@ -639,30 +639,6 @@ def test_a_table_in_a_cell_and_a_footnote_in_a_cell_are_read_with_the_cell(tmp_p
     content = (f'<office:document-content {NS}><office:body><office:text><table:table><table:table-row>{cell}</table:table-row>'
                '</table:table></office:text></office:body></office:document-content>')
     assert texts(read(odf(tmp_path, "odt", content), "odt", LIMIT)) == [([], "| Outer Inner value | Price Before costs. |", None)]
-
-
-def test_a_decks_slides_are_stored_as_its_chunks_pages():
-    pytest.importorskip("psycopg")
-    from suveryn_rag.extract import Extraction
-    from suveryn_rag.pipeline import Rag
-    from suveryn_rag.store import Original
-
-    class Store:
-        def add_document(self, name, digest, pages, ocr_pages, chunks, vectors, warnings, owner, case_id, **kw):
-            self.stored = (pages, [(c.page_start, c.page_end, c.headings) for c in chunks])
-            return "doc"
-
-        def document_status(self, doc_id):
-            return "ok", []
-
-    rag = Rag.__new__(Rag)
-    rag.store = Store()
-    rag._embed_passages = lambda chunks, timings, t: [[0.0]] * len(chunks)
-    reading = read(FIXTURES / "deck.pptx", "pptx", LIMIT)
-    ex = Extraction(document=None, pages=reading.pages, ocr_pages=0, mixed_pages=0, passages=reading.passages, furniture=[])
-    result = rag._store_passages(ex, None, "deck.pptx", "digest", "user-a", None, Original("x", b""))
-    assert result.pages == 3
-    assert rag.store.stored == (3, [(1, 1, ["Deed intake"]), (2, 2, ["Parties"]), (2, 2, ["Parties"])])
 
 
 @pytest.mark.parametrize("name, kind", [("deck-footer.pptx", "pptx"), ("deck-footer.odp", "odp")])

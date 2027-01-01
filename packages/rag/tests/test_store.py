@@ -224,10 +224,10 @@ def test_reading_again_replaces_a_document_in_place():
 
 
 def test_word_and_spreadsheet_passages_are_stored_with_their_place(tmp_path):
-    """A Word, Excel, Markdown or CSV file comes from the reader as placed passages (suveryn_rag.formats):
+    """A Word, Excel, Markdown or CSV file comes from the reader as placed passages (suveryn_documents.formats):
     stored as they are, cited by section or cells, checked for text addressed to an AI and for the mark."""
-    from suveryn_rag.extract import Extraction
-    from suveryn_rag.formats import Passage
+    from suveryn_documents.extract import Extraction
+    from suveryn_documents.formats import Passage
     from suveryn_rag.pipeline import Rag, _hit
 
     class Embedder:

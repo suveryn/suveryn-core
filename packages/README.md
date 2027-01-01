@@ -5,7 +5,8 @@ The parts of sūveryn's engine, one folder each: the Python packages are one uv 
 | Package | What it holds | Spec |
 |---|---|---|
 | [`harness`](harness/README.md) | Everything between the model and the person: the grounded prompt, the model server client, the checks on an answer | [docs/harness.md](../docs/harness.md) |
-| [`rag`](rag/README.md) | Reading documents in an isolated reader, storing their passages, finding them again | [docs/architecture.md](../docs/architecture.md) |
+| [`documents`](documents/README.md) | Reading an uploaded file into passages, in an isolated reader | [documents/README.md](documents/README.md) |
+| [`rag`](rag/README.md) | Storing the passages of documents, finding them again | [docs/architecture.md](../docs/architecture.md) |
 | [`api-gateway`](api-gateway/README.md) | The server the browser talks to: sign-in, rights, the API, the playbook runtime | [docs/architecture.md](../docs/architecture.md), [openapi.json](api-gateway/openapi.json) |
 | [`limits`](limits/README.md) | The limits register: every number that bounds something, in one place, read by every other package | [limits/README.md](limits/README.md) |
 | [`playbooks`](playbooks/README.md) | The official playbooks as manifests, and the loader | [docs/design/playbooks.md](../docs/design/playbooks.md), [Writing a playbook](https://github.com/suveryn/suveryn-docs/blob/main/playbooks/writing-a-playbook.md) |

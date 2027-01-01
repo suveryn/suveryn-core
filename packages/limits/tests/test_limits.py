@@ -54,8 +54,8 @@ def test_the_file_for_the_chat_ui_is_what_the_register_holds():
 
 # Numbers a module still types itself, each with why it is no limit of the register.
 NOT_LIMITS = {
-    ("rag", "images.py", "ORIENTATION"): "the EXIF tag's number: a fact of the file format",
-    ("rag", "formats.py", "HEAD_BYTES"): "where a file format writes its name: a fact of the formats",
+    ("documents", "images.py", "ORIENTATION"): "the EXIF tag's number: a fact of the file format",
+    ("documents", "formats.py", "HEAD_BYTES"): "where a file format writes its name: a fact of the formats",
     ("rag", "store.py", "RRF_K"): "the constant of Reciprocal Rank Fusion, as the method gives it",
 }
 
@@ -126,7 +126,7 @@ NOT_LIMITS_IN_A_CUT = {
     ("api-gateway", "sessions.py"): "the twelve bytes an AES-GCM seal starts with: a fact of the method",
     ("api-gateway", "auth.py"): "the twelve bytes an AES-GCM seal starts with: a fact of the method",
     ("api-gateway", "avatars.py"): "the sixteen characters of a picture's version tag: a name's length, bounding nothing",
-    ("rag", "formats.py"): "the 1,024 bytes HTML gives its character set in: a fact of the format",
+    ("documents", "formats.py"): "the 1,024 bytes HTML gives its character set in: a fact of the format",
 }
 
 

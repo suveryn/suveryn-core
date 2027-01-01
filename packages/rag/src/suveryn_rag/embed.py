@@ -9,7 +9,7 @@ import threading
 
 import numpy as np
 
-from . import gpu
+from suveryn_documents import gpu
 
 log = logging.getLogger("suveryn.rag")
 

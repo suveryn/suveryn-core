@@ -14,16 +14,16 @@ import pytest
 
 pytest.importorskip("docling_core")
 
-from suveryn_rag.config import RagSettings
-from suveryn_rag.isolation import ExtractionFailed, IsolatedExtractor, child_env
-from suveryn_rag.reading import ReaderCrashed
+from suveryn_documents.config import ReaderSettings
+from suveryn_documents.isolation import ExtractionFailed, IsolatedExtractor, child_env
+from suveryn_documents.reading import ReaderCrashed
 
 FAKE = [sys.executable, "-I", str(Path(__file__).with_name("fake_reader.py"))]
 
 
 @pytest.fixture
 def reader(tmp_path):
-    r = IsolatedExtractor(RagSettings(work_dir=tmp_path), command=FAKE, timeout_s=3)
+    r = IsolatedExtractor(ReaderSettings(work_dir=tmp_path), command=FAKE, timeout_s=3)
     yield r
     r.close()
 
@@ -114,72 +114,19 @@ def test_a_crash_report_is_taken_only_in_its_shape(reader):
 
 def test_a_reader_that_cant_start_fails_at_start_up(tmp_path):
     with pytest.raises(ExtractionFailed, match="didn't start: ModuleNotFoundError"):
-        IsolatedExtractor(RagSettings(work_dir=tmp_path), command=[*FAKE, "broken"])
+        IsolatedExtractor(ReaderSettings(work_dir=tmp_path), command=[*FAKE, "broken"])
 
 
 def test_isolation_is_on_by_default_and_the_wrapper_prefixes_the_command(tmp_path, monkeypatch):
     monkeypatch.delenv("SUVERYN_EXTRACT_ISOLATION", raising=False)
-    assert RagSettings.from_env().isolate_extraction
+    assert ReaderSettings.from_env().isolate_extraction
     monkeypatch.setenv("SUVERYN_EXTRACT_ISOLATION", "off")
-    assert not RagSettings.from_env().isolate_extraction
+    assert not ReaderSettings.from_env().isolate_extraction
     monkeypatch.setattr(IsolatedExtractor, "_start", lambda self: None)
-    r = IsolatedExtractor(RagSettings(work_dir=tmp_path, extract_wrapper="systemd-run --user --scope"))
+    r = IsolatedExtractor(ReaderSettings(work_dir=tmp_path, extract_wrapper="systemd-run --user --scope"))
     assert r._command[:3] == ["systemd-run", "--user", "--scope"]
-    assert r._command[4:7] == ["-I", "-m", "suveryn_rag.isolation"]
+    assert r._command[4:7] == ["-I", "-m", "suveryn_documents.isolation"]
     assert "database_url" not in r._command[-1]
-
-
-# ---------------------------------------------------------------- a reader running as another user
-# suveryn-tracker#15 (appliance): the sandboxed reader can't enter the gateway's 0700 work folder, so
-# uploads wait in a provisioned inbox (group = the reader's, 2750) and the reader has its own folder.
-
-def test_uploads_wait_privately_and_only_the_one_being_read_is_in_the_inbox(tmp_path):
-    import io
-    import stat
-
-    from suveryn_rag.service import DocumentService, UploadRejected
-
-    inbox = tmp_path / "inbox"
-    inbox.mkdir(mode=0o750)
-    docs = DocumentService(RagSettings(work_dir=tmp_path / "work", extract_inbox=inbox))
-    job = docs.accept_upload(io.BytesIO(b"%PDF-1.7 test"), "deed.pdf", "user-a")
-    docs.accept_upload(io.BytesIO(b"%PDF-1.7 other"), "b.pdf", "user-b")
-    # waiting: in the gateway's private folder, not where the reader can see them (security review)
-    assert not list(inbox.glob("*.pdf"))
-    [mine] = (tmp_path / "work" / "uploads").glob(f"{job.id}.pdf")
-    assert stat.S_IMODE(mine.stat().st_mode) == 0o600
-    staged = docs._stage(job, mine)  # what the worker does when it reads this one
-    assert staged.parent == inbox and stat.S_IMODE(staged.stat().st_mode) == 0o640  # the reader's group may read it
-    assert [f.name for f in inbox.glob("*.pdf")] == [mine.name]  # only the document being read
-    (inbox / "keep.txt").write_text("not ours")
-    docs.stop()  # removes waiting uploads, never the provisioned folder or other files
-    assert inbox.is_dir() and not list(inbox.glob("*.pdf")) and (inbox / "keep.txt").exists()
-
-    inbox.chmod(0o755)  # world-readable: refused rather than exposing uploads to every user
-    with pytest.raises(UploadRejected, match="readable by other users"):
-        docs.accept_upload(io.BytesIO(b"%PDF-1.7"), "b.pdf", "user-a")
-    with pytest.raises(UploadRejected, match="doesn't exist"):
-        DocumentService(RagSettings(work_dir=tmp_path / "w", extract_inbox=tmp_path / "missing")).accept_upload(
-            io.BytesIO(b"%PDF-1.7"), "c.pdf", "user-a")
-
-
-def test_one_user_cant_fill_the_queue(tmp_path, monkeypatch):
-    import io
-
-    from suveryn_rag import service
-    from suveryn_rag.service import DocumentService, UploadRejected
-
-    monkeypatch.setattr(service, "MAX_QUEUED_PER_OWNER", 2)
-    monkeypatch.setattr(service, "MAX_QUEUED", 3)
-    docs = DocumentService(RagSettings(work_dir=tmp_path))
-    for _ in range(2):
-        docs.accept_upload(io.BytesIO(b"%PDF-1.7"), "a.pdf", "user-a")
-    with pytest.raises(UploadRejected) as e:
-        docs.accept_upload(io.BytesIO(b"%PDF-1.7"), "a.pdf", "user-a")
-    assert e.value.status == 429
-    docs.accept_upload(io.BytesIO(b"%PDF-1.7"), "b.pdf", "user-b")  # someone else still can
-    with pytest.raises(UploadRejected):  # until the whole queue is full
-        docs.accept_upload(io.BytesIO(b"%PDF-1.7"), "c.pdf", "user-c")
 
 
 def test_another_owners_document_gets_a_fresh_reader(reader):
@@ -234,14 +181,14 @@ def test_the_working_reader_gets_its_document_only_once_the_spare_is_not_dumpabl
     assert order == [("spare locked", True)]  # _prepare_spare returns before the document is written
 
     # a spare that doesn't say it is locked in time is dropped; the document is read all the same
-    from suveryn_rag import isolation
+    from suveryn_documents import isolation
     reader.close()
     monkeypatch.setattr(isolation, "LOCK_TIMEOUT_S", 0.2)
     def never_locks(self, started=None):
         time.sleep(1)
         raise ExtractionFailed("the document reader didn't start: it stopped")
     monkeypatch.setattr(IsolatedExtractor, "_launch", never_locks)
-    with caplog.at_level("WARNING", logger="suveryn.rag"):
+    with caplog.at_level("WARNING", logger="suveryn.documents"):
         reader._prepare_spare()
     assert reader._spare is None
     assert "spare document reader didn't say it was locked" in caplog.text  # seen, not silent
@@ -286,7 +233,7 @@ def test_programs_a_reader_starts_dont_get_its_pipes(reader):
 
 def test_a_spare_stopped_while_still_loading_goes_on_when_it_takes_over(tmp_path, monkeypatch):
     monkeypatch.setenv("SUVERYN_FAKE_SPARE_LOADING_S", "2")
-    r = IsolatedExtractor(RagSettings(work_dir=tmp_path), command=FAKE, timeout_s=10)
+    r = IsolatedExtractor(ReaderSettings(work_dir=tmp_path), command=FAKE, timeout_s=10)
     try:
         r.extract(Path("a1.pdf"), owner="user-a")  # the spare said it is locked and is now "loading" for 2 s
         thread, box = r._spare
@@ -323,10 +270,10 @@ def test_a_cancelled_or_crashed_document_hands_over_to_the_spare(reader):
 
 def test_closing_while_the_spare_loads_stops_it_without_a_warning(tmp_path, monkeypatch, caplog):
     monkeypatch.setenv("SUVERYN_FAKE_SPARE_LOADING_S", "5")
-    r = IsolatedExtractor(RagSettings(work_dir=tmp_path), command=FAKE, timeout_s=10)
+    r = IsolatedExtractor(ReaderSettings(work_dir=tmp_path), command=FAKE, timeout_s=10)
     r.extract(Path("a1.pdf"), owner="user-a")
     pid = r._spare[1]["proc"].pid
-    with caplog.at_level("WARNING", logger="suveryn.rag"):
+    with caplog.at_level("WARNING", logger="suveryn.documents"):
         r.close()
     with pytest.raises(ProcessLookupError):
         os.kill(pid, 0)
@@ -342,7 +289,7 @@ def test_closing_stops_the_spare_too(reader):
 
 
 def test_without_a_spare_readers_start_only_when_needed(tmp_path):
-    r = IsolatedExtractor(RagSettings(work_dir=tmp_path, extract_spare=False), command=FAKE, timeout_s=3)
+    r = IsolatedExtractor(ReaderSettings(work_dir=tmp_path, extract_spare=False), command=FAKE, timeout_s=3)
     try:
         first = r._proc.pid
         r.extract(Path("a1.pdf"), owner="user-a")
@@ -354,9 +301,9 @@ def test_without_a_spare_readers_start_only_when_needed(tmp_path):
 
 
 def test_the_spare_setting(monkeypatch):
-    assert RagSettings.from_env().extract_spare
+    assert ReaderSettings.from_env().extract_spare
     monkeypatch.setenv("SUVERYN_EXTRACT_SPARE", "off")
-    assert not RagSettings.from_env().extract_spare
+    assert not ReaderSettings.from_env().extract_spare
 
 
 def test_a_reader_clears_the_work_folder_on_its_first_document_not_at_its_start():
@@ -364,7 +311,7 @@ def test_a_reader_clears_the_work_folder_on_its_first_document_not_at_its_start(
     OCR files mid-document. It clears on its first document, when the reader before it has been killed."""
     import io
 
-    from suveryn_rag.isolation import serve
+    from suveryn_documents.isolation import serve
 
     events = []
     def extract(pdf, watch=None):
@@ -382,41 +329,9 @@ def test_a_reader_clears_the_work_folder_on_its_first_document_not_at_its_start(
 def test_a_reader_without_a_sandbox_is_refused_unless_asked_for(tmp_path, monkeypatch):
     monkeypatch.setattr(IsolatedExtractor, "_start", lambda self: None)
     with pytest.raises(RuntimeError, match="needs a sandbox"):
-        IsolatedExtractor(RagSettings(work_dir=tmp_path))
-    IsolatedExtractor(RagSettings(work_dir=tmp_path, extract_wrapper="bwrap --unshare-net"))
-    IsolatedExtractor(RagSettings(work_dir=tmp_path, extract_unsandboxed=True))  # development
-
-
-def test_the_inbox_copy_is_group_readable_whatever_the_umask(tmp_path):
-    import io
-    import os
-    import stat
-
-    from suveryn_rag.service import DocumentService
-
-    inbox = tmp_path / "inbox"
-    inbox.mkdir(mode=0o750)
-    docs = DocumentService(RagSettings(work_dir=tmp_path / "work", extract_inbox=inbox))
-    job = docs.accept_upload(io.BytesIO(b"%PDF-1.7 test"), "deed.pdf", "user-a")
-    [mine] = (tmp_path / "work" / "uploads").glob(f"{job.id}.pdf")
-    old = os.umask(0o077)  # a gateway started from a strict shell (the Pod's test runner)
-    try:
-        staged = docs._stage(job, mine)
-    finally:
-        os.umask(old)
-    assert stat.S_IMODE(staged.stat().st_mode) == 0o640
-    docs.stop()
-
-
-def test_without_an_inbox_uploads_stay_private(tmp_path):
-    import io
-    import stat
-
-    from suveryn_rag.service import DocumentService
-
-    DocumentService(RagSettings(work_dir=tmp_path)).accept_upload(io.BytesIO(b"%PDF-1.7"), "a.pdf", "user-a")
-    [f] = (tmp_path / "uploads").glob("*.pdf")
-    assert stat.S_IMODE(f.stat().st_mode) == 0o600 and stat.S_IMODE(f.parent.stat().st_mode) == 0o700
+        IsolatedExtractor(ReaderSettings(work_dir=tmp_path))
+    IsolatedExtractor(ReaderSettings(work_dir=tmp_path, extract_wrapper="bwrap --unshare-net"))
+    IsolatedExtractor(ReaderSettings(work_dir=tmp_path, extract_unsandboxed=True))  # development
 
 
 def test_the_reader_works_in_its_own_folder(tmp_path, monkeypatch):
@@ -424,10 +339,10 @@ def test_the_reader_works_in_its_own_folder(tmp_path, monkeypatch):
     import os
     import tempfile
 
-    from suveryn_rag.isolation import clear_leftovers, own_workspace
+    from suveryn_documents.isolation import clear_leftovers, own_workspace
 
     monkeypatch.setattr(IsolatedExtractor, "_start", lambda self: None)
-    r = IsolatedExtractor(RagSettings(work_dir=tmp_path / "gateway", extract_work_dir=tmp_path / "reader", extract_unsandboxed=True))
+    r = IsolatedExtractor(ReaderSettings(work_dir=tmp_path / "gateway", extract_work_dir=tmp_path / "reader", extract_unsandboxed=True))
     assert json.loads(r._command[-1])["work_dir"] == str(tmp_path / "reader")
 
     reader = tmp_path / "reader"
@@ -443,7 +358,7 @@ def test_the_reader_works_in_its_own_folder(tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------------- progress, cancelling, reasons (chat-ui.md §5)
 
-from suveryn_rag.reading import Cancelled, Progress, Watch
+from suveryn_documents.reading import Cancelled, Progress, Watch
 
 
 def test_progress_comes_through_page_by_page_before_the_answer(reader, tmp_path):
@@ -485,7 +400,7 @@ def test_a_reason_comes_with_its_code_and_numbers(reader, tmp_path):
 
 
 def test_malformed_progress_from_the_reader_is_ignored():
-    from suveryn_rag.isolation import _progress_from_json
+    from suveryn_documents.isolation import _progress_from_json
     assert _progress_from_json({"step": "ocr", "done": 2, "total": 9}) == Progress("ocr", 2, 9)
     assert _progress_from_json({"step": "rm -rf", "done": 1}) is None
     assert _progress_from_json({"step": "ocr", "done": "2", "total": -1}) == Progress("ocr", None, None)
@@ -495,7 +410,7 @@ def test_malformed_progress_from_the_reader_is_ignored():
 def test_line_positions_from_the_reader_are_taken_only_in_their_shape():
     """suveryn-tracker#349: where each line is drawn crosses from the reader to the gateway. Anything not in the
     shape line_boxes makes is no positions at all: the reading-order check then leaves the pages alone."""
-    from suveryn_rag.isolation import _boxes
+    from suveryn_documents.isolation import _boxes
     assert _boxes([[[1, 2, 3, 4], None], []]) == [[(1.0, 2.0, 3.0, 4.0), None], []]
     for bad in ("boxes", [[[1, 2, 3]]], [[["a", 2, 3, 4]]], [["x"]], {"page": 1}):
         assert _boxes(bad) == []
