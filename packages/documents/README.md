@@ -29,7 +29,7 @@ spreadsheet (Excel or OpenDocument), CSV or TSV, the path in JSON (a JSON Pointe
 outside files; so is OpenDocument's). Spreadsheet values are read as last calculated, never as formulas; an .xlsx whose formulas were never calculated (other software made it) gives a warning, and isn't calculated here (`not_calculated`); a sheet's first row is repeated in
 every passage of that sheet; a long Word or HTML table is split by rows. Headers and footers, comments (Word,
 OpenDocument, Markdown, HTML), a slide's footer and number and an HTML page's title are not stored, only checked for sūveryn's export mark ([`marks.py`](src/suveryn_documents/marks.py)).
-An Office file with macros (.docm, .xlsm, .pptm) is read as the same file without them: its macros never run and their code is never read, also Excel's older ones, which stand in a sheet of their own. The original is kept as it came, macros and all: sūveryn says nothing about them, and Office decides when a person opens it.
+An Excel or PowerPoint file saved as "Strict Open XML", the same standard with other names inside, is read from a copy in memory with the usual names; a Word file is too ([`word.py`](src/suveryn_documents/word.py)). An Office file with macros (.docm, .xlsm, .pptm) is read as the same file without them: its macros never run and their code is never read, also Excel's older ones, which stand in a sheet of their own. The original is kept as it came, macros and all: sūveryn says nothing about them, and Office decides when a person opens it.
 Limits: 300 MB unpacked for an Office or OpenDocument file, 250,000 filled cells and 5 million characters in one file, counted as it is read (OpenDocument's repeated rows and cells included).
 
 ## PDF and scans

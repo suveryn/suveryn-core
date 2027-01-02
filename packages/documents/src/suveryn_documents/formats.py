@@ -47,13 +47,14 @@ import email.errors
 import email.policy
 import io
 import json
+import lzma
 import re
 import zipfile
 import zlib
 from email.message import EmailMessage
 from html.parser import HTMLParser
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from .reading import Unreadable
@@ -371,6 +372,32 @@ def check_zip(path: Path, member: str, what: str) -> None:
         raise Unreadable(f"the {what} file is too large once unpacked", "document.too_large")
 
 
+_TAG = re.compile(rb"<[A-Za-z_][^<>]*>")
+_STRICT_NAME = re.compile(rb"""(=\s*["'])http://purl\.oclc\.org/ooxml/(\w+)/""")
+
+
+def in_usual_form(path: Path, member: str, what: str) -> Path | io.BytesIO:
+    """The Excel or PowerPoint file at ``path``, whose main part is ``member``; one saved as "Strict Open XML" as a copy in
+    memory in the usual form, which openpyxl and python-pptx read (suveryn-tracker#446). The strict form of ECMA-376 has other
+    names for the same things: http://purl.oclc.org/ooxml/spreadsheetml/main is http://schemas.openxmlformats.org/
+    spreadsheetml/2006/main. Only names in a tag are changed, never a text that holds one.
+    Pictures and macros are left empty: no reader here opens them."""
+    def usual(tag: re.Match) -> bytes:
+        return _STRICT_NAME.sub(rb"\1http://schemas.openxmlformats.org/\2/2006/", tag[0])
+
+    try:
+        with zipfile.ZipFile(path) as file:
+            if b"http://purl.oclc.org/ooxml/" not in file.read(member):
+                return path
+            copy = io.BytesIO()
+            with zipfile.ZipFile(copy, "w", zipfile.ZIP_DEFLATED) as made:
+                for name in dict.fromkeys(file.namelist()):
+                    made.writestr(name, _TAG.sub(usual, file.read(name)) if name.lower().endswith((".xml", ".rels")) else b"")
+            return copy
+    except (zipfile.BadZipFile, zlib.error, lzma.LZMAError, EOFError, OSError, RuntimeError, NotImplementedError):
+        raise Unreadable(f"the file is not a valid {what} file", "document.damaged") from None
+
+
 # ---------------------------------------------------------------------- Excel
 def read_xlsx(path: Path, limit: int) -> Reading:
     """Every worksheet's non-empty rows, as cell ranges; hidden sheets too (their text is in the file). A formula reads
@@ -379,19 +406,23 @@ def read_xlsx(path: Path, limit: int) -> Reading:
     import openpyxl
 
     check_zip(path, "xl/workbook.xml", "Excel")
+    source = in_usual_form(path, "xl/workbook.xml", "Excel")
+    strict = source is not path
     try:
-        workbook = openpyxl.load_workbook(str(path), read_only=True, data_only=True)
+        workbook = openpyxl.load_workbook(source, read_only=True, data_only=True)
     except Exception:  # noqa: BLE001 - openpyxl raises many kinds for a broken file
         raise Unreadable("the file is not a valid Excel file", "document.damaged") from None
     passages: list[Passage] = []
     cells = 0
     try:
-        macros = macro_sheets(path)
+        macros = macro_sheets(source)
         worksheets = [sheet for sheet in workbook.worksheets if sheet._worksheet_path.lower() not in macros]
         for sheet in worksheets:
             sheet.reset_dimensions()  # some writers store wrong dimensions; read the rows as they are
             rows = []
             for number, values in enumerate(sheet.iter_rows(values_only=True), 1):
+                if strict:
+                    values = [whole_second(v) for v in values]
                 row = trimmed([cell_text(v) for v in values])
                 if row:
                     cells += sum(1 for c in row if c)
@@ -402,10 +433,20 @@ def read_xlsx(path: Path, limit: int) -> Reading:
         sheets = [sheet._worksheet_path for sheet in worksheets]  # where the workbook says they are
     finally:
         workbook.close()
-    return Reading(passages, warnings=[FORMULAS] if not_calculated(path, sheets) else [])
+    return Reading(passages, warnings=[FORMULAS] if not_calculated(source, sheets) else [])
 
 
-def macro_sheets(path: Path) -> set[str]:
+def whole_second(value):
+    """A time of a strict file as it was meant: Excel writes 09:15 as 09:14:59.9999991618096825, openpyxl cuts that off after
+    three digits, and it would read as 09:14."""
+    if isinstance(value, datetime) and value.microsecond >= 999_000 and value.date() < date.max:
+        return value.replace(microsecond=0) + timedelta(seconds=1)
+    if isinstance(value, time) and value.microsecond >= 999_000:
+        return (datetime.combine(date(2000, 1, 1), value.replace(microsecond=0)) + timedelta(seconds=1)).time()
+    return value
+
+
+def macro_sheets(path: Path | io.BytesIO) -> set[str]:
     """The parts of an Excel file that are macro sheets, in small letters (a part's name has no case): Excel 4's macros stand in the cells of a sheet of their
     own, and Excel still opens them. Its cells are code, not text of the document. The file says so in its list of types."""
     from lxml import etree
@@ -416,7 +457,7 @@ def macro_sheets(path: Path) -> set[str]:
     return {part.get("PartName", "").lstrip("/").lower() for part in types.iter("{*}Override") if "macrosheet" in part.get("ContentType", "").lower()}
 
 
-def not_calculated(path: Path, sheets: list[str]) -> bool:
+def not_calculated(path: Path | io.BytesIO, sheets: list[str]) -> bool:
     """Whether one of an Excel file's ``sheets`` (their parts in the file) holds a formula whose saved result can't be
     trusted (suveryn-tracker#443). Software that makes Excel files often can't calculate: it saves no result, or a 0. Seen
     are the file's own marks (ECMA-376): a formula without a result, unless its cell is marked as text (Excel saves an
@@ -520,8 +561,9 @@ def read_pptx(path: Path, limit: int) -> Reading:
     from pptx.enum.shapes import MSO_SHAPE_TYPE, PP_PLACEHOLDER
 
     check_zip(path, "ppt/presentation.xml", "PowerPoint")
+    source = in_usual_form(path, "ppt/presentation.xml", "PowerPoint")
     try:
-        deck = pptx.Presentation(str(path))
+        deck = pptx.Presentation(source if isinstance(source, io.BytesIO) else str(source))
     except Exception:  # noqa: BLE001 - python-pptx raises many kinds for a broken file
         raise Unreadable("the file is not a valid PowerPoint file", "document.damaged") from None
     furniture_kinds = {PP_PLACEHOLDER.FOOTER, PP_PLACEHOLDER.DATE, PP_PLACEHOLDER.SLIDE_NUMBER}
