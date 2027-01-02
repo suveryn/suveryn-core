@@ -1,6 +1,7 @@
 """Uploads read directly (suveryn_documents.formats): Excel, PowerPoint, OpenDocument, Markdown, CSV and TSV, text,
 JSON, XML, HTML and an email's message: passages with their section, cells, path or slide, nothing left out, and sūveryn's export mark found
 wherever the export puts it. Fictional documents only."""
+import re
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -730,6 +731,76 @@ def test_looking_at_forty_thousand_formulas_takes_less_than_a_second(tmp_path):
     started = time.monotonic()
     assert formats.not_calculated(path, [SHEET]) is False  # each one looked at
     assert time.monotonic() - started < 1
+
+
+# ---------------------------------------------------------------- "Strict Open XML" (suveryn-tracker#446)
+
+def strict(source: Path, to: Path) -> Path:
+    """The file with the names the strict form of ECMA-376 has for the same things."""
+    with zipfile.ZipFile(source) as old, zipfile.ZipFile(to, "w") as new:
+        for part in old.namelist():
+            new.writestr(part, re.sub(rb"http://schemas\.openxmlformats\.org/(\w+)/2006/", rb"http://purl.oclc.org/ooxml/\1/", old.read(part)))
+    return to
+
+
+@pytest.mark.parametrize("name", ["calculated.xlsx", "marked-table.xlsx", "deck.pptx", "deck-footer.pptx"])
+def test_a_strict_file_reads_as_the_usual_one(tmp_path, name):
+    kind = name.partition(".")[2]
+    usual = read(FIXTURES / name, kind, LIMIT)
+    assert usual.passages and read(strict(FIXTURES / name, tmp_path / name), kind, LIMIT) == usual
+
+
+def test_a_strict_workbook_saved_by_excel():
+    """fixtures/strict.xlsx: saved by Excel 16 for Mac as Strict Open XML Spreadsheet, the author's name and folder taken out.
+    Excel wrote 14:30 as 14:29:59.9999999999968050, and one text holds a name of the strict form."""
+    reading = read(FIXTURES / "strict.xlsx", "xlsx", LIMIT)
+    assert reading.passages[0].text.split("\n") == [
+        "| Item | Value |", "| Price | 412500 |", "| Costs | 1250.5 |", "| Total | 413750.5 |", "| Signed on | 2027-01-02 |",
+        "| At | 14:30:00 |", "| Keys handed over | 2027-03-01 09:15 |", "| Nothing |",
+        "| Text | see http://purl.oclc.org/ooxml/spreadsheetml/main |"]
+    assert reading.warnings == []
+
+
+@pytest.mark.parametrize("written, read_as", [
+    ("09:15:00", "09:15:00"), ("09:14:59.5", "09:14:59.500000"), ("23:59:59.9999999", "00:00:00"),
+    ("2026-12-31T23:59:59.9999999", "2027-01-01"), ("9999-12-31T23:59:59.9999999", "9999-12-31 23:59"), ("1899-12-30", "1899-12-30")])
+def test_a_time_in_a_strict_workbook_is_the_one_that_was_meant(tmp_path, written, read_as):
+    path = rewritten(FIXTURES / "strict.xlsx", tmp_path / "x.xlsx", {SHEET: ("<v>14:29:59.9999999999968050</v>", f"<v>{written}</v>")})
+    assert f"| At | {read_as} |" in read(path, "xlsx", LIMIT).passages[0].text
+
+
+def test_a_text_that_holds_a_name_of_the_strict_form_stays_as_written(tmp_path):
+    text = 'x="http://purl.oclc.org/ooxml/a/b" or http://purl.oclc.org/ooxml/c/d'
+    path = rewritten(FIXTURES / "strict.xlsx", tmp_path / "x.xlsx", {"xl/sharedStrings.xml": ("see http://purl.oclc.org/ooxml/spreadsheetml/main", text)})
+    assert f"| Text | {text} |" in read(path, "xlsx", LIMIT).passages[0].text
+
+
+def test_a_strict_workbook_nobody_calculated_is_told(tmp_path):
+    path = rewritten(FIXTURES / "strict.xlsx", tmp_path / "x.xlsx", {SHEET: ("<v>413750.5</v>", "")})
+    assert read(path, "xlsx", LIMIT).warnings == ["document.formulas_unverified"]
+
+
+def test_a_usual_file_is_read_where_it_is_and_a_strict_one_stays_as_it_was(tmp_path):
+    usual = FIXTURES / "calculated.xlsx"
+    assert formats.in_usual_form(usual, BOOK, "Excel") is usual
+    path = strict(usual, tmp_path / "x.xlsx")
+    before = path.read_bytes()
+    read(path, "xlsx", LIMIT)
+    assert path.read_bytes() == before
+
+
+def test_a_damaged_strict_file_is_damaged_unless_only_a_picture_is(tmp_path):
+    path = strict(FIXTURES / "calculated.xlsx", tmp_path / "x.xlsx")
+    with zipfile.ZipFile(path, "a") as file:
+        file.writestr("xl/media/image1.png", b"picture " * 50)
+    good = read(path, "xlsx", LIMIT)
+    data = path.read_bytes()
+    path.write_bytes(data.replace(b"picture picture", b"pictxre picture", 1))  # its checksum is wrong now
+    assert read(path, "xlsx", LIMIT) == good
+    path.write_bytes(data.replace(b"<v>2876.4</v>", b"<v>9876.4</v>", 1))
+    with pytest.raises(Unreadable) as e:
+        read(path, "xlsx", LIMIT)
+    assert e.value.code == "document.damaged"
 
 
 # ---------------------------------------------------------------- Office files with macros (suveryn-tracker#444)
